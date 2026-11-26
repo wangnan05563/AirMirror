@@ -46,6 +46,7 @@
 | [AirMirror-优化PRD-v2.0-20261121.md](AirMirror-优化PRD-v2.0-20261121.md) | 39 项需求评审结论与 v2.0 优化 PRD（9 项 P0） |
 | [AirMirror-跨终端远程控制PRD-v1.0-20261126.md](AirMirror-跨终端远程控制PRD-v1.0-20261126.md) | 基于 T06355 的远程控制 PRD：GitHub 竞品调研、A2P/P2A 方向裁决、A2P MVP 架构/协议/UI/验收 |
 | [AirMirror-跨终端远程控制PRD-v1.1-20261126.md](AirMirror-跨终端远程控制PRD-v1.1-20261126.md) | v1.1 评审稿：A2P+P2A 双向控制（A2P 首发、P2A 阶段二）、P2A 反向视频/Accessibility、整体 UI 2.0 设计系统与验收 |
+| [demo/AirMirror-UI2.0-demo.html](demo/AirMirror-UI2.0-demo.html) | v1.1 配套 UI 2.0 六屏交互 Demo：A2P/P2A/接收/发现/设置，Dark/Light、授权与停止模拟，单文件无外部依赖 |
 | [AirMirror-DLNA投屏优化-20261121.md](AirMirror-DLNA投屏优化-20261121.md) | 视频 App 投屏搜索/投播稳定性根因、SSDP 与协议兼容修复、APK 验证记录 |
 | [AirMirror-主题令牌结构-v2.0-20261122.md](AirMirror-主题令牌结构-v2.0-20261122.md) | 三期 T06099：Raw/Semantic/Component 三层令牌、Midnight 映射、5% 安全区、OLED 接口 |
 | [AirMirror-TV布局设计-20261123.md](AirMirror-TV布局设计-20261123.md) | 三期 T06100：TV 判定、5% 安全区、二维码/码字号自适应、1080p/720p/4:3 截图与验收 |
