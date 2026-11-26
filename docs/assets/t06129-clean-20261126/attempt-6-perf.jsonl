@@ -1,0 +1,5 @@
+{"t":1795673059775,"s":"smwx5dkfz-2","e":"session_start","v":{"encrypted":"true","resume":"false"}}
+{"t":1795673059821,"s":"smwx5dkfz-2","e":"auth","v":{"permanent":"false","result":"allow"}}
+{"t":1795673060641,"s":"smwx5dkfz-2","e":"config","v":{"bytes":"27","codec":"h264","height":"1080","width":"1920"}}
+{"t":1795673071771,"s":"smwx5dkfz-2","e":"first_frame","v":{"auth_ms":"1569","config_ms":"750"}}
+{"t":1795673071778,"s":"smwx5dkfz-2","e":"metrics","v":{"audio_frames":"0","decoded":"30","drift_ms":"0","dropped":"0","p90_ms":"4999","p95_ms":"4999","received":"30","rendered":"29"}}

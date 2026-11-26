@@ -1,0 +1,21 @@
+[status] 连接 127.0.0.1:41533 …
+[status] 握手成功 v1，对方=sdk_gphone64_x86_64，已加密
+[status] 已授权，开始采集 1920x1080@30
+[status] 未找到 FFmpeg 或 WASAPI 不可用，本次只投画面
+[status] 未找到 FFmpeg，回退 JCodec（低帧率）：1920x1080@30
+[stats] frames=1 fps=0.7 encode=988ms
+[stats] frames=3 fps=1.4 encode=718ms
+[stats] frames=5 fps=2.0 encode=585ms
+[stats] frames=8 fps=2.1 encode=506ms
+[stats] frames=11 fps=2.2 encode=465ms
+[stats] frames=14 fps=2.1 encode=444ms
+[stats] frames=17 fps=2.2 encode=428ms
+[stats] frames=19 fps=1.7 encode=434ms
+[stats] frames=21 fps=1.6 encode=439ms
+[stats] frames=23 fps=2.0 encode=436ms
+[stats] frames=26 fps=2.2 encode=428ms
+[stats] frames=29 fps=2.2 encode=420ms
+[stats] frames=32 fps=2.1 encode=415ms
+[stats] frames=34 fps=1.5 encode=423ms
+[stats] frames=36 fps=1.0 encode=447ms
+[status] 连接中断：接收端连接已断开；3 秒后重连
