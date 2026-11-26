@@ -44,6 +44,7 @@
 | [AirMirror-竞品调研数据清洗-20261109.md](AirMirror-竞品调研数据清洗-20261109.md) | 竞品调研数据的清洗口径与可复核性说明 |
 | [AirMirror-GitHub竞品调研与优化需求-20261121.md](AirMirror-GitHub竞品调研与优化需求-20261121.md) | GitHub 同款产品复核、能力矩阵与 39 项优化需求（CX/FE/UI/TH/EN） |
 | [AirMirror-优化PRD-v2.0-20261121.md](AirMirror-优化PRD-v2.0-20261121.md) | 39 项需求评审结论与 v2.0 优化 PRD（9 项 P0） |
+| [AirMirror-跨终端远程控制PRD-v1.0-20261126.md](AirMirror-跨终端远程控制PRD-v1.0-20261126.md) | 基于 T06355 的远程控制 PRD：GitHub 竞品调研、A2P/P2A 方向裁决、A2P MVP 架构/协议/UI/验收 |
 | [AirMirror-DLNA投屏优化-20261121.md](AirMirror-DLNA投屏优化-20261121.md) | 视频 App 投屏搜索/投播稳定性根因、SSDP 与协议兼容修复、APK 验证记录 |
 | [AirMirror-主题令牌结构-v2.0-20261122.md](AirMirror-主题令牌结构-v2.0-20261122.md) | 三期 T06099：Raw/Semantic/Component 三层令牌、Midnight 映射、5% 安全区、OLED 接口 |
 | [AirMirror-TV布局设计-20261123.md](AirMirror-TV布局设计-20261123.md) | 三期 T06100：TV 判定、5% 安全区、二维码/码字号自适应、1080p/720p/4:3 截图与验收 |
