@@ -1,0 +1,14 @@
+﻿=== WIN11 PC002 FIRST CAST 2026-11-27T17:08:51.9491192+08:00 CODE=396275 ===
+[INFO] 安装目录：ACCT-sha256-73d43c3e\AppData\Local\Programs\AirMirror-PC
+[INFO] 已创建开始菜单快捷方式
+[INFO] 已写入 HKCU 卸载项
+[INFO] 自检通过：AIRMIRROR_PC_SELF_CHECK_OK version=17.0.12 java_home=ACCT-sha256-73d43c3e\AppData\Local\Programs\AirMirro
+r-PC\app\runtime os=Windows 11 arch=amd64
+[OK] AirMirror PC 已安装：ACCT-sha256-73d43c3e\AppData\Local\Programs\AirMirror-PC
+INSTALL_OK
+INSTALL_EXIT=0 INSTALL_MS=845
+ADMIN=true
+RULES=2
+DETAIL=AirMirror 专用网络规则已创建
+FW_COUNT=2
+PC_TEST_EXIT=0

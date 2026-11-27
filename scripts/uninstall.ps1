@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 <#
 .SYNOPSIS
     AirMirror PC 卸载脚本：停止进程 → 删防火墙规则 → 删快捷方式/卸载项 → 删程序目录。

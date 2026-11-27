@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 <#
 .SYNOPSIS
     Remove AirMirror PC firewall rules by fixed DisplayName.
@@ -6,6 +6,8 @@
 .DESCRIPTION
     Called by uninstall.ps1 before the program directory is deleted.
     Missing rules are not an error; no-admin returns exit 5 and lets uninstall continue.
+    Falls back to HNetCfg.FwPolicy2 COM when NetSecurity cmdlets are unavailable
+    (seen on some Windows 11 images).
 #>
 param(
     [switch]$Silent,
@@ -28,6 +30,10 @@ function Test-Admin {
     }
 }
 
+function Test-NetSecurityCmdlet {
+    return [bool](Get-Command Get-NetFirewallRule -ErrorAction SilentlyContinue)
+}
+
 if ($DryRun) {
     $names | ForEach-Object { Write-Output "WOULD_REMOVE name=$_" }
     exit 0
@@ -40,16 +46,35 @@ if (-not (Test-Admin)) {
 }
 
 $removed = 0
-foreach ($name in $names) {
-    try {
-        $rules = @(Get-NetFirewallRule -DisplayName $name -ErrorAction SilentlyContinue)
-        foreach ($rule in $rules) {
-            Remove-NetFirewallRule -Name $rule.Name -ErrorAction Stop
-            $removed++
+if (Test-NetSecurityCmdlet) {
+    foreach ($name in $names) {
+        try {
+            $rules = @(Get-NetFirewallRule -DisplayName $name -ErrorAction SilentlyContinue)
+            foreach ($rule in $rules) {
+                Remove-NetFirewallRule -Name $rule.Name -ErrorAction Stop
+                $removed++
+            }
+            if (-not $Silent) { Write-Host "[OK] 已清理 $name" -ForegroundColor Green }
+        } catch {
+            Write-Output "DETAIL=${name}: $($_.Exception.Message)"
         }
-        if (-not $Silent) { Write-Host "[OK] 已清理 $name" -ForegroundColor Green }
+    }
+} else {
+    try {
+        $policy = New-Object -ComObject HNetCfg.FwPolicy2
+        foreach ($name in $names) {
+            foreach ($rule in @($policy.Rules | Where-Object { $_.Name -eq $name })) {
+                try {
+                    $policy.Rules.Remove($rule.Name)
+                    $removed++
+                } catch {
+                    Write-Output "DETAIL=${name}: $($_.Exception.Message)"
+                }
+            }
+            if (-not $Silent) { Write-Host "[OK] 已清理 $name" -ForegroundColor Green }
+        }
     } catch {
-        Write-Output "DETAIL=${name}: $($_.Exception.Message)"
+        Write-Output "DETAIL=COM fallback failed: $($_.Exception.Message)"
     }
 }
 

@@ -1,0 +1,35 @@
+﻿=== FWFIX TEST 2026-11-27T17:01:50.3324098+08:00 ===
+ADMIN=true
+RULES=0
+DETAIL=缺少 AirMirror 专用网络入站规则
+ADMIN=true
+RULES=2
+DETAIL=AirMirror 专用网络规则已创建
+CREATE_EXIT=0
+COM_COUNT=2
+
+
+Name       : AirMirror PC (UDP 41524-41525)
+Enabled    : True
+Direction  : 1
+Action     : 1
+Profiles   : 2
+Protocol   : 17
+LocalPorts : 41524-41525
+
+Name       : AirMirror PC (TCP 41523)
+Enabled    : True
+Direction  : 1
+Action     : 1
+Profiles   : 2
+Protocol   : 6
+LocalPorts : 41523
+
+
+
+ADMIN=true
+RULES=2
+DETAIL=AirMirror 专用网络规则已创建
+IDEMPOTENT_EXIT=0 COM_COUNT=2
+REMOVED=2
+REMOVE_EXIT=0 COM_COUNT=0

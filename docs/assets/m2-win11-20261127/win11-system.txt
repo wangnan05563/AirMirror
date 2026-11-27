@@ -1,0 +1,186 @@
+﻿=== OS ===
+
+
+Caption        : Microsoft Windows 11 专业版
+Version        : 10.0.22631
+BuildNumber    : 22631
+OSArchitecture : 64 位
+LastBootUpTime : 2026/8/24 20:13:08
+
+
+
+=== COMPUTER ===
+
+
+Manufacturer        : Dell Inc.
+Model               : Latitude 7290
+TotalPhysicalMemory : 17031335936
+
+
+
+=== VIDEO ===
+
+
+Name                        : Microsoft Remote Display Adapter
+DriverVersion               : 10.0.22621.2361
+CurrentHorizontalResolution : 1920
+CurrentVerticalResolution   : 1080
+
+Name                        : Intel(R) UHD Graphics 620
+DriverVersion               : 31.0.101.2127
+CurrentHorizontalResolution : 1366
+CurrentVerticalResolution   : 768
+
+
+
+=== MONITORS ===
+
+
+Name         : Generic Non-PnP Monitor
+ScreenWidth  : 
+ScreenHeight : 
+Status       : OK
+
+Name         : Generic PnP Monitor
+ScreenWidth  : 1366
+ScreenHeight : 768
+Status       : OK
+
+
+
+=== AUDIO ===
+
+
+Name   : 英特尔(R) 显示器音频
+Status : OK
+
+Name   : Realtek Audio
+Status : OK
+
+
+
+=== SESSIONS ===
+ 用户名                会话名             ID  状态    空闲时间   登录时间
+ administrator         rdp-tcp#0           1  运行中          2  2026/8/24 20:13
+=== ARP ===
+
+接口: IP-sha256-987f31ec --- 0x11
+  Internet 地址         物理地址              类型
+  192.168.50.1          MAC-sha256-5c80253a     动态        
+  192.168.50.9          b2-4c-ad-91-99-1f     动态        
+  192.168.50.10         fc-77-74-ee-bd-49     动态        
+  192.168.50.17         c8-13-8b-f3-bf-c1     动态        
+  192.168.50.57         bc-0f-f3-bd-28-54     动态        
+  192.168.50.94         0e-62-c7-9d-c3-32     动态        
+  192.168.50.139        dc-62-94-34-d6-21     动态        
+  192.168.50.227        20-ff-36-ab-71-7b     动态        
+  192.168.50.255        ff-ff-ff-ff-ff-ff     静态        
+  224.0.0.22            01-00-5e-00-00-16     静态        
+  224.0.0.251           01-00-5e-00-00-fb     静态        
+  224.0.0.252           01-00-5e-00-00-fc     静态        
+  239.255.255.250       01-00-5e-7f-ff-fa     静态        
+  255.255.255.255       ff-ff-ff-ff-ff-ff     静态        
+
+接口: 100.82.117.61 --- 0x1d
+  Internet 地址         物理地址              类型
+  100.89.158.109                              动态        
+  224.0.0.22                                  静态        
+  224.0.0.251                                 静态        
+  239.255.255.250                             静态        
+=== DESKTOP ===
+
+Name                   Length LastWriteTime      
+----                   ------ -------------      
+其他                            2026/11/13 13:48:08
+AutoClicker - 快捷方式.lnk 1176   2026/8/1 19:05:38  
+Codex++ 管理工具.lnk       891    2026/8/1 23:28:47  
+Codex++.lnk            843    2026/8/1 23:28:47  
+desktop.ini            282    2026/2/20 21:47:44 
+Microsoft Edge.lnk     2384   2026/2/20 21:51:24 
+Qoder CN.lnk           2495   2026/10/10 1:21:05 
+Snipaste.lnk           1233   2026/8/1 20:56:34  
+Trae CN.lnk            802    2026/8/1 19:40:05  
+v2rayN.lnk             1221   2026/8/1 19:53:20  
+微信开发者工具.lnk            1004   2026/8/1 19:39:42  
+豆包.lnk                 856    2026/8/1 19:40:31  
+
+
+=== DOWNLOADS ===
+
+Name                                             Length LastWriteTime      
+----                                             ------ -------------      
+ (1).env                                          10507 2026/8/4 2:00:22   
+ (2).env                                           7880 2026/8/4 2:22:31   
+.env                                               6797 2026/8/4 1:51:08   
+360zip_setup.exe                               17851528 2026/8/1 20:37:02  
+ChatGPT Installer.exe                           1462848 2026/8/1 20:13:12  
+ClientEBankWOORIENT_Setup.exe                  50042792 2026/10/31 15:47:51
+CodexPlusPlus-1.2.44-windows-x64-setup.exe     21629134 2026/8/1 20:27:30  
+desktop.ini                                         282 2026/2/20 21:47:44 
+env-to-deploy.txt                                  7880 2026/8/4 2:31:41   
+MicrosoftEdgeWebView2RuntimeInstallerX64.exe  209567440 2026/8/1 21:00:34  
+OllamaSetup.exe                              2132997496 2026/5/8 18:24:04  
+PowerEnterWOORIB (1).exe                        4102360 2026/10/31 15:47:13
+PowerEnterWOORIB.exe                            4102360 2026/10/31 15:46:45
+prod_env.txt                                       6797 2026/8/4 1:51:30   
+setup360压缩_100100507_4001959_X1BczR5E.exe       1008776 2026/8/1 20:35:49  
+
+
+=== INSTALLED ===
+
+DisplayName                                                        DisplayVersion  
+-----------                                                        --------------  
+360压缩                                                              4.0.0.1680      
+Dell SupportAssist                                                 5.2.7.3508      
+Dell SupportAssist OS Recovery Plugin for Dell Update              5.5.16.3        
+Dell SupportAssist OS Recovery Plugin for Dell Update              5.5.16.3        
+Dell Touchpad                                                      10.3201.101.216 
+Karpathy-Wiki version 0.1.202611171                                0.1.202611171   
+Maxx Audio Installer (x64)                                         2.7.9669.4      
+Microsoft .NET Host - 10.0.11 (x64)                                80.44.56884     
+Microsoft .NET Host - 8.0.22 (x64)                                 64.88.42551     
+Microsoft .NET Host FX Resolver - 10.0.11 (x64)                    80.44.56884     
+Microsoft .NET Host FX Resolver - 8.0.22 (x64)                     64.88.42551     
+Microsoft .NET Runtime - 10.0.11 (x64)                             80.44.56884     
+Microsoft .NET Runtime - 8.0.22 (x64)                              64.88.42551     
+Microsoft Edge WebView2 Runtime                                    158.0.4370.33   
+Microsoft Update Health Tools                                      5.72.0.0        
+Microsoft Visual Basic/C++ Runtime (x86)                           1.1.0           
+Microsoft Visual C++ 2005 Redistributable                          8.0.61187       
+Microsoft Visual C++ 2005 Redistributable (x64)                    8.0.61186       
+Microsoft Visual C++ 2008 Redistributable - x64 9.0.30729.7523     9.0.30729.7523  
+Microsoft Visual C++ 2008 Redistributable - x86 9.0.30729.7523     9.0.30729.7523  
+Microsoft Visual C++ 2010  x64 Redistributable - 10.0.40219        10.0.40219      
+Microsoft Visual C++ 2010  x86 Redistributable - 10.0.40219        10.0.40219      
+Microsoft Visual C++ 2012 x64 Additional Runtime - 11.0.61135      11.0.61135      
+Microsoft Visual C++ 2012 x64 Minimum Runtime - 11.0.61135         11.0.61135      
+Microsoft Visual C++ 2012 x86 Additional Runtime - 11.0.61135      11.0.61135      
+Microsoft Visual C++ 2012 x86 Minimum Runtime - 11.0.61135         11.0.61135      
+Microsoft Visual C++ 2013 x64 Additional Runtime - 12.0.40664      12.0.40664      
+Microsoft Visual C++ 2013 x64 Minimum Runtime - 12.0.40664         12.0.40664      
+Microsoft Visual C++ 2013 x86 Additional Runtime - 12.0.40664      12.0.40664      
+Microsoft Visual C++ 2013 x86 Minimum Runtime - 12.0.40664         12.0.40664      
+Microsoft Visual C++ 2015-2022 Redistributable (x64) - 14.44.35211 14.44.35211.0   
+Microsoft Visual C++ 2022 X64 Additional Runtime - 14.44.35211     14.44.35211     
+Microsoft Visual C++ 2022 X64 Minimum Runtime - 14.44.35211        14.44.35211     
+Microsoft Visual C++ 2022 X86 Additional Runtime - 14.36.32532     14.36.32532     
+Microsoft Visual C++ 2022 X86 Minimum Runtime - 14.36.32532        14.36.32532     
+Microsoft Windows Desktop Runtime - 10.0.11 (x64)                  80.44.56884     
+Microsoft Windows Desktop Runtime - 8.0.22 (x64)                   64.88.42561     
+Microsoft Windows Desktop Runtime - 8.0.22 (x64)                   8.0.22.35428    
+Microsoft Windows Desktop Runtime 10.0.11 (x64)                    10.0.11.50000   
+MorningBrief version 1.0.20261117.001                              1.0.20261117.001
+Qoder CN IDE                                                       1.106.3         
+Realtek Audio COM Components                                       1.0.2           
+Realtek High Definition Audio Driver                               6.0.1.8622      
+Tailscale                                                          1.104.6         
+WorkBuddy 5.11.3                                                   5.11.3          
+XianyuHunter version 0.4.20261117.1                                0.4.20261117.1  
+极空间 2.42.2026070601                                                2.42.2026070601 
+微信                                                                 4.1.15.56       
+微信开发者工具 2.01.2510280                                               2.01.2510280    
+友利银行WooriKey2 (仅用做移除)                                                              
+友利银行企业网银客户端 v26.1.15.0                                             26.1.15.0       
+友利银行网上银行安全控件 v2.3.9.25                                                             
+
+

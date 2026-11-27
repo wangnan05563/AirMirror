@@ -1,0 +1,32 @@
+﻿=== PC TEST 2026-11-27T17:08:53.7609845+08:00 CODE=396275 ===
+JAVA=ACCT-sha256-73d43c3e\AppData\Local\Programs\AirMirror-PC\app\runtime\bin\java.exe EXISTS=True
+PID=34976
+EXITED=False
+=== STDOUT ===
+[status] 连接 100.89.158.109:41523 …
+[status] 握手成功 v1，对方=sdk_gphone64_x86_64，已加密
+[status] 已授权，开始采集 1280x720@30
+[status] 未找到 FFmpeg 或 WASAPI 不可用，本次只投画面
+[status] 未找到 FFmpeg，回退 JCodec（低帧率）：1280x720@30
+[stats] frames=4 fps=3.9 encode=200ms
+[stats] frames=10 fps=5.9 encode=164ms
+[stats] frames=17 fps=6.2 encode=153ms
+[stats] frames=24 fps=6.2 encode=148ms
+[stats] frames=31 fps=6.2 encode=146ms
+[stats] frames=38 fps=6.2 encode=144ms
+[stats] frames=45 fps=6.3 encode=143ms
+[stats] frames=52 fps=6.3 encode=142ms
+[stats] frames=59 fps=6.3 encode=141ms
+[stats] frames=66 fps=6.5 encode=140ms
+[stats] frames=73 fps=6.3 encode=140ms
+[stats] frames=80 fps=6.2 encode=140ms
+[stats] frames=87 fps=6.3 encode=139ms
+[stats] frames=94 fps=6.3 encode=139ms
+[stats] frames=101 fps=6.3 encode=139ms
+[stats] frames=108 fps=6.3 encode=139ms
+[stats] frames=115 fps=6.3 encode=139ms
+[stats] frames=122 fps=6.6 encode=138ms
+[stats] frames=129 fps=6.3 encode=138ms
+[stats] frames=136 fps=6.3 encode=138ms
+[stats] frames=143 fps=6.3 encode=138ms
+=== STDERR ===

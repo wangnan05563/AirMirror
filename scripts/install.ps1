@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 <#
 .SYNOPSIS
     AirMirror PC 安装脚本（无签名 EXE，纯 PowerShell + ZIP 载荷）。

@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 <#
 .SYNOPSIS
     Idempotently create AirMirror PC private-network firewall rules.
@@ -10,6 +10,10 @@
     Only the Private profile is allowed; Public/Domain are untouched.
     -Check is read-only and is consumed by the first-run wizard.
     -DryRun validates names/parameters without creating anything.
+
+    Windows 11 images may not ship the NetSecurity PowerShell module
+    (Get-NetFirewallRule missing). In that case the script falls back to
+    the stable HNetCfg.FwPolicy2 COM API instead of silently doing nothing.
 #>
 param(
     [switch]$Check,
@@ -20,8 +24,8 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $rules = @(
-    [ordered]@{ Name = 'AirMirror PC (TCP 41523)'; Protocol = 'TCP'; Port = '41523' },
-    [ordered]@{ Name = 'AirMirror PC (UDP 41524-41525)'; Protocol = 'UDP'; Port = '41524-41525' }
+    [ordered]@{ Name = 'AirMirror PC (TCP 41523)'; Protocol = 6; Port = '41523' },
+    [ordered]@{ Name = 'AirMirror PC (UDP 41524-41525)'; Protocol = 17; Port = '41524-41525' }
 )
 
 function Test-Admin {
@@ -34,13 +38,55 @@ function Test-Admin {
     }
 }
 
+function Test-NetSecurityCmdlet {
+    return [bool](Get-Command Get-NetFirewallRule -ErrorAction SilentlyContinue)
+}
+
+function Get-FirewallPolicy {
+    return New-Object -ComObject HNetCfg.FwPolicy2
+}
+
 function Get-RuleCount([string]$name) {
+    if (Test-NetSecurityCmdlet) {
+        try {
+            return @(Get-NetFirewallRule -DisplayName $name -ErrorAction SilentlyContinue |
+                Where-Object { $_.Enabled -eq 'True' }).Count
+        } catch {
+            return 0
+        }
+    }
     try {
-        return @(Get-NetFirewallRule -DisplayName $name -ErrorAction SilentlyContinue |
-            Where-Object { $_.Enabled -eq 'True' }).Count
+        $policy = Get-FirewallPolicy
+        return @($policy.Rules | Where-Object { $_.Name -eq $name -and $_.Enabled }).Count
     } catch {
         return 0
     }
+}
+
+function Remove-RuleByName([string]$name) {
+    if (Test-NetSecurityCmdlet) {
+        $existing = @(Get-NetFirewallRule -DisplayName $name -ErrorAction SilentlyContinue)
+        foreach ($e in $existing) { Remove-NetFirewallRule -Name $e.Name -ErrorAction SilentlyContinue }
+        return
+    }
+    $policy = Get-FirewallPolicy
+    foreach ($r in @($policy.Rules | Where-Object { $_.Name -eq $name })) {
+        try { $policy.Rules.Remove($r.Name) } catch { }
+    }
+}
+
+function Add-RuleByCom($rule) {
+    $policy = Get-FirewallPolicy
+    $fwRule = New-Object -ComObject HNetCfg.FWRule
+    $fwRule.Name = $rule.Name
+    $fwRule.Description = 'AirMirror PC local casting (Private network only)'
+    $fwRule.Protocol = [int]$rule.Protocol
+    $fwRule.LocalPorts = [string]$rule.Port
+    $fwRule.Direction = 1       # NET_FW_RULE_DIR_IN
+    $fwRule.Action = 1          # NET_FW_ACTION_ALLOW
+    $fwRule.Profiles = 2        # NET_FW_PROFILE2_PRIVATE
+    $fwRule.Enabled = $true
+    $policy.Rules.Add($fwRule)
 }
 
 $admin = Test-Admin
@@ -60,7 +106,7 @@ if ($Check) {
 if ($DryRun) {
     Write-Output 'DRYRUN=true'
     foreach ($rule in $rules) {
-        Write-Output ("WOULD_CREATE name={0} direction=Inbound protocol={1} localPort={2} profile=Private" -f $rule.Name, $rule.Protocol, $rule.Port)
+        Write-Output ("WOULD_CREATE name={0} direction=Inbound protocol={1} localPort={2} profile=Private" -f $rule.Name, $(if($rule.Protocol -eq 6){'TCP'}else{'UDP'}), $rule.Port)
     }
     exit 0
 }
@@ -74,19 +120,20 @@ if (-not $admin) {
 $failed = $false
 foreach ($rule in $rules) {
     try {
-        $existing = @(Get-NetFirewallRule -DisplayName $rule.Name -ErrorAction SilentlyContinue)
-        if ($existing.Count -gt 0) {
-            foreach ($e in $existing) { Remove-NetFirewallRule -Name $e.Name -ErrorAction Stop }
+        Remove-RuleByName $rule.Name
+        if (Test-NetSecurityCmdlet) {
+            New-NetFirewallRule `
+                -DisplayName $rule.Name `
+                -Direction Inbound `
+                -Protocol $(if($rule.Protocol -eq 6){'TCP'}else{'UDP'}) `
+                -LocalPort $rule.Port `
+                -Action Allow `
+                -Profile Private `
+                -Enabled True `
+                -Description 'AirMirror PC local casting (Private network only)' | Out-Null
+        } else {
+            Add-RuleByCom $rule
         }
-        New-NetFirewallRule `
-            -DisplayName $rule.Name `
-            -Direction Inbound `
-            -Protocol $rule.Protocol `
-            -LocalPort $rule.Port `
-            -Action Allow `
-            -Profile Private `
-            -Enabled True `
-            -Description 'AirMirror PC local casting (Private network only)' | Out-Null
         if (-not $Silent) { Write-Host "[OK] $($rule.Name)" -ForegroundColor Green }
     } catch {
         $failed = $true
