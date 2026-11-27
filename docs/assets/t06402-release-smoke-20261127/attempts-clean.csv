@@ -1,0 +1,6 @@
+"attempt","result","first_frame_auth_ms","first_frame_config_ms","first_frame_total_ms","pc_frames_at_stop"
+"01","success","4307","2131","4580","1"
+"02","success","4842","2319","5280","1"
+"03","success","3990","1595","4018","1"
+"04","success","4590","2658","4670","1"
+"05","success","5765","2700","5851","1"

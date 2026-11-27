@@ -42,6 +42,21 @@ class PerfTraceTest {
     }
 
     @Test
+    fun `first frame is recorded on the first render and only once`() {
+        assertFalse(PerfTrace.shouldLogFirstFrame(0L, 0L))
+        assertTrue(PerfTrace.shouldLogFirstFrame(123L, 0L))
+        assertFalse(PerfTrace.shouldLogFirstFrame(123L, 123L))
+    }
+
+    @Test
+    fun `metrics cadence follows wall clock instead of frame count`() {
+        assertTrue(PerfTrace.dueMetrics(1_000L, 0L))
+        assertFalse(PerfTrace.dueMetrics(1_500L, 1_000L))
+        assertTrue(PerfTrace.dueMetrics(2_000L, 1_000L))
+        assertTrue(PerfTrace.dueMetrics(5_000L, 1_000L, intervalMs = 4_000L))
+    }
+
+    @Test
     fun `session ids are unique and carry no device identity`() {
         val a = PerfTrace.sessionId(1_000L)
         val b = PerfTrace.sessionId(1_000L)

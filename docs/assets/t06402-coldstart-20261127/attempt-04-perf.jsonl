@@ -1,0 +1,6 @@
+{"t":1795751377887,"s":"smwyg0733-2","e":"session_start","v":{"encrypted":"true","resume":"false"}}
+{"t":1795751378072,"s":"smwyg0733-2","e":"auth","v":{"permanent":"false","result":"allow"}}
+{"t":1795751380111,"s":"smwyg0733-2","e":"config","v":{"bytes":"27","codec":"h264","height":"1080","width":"1920"}}
+{"t":1795751381044,"s":"smwyg0733-2","e":"first_frame","v":{"auth_ms":"2971","config_ms":"934"}}
+{"t":1795751381106,"s":"smwyg0733-2","e":"metrics","v":{"audio_frames":"0","decoded":"1","drift_ms":"0","dropped":"0","p90_ms":"4999","p95_ms":"4999","received":"1","rendered":"1"}}
+{"t":1795751382310,"s":"smwyg0733-2","e":"metrics","v":{"audio_frames":"0","decoded":"2","drift_ms":"0","dropped":"0","p90_ms":"4999","p95_ms":"4999","received":"2","rendered":"1"}}

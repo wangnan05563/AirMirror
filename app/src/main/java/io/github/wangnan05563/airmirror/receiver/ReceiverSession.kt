@@ -589,6 +589,8 @@ class ReceiverSession(
                 feedFrame(codec, frame, key, stats)
             }
         }
+        logFirstFrame(codec)
+        maybeEmitMetrics(stats, codec)
         if (stats.received % 30 == 0) logProgress(hello, stats, codec)
     }
 
@@ -648,26 +650,6 @@ class ReceiverSession(
         pollLatency(codec, hello.deviceName)
         reportQuality(codec)
         watchAudioInterrupt(hello.deviceName)
-        // T06120：每秒落一条最近窗口的 SLO 采样，供设置页「诊断指标看板」汇总。
-        // 只存数字与编码名，不写设备名/地址；P90/P95 无有效样本时记 -1，界面显示「未采集」。
-        val now = System.currentTimeMillis()
-        if (now - perfMetricsAtMs >= 1_000L) {
-            perfMetricsAtMs = now
-            val sampled = latency?.takeIf { it.samples > 0 }
-            perfEvent(
-                PerfTrace.Event.METRICS,
-                mapOf(
-                    "p90_ms" to (sampled?.percentile(90) ?: -1L),
-                    "p95_ms" to (sampled?.percentile(95) ?: -1L),
-                    "drift_ms" to lastDriftMs,
-                    "received" to stats.received,
-                    "decoded" to stats.decoded,
-                    "rendered" to rendered,
-                    "dropped" to (stats.droppedUntilKey + stats.droppedLate),
-                    "audio_frames" to stats.audioFrames,
-                ),
-            )
-        }
         if (stats.droppedUntilKey > perfDroppedUntilKey || stats.droppedLate > perfDroppedLate) {
             perfDroppedUntilKey = stats.droppedUntilKey
             perfDroppedLate = stats.droppedLate
@@ -681,6 +663,33 @@ class ReceiverSession(
                 ),
             )
         }
+    }
+
+    /**
+     * 每秒落一条最近窗口的 SLO 采样，供设置页「诊断指标看板」汇总。
+     * 只存数字与编码名，不写设备名/地址；P90/P95 无有效样本时记 -1，界面显示「未采集」。
+     *
+     * 不能放在 [logProgress] 里：那里每 30 帧才跑一次，慢编码时 30 帧可能超过整个回归采样窗口，
+     * 诊断看板和回归脚本都会误判成「没有收到画面」。
+     */
+    private fun maybeEmitMetrics(stats: FlowStats, codec: VideoDecoder?) {
+        val now = System.currentTimeMillis()
+        if (!PerfTrace.dueMetrics(now, perfMetricsAtMs)) return
+        perfMetricsAtMs = now
+        val sampled = codec?.latency?.takeIf { it.samples > 0 }
+        perfEvent(
+            PerfTrace.Event.METRICS,
+            mapOf(
+                "p90_ms" to (sampled?.percentile(90) ?: -1L),
+                "p95_ms" to (sampled?.percentile(95) ?: -1L),
+                "drift_ms" to lastDriftMs,
+                "received" to stats.received,
+                "decoded" to stats.decoded,
+                "rendered" to (codec?.renderedFrames ?: 0L),
+                "dropped" to (stats.droppedUntilKey + stats.droppedLate),
+                "audio_frames" to stats.audioFrames,
+            ),
+        )
     }
 
     /** 一帧声音：配置帧由 [openAudio] 处理，这里只写采样并按节拍采样音画偏差。 */
@@ -1376,7 +1385,7 @@ class ReceiverSession(
      */
     private fun logFirstFrame(decoder: VideoDecoder?) {
         val first = decoder?.firstRenderAtNano ?: 0L
-        if (first == 0L || first == loggedFirstRenderNano) return
+        if (!PerfTrace.shouldLogFirstFrame(first, loggedFirstRenderNano)) return
         loggedFirstRenderNano = first
         val fromConfig = if (configAtNano > 0L) (first - configAtNano) / 1_000_000 else -1L
         val fromAuth = if (grantedAtNano > 0L) (first - grantedAtNano) / 1_000_000 else -1L

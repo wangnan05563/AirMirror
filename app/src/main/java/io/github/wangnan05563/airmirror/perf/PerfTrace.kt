@@ -17,6 +17,16 @@ object PerfTrace {
     const val RETENTION_MS: Long = RETENTION_DAYS.toLong() * 24 * 60 * 60 * 1000
     const val MAX_BYTES: Long = 512L * 1024
     const val MAX_FILES = 8
+    /** 诊断看板的 METRICS 采样间隔；必须按墙钟走，不能搭「每 30 帧」的班车。 */
+    const val METRICS_INTERVAL_MS = 1_000L
+
+    /** 首帧是否该打点：只在第一次真正上屏时记一次，换配置后 zero 会被解码器重置。 */
+    fun shouldLogFirstFrame(firstRenderAtNano: Long, loggedFirstRenderNano: Long): Boolean =
+        firstRenderAtNano > 0L && firstRenderAtNano != loggedFirstRenderNano
+
+    /** 首帧打点不能等收满 30 帧：慢编码时 30 帧可能超过整个采样窗口，会把成功误判成超时。 */
+    fun dueMetrics(nowMs: Long, lastSampleMs: Long, intervalMs: Long = METRICS_INTERVAL_MS): Boolean =
+        lastSampleMs <= 0L || nowMs - lastSampleMs >= intervalMs
 
     object Event {
         const val SESSION_START = "session_start"
