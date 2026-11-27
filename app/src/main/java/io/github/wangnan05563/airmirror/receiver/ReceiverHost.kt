@@ -21,6 +21,7 @@ import io.github.wangnan05563.airmirror.pairing.CastCode
 import io.github.wangnan05563.airmirror.pairing.AccessMode
 import io.github.wangnan05563.airmirror.pairing.DeviceStore
 import io.github.wangnan05563.airmirror.pairing.Pairing
+import io.github.wangnan05563.airmirror.perf.PerfHudSnapshot
 import io.github.wangnan05563.airmirror.privacy.Diagnostics
 import io.github.wangnan05563.airmirror.web.BrowserCastServer
 import java.io.File
@@ -62,6 +63,8 @@ class ReceiverHost private constructor(context: Context) {
         fun onDlnaVideoSize(width: Int, height: Int) = Unit
         /** 画面角标的读数（PRD FS-05）：默认不显示，界面开了才渲染，所以给个空实现。[kiloBits] 为实测入流码率 kbps */
         fun onQualityReadout(width: Int, height: Int, kiloBits: Int) = Unit
+        /** TV 只读 HUD 的 1 秒快照（REQ-018）；默认关闭由界面决定，未实现该页时保持空实现。 */
+        fun onPerfHud(snapshot: PerfHudSnapshot) = Unit
     }
 
     val store = DeviceStore(appContext)
@@ -244,6 +247,7 @@ class ReceiverHost private constructor(context: Context) {
                 qualityKbps = kiloBits
                 post { it.onQualityReadout(width, height, kiloBits) }
             },
+            onPerfHud = { snapshot -> post { it.onPerfHud(snapshot) } },
         )
         // 大屏锁过的档位要立刻带上，第一次上报的上限就得是锁定后的那一档
         active.applyQualityLock(store.qualityLock())

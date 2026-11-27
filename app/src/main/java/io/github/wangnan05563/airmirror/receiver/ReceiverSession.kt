@@ -30,6 +30,7 @@ import io.github.wangnan05563.airmirror.perf.BandwidthGauge
 import io.github.wangnan05563.airmirror.perf.LatencyLadder
 import io.github.wangnan05563.airmirror.perf.LatencyMove
 import io.github.wangnan05563.airmirror.perf.LatencyPolicy
+import io.github.wangnan05563.airmirror.perf.PerfHudSnapshot
 import io.github.wangnan05563.airmirror.perf.PerfLog
 import io.github.wangnan05563.airmirror.perf.PerfTrace
 import io.github.wangnan05563.airmirror.protocol.Auth
@@ -69,6 +70,8 @@ class ReceiverSession(
     private val onRecovery: (Boolean) -> Unit = {},
     /** 画面角标的读数：真实在跑的画幅与实测码率（PRD FS-05「用户可开启角标查看当前分辨率与码率」）。 */
     private val onQualityReadout: (Int, Int, Int) -> Unit = { _, _, _ -> },
+    /** TV 只读 HUD 的 1 秒快照（REQ-018）：帧率、首帧、丢帧、端到端延迟；默认关闭由界面决定。 */
+    private val onPerfHud: (PerfHudSnapshot) -> Unit = {},
 ) {
     /** 首次连接的大屏确认请求；界面必须在 [autoAllowAt] 之前调用 [ReceiverSession.resolve]。 */
     data class Prompt(val deviceId: String, val deviceName: String, val autoAllowAt: Long)
@@ -223,6 +226,13 @@ class ReceiverSession(
     /** 已打点的首帧时刻：换配置后解码器会重置首帧，这里按新时刻再打一次（降档后的首帧同样要量） */
     @Volatile
     private var loggedFirstRenderNano = 0L
+
+    /** HUD 的首帧时延（授权起），由 [logFirstFrame] 写入；没有出画前保持 UNKNOWN。 */
+    private var hudFirstFrameAuthMs = PerfHudSnapshot.UNKNOWN_LONG
+
+    /** 上一次 HUD 采样的墙钟与渲染帧数，用来在 1 秒窗口里算实际 fps。 */
+    private var hudLastMetricsAtMs = 0L
+    private var hudLastRendered = 0L
 
     /** 新解码器流水线要先拿到 IDR 才能喂帧；置位后 P 帧只丢不解。 */
     @Volatile
@@ -494,6 +504,9 @@ class ReceiverSession(
         perfDroppedUntilKey = 0
         perfDroppedLate = 0
         perfMetricsAtMs = 0L
+        hudFirstFrameAuthMs = PerfHudSnapshot.UNKNOWN_LONG
+        hudLastMetricsAtMs = 0L
+        hudLastRendered = 0L
     }
 
     /** 收流主循环；返回 true 表示对端发了 BYE（正常收尾）。 */
@@ -677,6 +690,14 @@ class ReceiverSession(
         if (!PerfTrace.dueMetrics(now, perfMetricsAtMs)) return
         perfMetricsAtMs = now
         val sampled = codec?.latency?.takeIf { it.samples > 0 }
+        val rendered = codec?.renderedFrames ?: 0L
+        val deltaMs = now - hudLastMetricsAtMs
+        val deltaFrames = rendered - hudLastRendered
+        val fpsX100 = if (hudLastMetricsAtMs > 0L && deltaMs >= HUD_FPS_MIN_WINDOW_MS && deltaFrames >= 0L) {
+            ((deltaFrames * 100_000L) / deltaMs).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        } else {
+            PerfHudSnapshot.UNKNOWN
+        }
         perfEvent(
             PerfTrace.Event.METRICS,
             mapOf(
@@ -685,9 +706,21 @@ class ReceiverSession(
                 "drift_ms" to lastDriftMs,
                 "received" to stats.received,
                 "decoded" to stats.decoded,
-                "rendered" to (codec?.renderedFrames ?: 0L),
+                "rendered" to rendered,
                 "dropped" to (stats.droppedUntilKey + stats.droppedLate),
                 "audio_frames" to stats.audioFrames,
+            ),
+        )
+        hudLastMetricsAtMs = now
+        hudLastRendered = rendered
+        onPerfHud(
+            PerfHudSnapshot(
+                fpsX100 = fpsX100,
+                firstFrameAuthMs = hudFirstFrameAuthMs,
+                dropped = (stats.droppedUntilKey + stats.droppedLate).toLong(),
+                received = stats.received.toLong(),
+                p90Ms = sampled?.percentile(90) ?: PerfHudSnapshot.UNKNOWN_LONG,
+                p95Ms = sampled?.percentile(95) ?: PerfHudSnapshot.UNKNOWN_LONG,
             ),
         )
     }
@@ -1389,6 +1422,7 @@ class ReceiverSession(
         loggedFirstRenderNano = first
         val fromConfig = if (configAtNano > 0L) (first - configAtNano) / 1_000_000 else -1L
         val fromAuth = if (grantedAtNano > 0L) (first - grantedAtNano) / 1_000_000 else -1L
+        hudFirstFrameAuthMs = fromAuth
         perfEvent(
             PerfTrace.Event.FIRST_FRAME,
             mapOf("config_ms" to fromConfig, "auth_ms" to fromAuth),

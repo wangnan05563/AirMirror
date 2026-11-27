@@ -153,6 +153,13 @@ class DeviceStore(context: Context) {
         prefs.edit().putBoolean(KEY_QUALITY_BADGE, enabled).apply()
     }
 
+    /** TV 画质/延迟 HUD（REQ-018）：只读浮层，默认关闭；不改变采集链路与投屏协议。 */
+    fun perfHudEnabled(): Boolean = prefs.getBoolean(KEY_PERF_HUD, false)
+
+    fun savePerfHudEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_PERF_HUD, enabled).apply()
+    }
+
     /**
      * 是否已经向系统为这项权限发起过申请。必须落盘：`shouldShowRequestPermissionRationale` 在
      * 「从未问过」与「已被不再询问」两种情况下都返回 false，只有这份记录能把它们分开；
@@ -201,6 +208,7 @@ class DeviceStore(context: Context) {
         const val KEY_MIRROR_AUDIO = "mirror_audio"
         const val KEY_QUALITY_LOCK = "quality_lock"
         const val KEY_QUALITY_BADGE = "quality_badge"
+        const val KEY_PERF_HUD = "perf_hud"
         const val KEY_PERMISSION_ASKED = "permission_asked_"
         const val KEY_SIGNALING = "signaling_url"
         const val KEY_STUN = "stun_host"

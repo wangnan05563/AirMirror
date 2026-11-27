@@ -42,6 +42,8 @@ import io.github.wangnan05563.airmirror.pairing.Pairing
 import io.github.wangnan05563.airmirror.pairing.PinCode
 import io.github.wangnan05563.airmirror.privacy.Diagnostics
 import io.github.wangnan05563.airmirror.perf.DiagnosticReport
+import io.github.wangnan05563.airmirror.perf.PerfHudSnapshot
+import io.github.wangnan05563.airmirror.perf.PerfHudText
 import io.github.wangnan05563.airmirror.perf.PerfLog
 import io.github.wangnan05563.airmirror.perf.PerfSummary
 import io.github.wangnan05563.airmirror.perf.PerfSummaryReader
@@ -129,6 +131,10 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private lateinit var crossNetRow: TextView
     /** 画质角标：默认不显示，用户在设置页打开后常驻右下角（PRD FS-05「画面标识」） */
     private lateinit var qualityBadge: TextView
+    /** TV 只读画质/延迟 HUD（REQ-018）：默认关闭，设置页打开后叠在画面左上角。 */
+    private lateinit var perfHud: TextView
+    private var perfHudSnapshot: PerfHudSnapshot? = null
+    private lateinit var hudRow: TextView
     /** 设置页里「自动 + 各可达档位」的行；null 键 = 自动。不可达的档位连行都不生成。 */
     private val qualityRows = LinkedHashMap<QualityTier?, TextView>()
     private lateinit var qualityContainer: LinearLayout
@@ -299,6 +305,15 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         ).apply {
             leftMargin = pagePadH(Theme.SPACE_XL_DP)
             bottomMargin = pagePadV(Theme.SPACE_XXL_DP)
+        })
+        // HUD 固定左上角：右上角是显示设置入口，顶部中间是设备名，四块各占一角不打架。
+        root.addView(buildPerfHud(), FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.TOP or Gravity.START,
+        ).apply {
+            leftMargin = pagePadH(20)
+            topMargin = pagePadV(20)
         })
         root.addView(buildSettingsEntry(), FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -722,6 +737,40 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private fun bitRateText(kbps: Int): String =
         if (kbps < 1_000) "$kbps kbps" else "${kbps / 1000}.${kbps % 1000 / 100} Mbps"
 
+    /**
+     * TV 只读画质/延迟 HUD（REQ-018）：默认关闭，用户在设置页打开后才出现。
+     * 只读、不抢焦点、不进投屏协议；4 行固定指标由 [PerfHudText] 统一渲染。
+     */
+    private fun buildPerfHud(): TextView {
+        perfHud = TextView(this).apply {
+            textSize = FocusPolicy.bodySp(isTv)
+            setTextColor(Theme.TEXT_PRIMARY)
+            typeface = Typeface.MONOSPACE
+            setPadding(
+                Theme.dp(this@ReceiverActivity, Theme.SPACE_MD_DP), Theme.dp(this@ReceiverActivity, Theme.SPACE_SM_DP),
+                Theme.dp(this@ReceiverActivity, Theme.SPACE_MD_DP), Theme.dp(this@ReceiverActivity, Theme.SPACE_SM_DP),
+            )
+            background = GradientDrawable().apply {
+                setColor(Theme.SCRIM_STRONG)
+                cornerRadius = Theme.dp(this@ReceiverActivity, Theme.SPACE_SM_DP).toFloat()
+            }
+            visibility = View.GONE
+            A11y.decorative(this)
+        }
+        return perfHud
+    }
+
+    /** 只反映「此刻真的在投屏」；没有快照时用全 UNKNOWN 文案，不把 0 冒充成达标。 */
+    private fun refreshPerfHud() {
+        if (!::perfHud.isInitialized) return
+        if (!store.perfHudEnabled() || !isCasting) {
+            perfHud.visibility = View.GONE
+            return
+        }
+        perfHud.text = PerfHudText.render(perfHudSnapshot ?: PerfHudSnapshot())
+        perfHud.visibility = View.VISIBLE
+    }
+
     /** 待连接页右上角的显示设置入口；投屏中收起，长按画面仍可唤出。 */
     private fun buildSettingsEntry(): TextView {
         settingsEntry = TextView(this).apply {
@@ -916,6 +965,18 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             }
         }
         settingsPanel.addView(badgeRow, matchWidth())
+        hudRow = TextView(this).apply {
+            textSize = FocusPolicy.bodySp(isTv)
+            setTextColor(Theme.TEXT_PRIMARY)
+            setPadding(0, Theme.dp(this@ReceiverActivity, 10), 0, Theme.dp(this@ReceiverActivity, Theme.SPACE_MD_DP))
+            UiKit.touchTarget(this)
+            setOnClickListener {
+                store.savePerfHudEnabled(!store.perfHudEnabled())
+                refreshSettings()
+                refreshPerfHud()
+            }
+        }
+        settingsPanel.addView(hudRow, matchWidth())
         settingsPanel.addView(divider(), LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             Theme.dp(this@ReceiverActivity, 1),
@@ -1449,6 +1510,10 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         badgeRow.text = "画质角标：${if (badgeOn) "开" else "关"}"
         A11y.describe(badgeRow, A11yCopy.toggle("画质角标", badgeOn))
         A11y.switchRow(badgeRow, badgeOn)
+        val hudOn = store.perfHudEnabled()
+        hudRow.text = "画质 HUD：${if (hudOn) "开（只读）" else "关（默认）"}"
+        A11y.describe(hudRow, A11yCopy.toggle("画质 HUD", hudOn))
+        A11y.switchRow(hudRow, hudOn)
         val diagnosticsOn = diagnostics.enabled()
         diagnosticsRow.text = "崩溃日志：${if (diagnosticsOn) "开（仅本机 · 7 天自动清除）" else "关（默认）"}"
         A11y.describe(diagnosticsRow, A11yCopy.diagnostics(diagnosticsOn))
@@ -2040,6 +2105,10 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
                 refreshQualityBadge()
                 refreshCastingOverlay()
             }
+        override fun onPerfHud(snapshot: PerfHudSnapshot) = runOnUiThread {
+            perfHudSnapshot = snapshot
+            refreshPerfHud()
+        }
         override fun onDlnaStatus(text: String) = runOnUiThread { statusText.text = text }
         override fun onDlnaPlaying(playing: Boolean) = runOnUiThread {
             if (playing) {
@@ -2300,6 +2369,8 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         A11y.describe(settingsEntry, A11yCopy.settingsEntry(casting))
         longPressCatcher.visibility = if (casting) View.VISIBLE else View.GONE
         refreshQualityBadge()
+        if (!casting || !wasCasting) perfHudSnapshot = null
+        refreshPerfHud()
         if (casting) {
             // 镜像投屏要整屏显示画面；DLNA 的图片层留在上面会把它挡住
             dlnaImageView.visibility = View.GONE
