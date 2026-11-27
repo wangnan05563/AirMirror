@@ -387,6 +387,10 @@ object Main {
             runDiscovery(args.drop(1))
             return
         }
+        if (args.firstOrNull() == "--list-windows") {
+            WindowCatalog.list().forEach { println(it.displayLine()) }
+            return
+        }
         if (args.isNotEmpty()) {
             runCli(args)
             return
@@ -460,10 +464,40 @@ object Main {
         val name = options["name"] ?: "AirMirror PC"
         val audio = options["audio"]?.toBooleanStrictOrNull() ?: true
         val volume = options["volume"]?.toIntOrNull() ?: 100
+        val rawHwnd = options["window-hwnd"]
+        val windowHwnd = when {
+            rawHwnd == null -> null
+            rawHwnd.startsWith("0x", ignoreCase = true) -> rawHwnd.substring(2).toLongOrNull(16)
+            else -> rawHwnd.toLongOrNull()
+        }
+        val windowTitle = options["window-title"]
+        if (windowHwnd != null && windowTitle != null) {
+            error("--window-hwnd 与 --window-title 只能二选一")
+        }
+        options["wgc-helper"]?.takeIf { it.isNotBlank() }?.let {
+            System.setProperty("airmirror.wgcHelper", it)
+        }
+        val captureMode = when (options["capture"]?.lowercase()) {
+            "wgc" -> FfmpegCaptureEncoder.CaptureMode.WINDOW_WGC
+            "gdi" -> FfmpegCaptureEncoder.CaptureMode.WINDOW_GDIGRAB
+            "desktop" -> FfmpegCaptureEncoder.CaptureMode.GDIGRAB
+            "auto", null -> when {
+                windowHwnd != null -> FfmpegCaptureEncoder.CaptureMode.WINDOW_WGC
+                windowTitle != null -> FfmpegCaptureEncoder.CaptureMode.WINDOW_GDIGRAB
+                else -> FfmpegCaptureEncoder.CaptureMode.AUTO
+            }
+            else -> error("--capture 只支持 auto/wgc/gdi/desktop")
+        }
+        if (captureMode == FfmpegCaptureEncoder.CaptureMode.WINDOW_WGC && windowHwnd == null) {
+            error("--capture wgc 需要 --window-hwnd（WGC 只按 HWND 捕获，title 仅用于 GDI 回退）")
+        }
         val sender = SenderEngine(
             SenderEngine.Config(
                 host, port, code, name, width, height, fps, bitrate,
                 audioEnabled = audio, volumePercent = volume,
+                captureMode = captureMode,
+                windowHwnd = windowHwnd ?: 0L,
+                windowTitle = windowTitle,
             ),
             onStatus = { println("[status] $it") },
             onStats = { println("[stats] frames=${it.frames} fps=${"%.1f".format(it.fps)} encode=${it.encodeMs}ms") },

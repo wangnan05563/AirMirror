@@ -38,6 +38,10 @@ class SenderEngine(
         val audioEnabled: Boolean = true,
         /** 发送增益 0..100，仅影响音频，不改变系统播放音量。 */
         val volumePercent: Int = 100,
+        /** 采集模式；WINDOW_GDIGRAB 时只抓 windowHwnd/windowTitle 指定的顶层窗口。 */
+        val captureMode: FfmpegCaptureEncoder.CaptureMode = FfmpegCaptureEncoder.CaptureMode.AUTO,
+        val windowHwnd: Long = 0L,
+        val windowTitle: String? = null,
     )
 
     data class Stats(
@@ -192,6 +196,9 @@ class SenderEngine(
             height = cfg.height,
             fps = cfg.fps,
             bitrateKbps = cfg.bitrateKbps,
+            initialMode = cfg.captureMode,
+            windowHwnd = cfg.windowHwnd,
+            windowTitle = cfg.windowTitle,
             onFrame = { encoded, ptsUs ->
                 if (!paused.get() && running.get() && !sessionFailed.get()) {
                     try {
