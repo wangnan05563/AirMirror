@@ -1,0 +1,5 @@
+start=2026-11-28T21:37:08 serial=emulator-5554 package=io.github.wangnan05563.airmirror requestId=req06624soak0006 minutes=30
+2026-11-28T21:37:09,0,58184,30957,baseline,"mCurrentFocus=Window{e2a6f4c u0 io.github.wangnan05563.airmirror}"
+2026-11-28T21:38:06,1,62017,30957,minute-1,"mCurrentFocus=Window{e2a6f4c u0 io.github.wangnan05563.airmirror}"
+2026-11-28T21:39:01,2,26376,31952,minute-2,"mCurrentFocus=Window{26a643e u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}"
+2026-11-28T21:39:56,3,29680,31952,minute-3,"mCurrentFocus=Window{26a643e u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}"

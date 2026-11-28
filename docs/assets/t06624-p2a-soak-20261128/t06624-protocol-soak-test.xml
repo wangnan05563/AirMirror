@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.wangnan05563.airmirror.protocol.ControlSoakTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-11-28T13:36:11" hostname="DESKTOP-G10O4NL" time="2.118">
+  <properties/>
+  <testcase name="soakFramePreservesSequenceAndCoordinates" classname="io.github.wangnan05563.airmirror.protocol.ControlSoakTest" time="0.08"/>
+  <testcase name="p2aInputSixtyHzThirtyMinutesRoundTrips" classname="io.github.wangnan05563.airmirror.protocol.ControlSoakTest" time="2.038"/>
+  <system-out><![CDATA[T06624 soak frames=108000 elapsedMs=1219 heapDeltaBytes=-162528
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
