@@ -54,6 +54,10 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
     private val startButton = JButton("开始投屏")
     private val stopButton = JButton("停止").apply { isEnabled = false }
     private val audioBox = JCheckBox("投送系统声音", true)
+    /** FR-07：被控总开关默认关闭；关闭时 Android 不显示控制入口，也不弹授权框。 */
+    private val allowControlBox = JCheckBox("允许被控制", false).apply {
+        toolTipText = "默认关闭；开启后收到控制请求仍需逐次人工允许，30 秒未操作自动拒绝"
+    }
     private val volumeSlider = JSlider(0, 100, 100).apply {
         preferredSize = Dimension(140, 20)
         toolTipText = "发送增益 0–100；不改变本机与电视的系统音量"
@@ -116,6 +120,7 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
             add(volumeSlider, BorderLayout.CENTER)
             add(volumeLabel, BorderLayout.EAST)
         })
+        add("被控", allowControlBox)
 
         val actions = JPanel(FlowLayout(FlowLayout.LEFT, 8, 0))
         actions.add(scanButton)
@@ -186,6 +191,34 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
             logArea.append(line + "\n")
             logArea.caretPosition = logArea.document.length
         }
+    }
+
+    internal fun allowControlEnabled(): Boolean = allowControlBox.isSelected
+
+    /**
+     * 收到 control_request 后的 UI 入口：先过本地硬门禁，再显示 30 秒模态弹窗。
+     * 门禁失败不创建弹窗、不显示「允许」按钮，返回 DENY。
+     */
+    fun requestControl(
+        request: PcControlRequest,
+        secure: Boolean,
+        guest: Boolean,
+        hasActiveControl: Boolean,
+    ): PcControlDecision {
+        val gate = PcControlAuthorizationPolicy.gate(allowControlBox.isSelected, secure, guest, hasActiveControl)
+        if (!PcControlAuthorizationPolicy.canShowPrompt(gate)) {
+            appendLog(PcControlAuthorizationPolicy.blockedMessage(gate))
+            return PcControlDecision.DENY
+        }
+        val decision = PcControlAuthorizationDialog(this, request).showPrompt()
+        appendLog(
+            when (decision) {
+                PcControlDecision.ALLOW -> "已允许「${request.requesterName}」控制"
+                PcControlDecision.DENY -> "已拒绝「${request.requesterName}」控制"
+                PcControlDecision.TIMEOUT -> "控制请求 30 秒未处理，已自动拒绝"
+            },
+        )
+        return decision
     }
 
     private fun onDeviceFound(device: MdnsDiscovery.Device) {
