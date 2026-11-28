@@ -2,6 +2,11 @@ package io.github.wangnan05563.airmirror.p2a
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.app.KeyguardManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Path
 import android.os.Build
 import android.util.Log
@@ -18,10 +23,17 @@ object P2AControlInbox {
         fun onResult(event: P2ARouteEvent.Result)
         fun onStop(reason: String)
         fun onRevoked(reason: String)
+
+        /** 锁屏/息屏：采集端据此暂停并广播 control_stop。 */
+        fun onLock(reason: String) {}
     }
 
     @Volatile
     var listener: Listener? = null
+
+    /** 当前已授权 P2A 请求；control_stop 必须带同一个 requestId，PC 才能收口。 */
+    @Volatile
+    var activeRequestId: String = ""
 
     /** ReceiverSession 注册的 CONTROL 回包通道；无障碍未连接时保持 null。 */
     @Volatile
@@ -58,6 +70,9 @@ class P2AAccessibilityService : AccessibilityService(), P2AInputSink {
     private var pendingRequest: P2ARouteEvent.Request? = null
     private var activeRequest: P2ARouteEvent.Request? = null
 
+    /** 锁屏/息屏监听；只用于停止注入，不恢复授权。 */
+    private var screenReceiver: BroadcastReceiver? = null
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         connected = true
@@ -70,25 +85,37 @@ class P2AAccessibilityService : AccessibilityService(), P2AInputSink {
             onTimeout = { denyPending("timeout") }
             onStop = { localStop() }
         }
+        registerScreenReceiver()
         Log.i(TAG, "accessibility connected api=${Build.VERSION.SDK_INT}")
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        // ACTION_SCREEN_OFF 之外再兜一层：系统锁屏界面出现时立即停止，不依赖广播时序。
+        if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        if (event.packageName?.toString() != "com.android.systemui") return
+        if (getSystemService(KeyguardManager::class.java).isKeyguardLocked) {
+            onScreenLocked()
+        }
+    }
 
     override fun onInterrupt() = Unit
 
     override fun onUnbind(intent: android.content.Intent?): Boolean {
         connected = false
-        teardown()
+        unregisterScreenReceiver()
+        // 先广播撤销（control_stop 需要当前 requestId），再拆控制器。
+        Log.i(TAG, "accessibility unbound; revoke active=${P2AControlInbox.activeRequestId.ifBlank { "none" }}")
         P2AControlInbox.listener?.onRevoked("accessibility_revoked")
+        teardown()
         translator?.reset()
         return super.onUnbind(intent)
     }
 
     override fun onDestroy() {
         connected = false
-        teardown()
+        unregisterScreenReceiver()
         P2AControlInbox.listener?.onRevoked("accessibility_revoked")
+        teardown()
         super.onDestroy()
     }
 
@@ -97,6 +124,7 @@ class P2AAccessibilityService : AccessibilityService(), P2AInputSink {
 
     override fun onRequest(event: P2ARouteEvent.Request) {
         pendingRequest = event
+        P2AControlInbox.activeRequestId = ""
         val shown = overlay?.showRequest(event.from) ?: false
         if (!shown) {
             // 无障碍浮层加不上时宁可拒绝，也不让用户在没有可见授权的情况下被控。
@@ -110,6 +138,72 @@ class P2AAccessibilityService : AccessibilityService(), P2AInputSink {
         P2AControlInbox.listener?.onResult(event)
     }
 
+    private fun registerScreenReceiver() {
+        if (screenReceiver != null) return
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                when (intent?.action) {
+                    Intent.ACTION_SCREEN_OFF -> onScreenLocked()
+                    // 解锁不自动恢复；必须由 PC 重新发 control_request 并重新授权。
+                    Intent.ACTION_USER_PRESENT -> Unit
+                }
+            }
+        }
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                @Suppress("DEPRECATION")
+                registerReceiver(receiver, filter)
+            }
+            screenReceiver = receiver
+        } catch (error: Throwable) {
+            Log.w(TAG, "screen receiver register failed: ${error.javaClass.simpleName}")
+        }
+    }
+
+    private fun unregisterScreenReceiver() {
+        val receiver = screenReceiver ?: return
+        screenReceiver = null
+        runCatching { unregisterReceiver(receiver) }
+            .onFailure { Log.w(TAG, "screen receiver unregister failed: ${it.javaClass.simpleName}") }
+    }
+
+    /**
+     * 锁屏/息屏：先停路由与手势，再让采集端暂停并广播 control_stop reason=lock。
+     * 同时清空 requestId；解锁后旧 requestId 不得复用。
+     */
+    private fun onScreenLocked() {
+        val active = activeRequest
+        val pending = pendingRequest
+        val listener = P2AControlInbox.listener
+        activeRequest = null
+        pendingRequest = null
+        translator?.reset()
+        gestureRetried = false
+        when {
+            active != null -> {
+                // router.stop 会回调 onStop -> overlay 终止态；采集端负责暂停并广播 control_stop。
+                Log.i(TAG, "screen locked; stop active request=${active.requestId}")
+                router.stop(active.requestId, "lock")
+                if (listener != null) listener.onLock("lock") else sendStop(active, "lock")
+            }
+            pending != null -> {
+                Log.i(TAG, "screen locked; deny pending request=${pending.requestId}")
+                router.deny(pending.requestId)
+                sendResult(pending, false, "lock")
+                listener?.onLock("lock")
+            }
+            else -> listener?.onLock("lock")
+        }
+        P2AControlInbox.activeRequestId = ""
+        overlay?.hide()
+    }
+
     private fun allowPending() {
         val request = pendingRequest ?: return
         pendingRequest = null
@@ -119,6 +213,7 @@ class P2AAccessibilityService : AccessibilityService(), P2AInputSink {
             return
         }
         activeRequest = request
+        P2AControlInbox.activeRequestId = request.requestId
         overlay?.showActive(request.from)
         sendResult(request, true, "ok")
         P2AControlInbox.listener?.onResult(P2ARouteEvent.Result(request.requestId, true, "ok"))
@@ -141,6 +236,7 @@ class P2AAccessibilityService : AccessibilityService(), P2AInputSink {
             router.stop(request.requestId, "user")
             sendStop(request)
         }
+        P2AControlInbox.activeRequestId = ""
         overlay?.hide()
     }
 
@@ -161,13 +257,13 @@ class P2AAccessibilityService : AccessibilityService(), P2AInputSink {
         P2AControlInbox.send(payload)
     }
 
-    private fun sendStop(request: P2ARouteEvent.Request) {
+    private fun sendStop(request: P2ARouteEvent.Request, reason: String = "user") {
         val payload = runCatching {
             ControlPacketCodec.Packet(
                 op = ControlPacketCodec.OP_STOP,
                 direction = ControlPacketCodec.Direction.P2A,
                 requestId = request.requestId,
-                reason = "user",
+                reason = reason,
             ).encode()
         }.getOrElse {
             Log.w(TAG, "stop encode failed: ${it.javaClass.simpleName}")
@@ -178,6 +274,7 @@ class P2AAccessibilityService : AccessibilityService(), P2AInputSink {
 
     private fun teardown() {
         P2AControlInbox.controller = null
+        P2AControlInbox.activeRequestId = ""
         pendingRequest = null
         activeRequest = null
         overlay?.destroy()
@@ -214,6 +311,8 @@ class P2AAccessibilityService : AccessibilityService(), P2AInputSink {
         val wasActive = activeRequest != null
         activeRequest = null
         pendingRequest = null
+        // lock 的 control_stop 仍在 onScreenLocked 中发送；其余停止立即失效 requestId。
+        if (reason != "lock") P2AControlInbox.activeRequestId = ""
         translator?.reset()
         if (wasActive) overlay?.showTerminal(reason)
         P2AControlInbox.listener?.onStop(reason)

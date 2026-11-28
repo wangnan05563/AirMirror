@@ -74,16 +74,33 @@ class P2ACaptureLifecycleTest {
     }
 
     @Test
-    fun `lock pauses capture but keeps projection handle`() {
+    fun `lock releases within one second and broadcasts lock`() {
         val recorder = Recorder()
         val lifecycle = P2ACaptureLifecycle(recorder)
         lifecycle.requestConsent(true)
         lifecycle.onForegroundReady()
         lifecycle.markCapturing()
+        val started = System.nanoTime()
         assertTrue(lifecycle.onBackgroundOrLock())
-        assertEquals(P2ACaptureState.CAPTURING, lifecycle.state)
+        val elapsedMs = (System.nanoTime() - started) / 1_000_000
+        assertEquals(P2ACaptureState.RELEASED, lifecycle.state)
+        assertEquals(listOf("lock"), recorder.stops)
         assertEquals(1, recorder.stopCaptureCount)
-        assertFalse(lifecycle.stop(""))
+        assertTrue("释放耗时 ${elapsedMs}ms 必须 <1000ms", elapsedMs < 1_000)
+        assertFalse(lifecycle.onBackgroundOrLock())
+        assertEquals(listOf("lock"), recorder.stops)
+    }
+
+    @Test
+    fun `lock before first frame also releases`() {
+        val recorder = Recorder()
+        val lifecycle = P2ACaptureLifecycle(recorder)
+        lifecycle.requestConsent(true)
+        lifecycle.onForegroundReady()
+        assertTrue(lifecycle.onBackgroundOrLock())
+        assertEquals(P2ACaptureState.RELEASED, lifecycle.state)
+        assertEquals(listOf("lock"), recorder.stops)
+        assertEquals(1, recorder.stopCaptureCount)
     }
 
     @Test

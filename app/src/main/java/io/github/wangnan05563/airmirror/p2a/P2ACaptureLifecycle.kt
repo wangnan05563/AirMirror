@@ -59,12 +59,14 @@ class P2ACaptureLifecycle(private val listener: Listener) {
         return true
     }
 
-    /** 锁屏/退后台：暂停采集但保留授权句柄；解锁后仍须重新请求授权。 */
+    /**
+     * 锁屏/息屏：1 秒内停止注入并暂停采集，广播 control_stop reason=lock。
+     * MVP 不提供“锁屏继续共享”，授权句柄不再复用；解锁后必须重新请求授权。
+     */
     @Synchronized
     fun onBackgroundOrLock(): Boolean {
-        if (state != P2ACaptureState.CAPTURING) return false
-        listener.onStopCapture()
-        return true
+        if (state != P2ACaptureState.FOREGROUND && state != P2ACaptureState.CAPTURING) return false
+        return stop("lock")
     }
 
     /** MediaProjection.Callback.onStop / 用户撤销 / 系统回收。 */

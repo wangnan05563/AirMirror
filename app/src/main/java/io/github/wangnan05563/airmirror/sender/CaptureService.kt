@@ -4,7 +4,10 @@ import android.annotation.TargetApi
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.media.AudioRecord
@@ -36,8 +39,10 @@ import io.github.wangnan05563.airmirror.net.ServiceLocator
 import io.github.wangnan05563.airmirror.net.StreamConnection
 import io.github.wangnan05563.airmirror.p2a.P2ACaptureLifecycle
 import io.github.wangnan05563.airmirror.p2a.P2ACaptureState
+import io.github.wangnan05563.airmirror.p2a.P2AControlInbox
 import io.github.wangnan05563.airmirror.p2a.P2AFgsPolicy
 import io.github.wangnan05563.airmirror.p2a.P2AForegroundNotification
+import io.github.wangnan05563.airmirror.p2a.P2ARouteEvent
 import io.github.wangnan05563.airmirror.perf.AvSync
 import io.github.wangnan05563.airmirror.protocol.Auth
 import io.github.wangnan05563.airmirror.protocol.ControlPacketCodec
@@ -122,6 +127,8 @@ class CaptureService : Service() {
     private var p2a = false
 
     private var captureLifecycle: P2ACaptureLifecycle? = null
+    private var p2aControlListener: P2AControlInbox.Listener? = null
+    private var screenReceiver: BroadcastReceiver? = null
     private var worker: Thread? = null
     private var peerReader: Thread? = null
     private var projection: MediaProjection? = null
@@ -248,7 +255,7 @@ class CaptureService : Service() {
             ControlPacketCodec.Packet(
                 op = ControlPacketCodec.OP_STOP,
                 direction = ControlPacketCodec.Direction.P2A,
-                requestId = "projrevoked000001",
+                requestId = P2AControlInbox.activeRequestId.ifBlank { "projrevoked000001" },
                 reason = reason,
             ).encode()
         }.getOrNull() ?: return
@@ -324,6 +331,23 @@ class CaptureService : Service() {
                 }
             })
             captureLifecycle = lifecycle
+            val controlListener = object : P2AControlInbox.Listener {
+                override fun onRequest(event: P2ARouteEvent.Request) = Unit
+                override fun onResult(event: P2ARouteEvent.Result) = Unit
+
+                override fun onStop(reason: String) = Unit
+
+                override fun onRevoked(reason: String) {
+                    lifecycle.stop(reason)
+                }
+
+                override fun onLock(reason: String) {
+                    lifecycle.onBackgroundOrLock()
+                }
+            }
+            p2aControlListener = controlListener
+            P2AControlInbox.listener = controlListener
+            registerP2AScreenReceiver()
             lifecycle.requestConsent(activityForeground = true)
             lifecycle.onForegroundReady()
         }
@@ -1306,8 +1330,40 @@ class CaptureService : Service() {
         projection = null
     }
 
+    /** 采集端自己监听息屏：即使无障碍服务未连接，也必须在 1 秒内暂停采集。 */
+    private fun registerP2AScreenReceiver() {
+        if (screenReceiver != null) return
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent?.action == Intent.ACTION_SCREEN_OFF) {
+                    captureLifecycle?.onBackgroundOrLock()
+                }
+            }
+        }
+        val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
+        try {
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                @Suppress("DEPRECATION")
+                registerReceiver(receiver, filter)
+            }
+            screenReceiver = receiver
+        } catch (error: Throwable) {
+            Log.w(TAG, "P2A screen receiver register failed: ${error.javaClass.simpleName}")
+        }
+    }
+
+    private fun unregisterP2AScreenReceiver() {
+        val receiver = screenReceiver ?: return
+        screenReceiver = null
+        runCatching { unregisterReceiver(receiver) }
+            .onFailure { Log.w(TAG, "P2A screen receiver unregister failed: ${it.javaClass.simpleName}") }
+    }
+
     override fun onDestroy() {
         running = false
+        unregisterP2AScreenReceiver()
         val joined = worker?.let { it.join(1_000); !it.isAlive } ?: true
         // 收不住说明 worker 卡在音频/编码初始化里，收尾只能由主线程代劳；BYE 仍在后台线程发
         if (!joined) Log.w(TAG, "worker still running after stop")
@@ -1315,6 +1371,8 @@ class CaptureService : Service() {
         captureLifecycle?.let { lifecycle ->
             if (lifecycle.state != P2ACaptureState.RELEASED) lifecycle.stop("user")
         }
+        if (P2AControlInbox.listener === p2aControlListener) P2AControlInbox.listener = null
+        p2aControlListener = null
         P2AForegroundNotification.stop(this)
         super.onDestroy()
     }

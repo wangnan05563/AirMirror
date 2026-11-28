@@ -31,6 +31,8 @@ class P2AControlOverlayCopyTest {
     @Test
     fun `terminal copy explains known reasons and hides raw exceptions`() {
         assertEquals("远程控制已停止：授权超时", P2AControlOverlayCopy.terminal("timeout"))
+        assertEquals("远程控制已停止：本机已锁屏", P2AControlOverlayCopy.terminal("lock"))
+        assertEquals("远程控制已停止：录屏授权已撤销", P2AControlOverlayCopy.terminal("projection_revoked"))
         assertEquals("远程控制已停止：无障碍已关闭", P2AControlOverlayCopy.terminal("accessibility_revoked"))
         assertEquals("远程控制已停止：用户已停止", P2AControlOverlayCopy.terminal("user"))
         assertEquals("远程控制已停止", P2AControlOverlayCopy.terminal("java.io.IOException"))
