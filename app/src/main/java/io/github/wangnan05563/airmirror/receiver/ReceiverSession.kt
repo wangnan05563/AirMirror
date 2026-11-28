@@ -588,6 +588,7 @@ class ReceiverSession(
         stats.received++
         // 实测带宽只数画面字节：档位码率表写的就是视频，掺进声音会把「撑不住」读成撑得住
         val arrivedAtMs = System.currentTimeMillis()
+        val arrivedAtUs = System.nanoTime() / 1_000
         bandwidth.add(frame.payload.size, frame.ptsUs, arrivedAtMs)
         // 判决按墙钟时间跑，不按帧数：拥塞时帧数自己就先掉了，
         // 借「每 30 帧查一次」的班车会让最该快的时候反而拖到十几秒
@@ -606,7 +607,7 @@ class ReceiverSession(
             if (codec == null) {
                 if (stats.received == 1) Log.w(TAG, "video frame without surface decoder")
             } else if (!paused) {
-                feedFrame(codec, frame, key, stats)
+                feedFrame(codec, frame, key, stats, arrivedAtUs)
             }
         }
         logFirstFrame(codec)
@@ -615,7 +616,13 @@ class ReceiverSession(
     }
 
     /** 正常喂帧：晚到超容忍区的丢到下一个 IDR，其余交给解码器。 */
-    private fun feedFrame(codec: VideoDecoder, frame: Protocol.Frame, key: Boolean, stats: FlowStats) {
+    private fun feedFrame(
+        codec: VideoDecoder,
+        frame: Protocol.Frame,
+        key: Boolean,
+        stats: FlowStats,
+        arrivedAtUs: Long,
+    ) {
         val clock = audioOut?.clockUs() ?: 0L
         if (clock > 0L && AvSync.videoAction(frame.ptsUs, clock, key) == AvSync.VideoAction.DROP) {
             // 晚到超容忍区只能「丢到下一个 IDR」：单独抽掉一个中间帧会断参考链、画面发花，
@@ -626,7 +633,7 @@ class ReceiverSession(
             Log.i(TAG, "video late beyond tolerance, dropping until key frame")
             return
         }
-        runCatching { codec.decode(frame.payload, frame.ptsUs) }
+        runCatching { codec.decode(frame.payload, frame.ptsUs, arrivedAtUs) }
             .onSuccess {
                 stats.decoded++
                 stats.decodeFailures = 0
@@ -1334,8 +1341,9 @@ class ReceiverSession(
     }
 
     /**
-     * 音画偏差取样（PRD FR-09）：两条流共用发送端的 nanoTime 基准，各自和「现在」比就是各自的端到端滞后，
-     * 差值才是观众感知的偏差。正数=声音比画面晚。
+     * 音画偏差取样（PRD FR-09）：音频主时钟与画面 pts 共用发送端时间轴，
+     * 直接比较两者即可；不能拿接收端 nanoTime 去减发送端 pts（两台机器没有共同零点）。
+     * 正数=画面 pts 领先音频主时钟，即声音落在后面。
      */
     private fun sampleAvSync(deviceName: String) {
         val out = audioOut ?: return
@@ -1343,10 +1351,7 @@ class ReceiverSession(
         val videoPts = decoder?.lastRenderedPtsUs ?: 0L
         // 主时钟还没锚定、或画面一帧都没上屏时不比对：拿 0 当时间戳会算出一个假的巨大偏差，直接把声音抽花
         if (clock == 0L || videoPts == 0L) return
-        val nowUs = System.nanoTime() / 1_000
-        val videoLagMs = ((nowUs - videoPts) / 1_000).toInt()
-        val audioLagMs = ((nowUs - clock) / 1_000).toInt()
-        val driftMs = audioLagMs - videoLagMs
+        val driftMs = ((videoPts - clock) / 1_000).toInt()
         lastDriftMs = driftMs
         val now = System.currentTimeMillis()
         val action = avSync.onDrift(kotlin.math.abs(driftMs), now)
@@ -1354,7 +1359,7 @@ class ReceiverSession(
             avLoggedAtMs = now
             Log.i(
                 TAG,
-                "av-drift ${driftMs}ms 画面滞后 ${videoLagMs}ms 声音滞后 ${audioLagMs}ms " +
+                "av-drift ${driftMs}ms 画面PTS ${videoPts / 1_000}ms 音频时钟 ${clock / 1_000}ms " +
                     "缓冲 ${out.levelMs()}ms -> $action/${avSync.state}",
             )
         }
@@ -1541,6 +1546,9 @@ class ReceiverSession(
         const val END_GRACE_MS = 1_000
         /** 带宽判决的最短间隔：判决本身只看两个已关闭窗口，1 秒一轮足够跟上，又不至于每帧算一遍 */
         const val BANDWIDTH_POLL_MS = 1_000L
+
+        /** HUD 算帧率的最短窗口：太短时首帧/单帧抖动会把 fps 放大成噪声，200ms 足够覆盖最低档 */
+        const val HUD_FPS_MIN_WINDOW_MS = 200L
         const val PREFERRED_PORT = 41523
 
         /** 48kHz 下一个 AAC 访问单元约 21ms，5 帧一采约 105ms，与 PRD「每 100ms 采样」同口径 */

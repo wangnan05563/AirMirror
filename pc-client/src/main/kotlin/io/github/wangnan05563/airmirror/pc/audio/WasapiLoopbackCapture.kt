@@ -1,6 +1,6 @@
 package io.github.wangnan05563.airmirror.pc.audio
 
-import com.sun.jna.Function
+import com.sun.jna.Function // NOSONAR: 同文件 224 行的 COM vtable 调用用到它，S1128 为误报
 import com.sun.jna.Library
 import com.sun.jna.Memory
 import com.sun.jna.Native
@@ -64,73 +64,93 @@ class WasapiLoopbackCapture(
         releaseCom()
     }
 
+    private data class CaptureSetup(
+        val audioClient: Pointer,
+        val captureClient: Pointer,
+        val handle: Pointer,
+        val blockAlign: Int,
+    )
+
     private fun runLoop() {
         try {
-            val ole32 = Native.load("ole32", Ole32::class.java)
-            val hr = ole32.CoInitializeEx(null, COINIT_MULTITHREADED)
-            val comReady = hr == S_OK || hr == S_FALSE || hr == RPC_E_CHANGED_MODE
-            if (!comReady) fail("CoInitializeEx 失败 hr=0x${hex(hr)}")
-
-            val enumerator = activateEnumerator(ole32)
-            val device = defaultRenderDevice(enumerator)
-            val audioClient = activateAudioClient(device)
-            val format = readMixFormat(audioClient)
-            onFormat(format)
-            initializeClient(audioClient, format)
-            val captureClient = getCaptureClient(audioClient)
-            val win = Native.load("kernel32", Kernel32Api::class.java)
-            val handle = win.CreateEventW(null, 0, 0, null) ?: fail("CreateEventW 失败")
-            event = handle
-            checkHr(call(audioClient, 13, handle), "SetEventHandle")
-            checkHr(call(audioClient, 10), "Start")
-            client = audioClient
-            capture = captureClient
-
-            val formatPtr = mixFormat
-            val blockAlign = format.blockAlign
-            val wait = Native.load("kernel32", Kernel32Api::class.java)
-            val dataOut = Memory(8)
-            val framesOut = Memory(4)
-            val flagsOut = Memory(4)
-            val devPosOut = Memory(8)
-            val qpcOut = Memory(8)
-
-            while (running.get()) {
-                val signaled = wait.WaitForSingleObject(handle, 50)
-                if (signaled != WAIT_OBJECT_0) continue
-                var packet = nextPacketSize(captureClient)
-                while (packet > 0 && running.get()) {
-                    val got = call(
-                        captureClient, 3,
-                        dataOut, framesOut, flagsOut, devPosOut, qpcOut,
-                    )
-                    if (got < 0) {
-                        fail("IAudioCaptureClient.GetBuffer hr=0x${hex(got)}")
-                        return
-                    }
-                    val data = dataOut.getPointer(0)
-                    val frames = framesOut.getInt(0)
-                    val flags = flagsOut.getInt(0)
-                    val silent = (flags and AUDCLNT_BUFFERFLAGS_SILENT) != 0
-                    if (data != null && frames > 0 && !silent) {
-                        val bytes = ByteArray(frames * blockAlign)
-                        data.read(0, bytes, 0, bytes.size)
-                        if (running.get()) onPcm(bytes)
-                    } else if (running.get()) {
-                        // 静音包没有 PCM，但仍是「系统此刻没有可转发声音」的事实；
-                        // 交给上层做连续静音计时，不能把这一段直接当成正常数据。
-                        onSilent()
-                    }
-                    call(captureClient, 4, frames)
-                    packet = nextPacketSize(captureClient)
-                }
-            }
-            runCatching { call(audioClient, 11) }
+            val setup = startCapture()
+            captureLoop(setup)
+            runCatching { call(setup.audioClient, 11) }
         } catch (t: Throwable) {
+            // WASAPI/COM 调用来自 JNA 原生栈，message 往往只有一句话；保留原始堆栈才能定位
+            // 到 Initialize/Start/GetBuffer 的具体一步，避免只看到 “Invalid memory access”。
+            t.printStackTrace()
             fail(t.message ?: t::class.java.simpleName)
         } finally {
             running.set(false)
         }
+    }
+
+    /** COM 初始化 + 端点/格式/事件句柄，任一环节失败都直接抛出，由 [runLoop] 统一报错。 */
+    private fun startCapture(): CaptureSetup {
+        val ole32 = Native.load("ole32", Ole32::class.java)
+        val hr = ole32.CoInitializeEx(null, COINIT_MULTITHREADED)
+        val comReady = hr == S_OK || hr == S_FALSE || hr == RPC_E_CHANGED_MODE
+        if (!comReady) fail("CoInitializeEx 失败 hr=0x${hex(hr)}")
+
+        val enumerator = activateEnumerator(ole32)
+        val device = defaultRenderDevice(enumerator)
+        val audioClient = activateAudioClient(device)
+        val format = readMixFormat(audioClient)
+        onFormat(format)
+        initializeClient(audioClient, format)
+        val captureClient = getCaptureClient(audioClient)
+        val win = Native.load("kernel32", Kernel32Api::class.java)
+        val handle = win.CreateEventW(null, 0, 0, null) ?: fail("CreateEventW 失败")
+        event = handle
+        checkHr(call(audioClient, 13, handle), "SetEventHandle")
+        checkHr(call(audioClient, 10), "Start")
+        client = audioClient
+        capture = captureClient
+        return CaptureSetup(audioClient, captureClient, handle, format.blockAlign)
+    }
+
+    private fun captureLoop(setup: CaptureSetup) {
+        val wait = Native.load("kernel32", Kernel32Api::class.java)
+        val dataOut = Memory(8)
+        val framesOut = Memory(4)
+        val flagsOut = Memory(4)
+        val devPosOut = Memory(8)
+        val qpcOut = Memory(8)
+
+        while (running.get()) {
+            if (wait.WaitForSingleObject(setup.handle, 50) != WAIT_OBJECT_0) continue
+            var packet = nextPacketSize(setup.captureClient)
+            while (packet > 0 && running.get()) {
+                drainPacket(setup, dataOut, framesOut, flagsOut, devPosOut, qpcOut)
+                packet = nextPacketSize(setup.captureClient)
+            }
+        }
+    }
+
+    /** 取一个包并转发；静音包没有 PCM，但仍是「系统此刻没有可转发声音」的事实。 */
+    private fun drainPacket(
+        setup: CaptureSetup,
+        dataOut: Memory,
+        framesOut: Memory,
+        flagsOut: Memory,
+        devPosOut: Memory,
+        qpcOut: Memory,
+    ) {
+        val got = call(setup.captureClient, 3, dataOut, framesOut, flagsOut, devPosOut, qpcOut)
+        if (got < 0) fail("IAudioCaptureClient.GetBuffer hr=0x${hex(got)}")
+        val data = dataOut.getPointer(0)
+        val frames = framesOut.getInt(0)
+        val silent = (flagsOut.getInt(0) and AUDCLNT_BUFFERFLAGS_SILENT) != 0
+        if (data != null && frames > 0 && !silent) {
+            val bytes = ByteArray(frames * setup.blockAlign)
+            data.read(0, bytes, 0, bytes.size)
+            if (running.get()) onPcm(bytes)
+        } else if (running.get()) {
+            // 交给上层做连续静音计时，不能把这一段直接当成正常数据。
+            onSilent()
+        }
+        call(setup.captureClient, 4, frames)
     }
 
     private fun fail(message: String): Nothing {
@@ -221,7 +241,11 @@ class WasapiLoopbackCapture(
     }
 
     private fun call(obj: Pointer, index: Int, vararg args: Any?): Int {
-        val fn = Function.getFunction(obj.getPointer(index.toLong() * Native.POINTER_SIZE.toLong()), 0)
+        // 与 JNA-platform COMInvoker 一致：从 vtable 取函数指针后用单参 getFunction，
+        // 不能显式传 0/ALT_CONVENTION（COM 方法在 x64 上按默认 ABI 调用即可）。
+        val fn = Function.getFunction(
+            obj.getPointer(0).getPointer(index.toLong() * Native.POINTER_SIZE.toLong()),
+        )
         return fn.invokeInt(arrayOf<Any?>(obj, *args))
     }
 

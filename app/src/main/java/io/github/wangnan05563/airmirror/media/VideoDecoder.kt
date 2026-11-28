@@ -114,56 +114,60 @@ class VideoDecoder(private val surface: Surface) {
         height = h
     }
 
-    fun decode(data: ByteArray, ptsUs: Long) {
+    fun decode(data: ByteArray, ptsUs: Long, arrivalUs: Long = 0L) {
         if (released) return
         val decoder = codec ?: return
         // 先抽一次输出。输入队列满时 dequeueInputBuffer 会返回 -1；若此时直接
         // return，输出缓冲同样没人释放，输入/输出互相等待，画面会永久停住。
-        drain(decoder)
+        drain(decoder, arrivalUs)
         val index = decoder.dequeueInputBuffer(10_000)
         if (index < 0) return
         val buffer = inputBuffer(decoder, index)
         buffer.clear()
         buffer.put(data)
         decoder.queueInputBuffer(index, 0, data.size, ptsUs, 0)
-        drain(decoder)
+        drain(decoder, arrivalUs)
     }
 
     fun drain() {
         if (released) return
-        codec?.let { drain(it) }
+        codec?.let { drain(it, 0L) }
     }
 
-    private fun drain(decoder: MediaCodec) {
+    private fun drain(decoder: MediaCodec, arrivalUs: Long) {
         val info = MediaCodec.BufferInfo()
         while (true) {
             val index = decoder.dequeueOutputBuffer(info, 0)
             when {
                 index == MediaCodec.INFO_TRY_AGAIN_LATER -> return
                 index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> Unit
-                index >= 0 -> onFrameRendered(decoder, index, info)
+                index >= 0 -> onFrameRendered(decoder, index, info, arrivalUs)
             }
         }
     }
 
     /** 渲染一帧并记延迟：首个渲染时刻、最后一帧 PTS 与窗口统计都在这里更新。 */
-    private fun onFrameRendered(decoder: MediaCodec, index: Int, info: MediaCodec.BufferInfo) {
+    private fun onFrameRendered(decoder: MediaCodec, index: Int, info: MediaCodec.BufferInfo, arrivalUs: Long) {
         decoder.releaseOutputBuffer(index, true)
         renderedFrames++
         val nowNano = System.nanoTime()
         if (firstRenderAtNano == 0L) firstRenderAtNano = nowNano
         if (info.presentationTimeUs > 0L) lastRenderedPtsUs = info.presentationTimeUs
-        if (info.presentationTimeUs > 0) {
-            val sample = (nowNano / 1_000 - info.presentationTimeUs) / 1_000
-            latency.record(sample)
-            window.record(sample)
-            if (++windowFrames >= WINDOW_FRAMES) {
-                windowFrames = 0L
-                val snapshot = window.snapshot()
-                window.reset()
-                // 只留最新一张：收流线程取慢了也不该把过期窗口当成当前状态
-                pendingWindow.set(snapshot)
-            }
+        // 端到端延迟只能用本机时钟测量：发送端 pts 与接收端 nanoTime 没有共同零点，
+        // 直接 now - pts 会算出「几百万秒」的假延迟并把降档阶梯一路打到底。
+        val sample = when {
+            arrivalUs > 0L -> (nowNano / 1_000 - arrivalUs) / 1_000
+            info.presentationTimeUs > 0 -> (nowNano / 1_000 - info.presentationTimeUs) / 1_000
+            else -> return
+        }
+        latency.record(sample)
+        window.record(sample)
+        if (++windowFrames >= WINDOW_FRAMES) {
+            windowFrames = 0L
+            val snapshot = window.snapshot()
+            window.reset()
+            // 只留最新一张：收流线程取慢了也不该把过期窗口当成当前状态
+            pendingWindow.set(snapshot)
         }
     }
 

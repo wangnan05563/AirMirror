@@ -1,0 +1,866 @@
+--------- beginning of main
+11-28 21:02:33.479  3630  3661 W AirMirrorSsdp: ssdp listener unavailable, retrying: already bound
+--------- beginning of system
+11-28 21:02:34.209   559  3319 I ActivityManager: Force stopping io.github.wangnan05563.airmirror appid=10105 user=0: from pid 3749
+11-28 21:02:34.214   559  3319 I ActivityManager: Killing 3630:io.github.wangnan05563.airmirror/u0a105 (adj 0): stop io.github.wangnan05563.airmirror due to from pid 3749
+11-28 21:02:34.220   559  3319 W ActivityTaskManager: Force removing ActivityRecord{5fcb948 u0 io.github.wangnan05563.airmirror/.ui.ReceiverActivity t22 f}}: app died, no saved state
+--------- beginning of kernel
+11-28 21:02:34.219     0     0 I binder  : undelivered transaction 532261, process died.
+11-28 21:02:34.223     0     0 I binder  : undelivered transaction 532262, process died.
+11-28 21:02:34.235   559  3319 W InputManager-JNI: Input channel object '37b7af2 io.github.wangnan05563.airmirror/io.github.wangnan05563.airmirror.ui.ReceiverActivity (client)' was disposed without first being removed with the input manager!
+11-28 21:02:34.245   559  2048 E WifiMulticastLockManager: Multicaster binderDied
+11-28 21:02:34.246   559   666 D NsdService: Client disconnected
+11-28 21:02:34.246   559   666 D NsdService: Terminating client-ID 2 global-ID 10 type 393225
+11-28 21:02:34.246   559   666 D NsdService: mdnssd [stop-register, 10]
+11-28 21:02:34.247   559   978 D ConnectivityService: ConnectivityService NetworkRequestInfo binderDied(uid/pid:10105/3630, android.os.BinderProxy@e1e69b2)
+11-28 21:02:34.247   559  2081 E WifiMulticastLockManager: Multicaster binderDied
+11-28 21:02:34.248   357   409 D MDnsDS  : Stopping register with ref 0x74af9de4abe0
+11-28 21:02:34.248   357   409 D MDnsDS  : freeServiceRef 10
+11-28 21:02:34.248   357   409 D MDnsDS  : triggering rescan
+11-28 21:02:34.248   559   663 D ConnectivityService: releasing NetworkRequest [ REQUEST id=58, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10105 RequestorUid: 10105 RequestorPkg: io.github.wangnan05563.airmirror] ] (release request)
+11-28 21:02:34.252   488   856 D BufferPoolAccessor2.0: Destruction - bufferpool2 0x74abec9c5e78 cached: 0/0M, 0/0% in use; allocs: 8595, 100% recycled; transfers: 8595, 99% unfetched
+11-28 21:02:34.253   559  3319 W ActivityTaskManager: Can't find TaskDisplayArea to determine support for multi window. Task id=22 attached=false
+11-28 21:02:34.253   559  3319 W ActivityTaskManager: Can't find TaskDisplayArea to determine support for multi window. Task id=22 attached=false
+11-28 21:02:34.265   559   579 W ActivityManager: setHasOverlayUi called on unknown pid: 3630
+11-28 21:02:34.266   559   615 V ActivityManager: Got obituary of 3630:io.github.wangnan05563.airmirror
+11-28 21:02:34.242     0     0 I binder  : undelivered transaction 532260, process died.
+11-28 21:02:34.270   559   589 I libprocessgroup: Successfully killed process cgroup uid 10105 pid 3630 in 54ms
+11-28 21:02:34.273   358   358 I Zygote  : Process 3630 exited due to signal 9 (Killed)
+11-28 21:02:34.291   727   847 D PeopleSpaceWidgetMgr: Sbn doesn't contain valid PeopleTileKey: null/0/io.github.wangnan05563.airmirror
+11-28 21:02:34.307   357   408 D MDnsDS  : Monitor poll got data pollCount = 2, 2
+11-28 21:02:34.307   357   408 D MDnsDS  : Monitor found [1].revents = 32 - calling ProcessResults
+11-28 21:02:34.308   357   408 W netd    : dnssd_clientstub DNSServiceProcessResult called with NULL DNSServiceRef
+11-28 21:02:34.308   357   408 D MDnsDS  : controlSocket shows revent= 1
+11-28 21:02:34.308   357   408 D MDnsDS  : MDnsSdListener::Monitor got 1
+11-28 21:02:34.308   357   408 D MDnsDS  : MDnsSdListener::Monitor poll rescanning - size=10, live=0
+11-28 21:02:34.308   357   408 D MDnsDS  : Going to poll with pollCount 1
+11-28 21:02:34.308   727  1006 D EGL_emulation: app_time_stats: avg=34246.96ms min=34246.96ms max=34246.96ms count=1
+11-28 21:02:34.322   896   896 D CarrierSvcBindHelper: No carrier app for: 0
+11-28 21:02:34.323   375   375 D goldfish-address-space: claimShared: Ask to claim region [0x3f8000000 0x3f87e9000]
+11-28 21:02:34.329   441   441 E BpTransactionCompletedListener: Failed to transact (-32)
+11-28 21:02:34.329   441   441 E BpTransactionCompletedListener: Failed to transact (-32)
+11-28 21:02:34.349   375   375 D goldfish-address-space: claimShared: Ask to claim region [0x3f97bc000 0x3f9fa5000]
+11-28 21:02:34.351   375   375 D goldfish-address-space: claimShared: Ask to claim region [0x3fd7bb000 0x3fdfa4000]
+11-28 21:02:35.831   559  3752 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=io.github.wangnan05563.airmirror/.ui.ReceiverActivity} from uid 2000
+11-28 21:02:35.832   559  3752 W ActivityTaskManager: Can't find TaskDisplayArea to determine support for multi window. Task id=23 attached=false
+11-28 21:02:35.836   559  3752 D CompatibilityChangeReporter: Compat change id reported: 174042980; UID 10105; state: DISABLED
+11-28 21:02:35.837   559  3752 D CompatibilityChangeReporter: Compat change id reported: 184838306; UID 10105; state: DISABLED
+11-28 21:02:35.838   559  3752 D CompatibilityChangeReporter: Compat change id reported: 185004937; UID 10105; state: DISABLED
+11-28 21:02:35.839   559  3752 D CompatibilityChangeReporter: Compat change id reported: 181136395; UID 10105; state: DISABLED
+11-28 21:02:35.840   559  3752 D CompatibilityChangeReporter: Compat change id reported: 174042936; UID 10105; state: DISABLED
+11-28 21:02:35.846   559  3752 D CompatibilityChangeReporter: Compat change id reported: 168419799; UID 10105; state: DISABLED
+11-28 21:02:35.848   727   782 D PhoneStartingWindowTypeAlgorithm: preferredStartingWindowType newTask:true taskSwitch:true processRunning:false allowTaskSnapshot:true activityCreated:false useEmptySplashScreen:true legacySplashScreen:false topIsHome:false
+11-28 21:02:35.848   727   782 D StartingSurfaceDrawer: addSplashScreen io.github.wangnan05563.airmirror theme=7f10020c task=23 suggestType=3
+11-28 21:02:35.850   727   783 D StartingSurfaceDrawer: window attributes color: 0 icon null duration 0 brandImage null
+11-28 21:02:35.851   727   783 D SplashScreenView: Build android.window.SplashScreenView{149204e V.E...... ......ID 0,0-0,0}
+11-28 21:02:35.851   727   783 D SplashScreenView: Icon: view: null drawable: null size: 0
+11-28 21:02:35.851   727   783 D SplashScreenView: Branding: view: android.view.View{e4eb56f G.ED..... ......I. 0,0-0,0 #10204a6 android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+11-28 21:02:35.851   727   783 D StartingSurfaceDrawer: fillViewWithIcon surfaceWindowView android.window.SplashScreenView{149204e V.E...... ......ID 0,0-0,0}
+11-28 21:02:35.870   559   579 D CompatibilityChangeReporter: Compat change id reported: 135634846; UID 10105; state: DISABLED
+11-28 21:02:35.870   559   579 D CompatibilityChangeReporter: Compat change id reported: 177438394; UID 10105; state: DISABLED
+11-28 21:02:35.872   559   579 D CompatibilityChangeReporter: Compat change id reported: 135772972; UID 10105; state: DISABLED
+11-28 21:02:35.872   559   579 D CompatibilityChangeReporter: Compat change id reported: 135754954; UID 10105; state: ENABLED
+11-28 21:02:35.873   559   588 D CompatibilityChangeReporter: Compat change id reported: 143937733; UID 10105; state: ENABLED
+11-28 21:02:35.884   375   375 D goldfish-address-space: claimShared: Ask to claim region [0x3f87e9000 0x3f8fd2000]
+11-28 21:02:35.886   375   375 D goldfish-address-space: claimShared: Ask to claim region [0x3fdfa4000 0x3fe78d000]
+11-28 21:02:35.888   375   375 D goldfish-address-space: claimShared: Ask to claim region [0x3fe78d000 0x3fef76000]
+11-28 21:02:35.888   358   358 D Zygote  : Forked child process 3760
+11-28 21:02:35.896  3760  3760 I 05563.airmirro: Late-enabling -Xcheck:jni
+11-28 21:02:35.899   559   588 I ActivityManager: Start proc 3760:io.github.wangnan05563.airmirror/u0a105 for pre-top-activity {io.github.wangnan05563.airmirror/io.github.wangnan05563.airmirror.ui.ReceiverActivity}
+11-28 21:02:35.919  3760  3760 W 05563.airmirro: Unexpected CPU variant for X86 using defaults: x86_64
+11-28 21:02:35.944   454   480 I adbd    : jdwp connection from 3760
+11-28 21:02:35.998  3760  3760 D CompatibilityChangeReporter: Compat change id reported: 171979766; UID 10105; state: ENABLED
+11-28 21:02:36.048  1048  1323 D EGL_emulation: app_time_stats: avg=805.46ms min=206.81ms max=1404.11ms count=2
+11-28 21:02:36.310  3760  3760 V GraphicsEnvironment: ANGLE Developer option for 'io.github.wangnan05563.airmirror' set to: 'default'
+11-28 21:02:36.311  3760  3760 V GraphicsEnvironment: Neither updatable production driver nor prerelease driver is supported.
+11-28 21:02:36.321  3760  3760 D NetworkSecurityConfig: No Network Security Config specified, using platform default
+11-28 21:02:36.322  3760  3760 D NetworkSecurityConfig: No Network Security Config specified, using platform default
+11-28 21:02:36.429  3760  3780 D libEGL  : loaded /vendor/lib64/egl/libEGL_emulation.so
+11-28 21:02:36.433  3760  3780 D libEGL  : loaded /vendor/lib64/egl/libGLESv1_CM_emulation.so
+11-28 21:02:36.436  3760  3780 D libEGL  : loaded /vendor/lib64/egl/libGLESv2_emulation.so
+11-28 21:02:36.620  3760  3760 D CompatibilityChangeReporter: Compat change id reported: 171228096; UID 10105; state: ENABLED
+11-28 21:02:36.831  3760  3785 I AirMirrorUI: quality probe: ceiling=720p30 report=1080p60 summary=本机等级：C 级 最高画质：720p30
+11-28 21:02:37.364   559   666 D NsdService: New client listening to asynchronous messages
+11-28 21:02:37.364   559   666 D NsdService: New client, channel: com.android.internal.util.AsyncChannel@61c6b09 messenger: android.os.Messenger@4ac810e
+11-28 21:02:37.366  3760  3760 D CompatibilityChangeReporter: Compat change id reported: 191844585; UID 10105; state: ENABLED
+11-28 21:02:37.368   559   666 D NsdService: Register service
+11-28 21:02:37.368   559   666 D NsdService: registerService: 11 name: AndroidSDKbu-90, type: _airmirror._tcp., host: null, port: 41523, txtRecord: fp=am-336fbb8324334c76
+11-28 21:02:37.368   559   666 D NsdService: mdnssd [register, 11, AndroidSDKbu-90, _airmirror._tcp., 41523, FmZwPWFtLTMzNmZiYjgzMjQzMzRjNzY=]
+11-28 21:02:37.368  3760  3760 I AirMirrorHost: host session started port=41523
+11-28 21:02:37.369   357   409 D MDnsDS  : serviceRegister(11, (null), AndroidSDKbu-90, _airmirror._tcp., (null), (null), 41523, 23, <binary>)
+11-28 21:02:37.370   357   409 D MDnsDS  : startMonitoring 11
+11-28 21:02:37.370   357   409 D MDnsDS  : triggering rescan
+11-28 21:02:37.370   357   408 D MDnsDS  : Monitor poll got data pollCount = 1, 1
+11-28 21:02:37.370   357   409 D MDnsDS  : serviceRegister successful
+11-28 21:02:37.370   357   408 D MDnsDS  : controlSocket shows revent= 1
+11-28 21:02:37.370   357   408 D MDnsDS  : MDnsSdListener::Monitor got 1
+11-28 21:02:37.370   357   408 D MDnsDS  : MDnsSdListener::Monitor poll rescanning - size=10, live=1
+11-28 21:02:37.371   357   408 D MDnsDS  : Going to poll with pollCount 2
+11-28 21:02:37.371   559   666 D NsdService: Register 2 11
+11-28 21:02:37.403   559  3752 I WifiService: acquireMulticastLock uid=10105
+11-28 21:02:37.410   559  3752 D ConnectivityService: requestNetwork for uid/pid:10105/3760 activeRequest: null callbackRequest: 59 [NetworkRequest [ REQUEST id=60, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10105 RequestorUid: 10105 RequestorPkg: io.github.wangnan05563.airmirror] ]] callback flags: 0 priority: 2147483647
+11-28 21:02:37.412   559   663 D ConnectivityService: NetReassign [60 : null → 100]
+11-28 21:02:37.413  3760  3760 I AirMirrorDlna: DMR up on port 36839
+11-28 21:02:37.414   559   656 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=60, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10105 RequestorUid: 10105 RequestorPkg: io.github.wangnan05563.airmirror] ]
+11-28 21:02:37.414   559   656 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=60, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10105 RequestorUid: 10105 RequestorPkg: io.github.wangnan05563.airmirror] ]
+11-28 21:02:37.415   559   656 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=60, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10105 RequestorUid: 10105 RequestorPkg: io.github.wangnan05563.airmirror] ]
+11-28 21:02:37.418   559  3752 I WifiService: acquireMulticastLock uid=10105
+11-28 21:02:37.420  3760  3760 I AirMirrorProbe: probe responder up on port 41524
+11-28 21:02:37.423  3760  3790 W AirMirrorSsdp: ssdp listener unavailable, retrying: already bound
+11-28 21:02:37.430  3760  3760 I AirMirrorHost: browser cast on port 42973
+11-28 21:02:37.438  3760  3760 I AirMirrorUI: activity attached to host casting=false recovering=false
+11-28 21:02:37.470  3760  3760 I Choreographer: Skipped 65 frames!  The application may be doing too much work on its main thread.
+11-28 21:02:37.595   559   580 D CompatibilityChangeReporter: Compat change id reported: 158002302; UID 10105; state: ENABLED
+11-28 21:02:37.603  3760  3778 D HostConnection: createUnique: call
+11-28 21:02:37.630  3760  3778 D HostConnection: HostConnection::get() New Host Connection established 0x7fb9b7915950, tid 3778
+11-28 21:02:37.638  3760  3778 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_direct_mem ANDROID_EMU_host_composition_v1 ANDROID_EMU_host_composition_v2 ANDROID_EMU_vulkan ANDROID_EMU_deferred_vulkan_commands ANDROID_EMU_vulkan_null_optional_strings ANDROID_EMU_vulkan_create_resources_with_requirements ANDROID_EMU_YUV_Cache ANDROID_EMU_vulkan_ignored_handles ANDROID_EMU_has_shared_slots_host_memory_allocator ANDROID_EMU_vulkan_free_memory_sync ANDROID_EMU_vulkan_shader_float16_int8 ANDROID_EMU_vulkan_async_queue_submit ANDROID_EMU_vulkan_queue_submit_with_commands ANDROID_EMU_sync_buffer_data ANDROID_EMU_vulkan_async_qsri ANDROID_EMU_read_color_buffer_dma ANDROID_EMU_hwc_color_transform GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_0 
+11-28 21:02:37.647   200   200 I hwservicemanager: getTransport: Cannot find entry android.hardware.configstore@1.0::ISurfaceFlingerConfigs/default in either framework or device VINTF manifest.
+11-28 21:02:37.648  3760  3778 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+11-28 21:02:37.653  3760  3760 I AirMirrorReceiver: key frame request skipped: no active connection
+11-28 21:02:37.657  3760  3778 D EGL_emulation: eglCreateContext: 0x7fb9b7916d90: maj 3 min 0 rcv 3
+11-28 21:02:37.668  3760  3778 D EGL_emulation: eglMakeCurrent: 0x7fb9b7916d90: ver 3 0 (tinfo 0x7fbbcfda9080) (first time)
+11-28 21:02:37.687   441   451 E HWComposer: getSupportedContentTypes: getSupportedContentTypes failed for display 4619827259835644672: Unsupported (8)
+11-28 21:02:37.689   200   200 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.mapper@4.0::IMapper/default in either framework or device VINTF manifest.
+11-28 21:02:37.690  3760  3778 I Gralloc4: mapper 4.x is not supported
+11-28 21:02:37.692  3760  3778 D HostConnection: createUnique: call
+11-28 21:02:37.694  3760  3778 D HostConnection: HostConnection::get() New Host Connection established 0x7fb9b7916610, tid 3778
+11-28 21:02:37.696  3760  3778 D goldfish-address-space: allocate: Ask for block of size 0x100
+11-28 21:02:37.696  3760  3778 D goldfish-address-space: allocate: ioctl allocate returned offset 0x3f5ffc000 size 0x2000
+11-28 21:02:37.698   200   200 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.allocator@4.0::IAllocator/default in either framework or device VINTF manifest.
+11-28 21:02:37.698  3760  3778 W Gralloc4: allocator 4.x is not supported
+11-28 21:02:37.701   375   375 D goldfish-address-space: claimShared: Ask to claim region [0x3f8000000 0x3f87e9000]
+11-28 21:02:37.735  3760  3778 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_direct_mem ANDROID_EMU_host_composition_v1 ANDROID_EMU_host_composition_v2 ANDROID_EMU_vulkan ANDROID_EMU_deferred_vulkan_commands ANDROID_EMU_vulkan_null_optional_strings ANDROID_EMU_vulkan_create_resources_with_requirements ANDROID_EMU_YUV_Cache ANDROID_EMU_vulkan_ignored_handles ANDROID_EMU_has_shared_slots_host_memory_allocator ANDROID_EMU_vulkan_free_memory_sync ANDROID_EMU_vulkan_shader_float16_int8 ANDROID_EMU_vulkan_async_queue_submit ANDROID_EMU_vulkan_queue_submit_with_commands ANDROID_EMU_sync_buffer_data ANDROID_EMU_vulkan_async_qsri ANDROID_EMU_read_color_buffer_dma ANDROID_EMU_hwc_color_transform GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_0 
+11-28 21:02:37.960  3760  3771 W System  : A resource failed to call close. 
+11-28 21:02:38.032   357   408 D MDnsDS  : Monitor poll got data pollCount = 2, 1
+11-28 21:02:38.033   357   408 D MDnsDS  : Monitor found [1].revents = 1 - calling ProcessResults
+11-28 21:02:38.033   357   408 D MDnsDS  : register succeeded for 11 as AndroidSDKbu-90
+11-28 21:02:38.033   357   408 D MDnsDS  : controlSocket shows revent= 0
+11-28 21:02:38.033   357   408 D MDnsDS  : Going to poll with pollCount 2
+11-28 21:02:38.035   559   666 D NsdService: Native daemon message SERVICE_REGISTERED: 606 11 "AndroidSDKbu-90"
+11-28 21:02:38.036  3760  3787 I AirMirrorNsd: advertised as AndroidSDKbu-90:41523
+11-28 21:02:38.333   559  1312 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+11-28 21:02:38.504   375   375 D goldfish-address-space: claimShared: Ask to claim region [0x3fd7bb000 0x3fdfa4000]
+11-28 21:02:38.511  3760  3760 I AirMirrorUI: quality rows built for 720p30 (2 tiers)
+11-28 21:02:38.516   727   782 D StartingSurfaceDrawer: Task start finish, remove starting surface for task 23
+11-28 21:02:38.516   727   782 V StartingSurfaceDrawer: Removing splash screen window for task: 23
+11-28 21:02:38.527   559   576 I ActivityTaskManager: Displayed io.github.wangnan05563.airmirror/.ui.ReceiverActivity: +2s684ms
+11-28 21:02:38.553  3760  3760 D CompatibilityChangeReporter: Compat change id reported: 160794467; UID 10105; state: ENABLED
+11-28 21:02:38.611  3760  3760 I Choreographer: Skipped 63 frames!  The application may be doing too much work on its main thread.
+11-28 21:02:38.619  3760  3760 I AirMirrorDlnaPlayer: render surface attached
+11-28 21:02:38.666  3760  3775 I OpenGLRenderer: Davey! duration=2129ms; Flags=1, FrameTimelineVsyncId=14278, IntendedVsync=6321829862024, Vsync=6322913195314, InputEventId=0, HandleInputStart=6322925256100, AnimationStart=6322925336000, PerformTraversalsStart=6322925835700, DrawStart=6323191110700, FrameDeadline=6321846528690, FrameInterval=6322924760500, FrameStartTime=16666666, SyncQueued=6323195017900, SyncStart=6323195592900, IssueDrawCommandsStart=6323198074400, SwapBuffers=6323718877700, FrameCompleted=6323960289700, DequeueBufferDuration=2369600, QueueBufferDuration=1211600, GpuCompleted=6323957736400, SwapBuffersCompleted=6323960289700, DisplayPresentTime=0, 
+11-28 21:02:38.780   375   375 D goldfish-address-space: claimShared: Ask to claim region [0x3fef76000 0x3ff75f000]
+11-28 21:02:38.823   559   559 W NotificationHistory: Attempted to add notif for locked/gone/disabled user 0
+11-28 21:02:38.858   727   727 D InterruptionStateProvider: No bubble up: not allowed to bubble: 0|io.github.wangnan05563.airmirror|41523|null|10105
+11-28 21:02:38.858   727   727 D InterruptionStateProvider: No heads up: unimportant notification: 0|io.github.wangnan05563.airmirror|41523|null|10105
+11-28 21:02:38.866   727   847 D PeopleSpaceWidgetMgr: Sbn doesn't contain valid PeopleTileKey: null/0/io.github.wangnan05563.airmirror
+11-28 21:02:39.011  3760  3775 I OpenGLRenderer: Davey! duration=1223ms; Flags=0, FrameTimelineVsyncId=14286, IntendedVsync=6323013195310, Vsync=6324063195268, InputEventId=0, HandleInputStart=6324066463100, AnimationStart=6324066502000, PerformTraversalsStart=6324066682900, DrawStart=6324070723000, FrameDeadline=6323046528642, FrameInterval=6324066027500, FrameStartTime=16666666, SyncQueued=6324071592200, SyncStart=6324071819400, IssueDrawCommandsStart=6324071889800, SwapBuffers=6324081187600, FrameCompleted=6324236544400, DequeueBufferDuration=2389200, QueueBufferDuration=1031200, GpuCompleted=6324236180500, SwapBuffersCompleted=6324236544400, DisplayPresentTime=0, 
+11-28 21:02:39.104   727  1006 D EGL_emulation: app_time_stats: avg=1159.04ms min=3.53ms max=4459.02ms count=4
+11-28 21:02:39.113   559  3752 W InputManager-JNI: Input channel object 'd07154f Splash Screen io.github.wangnan05563.airmirror (client)' was disposed without first being removed with the input manager!
+11-28 21:02:39.425  3760  3790 W AirMirrorSsdp: ssdp listener unavailable, retrying: already bound
+11-28 21:02:39.444   488   754 D BufferPoolAccessor2.0: evictor expired: 1, evicted: 0
+11-28 21:02:39.815  3760  3778 D EGL_emulation: app_time_stats: avg=149.40ms min=29.16ms max=273.75ms count=7
+11-28 21:02:41.216  3760  3778 D EGL_emulation: app_time_stats: avg=340.48ms min=138.52ms max=516.33ms count=4
+11-28 21:02:41.358   825  3726 D NetworkMonitor/100: PROBE_HTTPS https://www.google.com/generate_204 Probe failed with exception java.net.SocketTimeoutException: failed to connect to www.google.com/2001::1 (port 443) from /fec0::5054:ff:fe12:3456 (port 33636) after 10000ms
+11-28 21:02:41.429  3760  3790 W AirMirrorSsdp: ssdp listener unavailable, retrying: already bound
+11-28 21:02:42.204  3804  3804 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+11-28 21:02:42.210  3804  3804 I AndroidRuntime: Using default boot image
+11-28 21:02:42.210  3804  3804 I AndroidRuntime: Leaving lock profiling enabled
+11-28 21:02:42.211  3804  3804 W libc    : Access denied finding property "odsign.verification.success"
+11-28 21:02:42.214  3804  3804 W app_process: ART APEX data files are untrusted.
+11-28 21:02:42.215  3804  3804 I app_process: Core platform API reporting enabled, enforcing=false
+11-28 21:02:42.208  3804  3804 W app_process: type=1400 audit(0.0:30): avc: denied { read } for name="u:object_r:odsign_prop:s0" dev="tmpfs" ino=206 scontext=u:r:shell:s0 tcontext=u:object_r:odsign_prop:s0 tclass=file permissive=0
+11-28 21:02:42.232  3760  3778 D EGL_emulation: app_time_stats: avg=507.63ms min=499.65ms max=515.60ms count=2
+11-28 21:02:42.410  3804  3804 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+11-28 21:02:42.411  3804  3804 D app_process: I18n APEX ICU file found: /apex/com.android.i18n/etc/icu/icudt68l.dat
+11-28 21:02:42.464  3804  3804 W app_process: Unexpected CPU variant for X86 using defaults: x86_64
+11-28 21:02:42.467  3804  3804 W app_process: ClassLoaderContext classpath size mismatch. expected=0, found=1 (PCL[] | PCL[/system/framework/android.test.runner.jar*1585996318])
+11-28 21:02:42.497  3804  3804 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+11-28 21:02:42.521   559   559 D BatterySaverPolicy: accessibility changed to true, updating policy.
+11-28 21:02:42.537  3804  3820 V UiAutomation: Init UiAutomation@131ecd9[id=11, flags=0]
+11-28 21:02:43.010  3760  3821 D ProfileInstaller: Installing profile for io.github.wangnan05563.airmirror
+11-28 21:02:43.248  3760  3778 D EGL_emulation: app_time_stats: avg=507.81ms min=468.82ms max=546.80ms count=2
+11-28 21:02:43.432  3760  3790 W AirMirrorSsdp: ssdp listener unavailable, retrying: already bound
+11-28 21:02:43.592  3804  3804 W AccessibilityNodeInfoDumper: Fetch time: 28ms
+11-28 21:02:43.598   559   559 D BatterySaverPolicy: accessibility changed to false, updating policy.
+11-28 21:02:43.608  3804  3804 D AndroidRuntime: Shutting down VM
+11-28 21:02:44.126   825  3725 D NetworkMonitor/100: PROBE_FALLBACK http://www.google.com/gen_204 Probe failed with exception java.net.SocketTimeoutException: failed to connect to www.google.com/2001::1 (port 80) from /fec0::5054:ff:fe12:3456 (port 54626) after 10000ms
+11-28 21:02:44.128   825  3725 D NetworkMonitor/100: isCaptivePortal: isSuccessful()=false isPortal()=false RedirectUrl=null isPartialConnectivity()=true Time=23025ms
+11-28 21:02:44.130   559   663 D ConnectivityService: [100 CELLULAR] validation failed
+11-28 21:02:44.268  3760  3778 D EGL_emulation: app_time_stats: avg=509.69ms min=392.33ms max=627.05ms count=2
+11-28 21:02:45.283  3760  3778 D EGL_emulation: app_time_stats: avg=507.37ms min=500.78ms max=513.95ms count=2
+11-28 21:02:45.434  3760  3790 W AirMirrorSsdp: ssdp listener unavailable, retrying: already bound
+11-28 21:02:46.299  3760  3778 D EGL_emulation: app_time_stats: avg=508.04ms min=500.27ms max=515.81ms count=2
+11-28 21:02:46.623     0     0 W healthd : battery l=100 v=5000 t=25.0 h=2 st=4 c=900000 fc=300000 cc=10 chg=
+11-28 21:02:47.349  3760  3778 D EGL_emulation: app_time_stats: avg=524.55ms min=513.38ms max=535.72ms count=2
+11-28 21:02:47.438  3760  3790 W AirMirrorSsdp: ssdp listener unavailable, retrying: already bound
+11-28 21:02:48.367  3760  3778 D EGL_emulation: app_time_stats: avg=508.79ms min=501.05ms max=516.52ms count=2
+11-28 21:02:49.382  3760  3778 D EGL_emulation: app_time_stats: avg=507.12ms min=497.87ms max=516.37ms count=2
+11-28 21:02:49.440  3760  3790 W AirMirrorSsdp: ssdp listener unavailable, retrying: already bound
+11-28 21:02:50.399  3760  3778 D EGL_emulation: app_time_stats: avg=508.20ms min=500.05ms max=516.35ms count=2
+11-28 21:02:51.401  3760  3778 D EGL_emulation: app_time_stats: avg=500.51ms min=491.51ms max=509.52ms count=2
+11-28 21:02:51.444  3760  3790 W AirMirrorSsdp: ssdp listener unavailable, retrying: already bound
+11-28 21:02:52.419  3760  3778 D EGL_emulation: app_time_stats: avg=508.67ms min=503.05ms max=514.29ms count=2
+11-28 21:02:52.804  3760  3825 I AirMirrorReceiver: media encrypted (ECDH-P256/AES-GCM)
+11-28 21:02:52.879  3760  3760 I AirMirrorUI: recovery banner=false
+11-28 21:02:52.890  3760  3825 I AirMirrorReceiver: ceiling 720p30 decode H.264 gates=1080p60 lock=auto
+11-28 21:02:52.891  3760  3825 I AirMirrorReceiver: latency ladder: 720p30@30 → 720p30@15 → 480p@15 当前第 0 档
+11-28 21:02:52.967  3760  3825 D MediaCodecList: codecHandlesFormat: no format, so no extra checks
+11-28 21:02:52.974  3760  3827 D CCodec  : allocate(c2.android.aac.decoder)
+11-28 21:02:52.977  3760  3827 I Codec2Client: Available Codec2 services: "default" "software"
+11-28 21:02:52.981  3760  3827 I CCodec  : setting up 'default' as default (vendor) store
+11-28 21:02:52.997   488   856 V C2Store : in init
+11-28 21:02:52.997   488   856 V C2Store : loading dll
+11-28 21:02:53.005  3760  3827 I CCodec  : Created component [c2.android.aac.decoder]
+11-28 21:02:53.007  3760  3827 D CCodecConfig: read media type: audio/mp4a-latm
+11-28 21:02:53.027  3760  3827 D ReflectedParamUpdater: extent() != 1 for single value type: algo.buffers.max-count.values
+11-28 21:02:53.030  3760  3827 D ReflectedParamUpdater: extent() != 1 for single value type: output.subscribed-indices.values
+11-28 21:02:53.031  3760  3827 D ReflectedParamUpdater: extent() != 1 for single value type: input.buffers.allocator-ids.values
+11-28 21:02:53.032  3760  3827 D ReflectedParamUpdater: extent() != 1 for single value type: output.buffers.allocator-ids.values
+11-28 21:02:53.033  3760  3827 D ReflectedParamUpdater: extent() != 1 for single value type: algo.buffers.allocator-ids.values
+11-28 21:02:53.035  3760  3827 D ReflectedParamUpdater: extent() != 1 for single value type: output.buffers.pool-ids.values
+11-28 21:02:53.036  3760  3827 D ReflectedParamUpdater: extent() != 1 for single value type: algo.buffers.pool-ids.values
+11-28 21:02:53.051  3760  3827 I CCodecConfig: query failed after returning 19 values (BAD_INDEX)
+11-28 21:02:53.074  3760  3827 D CCodecConfig: c2 config diff is Dict {
+11-28 21:02:53.074  3760  3827 D CCodecConfig:   c2::u32 coded.aac-packaging.value = 0
+11-28 21:02:53.074  3760  3827 D CCodecConfig:   c2::u32 coded.bitrate.value = 64000
+11-28 21:02:53.074  3760  3827 D CCodecConfig:   c2::u32 coded.pl.level = 0
+11-28 21:02:53.074  3760  3827 D CCodecConfig:   c2::u32 coded.pl.profile = 8192
+11-28 21:02:53.074  3760  3827 D CCodecConfig:   c2::i32 coding.drc.album-mode.value = 0
+11-28 21:02:53.074  3760  3827 D CCodecConfig:   c2::float coding.drc.attenuation-factor.value = 1
+11-28 21:02:53.074  3760  3827 D CCodecConfig:   c2::float coding.drc.boost-factor.value = 1
+11-28 21:02:53.074  3760  3827 D CCodecConfig:   c2::i32 coding.drc.compression-mode.value = 3
+11-28 21:02:53.074  3760  3827 D CCodecConfig:   c2::i32 coding.drc.effect-type.value = 3
+11-28 21:02:53.074  3760  3827 D CCodecConfig:   c2::float coding.drc.encoded-level.value = 0.25
+11-28 21:02:53.074  3760  3827 D CCodecConfig:   c2::float coding.drc.reference-level.value = -16
+11-28 21:02:53.074  3760  3827 D CCodecConfig:   c2::u32 input.buffers.max-size.value = 8192
+11-28 21:02:53.074  3760  3827 D CCodecConfig:   c2::u32 input.delay.value = 0
+11-28 21:02:53.074  3760  3827 D CCodecConfig:   string input.media-type.value = "audio/mp4a-latm"
+11-28 21:02:53.074  3760  3827 D CCodecConfig:   c2::u32 output.delay.value = 2
+11-28 21:02:53.074  3760  3827 D CCodecConfig:   c2::float output.drc.output-loudness.value = 0.25
+11-28 21:02:53.074  3760  3827 D CCodecConfig:   string output.media-type.value = "audio/raw"
+11-28 21:02:53.074  3760  3827 D CCodecConfig:   c2::u32 raw.channel-count.value = 1
+11-28 21:02:53.074  3760  3827 D CCodecConfig:   c2::u32 raw.max-channel-count.value = 8
+11-28 21:02:53.074  3760  3827 D CCodecConfig:   c2::u32 raw.sample-rate.value = 44100
+11-28 21:02:53.074  3760  3827 D CCodecConfig: }
+11-28 21:02:53.079  3760  3827 D CCodec  : [c2.android.aac.decoder] buffers are bound to CCodec for this session
+11-28 21:02:53.079  3760  3827 D CCodecConfig: no c2 equivalents for flags
+11-28 21:02:53.081  3760  3827 D CCodecConfig: config failed => CORRUPTED
+11-28 21:02:53.082  3760  3827 D CCodecConfig: c2 config diff is   c2::u32 raw.channel-count.value = 2
+11-28 21:02:53.082  3760  3827 D CCodecConfig:   c2::u32 raw.sample-rate.value = 48000
+11-28 21:02:53.083  3760  3827 W Codec2Client: query -- param skipped: index = 1107298332.
+11-28 21:02:53.084  3760  3827 D CCodec  : setup formats input: AMessage(what = 0x00000000) = {
+11-28 21:02:53.084  3760  3827 D CCodec  :   int32_t aac-drc-album-mode = 0
+11-28 21:02:53.084  3760  3827 D CCodec  :   int32_t aac-drc-boost-level = 127
+11-28 21:02:53.084  3760  3827 D CCodec  :   int32_t aac-drc-cut-level = 127
+11-28 21:02:53.084  3760  3827 D CCodec  :   int32_t aac-drc-effect-type = 3
+11-28 21:02:53.084  3760  3827 D CCodec  :   int32_t aac-encoded-target-level = -1
+11-28 21:02:53.084  3760  3827 D CCodec  :   int32_t aac-max-output-channel_count = 8
+11-28 21:02:53.084  3760  3827 D CCodec  :   int32_t aac-target-ref-level = 64
+11-28 21:02:53.084  3760  3827 D CCodec  :   int32_t bitrate = 64000
+11-28 21:02:53.084  3760  3827 D CCodec  :   int32_t channel-count = 2
+11-28 21:02:53.084  3760  3827 D CCodec  :   int32_t level = 0
+11-28 21:02:53.084  3760  3827 D CCodec  :   int32_t max-input-size = 16384
+11-28 21:02:53.084  3760  3827 D CCodec  :   string mime = "audio/mp4a-latm"
+11-28 21:02:53.084  3760  3827 D CCodec  :   int32_t profile = 2
+11-28 21:02:53.084  3760  3827 D CCodec  :   int32_t sample-rate = 48000
+11-28 21:02:53.084  3760  3827 D CCodec  : }
+11-28 21:02:53.084  3760  3827 D CCodec  : setup formats output: AMessage(what = 0x00000000) = {
+11-28 21:02:53.084  3760  3827 D CCodec  :   int32_t aac-drc-album-mode = 0
+11-28 21:02:53.084  3760  3827 D CCodec  :   int32_t aac-drc-boost-level = 127
+11-28 21:02:53.084  3760  3827 D CCodec  :   int32_t aac-drc-cut-level = 127
+11-28 21:02:53.084  3760  3827 D CCodec  :   int32_t aac-drc-effect-type = 3
+11-28 21:02:53.084  3760  3827 D CCodec  :   int32_t aac-drc-output-loudness = -1
+11-28 21:02:53.084  3760  3827 D CCodec  :   int32_t aac-encoded-target-level = -1
+11-28 21:02:53.084  3760  3827 D CCodec  :   int32_t aac-max-output-channel_count = 8
+11-28 21:02:53.084  3760  3827 D CCodec  :   int32_t aac-target-ref-level = 64
+11-28 21:02:53.084  3760  3827 D CCodec  :   int32_t channel-count = 2
+11-28 21:02:53.084  3760  3827 D CCodec  :   string mime = "audio/raw"
+11-28 21:02:53.084  3760  3827 D CCodec  :   int32_t sample-rate = 48000
+11-28 21:02:53.084  3760  3827 D CCodec  : }
+11-28 21:02:53.084  3760  3827 I CCodecConfig: query failed after returning 19 values (BAD_INDEX)
+11-28 21:02:53.088  3760  3827 W Codec2Client: query -- param skipped: index = 1342179345.
+11-28 21:02:53.088  3760  3827 W Codec2Client: query -- param skipped: index = 2415921170.
+11-28 21:02:53.088  3760  3827 W Codec2Client: query -- param skipped: index = 1610614798.
+11-28 21:02:53.090  3760  3827 D C2Store : Using DMABUF Heaps
+11-28 21:02:53.134  3760  3827 D CCodecBufferChannel: [c2.android.aac.decoder#76] Created input block pool with allocatorID 16 => poolID 17 - OK (0)
+11-28 21:02:53.139  3760  3827 I CCodecBufferChannel: [c2.android.aac.decoder#76] Created output block pool with allocatorID 16 => poolID 29 - OK
+11-28 21:02:53.140  3760  3827 D CCodecBufferChannel: [c2.android.aac.decoder#76] Configured output block pool ids 29 => OK
+11-28 21:02:53.142  3760  3827 I DMABUFHEAPS: Using DMA-BUF heap named: system
+11-28 21:02:53.144   488  3832 D SimpleC2Component: Using output block pool with poolID 29 => got 29 - 0
+11-28 21:02:53.179   435   690 D AudioFlinger: Client defaulted notificationFrames to 2132 for frameCount 4264
+11-28 21:02:53.181   435   690 D AF::TrackHandle: OpPlayAudio: track:58 usage:1 not muted
+11-28 21:02:53.232  3760  3825 I AirMirrorReceiver: av clock re-anchored, back in tolerance within 1000ms
+11-28 21:02:53.239  3760  3825 I AirMirrorReceiver: audio pipeline up: 48000Hz/2ch aac-lc
+11-28 21:02:53.448  3760  3790 W AirMirrorSsdp: ssdp listener unavailable, retrying: already bound
+11-28 21:02:53.560  3760  3778 D EGL_emulation: app_time_stats: avg=570.27ms min=389.59ms max=750.94ms count=2
+11-28 21:02:53.762   435   519 I AudioFlinger: BUFFER TIMEOUT: remove(58) from active list on thread 0x72c3e4373a70
+11-28 21:02:54.061   363  3833 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+11-28 21:02:54.062   363  3833 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+11-28 21:02:54.518   363  3833 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+11-28 21:02:54.518   363  3833 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+11-28 21:02:54.705   488  3832 I C2SoftAacDec: Reconfiguring decoder: 0->48000 Hz, 0->2 channels
+11-28 21:02:54.728  3760  3835 W AudioTrack: restartIfDisabled(18): releaseBuffer() track 0x7fba3790d670 disabled due to previous underrun, restarting
+11-28 21:02:54.731  3760  3835 I AirMirrorAudio: audio playback anchored at 599890us head=0
+11-28 21:02:54.966  3760  3778 D EGL_emulation: app_time_stats: avg=324.76ms min=92.27ms max=517.42ms count=4
+11-28 21:02:55.451  3760  3790 W AirMirrorSsdp: ssdp listener unavailable, retrying: already bound
+11-28 21:02:55.776   435   519 D AF::Track: interceptBuffer: took 715us to intercept 0 tracks
+11-28 21:02:55.982  3760  3778 D EGL_emulation: app_time_stats: avg=507.92ms min=499.90ms max=515.94ms count=2
+11-28 21:02:56.352  3760  3825 I AirMirrorReceiver: latency ladder: 480p@30 → 480p@15 当前第 0 档
+11-28 21:02:56.354  3760  3760 I AirMirrorUI: video size 854x480 follow=true shown=854x480
+11-28 21:02:56.355  3760  3760 I AirMirrorUI: fit FIT video=854x480 box=1080x1704 -> 1080x607
+11-28 21:02:56.359  3760  3825 D MediaCodecList: codecHandlesFormat: no format, so no extra checks
+11-28 21:02:56.361  3760  3825 D MediaCodecList: codecHandlesFormat: no format, so no extra checks
+11-28 21:02:56.364  3760  3760 I AirMirrorUI: fit FIT video=854x480 box=1080x1704 -> 1080x607
+11-28 21:02:56.368  3760  3837 D CCodec  : allocate(c2.goldfish.h264.decoder)
+11-28 21:02:56.376  3760  3837 I CCodec  : setting up 'default' as default (vendor) store
+11-28 21:02:56.377   378   378 I GoldfishComponentStore: in init
+11-28 21:02:56.377   378   378 I GoldfishComponentStore: loading dll of path libcodec2_goldfish_avcdec.so
+11-28 21:02:56.378   378   378 I GoldfishComponentStore: Create()
+11-28 21:02:56.379   378   378 I GoldfishComponentStore: created interface
+11-28 21:02:56.380   378   378 I GoldfishComponentStore: created component
+11-28 21:02:56.385  3760  3837 I CCodec  : Created component [c2.goldfish.h264.decoder]
+11-28 21:02:56.387  3760  3837 D CCodecConfig: read media type: video/avc
+11-28 21:02:56.402  3760  3837 D ReflectedParamUpdater: extent() != 1 for single value type: algo.buffers.max-count.values
+11-28 21:02:56.405  3760  3837 D ReflectedParamUpdater: extent() != 1 for single value type: output.subscribed-indices.values
+11-28 21:02:56.405  3760  3837 D ReflectedParamUpdater: extent() != 1 for single value type: input.buffers.allocator-ids.values
+11-28 21:02:56.407  3760  3837 D ReflectedParamUpdater: extent() != 1 for single value type: output.buffers.allocator-ids.values
+11-28 21:02:56.409  3760  3837 D ReflectedParamUpdater: extent() != 1 for single value type: algo.buffers.allocator-ids.values
+11-28 21:02:56.411  3760  3837 D ReflectedParamUpdater: extent() != 1 for single value type: output.buffers.pool-ids.values
+11-28 21:02:56.412  3760  3837 D ReflectedParamUpdater: extent() != 1 for single value type: algo.buffers.pool-ids.values
+11-28 21:02:56.418  3760  3837 D ReflectedParamUpdater: ignored struct field coded.color-format.locations
+11-28 21:02:56.420  3760  3837 D CCodecConfig: ignoring local param raw.size (0xd2001800) as it is already supported
+11-28 21:02:56.421  3760  3837 D CCodecConfig: ignoring local param default.color (0x5200180b) as it is already supported
+11-28 21:02:56.421  3760  3837 D ReflectedParamUpdater: ignored struct field raw.hdr-static-info.mastering
+11-28 21:02:56.422  3760  3837 I CCodecConfig: query failed after returning 12 values (BAD_INDEX)
+11-28 21:02:56.423  3760  3837 D CCodecConfig: c2 config diff is Dict {
+11-28 21:02:56.423  3760  3837 D CCodecConfig:   c2::u32 coded.pl.level = 20496
+11-28 21:02:56.423  3760  3837 D CCodecConfig:   c2::u32 coded.pl.profile = 20481
+11-28 21:02:56.423  3760  3837 D CCodecConfig:   c2::u32 coded.vui.color.matrix = 0
+11-28 21:02:56.423  3760  3837 D CCodecConfig:   c2::u32 coded.vui.color.primaries = 0
+11-28 21:02:56.423  3760  3837 D CCodecConfig:   c2::u32 coded.vui.color.range = 2
+11-28 21:02:56.423  3760  3837 D CCodecConfig:   c2::u32 coded.vui.color.transfer = 0
+11-28 21:02:56.423  3760  3837 D CCodecConfig:   c2::u32 default.color.matrix = 0
+11-28 21:02:56.423  3760  3837 D CCodecConfig:   c2::u32 default.color.primaries = 0
+11-28 21:02:56.423  3760  3837 D CCodecConfig:   c2::u32 default.color.range = 0
+11-28 21:02:56.423  3760  3837 D CCodecConfig:   c2::u32 default.color.transfer = 0
+11-28 21:02:56.423  3760  3837 D CCodecConfig:   c2::u32 input.buffers.max-size.value = 2097152
+11-28 21:02:56.423  3760  3837 D CCodecConfig:   c2::u32 input.delay.value = 0
+11-28 21:02:56.423  3760  3837 D CCodecConfig:   string input.media-type.value = "video/avc"
+11-28 21:02:56.423  3760  3837 D CCodecConfig:   c2::u32 output.delay.value = 8
+11-28 21:02:56.423  3760  3837 D CCodecConfig:   string output.media-type.value = "video/raw"
+11-28 21:02:56.423  3760  3837 D CCodecConfig:   c2::u32 raw.color.matrix = 0
+11-28 21:02:56.423  3760  3837 D CCodecConfig:   c2::u32 raw.color.primaries = 0
+11-28 21:02:56.423  3760  3837 D CCodecConfig:   c2::u32 raw.color.range = 2
+11-28 21:02:56.423  3760  3837 D CCodecConfig:   c2::u32 raw.color.transfer = 0
+11-28 21:02:56.423  3760  3837 D CCodecConfig:   c2::u32 raw.max-size.height = 240
+11-28 21:02:56.423  3760  3837 D CCodecConfig:   c2::u32 raw.max-size.width = 320
+11-28 21:02:56.423  3760  3837 D CCodecConfig:   c2::u32 raw.pixel-format.value = 35
+11-28 21:02:56.423  3760  3837 D CCodecConfig:   c2::i32 raw.rotation.flip = 0
+11-28 21:02:56.423  3760  3837 D CCodecConfig:   c2::i32 raw.rotation.value = 0
+11-28 21:02:56.423  3760  3837 D CCodecConfig:   c2::u32 raw.sar.height = 1
+11-28 21:02:56.423  3760  3837 D CCodecConfig:   c2::u32 raw.sar.width = 1
+11-28 21:02:56.423  3760  3837 D CCodecConfig:   c2::u32 raw.size.height = 240
+11-28 21:02:56.423  3760  3837 D CCodecConfig:   c2::u32 raw.size.width = 320
+11-28 21:02:56.423  3760  3837 D CCodecConfig:   c2:
+11-28 21:02:56.424  3760  3837 W ColorUtils: expected specified color aspects (2:0:0:0)
+11-28 21:02:56.430  3760  3836 D SurfaceUtils: connecting to surface 0x7fbaa78db8e0, reason connectToSurface
+11-28 21:02:56.430  3760  3836 I MediaCodec: [c2.goldfish.h264.decoder] setting surface generation to 3850241
+11-28 21:02:56.431  3760  3836 D SurfaceUtils: disconnecting from surface 0x7fbaa78db8e0, reason connectToSurface(reconnect)
+11-28 21:02:56.431  3760  3836 D SurfaceUtils: connecting to surface 0x7fbaa78db8e0, reason connectToSurface(reconnect)
+11-28 21:02:56.433  3760  3837 D CCodec  : [c2.goldfish.h264.decoder] buffers are bound to CCodec for this session
+11-28 21:02:56.434  3760  3837 D CCodecConfig: no c2 equivalents for csd-1
+11-28 21:02:56.434  3760  3837 D CCodecConfig: no c2 equivalents for native-window
+11-28 21:02:56.434  3760  3837 D CCodecConfig: no c2 equivalents for flags
+11-28 21:02:56.436  3760  3837 D CCodecConfig: config failed => CORRUPTED
+11-28 21:02:56.436  3760  3837 D CCodecConfig: c2 config diff is   c2::u32 raw.size.height = 480
+11-28 21:02:56.436  3760  3837 D CCodecConfig:   c2::u32 raw.size.width = 854
+11-28 21:02:56.437  3760  3837 W Codec2Client: query -- param skipped: index = 1107298332.
+11-28 21:02:56.437  3760  3837 D CCodec  : setup formats input: AMessage(what = 0x00000000) = {
+11-28 21:02:56.437  3760  3837 D CCodec  :   int32_t height = 480
+11-28 21:02:56.437  3760  3837 D CCodec  :   int32_t level = 65536
+11-28 21:02:56.437  3760  3837 D CCodec  :   int32_t max-input-size = 2097152
+11-28 21:02:56.437  3760  3837 D CCodec  :   string mime = "video/avc"
+11-28 21:02:56.437  3760  3837 D CCodec  :   int32_t profile = 65536
+11-28 21:02:56.437  3760  3837 D CCodec  :   int32_t width = 854
+11-28 21:02:56.437  3760  3837 D CCodec  :   Rect crop(0, 0, 853, 479)
+11-28 21:02:56.437  3760  3837 D CCodec  : }
+11-28 21:02:56.437  3760  3837 D CCodec  : setup formats output: AMessage(what = 0x00000000) = {
+11-28 21:02:56.437  3760  3837 D CCodec  :   int32_t android._color-format = 2135033992
+11-28 21:02:56.437  3760  3837 D CCodec  :   int32_t android._video-scaling = 1
+11-28 21:02:56.437  3760  3837 D CCodec  :   int32_t rotation-degrees = 0
+11-28 21:02:56.437  3760  3837 D CCodec  :   int32_t color-standard = 1
+11-28 21:02:56.437  3760  3837 D CCodec  :   int32_t color-range = 2
+11-28 21:02:56.437  3760  3837 D CCodec  :   int32_t color-transfer = 3
+11-28 21:02:56.437  3760  3837 D CCodec  :   int32_t sar-height = 1
+11-28 21:02:56.437  3760  3837 D CCodec  :   int32_t sar-width = 1
+11-28 21:02:56.437  3760  3837 D CCodec  :   Rect crop(0, 0, 853, 479)
+11-28 21:02:56.437  3760  3837 D CCodec  :   int32_t width = 854
+11-28 21:02:56.437  3760  3837 D CCodec  :   int32_t height = 480
+11-28 21:02:56.437  3760  3837 D CCodec  :   int32_t max-height = 240
+11-28 21:02:56.437  3760  3837 D CCodec  :   int32_t max-width = 320
+11-28 21:02:56.437  3760  3837 D CCodec  :   string mime = "video/raw"
+11-28 21:02:56.437  3760  3837 D CCodec  :   int32_t android._dataspace = 260
+11-28 21:02:56.437  3760  3837 D CCodec  :   int32_t color-format = 2130708361
+11-28 21:02:56.437  3760  3837 D CCodec  : }
+11-28 21:02:56.439  3760  3837 I CCodecConfig: query failed after returning 12 values (BAD_INDEX)
+11-28 21:02:56.440  3760  3837 D CCodecConfig: c2 config diff is   c2::u32 raw.max-size.height = 480
+11-28 21:02:56.440  3760  3837 D CCodecConfig:   c2::u32 raw.max-size.width = 854
+11-28 21:02:56.443  3760  3837 W Codec2Client: query -- param skipped: index = 1342179345.
+11-28 21:02:56.443  3760  3837 W Codec2Client: query -- param skipped: index = 2415921170.
+11-28 21:02:56.443  3760  3837 W Codec2Client: query -- param skipped: index = 1610614798.
+11-28 21:02:56.454  3760  3837 W Codec2Client: query -- param skipped: index = 2684356609.
+11-28 21:02:56.455  3760  3837 D CCodecBufferChannel: [c2.goldfish.h264.decoder#21] Created input block pool with allocatorID 16 => poolID 18 - OK (0)
+11-28 21:02:56.457  3760  3837 D CCodecBufferChannel: [c2.goldfish.h264.decoder#21] Query output surface allocator returned 0 params => BAD_INDEX (6)
+11-28 21:02:56.459  3760  3837 I CCodecBufferChannel: [c2.goldfish.h264.decoder#21] Created output block pool with allocatorID 18 => poolID 21 - OK
+11-28 21:02:56.459  3760  3837 D CCodecBufferChannel: [c2.goldfish.h264.decoder#21] Configured output block pool ids 21 => OK
+11-28 21:02:56.459  3760  3837 D Codec2-OutputBufferQueue: remote graphic buffer migration 0/0
+11-28 21:02:56.460  3760  3837 D Codec2Client: setOutputSurface -- failed to set consumer usage (6/BAD_INDEX)
+11-28 21:02:56.460  3760  3837 D Codec2Client: setOutputSurface -- generation=3850241 consumer usage=0x900
+11-28 21:02:56.462   375   375 D goldfish-address-space: claimShared: Ask to claim region [0x3fbd41000 0x3fbdb2000]
+11-28 21:02:56.465   378   378 D C2BqBuffer: local generation change 3850241 , bqId: 16149077032961 migrated buffers # 0
+11-28 21:02:56.465  3760  3837 D Codec2Client: Surface configure completed
+11-28 21:02:56.466   481   848 W ResourceManagerService: Ignoring request to add new resource entry with value <= 0
+11-28 21:02:56.493   378  3838 D SimpleC2Component: Using output block pool with poolID 21 => got 21 - 0
+11-28 21:02:56.494   375   375 D goldfish-address-space: claimShared: Ask to claim region [0x3fbd41000 0x3fbdd9000]
+11-28 21:02:56.498   375   375 D goldfish-address-space: claimShared: Ask to claim region [0x3fbdd9000 0x3fbe70000]
+11-28 21:02:56.536  3760  3825 I AirMirrorReceiver: config received: 40B codec=H.264 decoder=true
+11-28 21:02:56.546   559  3085 I WifiService: acquireWifiLock uid=10105 lockMode=4
+11-28 21:02:56.549  3760  3825 I AirMirrorReceiver: key frame after 0 drops
+11-28 21:02:56.707  3760  3837 D CCodecConfig: c2 config diff is   c2::u32 raw.crop.height = 480
+11-28 21:02:56.707  3760  3837 D CCodecConfig:   c2::u32 raw.crop.left = 0
+11-28 21:02:56.707  3760  3837 D CCodecConfig:   c2::u32 raw.crop.top = 0
+11-28 21:02:56.707  3760  3837 D CCodecConfig:   c2::u32 raw.crop.width = 854
+11-28 21:02:56.733  3760  3760 I AirMirrorUI: corner hint: 比例与屏幕不同 · 长按可切换显示模式
+11-28 21:02:56.738  3760  3760 I AirMirrorUI: fit FIT video=854x480 box=1080x1704 -> 1080x607
+11-28 21:02:56.739  3760  3825 I AirMirrorReceiver: first frame config+374ms auth+3849ms
+11-28 21:02:56.841  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 1)
+11-28 21:02:56.846  3760  3825 I AirMirrorReceiver: av-drift 1125ms 画面PTS 3454ms 音频时钟 2328ms 缓冲 41ms -> HARD_ALIGN/HARD_ALIGN
+11-28 21:02:56.852  3760  3825 I AirMirrorReceiver: hard align at 1125ms drift, streak=1
+11-28 21:02:56.896   375   375 D goldfish-address-space: claimShared: Ask to claim region [0x3fbe70000 0x3fbf07000]
+11-28 21:02:57.048  3760  3778 D EGL_emulation: app_time_stats: avg=354.84ms min=183.69ms max=447.49ms count=3
+11-28 21:02:57.060   375   375 D goldfish-address-space: claimShared: Ask to claim region [0x3fbf07000 0x3fbf9e000]
+11-28 21:02:57.085   435   519 D AudioFlinger: mixer(0x72c3e4373a70) throttle end: throttle time(2)
+11-28 21:02:57.251   375   375 D goldfish-address-space: claimShared: Ask to claim region [0x3fbd41000 0x3fbdd8000]
+11-28 21:02:57.376   375   375 D goldfish-address-space: claimShared: Ask to claim region [0x3faf82000 0x3fb019000]
+11-28 21:02:57.505  3760  3790 W AirMirrorSsdp: ssdp listener unavailable, retrying: already bound
+11-28 21:02:57.506   375   375 D goldfish-address-space: claimShared: Ask to claim region [0x3fb019000 0x3fb0b0000]
+11-28 21:02:57.657   375   375 D goldfish-address-space: claimShared: Ask to claim region [0x3fb0b0000 0x3fb147000]
+11-28 21:02:57.836   375   375 D goldfish-address-space: claimShared: Ask to claim region [0x3fb147000 0x3fb1de000]
+11-28 21:02:57.982   375   375 D goldfish-address-space: claimShared: Ask to claim region [0x3fb1de000 0x3fb275000]
+11-28 21:02:58.116  3760  3830 D BufferPoolAccessor2.0: bufferpool2 0x7fba078e90a8 : 4(65536 size) total buffers - 4(65536 size) used buffers - 1/6 (recycle/alloc) - 5/97 (fetch/transfer)
+11-28 21:02:58.118  3760  3830 D BufferPoolAccessor2.0: evictor expired: 1, evicted: 1
+11-28 21:02:58.141   375   375 D goldfish-address-space: claimShared: Ask to claim region [0x3fb275000 0x3fb30c000]
+11-28 21:02:58.304   375   375 D goldfish-address-space: claimShared: Ask to claim region [0x3fb30c000 0x3fb3a3000]
+11-28 21:02:58.465   375   375 D goldfish-address-space: claimShared: Ask to claim region [0x3fb3a3000 0x3fb43a000]
+11-28 21:02:58.656   375   375 D goldfish-address-space: claimShared: Ask to claim region [0x3fb43a000 0x3fb4d1000]
+11-28 21:02:58.747  3760  3825 I AirMirrorReceiver: received=30 decoded=30 rendered=16 等关键帧丢 0 晚到丢 0 音画偏差 977ms 音帧 95/已播 90 n=16 p50=136ms p90=325ms p99=326ms avg=109ms max=326ms
+11-28 21:02:58.753  3760  3825 W AirMirrorReceiver: audio stream silent for more than 1000ms
+11-28 21:02:58.771   435   519 I AudioFlinger: BUFFER TIMEOUT: remove(58) from active list on thread 0x72c3e4373a70
+11-28 21:02:58.775  3760  3760 I AirMirrorUI: fit FIT video=854x480 box=1080x1704 -> 1080x607
+11-28 21:02:58.777  3760  3760 I AirMirrorUI: notice overlay: AirMirror PC · 声音被其他应用占用
+11-28 21:02:58.920  3760  3760 I AirMirrorUI: fit FIT video=854x480 box=1080x1704 -> 1080x607
+11-28 21:02:58.925   375   375 D goldfish-address-space: claimShared: Ask to claim region [0x3fb4d1000 0x3fb568000]
+11-28 21:02:58.990   363  3833 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+11-28 21:02:58.990   363  3833 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+11-28 21:02:59.207  3760  3835 W AudioTrack: restartIfDisabled(18): releaseBuffer() track 0x7fba3790d670 disabled due to previous underrun, restarting
+11-28 21:02:59.217  3760  3778 D EGL_emulation: app_time_stats: avg=1984.91ms min=1984.91ms max=1984.91ms count=1
+11-28 21:02:59.226   727  1006 D EGL_emulation: app_time_stats: avg=4979.13ms min=6.59ms max=19560.73ms count=4
+11-28 21:02:59.227   488  3832 D BufferPoolAccessor2.0: bufferpool2 0x74abec9c4e48 : 3(12288 size) total buffers - 1(4096 size) used buffers - 91/94 (recycle/alloc) - 4/93 (fetch/transfer)
+11-28 21:02:59.265   375   375 D goldfish-address-space: claimShared: Ask to claim region [0x3fa78f000 0x3fa826000]
+11-28 21:02:59.446   375   375 D goldfish-address-space: claimShared: Ask to claim region [0x3fa826000 0x3fa8bd000]
+11-28 21:02:59.606  3760  3790 W AirMirrorSsdp: ssdp listener unavailable, retrying: already bound
+11-28 21:02:59.627   435   519 D AudioFlinger: mixer(0x72c3e4373a70) throttle end: throttle time(53)
+11-28 21:02:59.728  3760  3760 I AirMirrorUI: fit FIT video=854x480 box=1080x1704 -> 1080x607
+11-28 21:02:59.773  3760  3825 I AirMirrorReceiver: av-drift 1085ms 画面PTS 3755ms 音频时钟 2669ms 缓冲 0ms -> HARD_ALIGN/HARD_ALIGN
+11-28 21:02:59.780  3760  3760 I AirMirrorUI: fit FIT video=854x480 box=1080x1704 -> 1080x607
+11-28 21:02:59.789  3760  3825 I AirMirrorReceiver: hard align at 1085ms drift, streak=2
+11-28 21:02:59.982   435   519 D AudioFlinger: mixer(0x72c3e4373a70) throttle end: throttle time(4)
+11-28 21:03:00.241  3760  3825 I AirMirrorReceiver: received=60 decoded=60 rendered=29 等关键帧丢 0 晚到丢 0 音画偏差 814ms 音帧 123/已播 116 n=29 p50=138ms p90=381ms p99=390ms avg=137ms max=390ms
+11-28 21:03:00.275  3760  3825 I AirMirrorReceiver: av clock re-anchored, back in tolerance within 1000ms
+11-28 21:03:00.300  3760  3825 I AirMirrorReceiver: av drift 613ms -> tier 480p
+11-28 21:03:00.303  3760  3840 I AirMirrorReceiver: av-sync ceiling 480p sent
+11-28 21:03:00.558   435   519 D AudioFlinger: mixer(0x72c3e4373a70) throttle end: throttle time(20)
+11-28 21:03:01.104  3760  3825 I AirMirrorReceiver: received=90 decoded=90 rendered=34 等关键帧丢 0 晚到丢 0 音画偏差 373ms 音帧 171/已播 160 n=34 p50=14ms p90=377ms p99=390ms avg=119ms max=390ms
+11-28 21:03:01.107  3760  3825 I AirMirrorReceiver: latency n=30 p50=136ms p90=377ms max=390ms KEEP 超标 1/2 窗
+11-28 21:03:01.112   435   519 D AudioFlinger: mixer(0x72c3e4373a70) throttle end: throttle time(10)
+11-28 21:03:01.321  3760  3771 W System  : A resource failed to call close. 
+11-28 21:03:01.323  3760  3771 W System  : A resource failed to call close. 
+11-28 21:03:01.324  3760  3771 W System  : A resource failed to call close. 
+11-28 21:03:01.325  3760  3771 W System  : A resource failed to call close. 
+11-28 21:03:01.327  3760  3771 W System  : A resource failed to call close. 
+11-28 21:03:01.328  3760  3771 W System  : A resource failed to call close. 
+11-28 21:03:01.341  3760  3771 W System  : A resource failed to call close. 
+11-28 21:03:01.343  3760  3771 W System  : A resource failed to call close. 
+11-28 21:03:01.369  3760  3771 W System  : A resource failed to call close. 
+11-28 21:03:01.371  3760  3771 W System  : A resource failed to call close. 
+11-28 21:03:01.373  3760  3771 W System  : A resource failed to call close. 
+11-28 21:03:01.400   435   519 D AudioFlinger: mixer(0x72c3e4373a70) throttle end: throttle time(1)
+11-28 21:03:01.613  3760  3790 W AirMirrorSsdp: ssdp listener unavailable, retrying: already bound
+11-28 21:03:01.625  3760  3825 I AirMirrorReceiver: hard align at 1090ms drift, streak=1
+11-28 21:03:01.652  3760  3836 D BufferPoolAccessor2.0: bufferpool2 0x7fba078e7988 : 6(12582912 size) total buffers - 4(8388608 size) used buffers - 0/6 (recycle/alloc) - 6/47 (fetch/transfer)
+11-28 21:03:01.655   435   519 D AudioFlinger: mixer(0x72c3e4373a70) throttle end: throttle time(1)
+11-28 21:03:01.696  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 1)
+11-28 21:03:01.746  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 0)
+11-28 21:03:01.795  3760  3760 I AirMirrorUI: fit FIT video=854x480 box=1080x1704 -> 1080x607
+11-28 21:03:01.809  3760  3825 I AirMirrorReceiver: av-drift 1129ms 画面PTS 5938ms 音频时钟 4809ms 缓冲 99ms -> NONE/HARD_ALIGN
+11-28 21:03:01.911  3760  3778 D EGL_emulation: app_time_stats: avg=659.31ms min=144.68ms max=1830.84ms count=4
+11-28 21:03:02.000  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 3)
+11-28 21:03:02.080  3760  3825 I AirMirrorReceiver: received=120 decoded=120 rendered=38 等关键帧丢 0 晚到丢 0 音画偏差 929ms 音帧 219/已播 208 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:02.161  3760  3830 D BufferPoolAccessor2.0: evictor expired: 1, evicted: 1
+11-28 21:03:02.530  3760  3825 I AirMirrorReceiver: hard align at 509ms drift, streak=2
+11-28 21:03:02.624   435   519 D AudioFlinger: mixer(0x72c3e4373a70) throttle end: throttle time(4)
+11-28 21:03:03.011  3760  3825 I AirMirrorReceiver: received=150 decoded=150 rendered=38 等关键帧丢 0 晚到丢 0 音画偏差 -137ms 音帧 269/已播 251 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:03.355  3760  3825 I AirMirrorReceiver: hard align at -425ms drift, streak=1
+11-28 21:03:03.424  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 2)
+11-28 21:03:03.454  3760  3827 D BufferPoolAccessor2.0: bufferpool2 0x7fba078e90a8 : 4(65536 size) total buffers - 4(65536 size) used buffers - 1/6 (recycle/alloc) - 7/295 (fetch/transfer)
+11-28 21:03:03.516   357   759 I netd    : trafficSwapActiveStatsMap() <12.83ms>
+11-28 21:03:03.521   357   759 I netd    : tetherGetStats() -> {[]} <0.94ms>
+11-28 21:03:03.526   357   759 I netd    : bandwidthSetGlobalAlert(2097152) <0.53ms>
+11-28 21:03:03.531   357   759 I netd    : bandwidthRemoveInterfaceQuota(eth0) <1.14ms>
+11-28 21:03:03.534   357   759 I netd    : bandwidthSetInterfaceQuota(eth0, 9223372036854775807) <1.34ms>
+11-28 21:03:03.617  3760  3790 W AirMirrorSsdp: ssdp listener unavailable, retrying: already bound
+11-28 21:03:03.775  3760  3825 I AirMirrorReceiver: received=180 decoded=180 rendered=38 等关键帧丢 0 晚到丢 0 音画偏差 -902ms 音帧 311/已播 291 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:03.791  3760  3771 W System  : A resource failed to call close. 
+11-28 21:03:03.792  3760  3771 W System  : A resource failed to call close. 
+11-28 21:03:03.810  3760  3825 I AirMirrorReceiver: av-drift -1013ms 画面PTS 5938ms 音频时钟 6951ms 缓冲 304ms -> NONE/HARD_ALIGN
+11-28 21:03:04.698  3760  3825 I AirMirrorReceiver: hard align at -1477ms drift, streak=2
+11-28 21:03:04.714   488  3832 D BufferPoolAccessor2.0: bufferpool2 0x74abec9c4e48 : 3(12288 size) total buffers - 1(4096 size) used buffers - 341/344 (recycle/alloc) - 7/343 (fetch/transfer)
+11-28 21:03:04.911  3760  3825 I AirMirrorReceiver: received=210 decoded=210 rendered=38 等关键帧丢 0 晚到丢 0 音画偏差 -2066ms 音帧 359/已播 344 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:05.051   435   519 D AudioFlinger: mixer(0x72c3e4373a70) throttle end: throttle time(1)
+11-28 21:03:05.263  3760  3825 W AirMirrorReceiver: av drift -2486ms at lowest tier 480p, keeping stream
+11-28 21:03:05.619  3760  3790 W AirMirrorSsdp: ssdp listener unavailable, retrying: already bound
+11-28 21:03:05.643  3760  3825 I AirMirrorReceiver: received=240 decoded=240 rendered=38 等关键帧丢 0 晚到丢 0 音画偏差 -2840ms 音帧 407/已播 378 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:05.863  3760  3825 I AirMirrorReceiver: av-drift -3084ms 画面PTS 5938ms 音频时钟 9023ms 缓冲 451ms -> NONE/HARD_ALIGN
+11-28 21:03:05.921  3760  3771 W System  : A resource failed to call close. 
+11-28 21:03:06.213  3760  3828 W CCodec  : [c2.goldfish.h264.decoder] previous call to queue exceeded timeout
+11-28 21:03:06.214  3760  3836 E MediaCodec: Codec reported err 0x80000000, actionCode 0, while in state 6/STARTED
+11-28 21:03:06.214  3760  3836 D SurfaceUtils: disconnecting from surface 0x7fbaa78db8e0, reason disconnectFromSurface
+11-28 21:03:06.220  3760  3837 I hw-BpHwBinder: onLastStrongRef automatically unlinking death recipients
+11-28 21:03:06.221   378   378 I GoldfishComponentStore: in ~ComponentModule
+11-28 21:03:06.221   378   378 I GoldfishComponentStore: unloading dll
+11-28 21:03:06.221  3760  3831 E BufferQueueProducer: [SurfaceView[io.github.wangnan05563.airmirror/io.github.wangnan05563.airmirror.ui.ReceiverActivity]#1(BLAST Consumer)1](id:eb000000001,api:0,p:-1,c:3760) detachBuffer: BufferQueue has no connected producer
+11-28 21:03:06.239  3760  3825 W AirMirrorReceiver: decode failed (10/10)
+11-28 21:03:06.239  3760  3825 W AirMirrorReceiver: java.lang.IllegalStateException
+11-28 21:03:06.239  3760  3825 W AirMirrorReceiver: 	at android.media.MediaCodec.native_dequeueOutputBuffer(Native Method)
+11-28 21:03:06.239  3760  3825 W AirMirrorReceiver: 	at android.media.MediaCodec.dequeueOutputBuffer(MediaCodec.java:3535)
+11-28 21:03:06.239  3760  3825 W AirMirrorReceiver: 	at io.github.wangnan05563.airmirror.media.VideoDecoder.drain(VideoDecoder.kt:140)
+11-28 21:03:06.239  3760  3825 W AirMirrorReceiver: 	at io.github.wangnan05563.airmirror.media.VideoDecoder.decode(VideoDecoder.kt:122)
+11-28 21:03:06.239  3760  3825 W AirMirrorReceiver: 	at io.github.wangnan05563.airmirror.receiver.ReceiverSession.feedFrame(ReceiverSession.kt:636)
+11-28 21:03:06.239  3760  3825 W AirMirrorReceiver: 	at io.github.wangnan05563.airmirror.receiver.ReceiverSession.onVideoData(ReceiverSession.kt:610)
+11-28 21:03:06.239  3760  3825 W AirMirrorReceiver: 	at io.github.wangnan05563.airmirror.receiver.ReceiverSession.pumpFrames(ReceiverSession.kt:532)
+11-28 21:03:06.239  3760  3825 W AirMirrorReceiver: 	at io.github.wangnan05563.airmirror.receiver.ReceiverSession.handleConnection(ReceiverSession.kt:462)
+11-28 21:03:06.239  3760  3825 W AirMirrorReceiver: 	at io.github.wangnan05563.airmirror.receiver.ReceiverSession.handleConnection$default(ReceiverSession.kt:435)
+11-28 21:03:06.239  3760  3825 W AirMirrorReceiver: 	at io.github.wangnan05563.airmirror.receiver.ReceiverSession.handle(ReceiverSession.kt:403)
+11-28 21:03:06.239  3760  3825 W AirMirrorReceiver: 	at io.github.wangnan05563.airmirror.receiver.ReceiverSession.serveClient$lambda$14(ReceiverSession.kt:292)
+11-28 21:03:06.239  3760  3825 W AirMirrorReceiver: 	at io.github.wangnan05563.airmirror.receiver.ReceiverSession.$r8$lambda$aBI3JoLCRat_GnqEG4KMwJiJQRs(Unknown Source:0)
+11-28 21:03:06.239  3760  3825 W AirMirrorReceiver: 	at io.github.wangnan05563.airmirror.receiver.ReceiverSession$$ExternalSyntheticLambda0.invoke(D8$$SyntheticClass:0)
+11-28 21:03:06.239  3760  3825 W AirMirrorReceiver: 	at kotlin.concurrent.ThreadsKt$thread$thread$1.run(Thread.kt:30)
+11-28 21:03:06.244  3760  3825 W AirMirrorReceiver: decoder unusable: null
+11-28 21:03:06.246  3760  3760 I AirMirrorUI: notice overlay: 这台设备解不了，接收端解码能力不足，已降到能放的档位，或改推本地播放。
+11-28 21:03:06.265  3760  3760 I AirMirrorUI: fit FIT video=854x480 box=1080x1704 -> 1080x607
+11-28 21:03:06.279  3760  3778 D EGL_emulation: app_time_stats: avg=4367.02ms min=4367.02ms max=4367.02ms count=1
+11-28 21:03:06.733  3760  3825 W 05563.airmirro: Long monitor contention with owner airmirror-audio-out (3835) at void io.github.wangnan05563.airmirror.media.AudioOut.pump()(AudioOut.kt:149) waiters=0 in void io.github.wangnan05563.airmirror.media.AudioOut.hardAlign() for 469ms
+11-28 21:03:06.736  3760  3825 I AirMirrorReceiver: hard align at -3482ms drift, streak=1
+11-28 21:03:06.751  3760  3825 I AirMirrorReceiver: received=270 decoded=266 rendered=38 等关键帧丢 3 晚到丢 0 音画偏差 -3482ms 音帧 451/已播 431 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:06.987  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 3)
+11-28 21:03:07.057  3760  3825 I AirMirrorReceiver: received=300 decoded=266 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -4484ms 音帧 499/已播 447 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:07.062  3760  3825 I AirMirrorReceiver: key frame after 33 drops
+11-28 21:03:07.265  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 3)
+11-28 21:03:07.621  3760  3790 W AirMirrorSsdp: ssdp listener unavailable, retrying: already bound
+11-28 21:03:07.796  3760  3825 W 05563.airmirro: Long monitor contention with owner airmirror-audio-out (3835) at void io.github.wangnan05563.airmirror.media.AudioOut.pump()(AudioOut.kt:149) waiters=0 in void io.github.wangnan05563.airmirror.media.AudioOut.hardAlign() for 511ms
+11-28 21:03:07.801  3760  3825 I AirMirrorReceiver: hard align at -4728ms drift, streak=2
+11-28 21:03:07.881  3760  3825 I AirMirrorReceiver: received=330 decoded=296 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -5970ms 音帧 543/已播 489 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:07.894  3760  3825 I AirMirrorReceiver: av-drift -5992ms 画面PTS 5938ms 音频时钟 11931ms 缓冲 210ms -> NONE/HARD_ALIGN
+11-28 21:03:07.981  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 2)
+11-28 21:03:08.054  3760  3771 W System  : A resource failed to call close. 
+11-28 21:03:08.137  3760  3825 W AirMirrorAudio: audio queue full, dropped 50 frames
+11-28 21:03:08.167  3760  3825 I AirMirrorReceiver: received=360 decoded=326 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -6257ms 音帧 591/已播 504 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:08.228   896   896 D TelephonyManager: requestModemActivityInfo: Sending result to app: ModemActivityInfo{ mTimestamp=6353675 mSleepTimeMs=0 mIdleTimeMs=6353660 mTxTimeMs[]=[0, 0, 0, 0, 0] mRxTimeMs=0}
+11-28 21:03:08.295  3760  3825 W AirMirrorReceiver: av drift -6390ms at lowest tier 480p, keeping stream
+11-28 21:03:08.354  3760  3825 I AirMirrorReceiver: received=390 decoded=356 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -6434ms 音帧 639/已播 514 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:08.523  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 1)
+11-28 21:03:08.529  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 2)
+11-28 21:03:08.537  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 3)
+11-28 21:03:08.595  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 0)
+11-28 21:03:08.604  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 1)
+11-28 21:03:08.857  3760  3827 D BufferPoolAccessor2.0: bufferpool2 0x7fba078e90a8 : 4(65536 size) total buffers - 4(65536 size) used buffers - 1/6 (recycle/alloc) - 7/670 (fetch/transfer)
+11-28 21:03:09.219  3760  3825 I AirMirrorReceiver: received=420 decoded=386 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -7298ms 音帧 687/已播 554 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:09.261  3760  3760 I AirMirrorUI: fit FIT video=854x480 box=1080x1704 -> 1080x607
+11-28 21:03:09.270  3760  3778 D EGL_emulation: app_time_stats: avg=1460.95ms min=27.95ms max=2893.95ms count=2
+11-28 21:03:09.624  3760  3790 W AirMirrorSsdp: ssdp listener unavailable, retrying: already bound
+11-28 21:03:09.744  3760  3825 I AirMirrorReceiver: hard align at -7430ms drift, streak=1
+11-28 21:03:09.748   488  3832 D BufferPoolAccessor2.0: bufferpool2 0x74abec9c4e48 : 3(12288 size) total buffers - 1(4096 size) used buffers - 686/689 (recycle/alloc) - 8/688 (fetch/transfer)
+11-28 21:03:09.897  3760  3825 I AirMirrorReceiver: av-drift -9407ms 画面PTS 5938ms 音频时钟 15346ms 缓冲 421ms -> NONE/HARD_ALIGN
+11-28 21:03:10.245  3760  3825 I AirMirrorReceiver: received=450 decoded=416 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -9761ms 音帧 735/已播 603 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:10.805  3760  3825 W 05563.airmirro: Long monitor contention with owner airmirror-audio-out (3835) at void io.github.wangnan05563.airmirror.media.AudioOut.pump()(AudioOut.kt:149) waiters=0 in void io.github.wangnan05563.airmirror.media.AudioOut.hardAlign() for 404ms
+11-28 21:03:10.809  3760  3825 I AirMirrorReceiver: hard align at -9916ms drift, streak=2
+11-28 21:03:10.919  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 1)
+11-28 21:03:11.192  3760  3825 I AirMirrorReceiver: received=480 decoded=446 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -10692ms 音帧 779/已播 649 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:11.226  3760  3830 D BufferPoolAccessor2.0: bufferpool2 0x7fba078e7988 : 0(0 size) total buffers - 0(0 size) used buffers - 0/6 (recycle/alloc) - 6/53 (fetch/transfer)
+11-28 21:03:11.226  3760  3830 D BufferPoolAccessor2.0: evictor expired: 1, evicted: 1
+11-28 21:03:11.433  3760  3825 W AirMirrorReceiver: av drift -11024ms at lowest tier 480p, keeping stream
+11-28 21:03:11.627  3760  3790 W AirMirrorSsdp: ssdp listener unavailable, retrying: already bound
+11-28 21:03:11.936  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 1)
+11-28 21:03:11.956  3760  3825 I AirMirrorReceiver: av-drift -11533ms 画面PTS 5938ms 音频时钟 17472ms 缓冲 406ms -> NONE/HARD_ALIGN
+11-28 21:03:12.061  3760  3771 W System  : A resource failed to call close. 
+11-28 21:03:12.063  3760  3771 W System  : A resource failed to call close. 
+11-28 21:03:12.088   435   519 D AudioFlinger: mixer(0x72c3e4373a70) throttle end: throttle time(2)
+11-28 21:03:12.128     0     0 I logd    : logdr: UID=2000 GID=2000 PID=3842 n tail=500 logMask=99 pid=0 start=0ns deadline=0ns
+11-28 21:03:12.213  3760  3825 I AirMirrorReceiver: received=510 decoded=476 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -11799ms 音帧 827/已播 699 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:12.468  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 0)
+11-28 21:03:12.488   435   519 D AudioFlinger: mixer(0x72c3e4373a70) throttle end: throttle time(10)
+11-28 21:03:12.864  3760  3825 W 05563.airmirro: Long monitor contention with owner airmirror-audio-out (3835) at void io.github.wangnan05563.airmirror.media.AudioOut.pump()(AudioOut.kt:149) waiters=0 in void io.github.wangnan05563.airmirror.media.AudioOut.hardAlign() for 327ms
+11-28 21:03:12.867  3760  3825 I AirMirrorReceiver: hard align at -12131ms drift, streak=1
+11-28 21:03:13.178  3760  3825 I AirMirrorReceiver: received=540 decoded=506 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -12803ms 音帧 871/已播 747 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:13.387  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 2)
+11-28 21:03:13.555  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 1)
+11-28 21:03:13.567   357   759 I netd    : trafficSwapActiveStatsMap() <19.07ms>
+11-28 21:03:13.570   357   759 I netd    : tetherGetStats() -> {[]} <0.98ms>
+11-28 21:03:13.574   357   759 I netd    : bandwidthSetGlobalAlert(2097152) <0.14ms>
+11-28 21:03:13.581   357   759 I netd    : bandwidthRemoveInterfaceQuota(eth0) <1.15ms>
+11-28 21:03:13.583   357   759 I netd    : bandwidthSetInterfaceQuota(eth0, 9223372036854775807) <0.94ms>
+11-28 21:03:13.630  3760  3790 W AirMirrorSsdp: ssdp listener unavailable, retrying: already bound
+11-28 21:03:13.882  3760  3825 W 05563.airmirro: Long monitor contention with owner airmirror-audio-out (3835) at void io.github.wangnan05563.airmirror.media.AudioOut.pump()(AudioOut.kt:149) waiters=0 in void io.github.wangnan05563.airmirror.media.AudioOut.hardAlign() for 321ms
+11-28 21:03:13.884  3760  3825 I AirMirrorReceiver: hard align at -13224ms drift, streak=2
+11-28 21:03:13.885  3760  3827 D BufferPoolAccessor2.0: bufferpool2 0x7fba078e90a8 : 4(65536 size) total buffers - 4(65536 size) used buffers - 1/6 (recycle/alloc) - 7/893 (fetch/transfer)
+11-28 21:03:13.969  3760  3825 I AirMirrorReceiver: av-drift -13650ms 画面PTS 5938ms 音频时钟 19588ms 缓冲 232ms -> NONE/HARD_ALIGN
+11-28 21:03:14.177  3760  3825 I AirMirrorReceiver: received=570 decoded=536 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -13760ms 音帧 919/已播 796 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:14.320  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 1)
+11-28 21:03:14.456   435   519 D AudioFlinger: mixer(0x72c3e4373a70) throttle end: throttle time(2)
+11-28 21:03:14.664  3760  3825 W AirMirrorReceiver: av drift -14358ms at lowest tier 480p, keeping stream
+11-28 21:03:14.923   488  3832 D BufferPoolAccessor2.0: bufferpool2 0x74abec9c4e48 : 3(12288 size) total buffers - 1(4096 size) used buffers - 947/950 (recycle/alloc) - 10/949 (fetch/transfer)
+11-28 21:03:15.007  3760  3771 W System  : A resource failed to call close. 
+11-28 21:03:15.206  3760  3825 I AirMirrorReceiver: received=600 decoded=566 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -14867ms 音帧 967/已播 842 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:15.632  3760  3790 W AirMirrorSsdp: ssdp listener unavailable, retrying: already bound
+11-28 21:03:16.007  3760  3825 W 05563.airmirro: Long monitor contention with owner airmirror-audio-out (3835) at void io.github.wangnan05563.airmirror.media.AudioOut.pump()(AudioOut.kt:149) waiters=0 in void io.github.wangnan05563.airmirror.media.AudioOut.hardAlign() for 299ms
+11-28 21:03:16.011  3760  3825 I AirMirrorReceiver: hard align at -15398ms drift, streak=1
+11-28 21:03:16.043  3760  3825 I AirMirrorReceiver: av-drift -15760ms 画面PTS 5938ms 音频时钟 21699ms 缓冲 63ms -> NONE/HARD_ALIGN
+11-28 21:03:16.189  3760  3825 I AirMirrorReceiver: received=630 decoded=596 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -15871ms 音帧 1011/已播 891 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:16.958   435   519 D AF::Track: interceptBuffer: took 946us to intercept 0 tracks
+11-28 21:03:17.029  3760  3825 I AirMirrorReceiver: hard align at -16512ms drift, streak=2
+11-28 21:03:17.195  3760  3825 I AirMirrorReceiver: received=660 decoded=626 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -16872ms 音帧 1059/已播 941 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:17.306  3760  3771 W System  : A resource failed to call close. 
+11-28 21:03:17.554   435   519 D AudioFlinger: mixer(0x72c3e4373a70) throttle end: throttle time(4)
+11-28 21:03:17.635  3760  3790 W AirMirrorSsdp: ssdp listener unavailable, retrying: already bound
+11-28 21:03:17.742  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 0)
+11-28 21:03:17.830  3760  3825 W AirMirrorReceiver: av drift -17580ms at lowest tier 480p, keeping stream
+11-28 21:03:18.080  3760  3825 I AirMirrorReceiver: av-drift -17823ms 画面PTS 5938ms 音频时钟 23762ms 缓冲 239ms -> NONE/HARD_ALIGN
+11-28 21:03:18.189  3760  3825 I AirMirrorReceiver: received=690 decoded=656 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -17912ms 音帧 1107/已播 988 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:19.153  3760  3825 I AirMirrorReceiver: hard align at -18687ms drift, streak=1
+11-28 21:03:19.155  3760  3827 D BufferPoolAccessor2.0: bufferpool2 0x7fba078e90a8 : 4(65536 size) total buffers - 4(65536 size) used buffers - 1/6 (recycle/alloc) - 7/1143 (fetch/transfer)
+11-28 21:03:19.241  3760  3825 I AirMirrorReceiver: received=720 decoded=686 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -19026ms 音帧 1155/已播 1039 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:19.638  3760  3790 W AirMirrorSsdp: ssdp listener unavailable, retrying: already bound
+11-28 21:03:20.201  3760  3825 I AirMirrorReceiver: hard align at -19735ms drift, streak=2
+11-28 21:03:20.204   488  3832 D BufferPoolAccessor2.0: bufferpool2 0x74abec9c4e48 : 3(12288 size) total buffers - 1(4096 size) used buffers - 1186/1189 (recycle/alloc) - 11/1188 (fetch/transfer)
+11-28 21:03:20.236  3760  3825 I AirMirrorReceiver: av-drift -20027ms 画面PTS 5938ms 音频时钟 25966ms 缓冲 84ms -> NONE/HARD_ALIGN
+11-28 21:03:20.267  3760  3771 W System  : A resource failed to call close. 
+11-28 21:03:20.268  3760  3771 W System  : A resource failed to call close. 
+11-28 21:03:20.273  3760  3825 I AirMirrorReceiver: received=750 decoded=716 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -20049ms 音帧 1203/已播 1087 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:21.055  3760  3825 W AirMirrorReceiver: av drift -20846ms at lowest tier 480p, keeping stream
+11-28 21:03:21.190  3760  3825 I AirMirrorReceiver: received=780 decoded=746 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -20934ms 音帧 1247/已播 1130 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:21.641  3760  3790 W AirMirrorSsdp: ssdp listener unavailable, retrying: already bound
+11-28 21:03:22.292  3760  3825 W 05563.airmirro: Long monitor contention with owner airmirror-audio-out (3835) at void io.github.wangnan05563.airmirror.media.AudioOut.pump()(AudioOut.kt:149) waiters=0 in void io.github.wangnan05563.airmirror.media.AudioOut.hardAlign() for 194ms
+11-28 21:03:22.294  3760  3825 I AirMirrorReceiver: hard align at -21886ms drift, streak=1
+11-28 21:03:22.322  3760  3825 I AirMirrorReceiver: av-drift -22160ms 画面PTS 5938ms 音频时钟 28099ms 缓冲 84ms -> NONE/HARD_ALIGN
+11-28 21:03:22.323  3760  3825 I AirMirrorReceiver: received=810 decoded=776 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -22160ms 音帧 1295/已播 1187 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:22.856  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 0)
+11-28 21:03:23.174  3760  3825 I AirMirrorReceiver: received=840 decoded=806 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -22868ms 音帧 1339/已播 1224 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:23.299   357   759 I netd    : trafficSwapActiveStatsMap() <34.66ms>
+11-28 21:03:23.301   357   759 I netd    : tetherGetStats() -> {[]} <0.79ms>
+11-28 21:03:23.305   357   759 I netd    : bandwidthSetGlobalAlert(2097152) <0.16ms>
+11-28 21:03:23.312   357   759 I netd    : bandwidthRemoveInterfaceQuota(eth0) <1.41ms>
+11-28 21:03:23.312  3760  3825 I AirMirrorReceiver: hard align at -23023ms drift, streak=2
+11-28 21:03:23.314   357   759 I netd    : bandwidthSetInterfaceQuota(eth0, 9223372036854775807) <0.90ms>
+11-28 21:03:23.331  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 3)
+11-28 21:03:23.334  3760  3771 W System  : A resource failed to call close. 
+11-28 21:03:23.643  3760  3790 W AirMirrorSsdp: ssdp listener unavailable, retrying: already bound
+11-28 21:03:24.181  3760  3825 I AirMirrorReceiver: received=870 decoded=836 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -24002ms 音帧 1387/已播 1274 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:24.233  3760  3825 W AirMirrorReceiver: av drift -24091ms at lowest tier 480p, keeping stream
+11-28 21:03:24.325  3760  3825 I AirMirrorReceiver: av-drift -24179ms 画面PTS 5938ms 音频时钟 30118ms 缓冲 166ms -> NONE/HARD_ALIGN
+11-28 21:03:24.386  3760  3827 D BufferPoolAccessor2.0: bufferpool2 0x7fba078e90a8 : 4(65536 size) total buffers - 4(65536 size) used buffers - 1/6 (recycle/alloc) - 7/1398 (fetch/transfer)
+11-28 21:03:25.177  3760  3825 I AirMirrorReceiver: received=900 decoded=866 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -25042ms 音帧 1435/已播 1320 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:25.392  3760  3825 I AirMirrorReceiver: hard align at -25241ms drift, streak=1
+11-28 21:03:25.399   488  3832 D BufferPoolAccessor2.0: bufferpool2 0x74abec9c4e48 : 3(12288 size) total buffers - 1(4096 size) used buffers - 1437/1440 (recycle/alloc) - 12/1439 (fetch/transfer)
+11-28 21:03:25.439  3760  3771 W System  : A resource failed to call close. 
+11-28 21:03:25.505  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 1)
+11-28 21:03:25.586  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 0)
+11-28 21:03:25.647  3760  3790 W AirMirrorSsdp: ssdp listener unavailable, retrying: already bound
+11-28 21:03:25.676  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 1)
+11-28 21:03:26.194  3760  3825 I AirMirrorReceiver: received=930 decoded=896 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -26112ms 音帧 1483/已播 1374 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:26.359  3760  3825 I AirMirrorReceiver: av-drift -26290ms 画面PTS 5938ms 音频时钟 32228ms 缓冲 122ms -> NONE/HARD_ALIGN
+11-28 21:03:26.565  3760  3825 I AirMirrorReceiver: hard align at -26400ms drift, streak=2
+11-28 21:03:27.051  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 2)
+11-28 21:03:27.192  3760  3825 I AirMirrorReceiver: received=960 decoded=926 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -27043ms 音帧 1527/已播 1422 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:27.294  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 2)
+11-28 21:03:27.360   435   519 D AudioFlinger: mixer(0x72c3e4373a70) throttle end: throttle time(14)
+11-28 21:03:27.457  3760  3825 W AirMirrorReceiver: av drift -27375ms at lowest tier 480p, keeping stream
+11-28 21:03:27.637  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 2)
+11-28 21:03:27.649  3760  3790 W AirMirrorSsdp: ssdp listener unavailable, retrying: already bound
+11-28 21:03:28.197  3760  3825 I AirMirrorReceiver: received=990 decoded=956 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -28105ms 音帧 1575/已播 1471 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:28.400  3760  3771 W System  : A resource failed to call close. 
+11-28 21:03:28.401  3760  3771 W System  : A resource failed to call close. 
+11-28 21:03:28.410  3760  3825 I AirMirrorReceiver: av-drift -28327ms 画面PTS 5938ms 音频时钟 34266ms 缓冲 113ms -> NONE/HARD_ALIGN
+11-28 21:03:28.579  3760  3825 I AirMirrorReceiver: hard align at -28415ms drift, streak=1
+11-28 21:03:28.703   727  1006 D EGL_emulation: app_time_stats: avg=14734.41ms min=842.03ms max=28626.79ms count=2
+11-28 21:03:28.929   435   519 D AudioFlinger: mixer(0x72c3e4373a70) throttle end: throttle time(1)
+11-28 21:03:29.203  3760  3825 I AirMirrorReceiver: received=1020 decoded=986 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -29113ms 音帧 1623/已播 1523 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:29.417   435   519 D AudioFlinger: mixer(0x72c3e4373a70) throttle end: throttle time(11)
+11-28 21:03:29.503  3760  3827 D BufferPoolAccessor2.0: bufferpool2 0x7fba078e90a8 : 4(65536 size) total buffers - 4(65536 size) used buffers - 1/6 (recycle/alloc) - 7/1638 (fetch/transfer)
+11-28 21:03:29.603  3760  3825 I AirMirrorReceiver: hard align at -29556ms drift, streak=2
+11-28 21:03:29.653  3760  3790 W AirMirrorSsdp: ssdp listener unavailable, retrying: already bound
+11-28 21:03:30.173  3760  3825 I AirMirrorReceiver: received=1050 decoded=1016 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -30092ms 音帧 1667/已播 1571 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:30.258   435   519 D AudioFlinger: mixer(0x72c3e4373a70) throttle end: throttle time(17)
+11-28 21:03:30.368  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 3)
+11-28 21:03:30.449  3760  3825 I AirMirrorReceiver: av-drift -30424ms 画面PTS 5938ms 音频时钟 36363ms 缓冲 51ms -> NONE/HARD_ALIGN
+11-28 21:03:30.536   488  3832 D BufferPoolAccessor2.0: bufferpool2 0x74abec9c4e48 : 3(12288 size) total buffers - 1(4096 size) used buffers - 1679/1682 (recycle/alloc) - 15/1681 (fetch/transfer)
+11-28 21:03:30.625  3760  3825 W AirMirrorReceiver: av drift -30601ms at lowest tier 480p, keeping stream
+11-28 21:03:31.189  3760  3825 I AirMirrorReceiver: received=1080 decoded=1046 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -31132ms 音帧 1715/已播 1619 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:31.242  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 3)
+11-28 21:03:31.271  3760  3771 W System  : A resource failed to call close. 
+11-28 21:03:31.297  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 0)
+11-28 21:03:31.644  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 2)
+11-28 21:03:31.655  3760  3790 W AirMirrorSsdp: ssdp listener unavailable, retrying: already bound
+11-28 21:03:31.768  3760  3825 I AirMirrorReceiver: hard align at -31708ms drift, streak=1
+11-28 21:03:32.200  3760  3825 I AirMirrorReceiver: received=1110 decoded=1076 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -32114ms 音帧 1763/已播 1669 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:32.580  3760  3825 I AirMirrorReceiver: av-drift -32535ms 画面PTS 5938ms 音频时钟 38473ms 缓冲 75ms -> NONE/HARD_ALIGN
+11-28 21:03:32.725   357   759 I netd    : trafficSwapActiveStatsMap() <30.84ms>
+11-28 21:03:32.728   357   759 I netd    : tetherGetStats() -> {[]} <0.95ms>
+11-28 21:03:32.732   357   759 I netd    : bandwidthSetGlobalAlert(2097152) <0.21ms>
+11-28 21:03:32.739   357   759 I netd    : bandwidthRemoveInterfaceQuota(eth0) <1.30ms>
+11-28 21:03:32.742   357   759 I netd    : bandwidthSetInterfaceQuota(eth0, 9223372036854775807) <1.26ms>
+11-28 21:03:32.827  3760  3825 I AirMirrorReceiver: hard align at -32712ms drift, streak=2
+11-28 21:03:33.210  3760  3825 I AirMirrorReceiver: received=1140 decoded=1106 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -33159ms 音帧 1811/已播 1722 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:33.658  3760  3790 W AirMirrorSsdp: ssdp listener unavailable, retrying: already bound
+11-28 21:03:33.716  3760  3771 W System  : A resource failed to call close. 
+11-28 21:03:33.717  3760  3771 W System  : A resource failed to call close. 
+11-28 21:03:33.858  3760  3825 W AirMirrorReceiver: av drift -33823ms at lowest tier 480p, keeping stream
+11-28 21:03:34.125  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 1)
+11-28 21:03:34.185  3760  3825 I AirMirrorReceiver: received=1170 decoded=1136 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -34110ms 音帧 1855/已播 1769 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:34.211  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 2)
+11-28 21:03:34.380  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 0)
+11-28 21:03:34.394  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 2)
+11-28 21:03:34.401  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 3)
+11-28 21:03:34.459  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 0)
+11-28 21:03:34.465  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 1)
+11-28 21:03:34.471  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 2)
+11-28 21:03:34.476  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 3)
+11-28 21:03:34.546  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 0)
+11-28 21:03:34.552  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 1)
+11-28 21:03:34.565  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 3)
+11-28 21:03:34.625  3760  3827 D BufferPoolAccessor2.0: bufferpool2 0x7fba078e90a8 : 4(65536 size) total buffers - 4(65536 size) used buffers - 1/6 (recycle/alloc) - 7/1878 (fetch/transfer)
+11-28 21:03:34.627  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 0)
+11-28 21:03:34.636  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 1)
+11-28 21:03:34.642  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 2)
+11-28 21:03:34.718  3760  3825 I AirMirrorReceiver: av-drift -34686ms 画面PTS 5938ms 音频时钟 40625ms 缓冲 86ms -> NONE/HARD_ALIGN
+11-28 21:03:34.975  3760  3825 I AirMirrorReceiver: hard align at -34863ms drift, streak=1
+11-28 21:03:35.186  3760  3825 I AirMirrorReceiver: received=1200 decoded=1166 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -35071ms 音帧 1903/已播 1817 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:35.655   488  3832 D BufferPoolAccessor2.0: bufferpool2 0x74abec9c4e48 : 3(12288 size) total buffers - 1(4096 size) used buffers - 1919/1922 (recycle/alloc) - 15/1921 (fetch/transfer)
+11-28 21:03:35.662  3760  3790 W AirMirrorSsdp: ssdp listener unavailable, retrying: already bound
+11-28 21:03:36.060  3760  3825 I AirMirrorReceiver: hard align at -35935ms drift, streak=2
+11-28 21:03:36.187  3760  3825 I AirMirrorReceiver: received=1230 decoded=1196 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -36115ms 音帧 1951/已播 1869 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:36.246  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 0)
+11-28 21:03:36.335  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 0)
+11-28 21:03:36.626  3760  3771 W System  : A resource failed to call close. 
+11-28 21:03:36.700   435   519 D AudioFlinger: mixer(0x72c3e4373a70) throttle end: throttle time(6)
+11-28 21:03:36.855  3760  3825 I AirMirrorReceiver: av-drift -36801ms 画面PTS 5938ms 音频时钟 42740ms 缓冲 76ms -> NONE/HARD_ALIGN
+11-28 21:03:37.028  3760  3825 W AirMirrorReceiver: av drift -36956ms at lowest tier 480p, keeping stream
+11-28 21:03:37.184  3760  3825 I AirMirrorReceiver: received=1260 decoded=1226 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -37067ms 音帧 1995/已播 1915 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:37.665  3760  3790 W AirMirrorSsdp: ssdp listener unavailable, retrying: already bound
+11-28 21:03:38.185  3760  3825 I AirMirrorReceiver: hard align at -38063ms drift, streak=1
+11-28 21:03:38.263  3760  3825 I AirMirrorReceiver: received=1290 decoded=1256 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -38161ms 音帧 2047/已播 1970 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:38.985  3760  3825 I AirMirrorReceiver: av-drift -38913ms 画面PTS 5938ms 音频时钟 44852ms 缓冲 76ms -> NONE/HARD_ALIGN
+11-28 21:03:39.203  3760  3825 I AirMirrorReceiver: hard align at -39090ms drift, streak=2
+11-28 21:03:39.215  3760  3825 I AirMirrorReceiver: received=1320 decoded=1286 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -39090ms 音帧 2091/已播 2016 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:39.268  3760  3771 W System  : A resource failed to call close. 
+11-28 21:03:39.528   435   519 D AudioFlinger: mixer(0x72c3e4373a70) throttle end: throttle time(14)
+11-28 21:03:39.554   435   519 D AudioFlinger: mixer(0x72c3e4373a70) throttle end: throttle time(9)
+11-28 21:03:39.667  3760  3790 W AirMirrorSsdp: ssdp listener unavailable, retrying: already bound
+11-28 21:03:39.674  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 1)
+11-28 21:03:39.754  3760  3827 D BufferPoolAccessor2.0: bufferpool2 0x7fba078e90a8 : 4(65536 size) total buffers - 4(65536 size) used buffers - 1/6 (recycle/alloc) - 7/2119 (fetch/transfer)
+11-28 21:03:39.885   435   519 D AudioFlinger: mixer(0x72c3e4373a70) throttle end: throttle time(1)
+11-28 21:03:40.019   435   519 D AudioFlinger: mixer(0x72c3e4373a70) throttle end: throttle time(5)
+11-28 21:03:40.195  3760  3825 I AirMirrorReceiver: received=1350 decoded=1316 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -40026ms 音帧 2139/已播 2066 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:40.258  3760  3825 W AirMirrorReceiver: av drift -40181ms at lowest tier 480p, keeping stream
+11-28 21:03:40.778   488  3832 D BufferPoolAccessor2.0: bufferpool2 0x74abec9c4e48 : 3(12288 size) total buffers - 1(4096 size) used buffers - 2159/2162 (recycle/alloc) - 17/2161 (fetch/transfer)
+11-28 21:03:41.117  3760  3825 I AirMirrorReceiver: av-drift -41044ms 画面PTS 5938ms 音频时钟 46983ms 缓冲 76ms -> NONE/HARD_ALIGN
+11-28 21:03:41.215  3760  3825 I AirMirrorReceiver: received=1380 decoded=1346 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -41132ms 音帧 2187/已播 2113 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:41.372  3760  3825 I AirMirrorReceiver: hard align at -41221ms drift, streak=1
+11-28 21:03:41.408  3760  3771 W System  : A resource failed to call close. 
+11-28 21:03:41.549  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 3)
+11-28 21:03:41.627  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 0)
+11-28 21:03:41.634  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 1)
+11-28 21:03:41.641  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 2)
+11-28 21:03:41.650  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 3)
+11-28 21:03:41.669  3760  3790 W AirMirrorSsdp: ssdp listener unavailable, retrying: already bound
+11-28 21:03:41.705  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 0)
+11-28 21:03:42.213  3760  3825 I AirMirrorReceiver: received=1410 decoded=1376 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -42091ms 音帧 2231/已播 2164 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:42.287   357   759 I netd    : trafficSwapActiveStatsMap() <27.15ms>
+11-28 21:03:42.290   357   759 I netd    : tetherGetStats() -> {[]} <0.77ms>
+11-28 21:03:42.295   357   759 I netd    : bandwidthSetGlobalAlert(2097152) <0.14ms>
+11-28 21:03:42.301   357   759 I netd    : bandwidthRemoveInterfaceQuota(eth0) <1.93ms>
+11-28 21:03:42.305   357   759 I netd    : bandwidthSetInterfaceQuota(eth0, 9223372036854775807) <1.64ms>
+11-28 21:03:42.319  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 3)
+11-28 21:03:42.433  3760  3825 I AirMirrorReceiver: hard align at -42335ms drift, streak=2
+11-28 21:03:43.190  3760  3825 I AirMirrorReceiver: received=1440 decoded=1406 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -43047ms 音帧 2279/已播 2213 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:43.247  3760  3825 I AirMirrorReceiver: av-drift -43180ms 画面PTS 5938ms 音频时钟 49119ms 缓冲 76ms -> NONE/HARD_ALIGN
+11-28 21:03:43.427  3760  3825 W AirMirrorReceiver: av drift -43357ms at lowest tier 480p, keeping stream
+11-28 21:03:43.673  3760  3790 W AirMirrorSsdp: ssdp listener unavailable, retrying: already bound
+11-28 21:03:44.201  3760  3825 I AirMirrorReceiver: received=1470 decoded=1436 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -44132ms 音帧 2327/已播 2262 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:44.280  3760  3771 W System  : A resource failed to call close. 
+11-28 21:03:44.280  3760  3771 W System  : A resource failed to call close. 
+11-28 21:03:44.373  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 3)
+11-28 21:03:44.436  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 0)
+11-28 21:03:44.443  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 1)
+11-28 21:03:44.449  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 2)
+11-28 21:03:44.456  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 3)
+11-28 21:03:44.580  3760  3825 I AirMirrorReceiver: hard align at -44464ms drift, streak=1
+11-28 21:03:44.863  3760  3827 D BufferPoolAccessor2.0: bufferpool2 0x7fba078e90a8 : 4(65536 size) total buffers - 4(65536 size) used buffers - 1/6 (recycle/alloc) - 7/2358 (fetch/transfer)
+11-28 21:03:45.201  3760  3825 I AirMirrorReceiver: received=1500 decoded=1466 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -45091ms 音帧 2371/已播 2313 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:45.380  3760  3825 I AirMirrorReceiver: av-drift -45335ms 画面PTS 5938ms 音频时钟 51273ms 缓冲 75ms -> NONE/HARD_ALIGN
+11-28 21:03:45.599  3760  3825 I AirMirrorReceiver: hard align at -45512ms drift, streak=2
+11-28 21:03:45.677  3760  3790 W AirMirrorSsdp: ssdp listener unavailable, retrying: already bound
+11-28 21:03:45.729  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 2)
+11-28 21:03:45.895   488  3832 D BufferPoolAccessor2.0: bufferpool2 0x74abec9c4e48 : 3(12288 size) total buffers - 1(4096 size) used buffers - 2399/2402 (recycle/alloc) - 18/2401 (fetch/transfer)
+11-28 21:03:46.202  3760  3825 I AirMirrorReceiver: received=1530 decoded=1496 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -46048ms 音帧 2419/已播 2365 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:46.246  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 1)
+11-28 21:03:46.631     0     0 W healthd : battery l=100 v=5000 t=25.0 h=2 st=4 c=900000 fc=300000 cc=10 chg=
+11-28 21:03:46.662  3760  3825 W AirMirrorReceiver: av drift -46646ms at lowest tier 480p, keeping stream
+11-28 21:03:47.168   435   519 D AudioFlinger: mixer(0x72c3e4373a70) throttle end: throttle time(5)
+11-28 21:03:47.181  3760  3771 W System  : A resource failed to call close. 
+11-28 21:03:47.227  3760  3825 I AirMirrorReceiver: received=1560 decoded=1526 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -47155ms 音帧 2467/已播 2412 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:47.518  3760  3825 I AirMirrorReceiver: av-drift -47487ms 画面PTS 5938ms 音频时钟 53425ms 缓冲 87ms -> NONE/HARD_ALIGN
+11-28 21:03:47.681  3760  3790 W AirMirrorSsdp: ssdp listener unavailable, retrying: already bound
+11-28 21:03:47.767  3760  3825 I AirMirrorReceiver: hard align at -47686ms drift, streak=1
+11-28 21:03:48.232  3760  3825 I AirMirrorReceiver: received=1590 decoded=1556 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -48203ms 音帧 2515/已播 2467 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:48.362   435   519 D AudioFlinger: mixer(0x72c3e4373a70) throttle end: throttle time(25)
+11-28 21:03:48.550  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 2)
+11-28 21:03:48.801  3760  3825 I AirMirrorReceiver: hard align at -48756ms drift, streak=2
+11-28 21:03:49.201  3760  3825 I AirMirrorReceiver: received=1620 decoded=1586 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -49024ms 音帧 2559/已播 2513 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:49.346  3760  3771 W System  : A resource failed to call close. 
+11-28 21:03:49.491   435   519 D AF::Track: interceptBuffer: took 522us to intercept 0 tracks
+11-28 21:03:49.647  3760  3825 I AirMirrorReceiver: av-drift -49622ms 画面PTS 5938ms 音频时钟 55561ms 缓冲 76ms -> NONE/HARD_ALIGN
+11-28 21:03:49.684  3760  3790 W AirMirrorSsdp: ssdp listener unavailable, retrying: already bound
+11-28 21:03:49.824  3760  3825 W AirMirrorReceiver: av drift -49799ms at lowest tier 480p, keeping stream
+11-28 21:03:49.983  3760  3827 D BufferPoolAccessor2.0: bufferpool2 0x7fba078e90a8 : 4(65536 size) total buffers - 4(65536 size) used buffers - 1/6 (recycle/alloc) - 7/2598 (fetch/transfer)
+11-28 21:03:50.168  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 1)
+11-28 21:03:50.208  3760  3825 I AirMirrorReceiver: received=1650 decoded=1616 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -50131ms 音帧 2607/已播 2562 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:50.978  3760  3825 I AirMirrorReceiver: hard align at -50883ms drift, streak=1
+11-28 21:03:50.982  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 1)
+11-28 21:03:50.995   488  3832 D BufferPoolAccessor2.0: bufferpool2 0x74abec9c4e48 : 3(12288 size) total buffers - 1(4096 size) used buffers - 2638/2641 (recycle/alloc) - 20/2640 (fetch/transfer)
+11-28 21:03:51.018  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 0)
+11-28 21:03:51.023  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 1)
+11-28 21:03:51.031  3760  3831 D CCodecBuffers: [c2.android.aac.decoder#76:1D-Input.Impl[N]] codec released a buffer owned by client (index 2)
+11-28 21:03:51.229  3760  3825 I AirMirrorReceiver: received=1680 decoded=1646 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -51138ms 音帧 2655/已播 2612 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:51.688  3760  3790 W AirMirrorSsdp: ssdp listener unavailable, retrying: already bound
+11-28 21:03:51.779  3760  3825 I AirMirrorReceiver: av-drift -51713ms 画面PTS 5938ms 音频时钟 57652ms 缓冲 76ms -> NONE/HARD_ALIGN
+11-28 21:03:51.910   357   759 I netd    : trafficSwapActiveStatsMap() <29.04ms>
+11-28 21:03:51.912   357   759 I netd    : tetherGetStats() -> {[]} <0.73ms>
+11-28 21:03:51.916   357   759 I netd    : bandwidthSetGlobalAlert(2097152) <0.14ms>
+11-28 21:03:51.928   357   759 I netd    : bandwidthRemoveInterfaceQuota(eth0) <0.98ms>
+11-28 21:03:51.930   357   759 I netd    : bandwidthSetInterfaceQuota(eth0, 9223372036854775807) <1.28ms>
+11-28 21:03:52.018  3760  3825 I AirMirrorReceiver: hard align at -51912ms drift, streak=2
+11-28 21:03:52.074  3760  3771 W System  : A resource failed to call close. 
+11-28 21:03:52.075  3760  3771 W System  : A resource failed to call close. 
+11-28 21:03:52.187  3760  3825 I AirMirrorReceiver: received=1710 decoded=1676 rendered=38 等关键帧丢 33 晚到丢 0 音画偏差 -52005ms 音帧 2699/已播 2660 n=38 p50=14ms p90=377ms p99=390ms avg=107ms max=390ms
+11-28 21:03:53.060  3760  3825 W AirMirrorReceiver: av drift -53038ms at lowest tier 480p, keeping stream
+11-28 21:03:53.113     0     0 I logd    : logdr: UID=2000 GID=2000 PID=3845 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
