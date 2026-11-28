@@ -208,6 +208,12 @@ min  max  caps=3   nameLen=2 "PC"
 
 未知 `op` 必须忽略，不得当成错误或画质上限。
 
+### 7.2 Android 无障碍注入（P2A）
+
+被控 Android 端仅 API 24+ 可用，服务声明 `canPerformGestures=true`、`canRetrieveWindowContent=false`，不读取节点树，也不申请 `SYSTEM_ALERT_WINDOW`。注入前再次校验：无障碍服务已启用且 `onServiceConnected`、屏幕处于交互态、未锁屏；任一不满足返回 `accessibility_revoked`/`desktop_locked`，注入 0 次。
+
+手势映射固定为：`tap down/up` → 80ms 点按；`drag` 的 `move` 聚合后 → 200ms 路径（最多 10 点）；`long` → 600ms 长按；`scroll` 的 `dy` → 屏幕中央纵向 280ms 滑动；`global` 的 BACK/HOME/RECENTS → `performGlobalAction`。`dispatchGesture` 未被接受或被取消，最多重试 1 次，仍失败记 `injection_failed`；日志只记录错误码与状态，不记录坐标或输入文本。
+
 ---
 
 ## 8. 媒体帧与端到端加密
