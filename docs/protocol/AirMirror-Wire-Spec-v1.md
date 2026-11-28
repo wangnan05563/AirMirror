@@ -180,6 +180,15 @@ min  max  caps=3   nameLen=2 "PC"
 | `audio` | 音频开关 | `allow=1/0` |
 | `takeover` | 请求接管会话 | `from=<设备标识>` |
 | `takeover_result` | 接管结果 | `allow=1/0` |
+| `control_request` | 请求控制 | `direction=a2p/p2a`、`role=controller/controlled`、`from`、`sid`、`requestId`、`nonce`、`controllerType=phone/tablet/desktop/tv` |
+| `control_result` | 授权结果 | `direction`、`requestId`、`nonce`、`allow=1/0`、`reason` |
+| `control_stop` | 停止控制 | `direction`、`requestId`、`reason=user/timeout/lock/error/conflict/projection_revoked/accessibility_revoked` |
+| `input` | 输入事件 | `direction`、`requestId`、`seq`、`kind`、`action`、`x`、`y`、`pid`、`btn`、`dy`、`t`；`kind=global` 仅 P2A |
+| `input_stats` | 输入统计 | `direction`、`requestId`、`seq`、`injected`、`latencyMs`、`dropped`、`badPayload`、`badEvent` |
+
+控制 op 只在双方对应 `CONTROL_A2P`/`CONTROL_P2A` 位交集非零、且 `AUTH_RESULT ok=1`、`conn.secure=true`、非访客会话时可用。`requestId`、`nonce` 均为一次性值，旧值复用返回 `stale_request`；`input` 的 `seq` 必须单调递增。
+
+载荷为 UTF-8 `k=v`：只允许 ASCII `A-Z a-z 0-9 - _ . ~` 原样出现，其余按 UTF-8 字节转义为 `%HH`（`%`、`&`、`=` 必须转义，`+` 不作空格）；先按 `&` 切分、再按 `=` 切分、最后百分号解码，单帧 ≤200B，单 key ≤32B，单值 ≤96B；未知 key、重复 key、非法转义、超长/超范围均整帧拒绝为 `bad_payload`，未知 kind/action 为 `bad_event`，不得部分注入。
 
 未知 `op` 必须忽略，不得当成错误或画质上限。
 
