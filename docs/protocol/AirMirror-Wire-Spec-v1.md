@@ -202,6 +202,8 @@ min  max  caps=3   nameLen=2 "PC"
 
 同一会话同一时刻只允许一个方向处于 `REQUESTED/GRANTED/ACTIVE`；方向切换只允许“停止当前 → 在新被控端重新请求 → 重新授权”，不提供静默切换。只有 `ACTIVE` 且 `direction` + `requestId` 完全匹配时，才允许把 `input` 送入注入层；其余状态注入 0 次。
 
+进入状态机前必须先过本地硬门禁，顺序固定：`AUTH_RESULT ok=1` → 非访客 → `conn.secure=true` → 本地总开关 → 双方对应能力位交集。任一步失败即本地拒绝，返回 `insecure_session`/`guest_forbidden`/`control_disabled`/`unsupported` 之一；不创建授权记录、不消耗 `requestId`/`nonce`、不进入 `REQUESTED`。访客/明文会话即使能力位存在也不得控制。
+
 载荷为 UTF-8 `k=v`：只允许 ASCII `A-Z a-z 0-9 - _ . ~` 原样出现，其余按 UTF-8 字节转义为 `%HH`（`%`、`&`、`=` 必须转义，`+` 不作空格）；先按 `&` 切分、再按 `=` 切分、最后百分号解码，单帧 ≤200B，单 key ≤32B，单值 ≤96B；未知 key、重复 key、非法转义、超长/超范围均整帧拒绝为 `bad_payload`，未知 kind/action 为 `bad_event`，不得部分注入。
 
 未知 `op` 必须忽略，不得当成错误或画质上限。
