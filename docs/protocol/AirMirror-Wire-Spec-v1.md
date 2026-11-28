@@ -188,6 +188,20 @@ min  max  caps=3   nameLen=2 "PC"
 
 控制 op 只在双方对应 `CONTROL_A2P`/`CONTROL_P2A` 位交集非零、且 `AUTH_RESULT ok=1`、`conn.secure=true`、非访客会话时可用。`requestId`、`nonce` 均为一次性值，旧值复用返回 `stale_request`；`input` 的 `seq` 必须单调递增。
 
+### 7.1 控制状态机与互斥
+
+状态：`IDLE → REQUESTED → GRANTED → ACTIVE → STOPPED / DENIED / ERROR`。`REQUESTED` 必须持有唯一 `requestId`；停止后回到 `STOPPED`，能力位保留，输入入口回到 `IDLE`，再次控制必须重新生成 `requestId` + `nonce` 并重新授权。
+
+| 当前状态 | 新请求 | 结果 |
+|---|---|---|
+| 任一方向 `REQUESTED/GRANTED/ACTIVE` | 同方向第二请求 | `control_busy`，不排队、不弹第二个授权框 |
+| A2P `ACTIVE` | P2A 请求 | `control_direction_conflict`，拒绝 |
+| P2A `ACTIVE` | A2P 请求 | `control_direction_conflict`，拒绝 |
+| `STOPPED/DENIED/ERROR` | 复用旧 `requestId` 或旧 `nonce` | `stale_request`，必须新建两者 |
+| `IDLE/STOPPED` | 新方向 + 新 `requestId` + 新 `nonce` | `REQUESTED`，等待被控端授权 |
+
+同一会话同一时刻只允许一个方向处于 `REQUESTED/GRANTED/ACTIVE`；方向切换只允许“停止当前 → 在新被控端重新请求 → 重新授权”，不提供静默切换。只有 `ACTIVE` 且 `direction` + `requestId` 完全匹配时，才允许把 `input` 送入注入层；其余状态注入 0 次。
+
 载荷为 UTF-8 `k=v`：只允许 ASCII `A-Z a-z 0-9 - _ . ~` 原样出现，其余按 UTF-8 字节转义为 `%HH`（`%`、`&`、`=` 必须转义，`+` 不作空格）；先按 `&` 切分、再按 `=` 切分、最后百分号解码，单帧 ≤200B，单 key ≤32B，单值 ≤96B；未知 key、重复 key、非法转义、超长/超范围均整帧拒绝为 `bad_payload`，未知 kind/action 为 `bad_event`，不得部分注入。
 
 未知 `op` 必须忽略，不得当成错误或画质上限。
