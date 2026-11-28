@@ -11,7 +11,22 @@ object Handshake {
         const val VIDEO_H264 = 1 shl 0
         const val AUDIO_AAC = 1 shl 1
         const val TOUCH_INPUT = 1 shl 2
+
+        /**
+         * 双向控制能力位（PRD v1.2 §10.3.1）：只有双方都显式声明才允许对应方向的控制。
+         * [TOUCH_INPUT] 是旧版兼容位，不能单独作为控制授权依据。
+         */
+        const val CONTROL_A2P = 1 shl 3
+        const val CONTROL_P2A = 1 shl 4
+
+        /** 旧版安全集合：不包含控制位，避免未实现注入链路的端误报“可被控制”。 */
         const val ALL = VIDEO_H264 or AUDIO_AAC or TOUCH_INPUT
+
+        /** 控制位集合，便于按会话条件拼装声明。 */
+        const val CONTROL = CONTROL_A2P or CONTROL_P2A
+
+        /** 本协议已定义的全部能力位（含控制位）；仅用于解析/测试，不要直接当生产声明。 */
+        const val KNOWN = ALL or CONTROL
     }
 
     data class Hello(
@@ -171,7 +186,12 @@ object Handshake {
     class HandshakeException(message: String) : java.io.IOException(message)
 
     /** 服务端视角：收到 HELLO 后决定回什么。 */
-    fun accept(hello: Hello, deviceName: String): HelloAck {
+    fun accept(
+        hello: Hello,
+        deviceName: String,
+        /** 本端本次会话实际可提供的能力；默认只报旧版安全集合，控制位必须由调用方按条件显式加入。 */
+        supportedCapabilities: Int = Capability.ALL,
+    ): HelloAck {
         val chosen = Version.negotiate(
             clientMin = hello.minVersion,
             clientMax = hello.maxVersion,
@@ -181,6 +201,6 @@ object Handshake {
             "no common protocol version: client=${hello.minVersion}..${hello.maxVersion}, " +
                 "server=${Version.MIN_SUPPORTED}..${Version.CURRENT}",
         )
-        return HelloAck(chosen, Capability.ALL and hello.capabilities, deviceName)
+        return HelloAck(chosen, supportedCapabilities and hello.capabilities, deviceName)
     }
 }
