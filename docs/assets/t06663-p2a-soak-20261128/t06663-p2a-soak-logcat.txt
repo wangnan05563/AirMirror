@@ -1,0 +1,12 @@
+11-28 18:32:09.783  2364  2364 I AirMirrorP2ADebug: debug p2a payload len=92 routed error=none
+11-28 18:32:19.266  2364  2364 I AirMirrorP2ADebug: debug p2a payload len=90 routed error=none
+11-28 18:32:33.780  2364  2364 I AirMirrorP2ADebug: debug p2a payload len=92 routed error=none
+11-28 18:32:38.987  2364  2364 I AirMirrorP2ADebug: debug p2a payload len=90 routed error=none
+11-28 18:32:52.603  2364  2364 I AirMirrorP2ADebug: debug p2a payload len=92 routed error=none
+11-28 18:32:55.749  2364  2364 I AirMirrorP2ADebug: debug p2a payload len=90 routed error=none
+11-28 18:33:11.231  2364  2364 I AirMirrorP2ADebug: debug p2a payload len=92 routed error=none
+11-28 18:33:17.097  2364  2364 I AirMirrorP2ADebug: debug p2a payload len=90 routed error=none
+11-28 18:33:31.240  2364  2364 I AirMirrorP2ADebug: debug p2a payload len=92 routed error=none
+11-28 18:33:33.891  2364  2364 I AirMirrorP2ADebug: debug p2a payload len=90 routed error=none
+11-28 18:33:47.578  2364  2364 I AirMirrorP2ADebug: debug p2a payload len=92 routed error=none
+11-28 18:33:53.567  2364  2364 I AirMirrorP2ADebug: debug p2a payload len=90 routed error=none
