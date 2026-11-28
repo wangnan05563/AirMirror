@@ -62,6 +62,17 @@ class SenderEngine(
     private var encoder: H264VideoEncoder? = null
     private var ffmpegEncoder: FfmpegCaptureEncoder? = null
     private var audioSender: AudioSender? = null
+    /** 接收端下发画质上限后的动态采集参数；0 表示沿用 Config。 */
+    @Volatile
+    private var limitWidth = 0
+    @Volatile
+    private var limitHeight = 0
+    @Volatile
+    private var limitFps = 0
+    @Volatile
+    private var limitBitrate = 0
+    /** 每次上限变化 +1，runFfmpeg 据此重建编码器而不结束会话。 */
+    private val limitGeneration = AtomicLong()
     /** 同一会话的视频/音频时间戳基准；建连授权后固定，重连时重置。 */
     private var mediaEpochNanos = 0L
     private val frameCount = AtomicLong()
@@ -119,7 +130,8 @@ class SenderEngine(
             val conn = PcConnection(socket)
             connection = conn
             val ffmpeg = FfmpegLocator.resolve()
-            val audioCapable = ffmpeg != null && WasapiLoopbackCapture.isSupported()
+            val audioTool = ffmpeg?.takeIf { WasapiLoopbackCapture.isSupported() }
+            val audioCapable = audioTool != null
             val ack = conn.connectAsClient(
                 deviceName = cfg.deviceName,
                 capabilities = Handshake.Capability.VIDEO_H264 or
@@ -135,8 +147,8 @@ class SenderEngine(
 
             mediaEpochNanos = System.nanoTime()
             startReader(conn, gen)
-            if (audioCapable && ack.capabilities and Handshake.Capability.AUDIO_AAC != 0) {
-                startAudio(conn, ffmpeg!!)
+            if (audioTool != null && ack.capabilities and Handshake.Capability.AUDIO_AAC != 0) {
+                startAudio(conn, audioTool)
             } else if (!audioCapable) {
                 onStatus("未找到 FFmpeg 或 WASAPI 不可用，本次只投画面")
             } else {
@@ -190,86 +202,106 @@ class SenderEngine(
         val start = mediaEpochNanos.takeIf { it > 0L } ?: System.nanoTime()
         var statWindow = start
         var statFrames = 0
-        val encoder = FfmpegCaptureEncoder(
-            ffmpeg = ffmpeg,
-            width = cfg.width,
-            height = cfg.height,
-            fps = cfg.fps,
-            bitrateKbps = cfg.bitrateKbps,
-            initialMode = cfg.captureMode,
-            windowHwnd = cfg.windowHwnd,
-            windowTitle = cfg.windowTitle,
-            onFrame = { encoded, ptsUs ->
-                if (!paused.get() && running.get() && !sessionFailed.get()) {
-                    try {
-                        encoded.config?.let {
-                            conn.send(Protocol.Frame(Protocol.Type.VIDEO, flags = Protocol.Flags.CONFIG, payload = it))
-                        }
-                        if (encoded.payload.isNotEmpty()) {
-                            var flags = 0
-                            if (encoded.keyFrame) flags = flags or Protocol.Flags.KEY_FRAME
-                            conn.send(
-                                Protocol.Frame(
-                                    Protocol.Type.VIDEO,
-                                    flags = flags,
-                                    ptsUs = ptsUs - start / 1000,
-                                    payload = encoded.payload,
-                                ),
-                            )
-                            afterFrameSent()
-                            byteCount.addAndGet(encoded.payload.size.toLong())
-                            statFrames++
-                        }
-                    } catch (e: IOException) {
-                        sessionFailed.set(true)
-                        runCatching { conn.close() }
-                    }
-                }
-                val now = System.nanoTime()
-                if (now - statWindow >= 1_000_000_000L) {
-                    val fps = statFrames * 1e9 / (now - statWindow)
-                    onStats(Stats(frameCount.get(), byteCount.get(), 0, fps))
-                    statWindow = now
-                    statFrames = 0
-                }
-            },
-            onError = { message ->
-                onStatus(message)
-            },
-        )
-        ffmpegEncoder = encoder
-        encoder.start()
-        var startedAt = System.nanoTime()
-        var gdiFallbackGraceUsed = false
         val noFrameTimeoutNs = 5_000_000_000L
         while (running.get() && !sessionFailed.get()) {
-            if (encoder.hasInvalidConfig()) return false
-            if (!encoder.isAlive()) {
-                // WGC 子进程/helper 提前退出时，编码器内部可能刚把 activeMode 切到 GDI；
-                // 给回退链一次重新出帧的宽限，避免外层过早掉到 JCodec。
-                if (!gdiFallbackGraceUsed &&
-                    (encoder.fallbackFromWgc("WGC 进程提前退出") || encoder.isUsingGdiFallback())
-                ) {
-                    gdiFallbackGraceUsed = true
-                    startedAt = System.nanoTime()
-                    continue
+            // 接收端可在会话中下发新的画质上限；每次变化重建编码器，不重握手、不换投屏码。
+            val generation = limitGeneration.get()
+            val width = limitWidth.takeIf { it > 0 } ?: cfg.width
+            val height = limitHeight.takeIf { it > 0 } ?: cfg.height
+            val fps = limitFps.takeIf { it > 0 } ?: cfg.fps
+            val bitrate = limitBitrate.takeIf { it > 0 } ?: cfg.bitrateKbps
+            onStatus("FFmpeg 采集 ${width}x$height@$fps ${bitrate}kbps（上限代次 $generation）")
+            statWindow = System.nanoTime()
+            statFrames = 0
+            val encoder = FfmpegCaptureEncoder(
+                ffmpeg = ffmpeg,
+                width = width,
+                height = height,
+                fps = fps,
+                bitrateKbps = bitrate,
+                initialMode = cfg.captureMode,
+                windowHwnd = cfg.windowHwnd,
+                windowTitle = cfg.windowTitle,
+                onFrame = { encoded, ptsUs ->
+                    if (canSendFrames() && transmit(conn, encoded, ptsUs - start / 1000)) statFrames++
+                    val now = System.nanoTime()
+                    if (now - statWindow >= 1_000_000_000L) {
+                        val currentFps = statFrames * 1e9 / (now - statWindow)
+                        onStats(Stats(frameCount.get(), byteCount.get(), 0, currentFps))
+                        statWindow = now
+                        statFrames = 0
+                    }
+                },
+                onError = { message ->
+                    onStatus(message)
+                },
+            )
+            ffmpegEncoder = encoder
+            encoder.start()
+            var startedAt = System.nanoTime()
+            var gdiFallbackGraceUsed = false
+            while (running.get() && !sessionFailed.get() && limitGeneration.get() == generation) {
+                if (encoder.hasInvalidConfig()) return false
+                if (!encoder.isAlive()) {
+                    // WGC 子进程/helper 提前退出时，编码器内部可能刚把 activeMode 切到 GDI；
+                    // 给回退链一次重新出帧的宽限，避免外层过早掉到 JCodec。
+                    if (!gdiFallbackGraceUsed &&
+                        (encoder.fallbackFromWgc("WGC 进程提前退出") || encoder.isUsingGdiFallback())
+                    ) {
+                        gdiFallbackGraceUsed = true
+                        startedAt = System.nanoTime()
+                        continue
+                    }
+                    return false
                 }
-                return false
-            }
-            if (encoder.lastFrameNanos() == 0L && System.nanoTime() - startedAt >= noFrameTimeoutNs) {
-                if (!gdiFallbackGraceUsed &&
-                    (encoder.fallbackFromWgc("FFmpeg WGC 5 秒无帧") || encoder.isUsingGdiFallback())
-                ) {
-                    gdiFallbackGraceUsed = true
-                    startedAt = System.nanoTime()
-                    continue
+                if (encoder.lastFrameNanos() == 0L && System.nanoTime() - startedAt >= noFrameTimeoutNs) {
+                    if (!gdiFallbackGraceUsed &&
+                        (encoder.fallbackFromWgc("FFmpeg WGC 5 秒无帧") || encoder.isUsingGdiFallback())
+                    ) {
+                        gdiFallbackGraceUsed = true
+                        startedAt = System.nanoTime()
+                        continue
+                    }
+                    onStatus("FFmpeg 5 秒无帧，回退 JCodec")
+                    return false
                 }
-                onStatus("FFmpeg 5 秒无帧，回退 JCodec")
-                return false
+                Thread.sleep(100)
             }
-            Thread.sleep(100)
+            encoder.stop()
+            if (!running.get() || sessionFailed.get()) return false
+            // 上限代次变了：继续外层 while，按新参数重建编码器并重发 CONFIG。
         }
-        return true
+        return false
+    }
+
+    /** 暂停、退出、会话失败任一成立都不再发帧；抽出来让采集回调只留一层判断。 */
+    private fun canSendFrames(): Boolean = !paused.get() && running.get() && !sessionFailed.get()
+
+    /** 发一帧视频（可带 CONFIG）；返回是否真的发出负载，IO 失败只标记会话失败，不抛出。 */
+    private fun transmit(conn: PcConnection, encoded: FfmpegCaptureEncoder.Encoded, ptsUs: Long): Boolean {
+        try {
+            encoded.config?.let {
+                conn.send(Protocol.Frame(Protocol.Type.VIDEO, flags = Protocol.Flags.CONFIG, payload = it))
+            }
+            if (encoded.payload.isEmpty()) return false
+            var flags = 0
+            if (encoded.keyFrame) flags = flags or Protocol.Flags.KEY_FRAME
+            conn.send(
+                Protocol.Frame(
+                    Protocol.Type.VIDEO,
+                    flags = flags,
+                    ptsUs = ptsUs,
+                    payload = encoded.payload,
+                ),
+            )
+            afterFrameSent()
+            byteCount.addAndGet(encoded.payload.size.toLong())
+            return true
+        } catch (e: IOException) {
+            sessionFailed.set(true)
+            runCatching { conn.close() }
+            return false
+        }
     }
 
     private fun runLegacy(conn: PcConnection) {
@@ -336,19 +368,26 @@ class SenderEngine(
                     when (frame.type) {
                         Protocol.Type.PING -> conn.send(Protocol.Frame(Protocol.Type.PONG, payload = frame.payload))
                         Protocol.Type.CONTROL -> {
-                            val signal = SessionControl.decode(frame.payload)
-                            when (signal.op) {
-                                SessionControl.OP_PAUSE -> paused.set(true)
-                                SessionControl.OP_RESUME -> {
-                                    paused.set(false)
-                                    ffmpegEncoder?.requestKeyFrame()
-                                    encoder?.requestKeyFrame()
+                            // 接收端画质上限与暂停/恢复共用 CONTROL；上限载荷以 w= 开头，
+                            // 不能先按 SessionControl 解，否则会被当成未知操作静默丢弃。
+                            val payloadText = String(frame.payload, Charsets.UTF_8)
+                            if (payloadText.startsWith("w=")) {
+                                applyQualityLimit(payloadText)
+                            } else {
+                                val signal = SessionControl.decode(frame.payload)
+                                when (signal.op) {
+                                    SessionControl.OP_PAUSE -> paused.set(true)
+                                    SessionControl.OP_RESUME -> {
+                                        paused.set(false)
+                                        ffmpegEncoder?.requestKeyFrame()
+                                        encoder?.requestKeyFrame()
+                                    }
+                                    SessionControl.OP_SYNC -> {
+                                        ffmpegEncoder?.requestKeyFrame()
+                                        encoder?.requestKeyFrame()
+                                    }
+                                    SessionControl.OP_AUDIO -> audioSender?.setEnabled(signal.allow)
                                 }
-                                SessionControl.OP_SYNC -> {
-                                    ffmpegEncoder?.requestKeyFrame()
-                                    encoder?.requestKeyFrame()
-                                }
-                                SessionControl.OP_AUDIO -> audioSender?.setEnabled(signal.allow)
                             }
                         }
                         Protocol.Type.BYE -> break
@@ -361,5 +400,29 @@ class SenderEngine(
                 if (running.get() && generation.get() == gen) sessionFailed.set(true)
             }
         }, "airmirror-pc-reader").apply { isDaemon = true; start() }
+    }
+
+    /**
+     * 接收端画质上限（`w=...&h=...&fps=...&br=...`）。只接收有效宽高；
+     * 变化时停掉当前 FFmpeg 编码器，runFfmpeg 外层会按新参数重建并重发 CONFIG。
+     */
+    private fun applyQualityLimit(text: String) {
+        val fields = text.split('&').mapNotNull {
+            val key = it.substringBefore('=', "")
+            if (key.isEmpty() || !it.contains('=')) null else key to it.substringAfter('=')
+        }.toMap()
+        val width = fields["w"]?.toIntOrNull() ?: 0
+        val height = fields["h"]?.toIntOrNull() ?: 0
+        if (width <= 0 || height <= 0) return
+        val fps = (fields["fps"]?.toIntOrNull() ?: 0).coerceIn(1, 60)
+        val bitrate = (fields["br"]?.toIntOrNull() ?: 0).coerceIn(300, 100_000)
+        if (width == limitWidth && height == limitHeight && fps == limitFps && bitrate == limitBitrate) return
+        limitWidth = width
+        limitHeight = height
+        limitFps = fps
+        limitBitrate = bitrate
+        limitGeneration.incrementAndGet()
+        onStatus("接收端画质上限 ${width}x${height}@$fps ${bitrate}kbps，重建编码器")
+        ffmpegEncoder?.stop()
     }
 }
