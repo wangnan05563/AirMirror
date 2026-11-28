@@ -156,13 +156,25 @@ object ControlPacketCodec {
                 OP_INPUT -> {
                     putRequired(fields, "requestId", requestId)
                     putRequired(fields, "seq", seq?.toString() ?: throw ControlPayloadException("bad_payload: seq missing"))
-                    fields["kind"] = (kind ?: throw ControlPayloadException("bad_payload: kind missing")).wire
+                    val eventKind = kind ?: throw ControlPayloadException("bad_payload: kind missing")
+                    fields["kind"] = eventKind.wire
                     fields["action"] = (action ?: throw ControlPayloadException("bad_payload: action missing")).wire
-                    x?.let { fields["x"] = formatCoordinate(it) }
-                    y?.let { fields["y"] = formatCoordinate(it) }
+                    when (eventKind) {
+                        InputKind.GLOBAL -> {
+                            if (x != null || y != null) throw ControlPayloadException("bad_payload: global has coordinates")
+                        }
+                        InputKind.SCROLL -> {
+                            if (x != null || y != null) throw ControlPayloadException("bad_payload: scroll has coordinates")
+                            fields["dy"] = (dy ?: throw ControlPayloadException("bad_payload: dy missing")).toString()
+                        }
+                        else -> {
+                            fields["x"] = formatCoordinate(x ?: throw ControlPayloadException("bad_payload: x missing"))
+                            fields["y"] = formatCoordinate(y ?: throw ControlPayloadException("bad_payload: y missing"))
+                        }
+                    }
                     pid?.let { fields["pid"] = it.toString() }
                     if (btn.isNotEmpty()) fields["btn"] = btn
-                    dy?.let { fields["dy"] = it.toString() }
+                    if (eventKind != InputKind.SCROLL) dy?.let { fields["dy"] = it.toString() }
                     t?.let { fields["t"] = it.toString() }
                 }
                 OP_STATS -> {
@@ -272,17 +284,23 @@ object ControlPacketCodec {
             if (direction != Direction.P2A) throw ControlPayloadException("bad_payload: global only p2a")
             if (action !in GLOBAL_ACTIONS) throw ControlPayloadException("bad_event: action=$action")
             if ("x" in fields || "y" in fields) throw ControlPayloadException("bad_payload: global has coordinates")
+        } else if (kind == InputKind.SCROLL) {
+            if (action !in POINTER_ACTIONS) throw ControlPayloadException("bad_event: action=$action")
+            if ("x" in fields || "y" in fields) throw ControlPayloadException("bad_payload: scroll has coordinates")
         } else {
             if (action !in POINTER_ACTIONS) throw ControlPayloadException("bad_event: action=$action")
         }
         val x = fields["x"]?.let { coordinate(it, "x") }
         val y = fields["y"]?.let { coordinate(it, "y") }
-        if (kind != InputKind.GLOBAL && (x == null || y == null)) {
+        if (kind != InputKind.GLOBAL && kind != InputKind.SCROLL && (x == null || y == null)) {
             throw ControlPayloadException("bad_payload: x/y missing")
         }
         val pid = fields["pid"]?.let { integer(it, "pid", 0, 1) }
         val btn = fields["btn"].orEmpty().also { if (it.isNotEmpty() && it !in BUTTONS) throw ControlPayloadException("bad_event: btn=$it") }
         val dy = fields["dy"]?.let { integer(it, "dy", -10, 10) }
+        if (kind == InputKind.SCROLL && dy == null) {
+            throw ControlPayloadException("bad_payload: dy missing")
+        }
         val t = fields["t"]?.let { uint32(it, "t") }
         return Packet(
             op = OP_INPUT,

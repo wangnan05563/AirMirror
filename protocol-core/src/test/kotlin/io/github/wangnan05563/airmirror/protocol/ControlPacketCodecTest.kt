@@ -140,6 +140,25 @@ class ControlPacketCodecTest {
     }
 
     @Test
+    fun scrollInputCarriesOnlyDyAndRoundTrips() {
+        val scroll = "op=input&direction=a2p&requestId=req-0123456789abcdef&seq=43" +
+            "&kind=scroll&action=move&dy=3&t=123457"
+        val packet = ControlPacketCodec.decode(scroll.toByteArray()) ?: error("scroll should decode")
+        assertEquals(ControlPacketCodec.InputKind.SCROLL, packet.kind)
+        assertEquals(3, packet.dy)
+        assertNull(packet.x)
+        assertNull(packet.y)
+
+        val roundTrip = ControlPacketCodec.decode(packet.encode()) ?: error("scroll should re-encode")
+        assertEquals(packet, roundTrip)
+
+        assertBadPayload(scroll + "&x=0.1&y=0.2")
+        assertBadPayload(scroll.replace("&dy=3", ""))
+        assertBadPayload(scroll.replace("dy=3", "dy=11"))
+        assertBadEvent(scroll.replace("action=move", "action=back"))
+    }
+
+    @Test
     fun inputStatsParsesCounters() {
         val stats = "op=input_stats&direction=p2a&requestId=req-0123456789abcdef&seq=9" +
             "&injected=8&latencyMs=42&dropped=1&badPayload=2&badEvent=3"

@@ -183,7 +183,7 @@ min  max  caps=3   nameLen=2 "PC"
 | `control_request` | 请求控制 | `direction=a2p/p2a`、`role=controller/controlled`、`from`、`sid`、`requestId`、`nonce`、`controllerType=phone/tablet/desktop/tv` |
 | `control_result` | 授权结果 | `direction`、`requestId`、`nonce`、`allow=1/0`、`reason` |
 | `control_stop` | 停止控制 | `direction`、`requestId`、`reason=user/timeout/lock/error/conflict/projection_revoked/accessibility_revoked` |
-| `input` | 输入事件 | `direction`、`requestId`、`seq`、`kind`、`action`、`x`、`y`、`pid`、`btn`、`dy`、`t`；`kind=global` 仅 P2A |
+| `input` | 输入事件 | `direction`、`requestId`、`seq`、`kind`、`action`、`x`、`y`、`pid`、`btn`、`dy`、`t`；`kind=global` 仅 P2A；`kind=scroll` 只带 `dy`，不带 `x/y` |
 | `input_stats` | 输入统计 | `direction`、`requestId`、`seq`、`injected`、`latencyMs`、`dropped`、`badPayload`、`badEvent` |
 
 控制 op 只在双方对应 `CONTROL_A2P`/`CONTROL_P2A` 位交集非零、且 `AUTH_RESULT ok=1`、`conn.secure=true`、非访客会话时可用。`requestId`、`nonce` 均为一次性值，旧值复用返回 `stale_request`；`input` 的 `seq` 必须单调递增。
