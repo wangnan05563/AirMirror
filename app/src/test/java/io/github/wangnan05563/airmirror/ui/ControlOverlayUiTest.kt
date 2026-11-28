@@ -1,0 +1,122 @@
+package io.github.wangnan05563.airmirror.ui
+
+import android.content.Context
+import android.content.res.Configuration
+import android.view.View
+import androidx.test.core.app.ApplicationProvider
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w360dp-h640dp-xhdpi")
+class ControlOverlayUiTest {
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+
+    @Test
+    fun `active state shows persistent banner direction and 48dp stop`() {
+        val overlay = layout(ControlUiState(ControlUiPhase.ACTIVE, "书房台式机"))
+        assertEquals(View.VISIBLE, overlay.visibility)
+        assertTrue(overlay.statusTextView.text.toString().contains("正在控制电脑"))
+        assertTrue(overlay.statusTextView.text.toString().contains("书房台式机"))
+        assertTrue(overlay.stopAction.text.toString().contains("停止控制"))
+        assertEquals(View.VISIBLE, overlay.stopAction.visibility)
+        assertTrue("停止按钮需 >=48dp", overlay.stopAction.height >= Theme.dp(context, 48))
+        assertTrue(overlay.stopAction.contentDescription.toString().contains("停止控制"))
+        assertTrue(overlay.statusTextView.contentDescription.toString().contains("书房台式机"))
+    }
+
+    @Test
+    fun `stop click reports once and switches to stopped immediately`() {
+        val overlay = layout(ControlUiState(ControlUiPhase.ACTIVE, "客厅电脑"))
+        var stops = 0
+        overlay.onStop = { stops++ }
+
+        overlay.stopAction.performClick()
+
+        assertEquals(1, stops)
+        assertTrue(overlay.statusTextView.text.toString().startsWith("已停止"))
+        assertEquals(View.GONE, overlay.stopAction.visibility)
+    }
+
+    @Test
+    fun `requested offers cancel while granted and active offer stop`() {
+        val requested = layout(ControlUiState(ControlUiPhase.REQUESTED))
+        assertEquals("取消请求", requested.stopAction.text.toString())
+        assertFalse(ControlUiCopy.canStop(ControlUiState(ControlUiPhase.DENIED)))
+
+        val active = layout(ControlUiState(ControlUiPhase.ACTIVE))
+        assertEquals("停止控制", active.stopAction.text.toString())
+    }
+
+    @Test
+    fun `toolbar only keeps exit and gesture hint`() {
+        val overlay = layout(ControlUiState(ControlUiPhase.ACTIVE))
+        assertEquals("退出控制", overlay.exitAction.text.toString())
+        assertEquals("手势提示", overlay.hintAction.text.toString())
+        assertTrue(overlay.exitAction.height >= Theme.dp(context, 48))
+        assertTrue(overlay.hintAction.height >= Theme.dp(context, 48))
+        assertFalse(overlay.hintCardView.text.contains("左键按钮"))
+        assertFalse(overlay.hintCardView.text.contains("右键按钮"))
+        assertFalse(overlay.hintCardView.text.contains("滚动按钮"))
+    }
+
+    @Test
+    fun `exit hides overlay and reports once`() {
+        val overlay = layout(ControlUiState(ControlUiPhase.ACTIVE))
+        var exits = 0
+        overlay.onExit = { exits++ }
+
+        overlay.exitAction.performClick()
+
+        assertEquals(1, exits)
+        assertEquals(View.GONE, overlay.visibility)
+    }
+
+    @Test
+    fun `two hundred percent font keeps full status text`() {
+        val config = Configuration(context.resources.configuration).apply { fontScale = 2.0f }
+        val scaled = context.createConfigurationContext(config)
+        val overlay = ControlOverlayView(scaled).apply {
+            render(ControlUiState(ControlUiPhase.ACTIVE, "书房里的台式电脑"))
+        }
+        measure(overlay, scaled)
+
+        val status = overlay.statusTextView
+        assertNotNull(status.layout)
+        assertTrue("字体放大后状态条必须有高度", status.height > 0)
+        assertEquals("正在控制电脑 · 书房里的台式电脑", status.text.toString())
+        assertTrue("200% 字号不得省略", status.ellipsize == null)
+        repeat(status.layout.lineCount) { line ->
+            assertEquals("第 $line 行被省略", 0, status.layout.getEllipsisCount(line))
+        }
+    }
+
+    @Test
+    fun `idle state hides overlay`() {
+        val overlay = layout(ControlUiState(ControlUiPhase.IDLE))
+        assertEquals(View.GONE, overlay.visibility)
+    }
+
+    private fun layout(state: ControlUiState): ControlOverlayView {
+        val overlay = ControlOverlayView(context).apply { render(state) }
+        measure(overlay, context)
+        return overlay
+    }
+
+    private fun measure(view: View, ctx: Context) {
+        val width = ctx.resources.displayMetrics.widthPixels
+        val height = ctx.resources.displayMetrics.heightPixels
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
+        )
+        view.layout(0, 0, width, height)
+    }
+}

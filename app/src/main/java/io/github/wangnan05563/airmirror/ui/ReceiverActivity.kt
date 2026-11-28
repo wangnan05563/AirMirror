@@ -84,6 +84,12 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     /** PRD FS-02 图片推送的画面：图片不走 Surface，单独一层盖在视频面上。 */
     private lateinit var dlnaImageView: ImageView
     private lateinit var waiting: LinearLayout
+    /** 远程控制浮层：默认 GONE，收到控制状态后由 [renderControlState] 驱动。 */
+    private lateinit var controlOverlay: ControlOverlayView
+
+    /** 控制器点「停止/取消请求」或「退出控制」时回调；输入会话接线前先由页面托管。 */
+    var onControlStop: (() -> Unit)? = null
+    var onControlExit: (() -> Unit)? = null
     /** PRD UI-02 主视觉区：只含设备名 + 投屏码（环形倒计时）+ 二维码三件。 */
     private lateinit var mainArea: LinearLayout
     /** 次要入口收进「更多信息」，与主区间距 ≥24dp；浏览器入口在其内（§7.3 裁定）。 */
@@ -336,6 +342,15 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         // 画质档位行加上来后面板比屏幕高，套一层滚动容器：角标开关和「完成」不能永远够不着
         // T05759 P0：整块设置做成全屏 overlay，顶部不再露出底层设备名。
         root.addView(buildSettingsOverlay(), fullScreen())
+        controlOverlay = ControlOverlayView(this).apply {
+            onStop = {
+                onControlStop?.invoke()
+            }
+            onExit = {
+                onControlExit?.invoke()
+            }
+        }
+        root.addView(controlOverlay, fullScreen())
         // 首启三步引导覆盖在最上层（FrameLayout 后 add 的盖在先 add 的之上）
         root.addView(buildOnboarding(), fullScreen())
         root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> refitVideo() }
@@ -692,6 +707,15 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             visibility = View.GONE
         }
         return cornerHint
+    }
+
+    /** 控制器状态入口：授权等待/控制中/拒绝/停止都由这一处刷新，避免页面各处拼文案。 */
+    fun renderControlState(state: ControlUiState) {
+        runOnUiThread { controlOverlay.render(state) }
+    }
+
+    fun hideControlOverlay() {
+        runOnUiThread { controlOverlay.hide() }
     }
 
     private fun showCornerHint(text: String) {

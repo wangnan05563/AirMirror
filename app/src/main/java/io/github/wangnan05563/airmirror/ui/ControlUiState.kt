@@ -1,0 +1,91 @@
+package io.github.wangnan05563.airmirror.ui
+
+/** 控制器 UI 状态：与协议状态机同名，但只负责展示，不持有授权/输入逻辑。 */
+enum class ControlUiPhase {
+    IDLE,
+    REQUESTED,
+    GRANTED,
+    ACTIVE,
+    STOPPED,
+    DENIED,
+    ERROR,
+}
+
+enum class ControlDirection {
+    PHONE_TO_PC,
+    PC_TO_PHONE,
+}
+
+data class ControlUiState(
+    val phase: ControlUiPhase = ControlUiPhase.IDLE,
+    val deviceName: String = "这台电脑",
+    val direction: ControlDirection = ControlDirection.PHONE_TO_PC,
+    val reason: String? = null,
+)
+
+/**
+ * 控制器 UI 文案与可见性唯一出口：纯 Kotlin，JVM 单测直接锁状态差异与无障碍长度。
+ * 状态用文字 + 图标槽位表达，不依赖颜色；未知原因不显示裸异常。
+ */
+object ControlUiCopy {
+
+    fun visible(state: ControlUiState): Boolean = state.phase != ControlUiPhase.IDLE
+
+    fun status(state: ControlUiState): String {
+        val name = clip(state.deviceName.ifBlank { "这台电脑" }, 14)
+        return when (state.phase) {
+            ControlUiPhase.IDLE -> ""
+            ControlUiPhase.REQUESTED -> "等待电脑授权"
+            ControlUiPhase.GRANTED -> "已授权，正在建立控制"
+            ControlUiPhase.ACTIVE -> "正在控制电脑 · $name"
+            ControlUiPhase.STOPPED -> "已停止${reasonSuffix(state.reason)}"
+            ControlUiPhase.DENIED -> "电脑已拒绝控制"
+            ControlUiPhase.ERROR -> "控制失败${reasonSuffix(state.reason)}"
+        }
+    }
+
+    fun direction(state: ControlUiState): String = when {
+        state.phase == ControlUiPhase.IDLE -> ""
+        state.direction == ControlDirection.PHONE_TO_PC -> "手机控制电脑"
+        else -> "电脑控制手机"
+    }
+
+    fun canStop(state: ControlUiState): Boolean = when (state.phase) {
+        ControlUiPhase.REQUESTED, ControlUiPhase.GRANTED, ControlUiPhase.ACTIVE -> true
+        else -> false
+    }
+
+    fun stopLabel(state: ControlUiState): String = if (state.phase == ControlUiPhase.REQUESTED) "取消请求" else "停止控制"
+
+    fun statusDescription(state: ControlUiState): String {
+        val name = clip(state.deviceName.ifBlank { "这台电脑" }, 10)
+        return when (state.phase) {
+            ControlUiPhase.IDLE -> ""
+            ControlUiPhase.REQUESTED -> "正在等待电脑「$name」授权控制"
+            ControlUiPhase.GRANTED -> "电脑「$name」已授权，正在建立控制"
+            ControlUiPhase.ACTIVE -> "正在控制电脑「$name」，点按停止控制可立即退出"
+            ControlUiPhase.STOPPED -> "已停止控制${reasonSuffix(state.reason)}"
+            ControlUiPhase.DENIED -> "电脑「$name」已拒绝控制"
+            ControlUiPhase.ERROR -> "控制失败${reasonSuffix(state.reason)}"
+        }
+    }
+
+    fun gestureHint(): String = "单指点击是左键，拖拽是移动，长按是右键，双指上下滑是滚动"
+
+    fun reasonLabel(reason: String?): String = when (reason) {
+        "timeout" -> "授权超时"
+        "lock" -> "电脑已锁屏"
+        "error" -> "连接异常"
+        "projection_revoked" -> "录屏授权已撤销"
+        "accessibility_revoked" -> "无障碍已关闭"
+        "conflict" -> "控制方向冲突"
+        else -> ""
+    }
+
+    private fun reasonSuffix(reason: String?): String {
+        val label = reasonLabel(reason)
+        return if (label.isEmpty()) "" else "：$label"
+    }
+
+    private fun clip(value: String, max: Int): String = if (value.length <= max) value else value.take(max)
+}
