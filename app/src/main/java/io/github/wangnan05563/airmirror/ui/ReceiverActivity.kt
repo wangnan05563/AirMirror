@@ -231,6 +231,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ThemeRuntime.applySystem(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         host = ReceiverHost.get(this)
         store = host.store
@@ -809,7 +810,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             text = "显示设置"
             textSize = FocusPolicy.bodySp(isTv)
             setTextColor(Theme.ACCENT)
-            UiKit.inset(this, color = Theme.SCRIM)
+            UiKit.inset(this, color = Theme.component.cardElevated)
             setPadding(
                 Theme.dp(this@ReceiverActivity, Theme.SPACE_LG_DP), Theme.dp(this@ReceiverActivity, 10),
                 Theme.dp(this@ReceiverActivity, Theme.SPACE_LG_DP), Theme.dp(this@ReceiverActivity, 10),

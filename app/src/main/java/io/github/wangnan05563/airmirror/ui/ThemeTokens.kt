@@ -11,7 +11,7 @@ package io.github.wangnan05563.airmirror.ui
  *
  * 旧 [Theme] 常量保留为兼容别名，页面可以继续用旧名；新代码优先走 [Theme.component]。
  */
-enum class ThemeId { MIDNIGHT, OLED }
+enum class ThemeId { MIDNIGHT, LIGHT, OLED }
 
 /** 主题能力位：能力位不是颜色，主题切换时不允许页面自行推断。 */
 data class ThemeCapabilities(
@@ -30,13 +30,13 @@ internal data class RawColors(
     val red400: Int,
     val white70: Int,
     val white30: Int,
-    val ink950_40: Int,
-    val ink950_80: Int,
-    val ink950_90: Int,
-    val ink900_20: Int,
-    val ink900_90: Int,
-    val teal500_20: Int,
-    val teal500_12: Int,
+    val `ink950A40`: Int,
+    val `ink950A80`: Int,
+    val `ink950A90`: Int,
+    val `ink900A20`: Int,
+    val `ink900A90`: Int,
+    val `teal500A20`: Int,
+    val `teal500A12`: Int,
     val white10: Int,
     val white8: Int,
 )
@@ -51,15 +51,34 @@ internal object RawPalette {
         red400 = 0xFFFF6B6B.toInt(),
         white70 = 0xB3FFFFFF.toInt(),
         white30 = 0x4DFFFFFF.toInt(),
-        ink950_40 = 0x660B1F3A.toInt(),
-        ink950_80 = 0xCC0B1F3A.toInt(),
-        ink950_90 = 0xE60B1F3A.toInt(),
-        ink900_20 = 0x3312314F.toInt(),
-        ink900_90 = 0xE612314F.toInt(),
-        teal500_20 = 0x3317C3B2.toInt(),
-        teal500_12 = 0x1F17C3B2.toInt(),
+        ink950A40 = 0x660B1F3A.toInt(),
+        ink950A80 = 0xCC0B1F3A.toInt(),
+        ink950A90 = 0xE60B1F3A.toInt(),
+        ink900A20 = 0x3312314F.toInt(),
+        ink900A90 = 0xE612314F.toInt(),
+        teal500A20 = 0x3317C3B2.toInt(),
+        teal500A12 = 0x1F17C3B2.toInt(),
         white10 = 0x1AFFFFFF.toInt(),
         white8 = 0x14FFFFFF.toInt(),
+    )
+    val light = RawColors(
+        ink950 = 0xFFF5F8FB.toInt(),
+        ink900 = 0xFFFFFFFF.toInt(),
+        ink800 = 0xFFE8EEF5.toInt(),
+        teal500 = 0xFF0E7C72.toInt(),
+        white = 0xFF102033.toInt(),
+        red400 = 0xFFB3261E.toInt(),
+        white70 = 0xB3102033.toInt(),
+        white30 = 0x4D102033.toInt(),
+        ink950A40 = 0x66000000.toInt(),
+        ink950A80 = 0xCC000000.toInt(),
+        ink950A90 = 0xE6000000.toInt(),
+        ink900A20 = 0x33102033.toInt(),
+        ink900A90 = 0xE6FFFFFF.toInt(),
+        teal500A20 = 0x330E7C72.toInt(),
+        teal500A12 = 0x1F0E7C72.toInt(),
+        white10 = 0x1A102033.toInt(),
+        white8 = 0x14102033.toInt(),
     )
 }
 
@@ -195,14 +214,14 @@ object MidnightTheme : ThemeSpec {
         textSecondary = raw.white70,
         offline = raw.white30,
         danger = raw.red400,
-        scrim = raw.ink950_80,
-        scrimStrong = raw.ink950_90,
-        panel = raw.ink900_90,
-        divider = raw.ink900_20,
-        focusFill = raw.ink950_40,
-        surfaceStroke = raw.teal500_20,
+        scrim = raw.ink950A80,
+        scrimStrong = raw.ink950A90,
+        panel = raw.ink900A90,
+        divider = raw.ink900A20,
+        focusFill = raw.ink950A40,
+        surfaceStroke = raw.teal500A20,
         qrLight = raw.white,
-        accentSubtle = raw.teal500_12,
+        accentSubtle = raw.teal500A12,
         surfaceSubtle = raw.white10,
         surfaceGhost = raw.white8,
     )
@@ -264,6 +283,79 @@ object MidnightTheme : ThemeSpec {
     override val motion = MotionTokens(focus = 120L, connect = 200L, codeFade = 150L)
 }
 
+/** Light：跟随系统浅色模式，白底深字、深青强调，保持 AC-17 对比度。 */
+object LightTheme : ThemeSpec {
+    override val id = ThemeId.LIGHT
+    override val capabilities = ThemeCapabilities(
+        supportsTrueBlack = false,
+        debugPreview = true,
+        releaseSelectable = true,
+    )
+
+    private val raw = RawPalette.light
+
+    override val semantic = SemanticTokens(
+        background = raw.ink950,
+        surface = raw.ink900,
+        surfaceElevated = raw.ink800,
+        accent = raw.teal500,
+        textPrimary = raw.white,
+        textSecondary = raw.white70,
+        offline = raw.white30,
+        danger = raw.red400,
+        scrim = raw.ink950A80,
+        scrimStrong = raw.ink950A90,
+        panel = raw.ink900A90,
+        divider = raw.ink900A20,
+        focusFill = raw.ink950A40,
+        surfaceStroke = raw.teal500A20,
+        qrLight = 0xFFFFFFFF.toInt(),
+        accentSubtle = raw.teal500A12,
+        surfaceSubtle = raw.white10,
+        surfaceGhost = raw.white8,
+    )
+
+    override val radii = MidnightTheme.radii
+
+    override val component = ComponentTokens(
+        pageBackground = semantic.background,
+        cardBackground = semantic.surface,
+        cardElevated = semantic.surfaceElevated,
+        cardStroke = semantic.surfaceStroke,
+        buttonPrimaryBg = semantic.accent,
+        buttonPrimaryFg = semantic.surface,
+        buttonSecondaryBg = semantic.surface,
+        buttonSecondaryFg = semantic.textPrimary,
+        buttonGhostFg = semantic.accent,
+        dialogScrim = semantic.scrimStrong,
+        dialogNegativeFg = semantic.textSecondary,
+        statusConnected = semantic.accent,
+        statusRecovering = semantic.textPrimary,
+        statusIdle = semantic.textSecondary,
+        statusError = semantic.danger,
+        emptyDiagnosisCard = semantic.surfaceElevated,
+        codeSlotRing = semantic.accent,
+        codeSlotBackground = semantic.surface,
+        qrBackground = semantic.qrLight,
+        wizardStepActive = semantic.accent,
+        wizardStepIdle = semantic.textSecondary,
+        tagProtocolBg = semantic.accentSubtle,
+        tagProtocolFg = semantic.accent,
+        tagOfflineBg = semantic.surfaceSubtle,
+        tagOfflineFg = semantic.textSecondary,
+        tagUnsupportedBg = semantic.surfaceGhost,
+        tagUnsupportedFg = semantic.textSecondary,
+        insetBackground = semantic.background,
+        cardRadius = radii.card,
+        buttonRadius = radii.button,
+        dialogRadius = radii.dialog,
+    )
+
+    override val typography = MidnightTheme.typography
+    override val spacing = MidnightTheme.spacing
+    override val motion = MidnightTheme.motion
+}
+
 /** OLED 接口预留：能力位已声明，本期不发布、不进入 release 选择器，取值暂与 Midnight 相同。 */
 object OledTheme : ThemeSpec {
     override val id = ThemeId.OLED
@@ -283,21 +375,47 @@ object OledTheme : ThemeSpec {
 object ThemeResolver {
     fun resolve(id: ThemeId): ThemeSpec = when (id) {
         ThemeId.MIDNIGHT -> MidnightTheme
+        ThemeId.LIGHT -> LightTheme
         ThemeId.OLED -> OledTheme
     }
 
     /** release 允许切换的主题；OLED 只预留，不在此列表。 */
-    fun releaseThemes(): List<ThemeSpec> = listOf(MidnightTheme)
+    fun releaseThemes(): List<ThemeSpec> = listOf(MidnightTheme, LightTheme)
+}
+
+/**
+ * 进程级主题运行态：Activity 在 `onCreate` 里按系统 night mode 安装一次。
+ * 所有页面在构建 View 前调用 [applySystem]，取色统一走 [ThemeTokens.active]。
+ */
+object ThemeRuntime {
+    @Volatile
+    private var activeId: ThemeId = ThemeId.MIDNIGHT
+
+    /** 系统深色 → Midnight；系统浅色 → Light。返回当前主题，便于页面判断能力位。 */
+    fun applySystem(context: android.content.Context): ThemeSpec {
+        val night = (context.resources.configuration.uiMode and
+            android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        activeId = if (night) ThemeId.MIDNIGHT else ThemeId.LIGHT
+        return ThemeResolver.resolve(activeId)
+    }
+
+    fun set(id: ThemeId) {
+        activeId = id
+    }
+
+    fun current(): ThemeSpec = ThemeResolver.resolve(activeId)
 }
 
 /** 默认主题的便捷入口；旧 Theme 常量从这里取值。 */
 object ThemeTokens {
     val midnight: ThemeSpec get() = ThemeResolver.resolve(ThemeId.MIDNIGHT)
-    val semantic: SemanticTokens get() = midnight.semantic
-    val component: ComponentTokens get() = midnight.component
-    val typography: TypographyTokens get() = midnight.typography
-    val spacing: SpacingTokens get() = midnight.spacing
-    val radii: RadiusTokens get() = midnight.radii
-    val motion: MotionTokens get() = midnight.motion
+    val active: ThemeSpec get() = ThemeRuntime.current()
+    val semantic: SemanticTokens get() = active.semantic
+    val component: ComponentTokens get() = active.component
+    val typography: TypographyTokens get() = active.typography
+    val spacing: SpacingTokens get() = active.spacing
+    val radii: RadiusTokens get() = active.radii
+    val motion: MotionTokens get() = active.motion
     internal val raw: RawColors get() = RawPalette.midnight
 }

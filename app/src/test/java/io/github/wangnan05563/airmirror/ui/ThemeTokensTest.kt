@@ -2,6 +2,7 @@ package io.github.wangnan05563.airmirror.ui
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -27,7 +28,7 @@ class ThemeTokensTest {
         assertEquals(0xFFFF6B6B.toInt(), raw.red400)
         assertEquals(0xB3FFFFFF.toInt(), raw.white70)
         assertEquals(0x4DFFFFFF.toInt(), raw.white30)
-        assertEquals(0x1F17C3B2.toInt(), raw.teal500_12)
+        assertEquals(0x1F17C3B2.toInt(), raw.teal500A12)
         assertEquals(0x1AFFFFFF.toInt(), raw.white10)
         assertEquals(0x14FFFFFF.toInt(), raw.white8)
     }
@@ -148,21 +149,50 @@ class ThemeTokensTest {
     }
 
     @Test
-    fun `ThemeResolver 只发布 Midnight，OLED 只预留能力位`() {
+    fun `ThemeResolver 发布 Midnight 与 Light，OLED 只预留能力位`() {
         assertSame(MidnightTheme, ThemeResolver.resolve(ThemeId.MIDNIGHT))
+        assertSame(LightTheme, ThemeResolver.resolve(ThemeId.LIGHT))
         assertSame(OledTheme, ThemeResolver.resolve(ThemeId.OLED))
-        assertEquals(listOf(ThemeId.MIDNIGHT), ThemeResolver.releaseThemes().map { it.id })
+        assertEquals(listOf(ThemeId.MIDNIGHT, ThemeId.LIGHT), ThemeResolver.releaseThemes().map { it.id })
         assertFalse(MidnightTheme.capabilities.supportsTrueBlack)
         assertTrue(MidnightTheme.capabilities.releaseSelectable)
+        assertTrue(LightTheme.capabilities.releaseSelectable)
         assertTrue(OledTheme.capabilities.supportsTrueBlack)
         assertFalse(OledTheme.capabilities.releaseSelectable)
         assertFalse(OledTheme.capabilities.debugPreview)
     }
 
     @Test
+    fun `Light 与 Midnight 背景和文字对比明确`() {
+        assertNotEquals(MidnightTheme.semantic.background, LightTheme.semantic.background)
+        assertNotEquals(MidnightTheme.semantic.textPrimary, LightTheme.semantic.textPrimary)
+        assertEquals(0xFFFFFFFF.toInt(), LightTheme.semantic.qrLight)
+        assertTrue(contrastRatio(LightTheme.semantic.background, LightTheme.semantic.textPrimary) >= 4.5)
+        assertTrue(contrastRatio(LightTheme.semantic.surface, LightTheme.semantic.accent) >= 3.0)
+    }
+
+    private fun contrastRatio(a: Int, b: Int): Double {
+        val la = relativeLuminance(a)
+        val lb = relativeLuminance(b)
+        val hi = maxOf(la, lb)
+        val lo = minOf(la, lb)
+        return (hi + 0.05) / (lo + 0.05)
+    }
+
+    private fun relativeLuminance(color: Int): Double {
+        fun channel(value: Int): Double {
+            val c = value / 255.0
+            return if (c <= 0.03928) c / 12.92 else Math.pow((c + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * channel((color shr 16) and 0xFF) +
+            0.7152 * channel((color shr 8) and 0xFF) +
+            0.0722 * channel(color and 0xFF)
+    }
+
+    @Test
     fun `未知主题不会静默回退到 Midnight`() {
         // 枚举 when 已覆盖全部分支；这条断言防止未来新增 ThemeId 时漏配。
-        assertEquals(ThemeId.values().toSet(), setOf(ThemeId.MIDNIGHT, ThemeId.OLED))
+        assertEquals(ThemeId.values().toSet(), setOf(ThemeId.MIDNIGHT, ThemeId.LIGHT, ThemeId.OLED))
         assertTrue(ThemeId.values().all { ThemeResolver.resolve(it).id == it })
     }
 }

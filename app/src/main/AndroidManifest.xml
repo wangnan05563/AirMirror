@@ -37,6 +37,7 @@
         所以整体放开；本产品的网络面只有局域网与用户自建信令，不涉及公网下载面。
     -->
     <application
+        android:name=".AirMirrorApp"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="false"

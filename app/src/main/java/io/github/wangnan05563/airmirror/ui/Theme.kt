@@ -14,7 +14,7 @@ import android.view.View
  */
 object Theme {
 
-    private val t get() = ThemeTokens.midnight
+    private val t get() = ThemeTokens.active
     private val s get() = t.semantic
     private val c get() = t.component
 
