@@ -239,12 +239,31 @@ class SenderEngine(
         )
         ffmpegEncoder = encoder
         encoder.start()
-        val startedAt = System.nanoTime()
+        var startedAt = System.nanoTime()
+        var gdiFallbackGraceUsed = false
         val noFrameTimeoutNs = 5_000_000_000L
         while (running.get() && !sessionFailed.get()) {
             if (encoder.hasInvalidConfig()) return false
-            if (!encoder.isAlive()) return false
+            if (!encoder.isAlive()) {
+                // WGC 子进程/helper 提前退出时，编码器内部可能刚把 activeMode 切到 GDI；
+                // 给回退链一次重新出帧的宽限，避免外层过早掉到 JCodec。
+                if (!gdiFallbackGraceUsed &&
+                    (encoder.fallbackFromWgc("WGC 进程提前退出") || encoder.isUsingGdiFallback())
+                ) {
+                    gdiFallbackGraceUsed = true
+                    startedAt = System.nanoTime()
+                    continue
+                }
+                return false
+            }
             if (encoder.lastFrameNanos() == 0L && System.nanoTime() - startedAt >= noFrameTimeoutNs) {
+                if (!gdiFallbackGraceUsed &&
+                    (encoder.fallbackFromWgc("FFmpeg WGC 5 秒无帧") || encoder.isUsingGdiFallback())
+                ) {
+                    gdiFallbackGraceUsed = true
+                    startedAt = System.nanoTime()
+                    continue
+                }
                 onStatus("FFmpeg 5 秒无帧，回退 JCodec")
                 return false
             }

@@ -11,7 +11,7 @@ import java.util.concurrent.atomic.AtomicReference
  * Windows 原生采集/编码链：FFmpeg 子进程。
  *
  * 采集优先 `ddagrab`（DXGI Desktop Duplication，GPU 抓屏；WGC 当前环境不可编译时的回退路径），
- * 失败自动回退 `gdigrab`；编码优先 `h264_mf`（Media Foundation 硬件编码，NV12），
+ * 失败自动回退 `gdigrab`；CPU 采集帧编码统一优先 `libx264`（`h264_mf` 在 gdigrab/rawvideo 输入上崩溃或不出帧），
  * 失败依次回退 `h264_qsv` / `libopenh264` / `libx264`。
  *
  * 输出 `-f h264` 到 stdout，由 [AnnexBAccessUnitParser] 按 AUD 切帧；
@@ -187,6 +187,25 @@ class FfmpegCaptureEncoder(
         return false
     }
 
+    /**
+     * WGC helper 活着但迟迟不出帧（例如选中了受保护/最小化窗口，或 CreateForWindow 卡住）时，
+     * 外层 5 秒无帧看门狗调用这里切到单窗口 GDI，而不是直接掉到 JCodec。
+     * 只允许从 WGC 切一次；窗口 GDI 再失败会由既有链路回退桌面 GDI。
+     */
+    fun fallbackFromWgc(reason: String): Boolean {
+        if (activeMode != CaptureMode.WINDOW_WGC || wgcFallbackDone) return false
+        wgcFallbackDone = true
+        activeMode = CaptureMode.WINDOW_GDIGRAB
+        onError("$reason，回退单窗口 GDI")
+        restartRequested.set(true)
+        helperRef.getAndSet(null)?.let { runCatching { it.destroyForcibly() } }
+        processRef.get()?.let { runCatching { it.destroyForcibly() } }
+        return true
+    }
+
+    /** WGC 已切到 GDI，外层看门狗据此给回退链一段重新出帧的宽限，而不是立即掉 JCodec。 */
+    fun isUsingGdiFallback(): Boolean = wgcFallbackDone && activeMode != CaptureMode.WINDOW_WGC
+
     private fun resolveMode(): CaptureMode = when (val mode = activeMode) {
         CaptureMode.AUTO -> CaptureMode.DDAGRAB
         CaptureMode.WINDOW_WGC -> {
@@ -205,12 +224,19 @@ class FfmpegCaptureEncoder(
     }
 
     /**
-     * WGC helper 通过 stdin 喂 BGRA rawvideo；实测 Media Foundation（h264_mf）在这种
-     * 管道输入上会一直不出帧，直到上层判定 5 秒无帧并回退。WGC 路径固定优先软编，
-     * 保证单窗口链路可验证；普通桌面/窗口 GDI 路径仍保留硬编优先。
+     * 所有走 CPU 帧输入的采集模式都固定优先软编：
+     * - WGC helper 通过 stdin 喂 BGRA rawvideo，实测 h264_mf 在这种管道输入上会一直不出帧；
+     * - gdigrab/ddagrab 在本机 FFmpeg 9.0.2 上接 h264_mf 会直接以 0xC0000005 崩溃（窗口/桌面均复现），
+     *   同一命令换 libx264 可稳定出帧。回退链必须先保证采集进程不崩，再谈编码性能。
      */
     private fun encoderFor(mode: CaptureMode): String {
-        if (mode == CaptureMode.WINDOW_WGC && encoderName in setOf("h264_mf", "h264_qsv")) {
+        val softwareModes = setOf(
+            CaptureMode.WINDOW_WGC,
+            CaptureMode.WINDOW_GDIGRAB,
+            CaptureMode.GDIGRAB,
+            CaptureMode.DDAGRAB,
+        )
+        if (mode in softwareModes && encoderName !in setOf("libx264", "libopenh264")) {
             val preferred = listOf("libx264", "libopenh264")
                 .firstOrNull { it in encoderCandidates }
             if (preferred != null) encoderName = preferred
