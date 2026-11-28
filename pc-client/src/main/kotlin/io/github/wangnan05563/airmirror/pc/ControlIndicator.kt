@@ -15,6 +15,7 @@ import javax.swing.JLabel
 import javax.swing.JPanel
 import javax.swing.JWindow
 import javax.swing.SwingConstants
+import javax.swing.SwingUtilities
 
 interface PcControlIndicatorSink {
     fun showFor(deviceName: String)
@@ -67,15 +68,22 @@ class PcControlIndicator : JWindow(), PcControlIndicatorSink {
     }
 
     override fun showFor(deviceName: String) {
-        textLabel.text = "正在被控制 · ${clip(deviceName.ifBlank { "未知设备" }, 24)}"
-        pack()
-        val bounds = GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
-        setLocation(Point(bounds.x + bounds.width - width - 16, bounds.y + 16))
-        isVisible = true
+        val update = {
+            textLabel.text = "正在被控制 · ${clip(deviceName.ifBlank { "未知设备" }, 24)}"
+            pack()
+            val bounds = GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
+            setLocation(Point(bounds.x + bounds.width - width - 16, bounds.y + 16))
+            isVisible = true
+        }
+        if (SwingUtilities.isEventDispatchThread()) update() else SwingUtilities.invokeLater(Runnable(update))
     }
 
     override fun hideIndicator() {
-        isVisible = false
+        if (SwingUtilities.isEventDispatchThread()) {
+            isVisible = false
+        } else {
+            SwingUtilities.invokeLater { isVisible = false }
+        }
     }
 
     fun isShowingControl(): Boolean = isVisible

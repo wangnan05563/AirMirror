@@ -60,6 +60,10 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
     }
     /** 双端常驻条（PC 侧）：被控时 always-on-top，停止/断线/关闭窗口都同步释放按键。 */
     private val controlIndicator = PcControlIndicatorController(PcControlIndicator())
+    /** UAC/锁屏轮询：500ms 内发现安全桌面即 releaseAll 并停止控制指示。 */
+    private val desktopLockWatch = PcDesktopLockWatch(
+        onLocked = { controlIndicator.stop("lock") },
+    )
     private val volumeSlider = JSlider(0, 100, 100).apply {
         preferredSize = Dimension(140, 20)
         toolTipText = "发送增益 0–100；不改变本机与电视的系统音量"
@@ -175,6 +179,7 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         }
         addWindowListener(object : java.awt.event.WindowAdapter() {
             override fun windowClosing(e: java.awt.event.WindowEvent) {
+                desktopLockWatch.stop()
                 controlIndicator.stop("app_close")
                 stop()
                 discovery.close()
@@ -187,6 +192,7 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         minimumSize = Dimension(600, 400)
         setLocationRelativeTo(null)
         discovery.start()
+        desktopLockWatch.start()
     }
 
     private fun appendLog(line: String) {
