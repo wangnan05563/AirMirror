@@ -22,6 +22,7 @@ import io.github.wangnan05563.airmirror.media.VideoCodec
 import io.github.wangnan05563.airmirror.media.VideoDecoder
 import io.github.wangnan05563.airmirror.net.ServiceAdvertiser
 import io.github.wangnan05563.airmirror.net.StreamConnection
+import io.github.wangnan05563.airmirror.p2a.P2AControlInbox
 import io.github.wangnan05563.airmirror.p2a.P2APermissionWizard
 import io.github.wangnan05563.airmirror.pairing.AuthGate
 import io.github.wangnan05563.airmirror.pairing.Pairing
@@ -35,6 +36,7 @@ import io.github.wangnan05563.airmirror.perf.PerfHudSnapshot
 import io.github.wangnan05563.airmirror.perf.PerfLog
 import io.github.wangnan05563.airmirror.perf.PerfTrace
 import io.github.wangnan05563.airmirror.protocol.Auth
+import io.github.wangnan05563.airmirror.protocol.ControlPacketCodec
 import io.github.wangnan05563.airmirror.protocol.Handshake
 import io.github.wangnan05563.airmirror.protocol.Limit
 import io.github.wangnan05563.airmirror.protocol.Protocol
@@ -453,6 +455,7 @@ class ReceiverSession(
         activeConn = conn
         activeDeviceId = deviceId
         endRequested = false
+        P2AControlInbox.sender = { payload -> sendControl(payload, "p2a control") }
         val stats = FlowStats()
         var byeReceived = false
         try {
@@ -749,6 +752,13 @@ class ReceiverSession(
 
     /** 对端控制帧：暂停/恢复/接管答复/声音开关。 */
     private fun onControl(frame: Protocol.Frame, hello: Handshake.Hello) {
+        // P2A 控制是独立 CONTROL op 族；先按严格编解码分流，旧 pause/resume 仍走 SessionControl。
+        val controlPacket = runCatching { ControlPacketCodec.decode(frame.payload) }.getOrNull()
+        if (controlPacket != null && controlPacket.direction == ControlPacketCodec.Direction.P2A) {
+            val error = P2AControlInbox.receive(frame.payload)
+            if (error.isNotEmpty()) Log.w(TAG, "p2a control rejected: $error")
+            return
+        }
         val signal = SessionControl.decode(frame.payload)
         when (signal.op) {
             SessionControl.OP_PAUSE -> {
@@ -806,6 +816,7 @@ class ReceiverSession(
         val owns = activeConn === conn
         if (owns) {
             activeConn = null
+            P2AControlInbox.sender = null
             paused = false
             // 声音跟着会话走：留着会让断线后的主时钟继续往前跑，续会时按假偏差乱抽帧
             closeAudio()

@@ -33,13 +33,14 @@ object ControlUiCopy {
 
     fun status(state: ControlUiState): String {
         val name = clip(state.deviceName.ifBlank { "这台电脑" }, 14)
+        val p2a = state.direction == ControlDirection.PC_TO_PHONE
         return when (state.phase) {
             ControlUiPhase.IDLE -> ""
-            ControlUiPhase.REQUESTED -> "等待电脑授权"
+            ControlUiPhase.REQUESTED -> if (p2a) "电脑请求控制本机" else "等待电脑授权"
             ControlUiPhase.GRANTED -> "已授权，正在建立控制"
-            ControlUiPhase.ACTIVE -> "正在控制电脑 · $name"
+            ControlUiPhase.ACTIVE -> if (p2a) "电脑正在控制本机 · $name" else "正在控制电脑 · $name"
             ControlUiPhase.STOPPED -> "已停止${reasonSuffix(state.reason)}"
-            ControlUiPhase.DENIED -> "电脑已拒绝控制"
+            ControlUiPhase.DENIED -> if (p2a) "本机已拒绝电脑控制" else "电脑已拒绝控制"
             ControlUiPhase.ERROR -> "控制失败${reasonSuffix(state.reason)}"
         }
     }
@@ -55,17 +56,34 @@ object ControlUiCopy {
         else -> false
     }
 
-    fun stopLabel(state: ControlUiState): String = if (state.phase == ControlUiPhase.REQUESTED) "取消请求" else "停止控制"
+    fun stopLabel(state: ControlUiState): String = when {
+        state.phase != ControlUiPhase.REQUESTED -> "停止控制"
+        state.direction == ControlDirection.PC_TO_PHONE -> "拒绝控制"
+        else -> "取消请求"
+    }
 
     fun statusDescription(state: ControlUiState): String {
         val name = clip(state.deviceName.ifBlank { "这台电脑" }, 10)
+        val p2a = state.direction == ControlDirection.PC_TO_PHONE
         return when (state.phase) {
             ControlUiPhase.IDLE -> ""
-            ControlUiPhase.REQUESTED -> "正在等待电脑「$name」授权控制"
+            ControlUiPhase.REQUESTED -> if (p2a) {
+                "电脑「$name」请求控制本机，30 秒内不确认将自动拒绝"
+            } else {
+                "正在等待电脑「$name」授权控制"
+            }
             ControlUiPhase.GRANTED -> "电脑「$name」已授权，正在建立控制"
-            ControlUiPhase.ACTIVE -> "正在控制电脑「$name」，点按停止控制可立即退出"
+            ControlUiPhase.ACTIVE -> if (p2a) {
+                "电脑「$name」正在控制本机，点按停止控制可立即退出"
+            } else {
+                "正在控制电脑「$name」，点按停止控制可立即退出"
+            }
             ControlUiPhase.STOPPED -> "已停止控制${reasonSuffix(state.reason)}"
-            ControlUiPhase.DENIED -> "电脑「$name」已拒绝控制"
+            ControlUiPhase.DENIED -> if (p2a) {
+                "本机已拒绝电脑「$name」的控制"
+            } else {
+                "电脑「$name」已拒绝控制"
+            }
             ControlUiPhase.ERROR -> "控制失败${reasonSuffix(state.reason)}"
         }
     }

@@ -50,6 +50,22 @@ class ControlUiCopyTest {
     }
 
     @Test
+    fun `p2a direction uses controlled side copy and reject label`() {
+        val requested = ControlUiState(ControlUiPhase.REQUESTED, "书房电脑", ControlDirection.PC_TO_PHONE)
+        assertEquals("电脑请求控制本机", ControlUiCopy.status(requested))
+        assertEquals("拒绝控制", ControlUiCopy.stopLabel(requested))
+        assertTrue(ControlUiCopy.statusDescription(requested).contains("30 秒"))
+
+        val active = ControlUiState(ControlUiPhase.ACTIVE, "书房电脑", ControlDirection.PC_TO_PHONE)
+        assertEquals("电脑正在控制本机 · 书房电脑", ControlUiCopy.status(active))
+        assertEquals("电脑控制手机", ControlUiCopy.direction(active))
+        assertTrue(ControlUiCopy.statusDescription(active).contains("正在控制本机"))
+
+        val denied = ControlUiState(ControlUiPhase.DENIED, "书房电脑", ControlDirection.PC_TO_PHONE)
+        assertEquals("本机已拒绝电脑控制", ControlUiCopy.status(denied))
+    }
+
+    @Test
     fun `seedless states keep copy differences unique`() {
         val statuses = listOf(
             ControlUiPhase.REQUESTED,

@@ -22,6 +22,15 @@
             android:exported="true"
             android:screenOrientation="unspecified"
             android:theme="@style/Theme.AirMirror" />
+
+        <!-- 仅 debug 包：adb 注入 P2A 控制载荷，复核无障碍 overlay 授权/控制态 -->
+        <receiver
+            android:name=".p2a.P2ADebugReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="io.github.wangnan05563.airmirror.DEBUG_P2A_ROUTE" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

@@ -8,6 +8,7 @@ import io.github.wangnan05563.airmirror.protocol.ControlSessionStateMachine
 sealed class P2ARouteEvent {
     data class Request(
         val requestId: String,
+        val nonce: String,
         val from: String,
         val sid: String,
         val controllerType: ControlPacketCodec.ControllerType,
@@ -113,6 +114,7 @@ class P2AControlRouter(
         if (!decision.ok) return P2ARouteResult(error = decision.error?.wire ?: ControlErrorCode.BAD_PAYLOAD.wire)
         val event = P2ARouteEvent.Request(
             requestId = requestId,
+            nonce = nonce,
             from = packet.from.orEmpty(),
             sid = packet.sid.orEmpty(),
             controllerType = packet.controllerType ?: ControlPacketCodec.ControllerType.DESKTOP,

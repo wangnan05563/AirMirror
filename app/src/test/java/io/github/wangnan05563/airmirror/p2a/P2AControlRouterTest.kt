@@ -75,6 +75,7 @@ class P2AControlRouterTest {
         assertTrue(result.ok)
         assertEquals(1, sink.requests.size)
         assertEquals(ControlPacketCodec.ControllerType.DESKTOP, sink.requests[0].controllerType)
+        assertEquals("nonce-0123456789ab", sink.requests[0].nonce)
         val duplicate = router.route(request(id, nonce = "nonce-9876543210ab"))
         assertEquals(ControlErrorCode.CONTROL_BUSY.wire, duplicate.error)
     }
