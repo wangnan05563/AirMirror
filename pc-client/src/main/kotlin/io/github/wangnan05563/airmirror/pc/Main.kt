@@ -58,6 +58,8 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
     private val allowControlBox = JCheckBox("允许被控制", false).apply {
         toolTipText = "默认关闭；开启后收到控制请求仍需逐次人工允许，30 秒未操作自动拒绝"
     }
+    /** 双端常驻条（PC 侧）：被控时 always-on-top，停止/断线/关闭窗口都同步释放按键。 */
+    private val controlIndicator = PcControlIndicatorController(PcControlIndicator())
     private val volumeSlider = JSlider(0, 100, 100).apply {
         preferredSize = Dimension(140, 20)
         toolTipText = "发送增益 0–100；不改变本机与电视的系统音量"
@@ -173,6 +175,7 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         }
         addWindowListener(object : java.awt.event.WindowAdapter() {
             override fun windowClosing(e: java.awt.event.WindowEvent) {
+                controlIndicator.stop("app_close")
                 stop()
                 discovery.close()
             }
@@ -220,6 +223,14 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         )
         return decision
     }
+
+    /** 被控会话进入 ACTIVE 后显示 PC 常驻条；设备名来自 control_request/control_result。 */
+    fun showControlIndicator(requestId: String, deviceName: String) {
+        controlIndicator.show(requestId, deviceName)
+    }
+
+    /** 停止/断线/锁屏/切后台/关闭窗口统一入口；同步 releaseAll，返回实际释放耗时。 */
+    fun stopControlIndicator(reason: String = "user"): Long = controlIndicator.stop(reason)
 
     private fun onDeviceFound(device: MdnsDiscovery.Device) {
         foundDevices[device.fingerprint] = device
