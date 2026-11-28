@@ -2,12 +2,9 @@ package io.github.wangnan05563.airmirror.sender
 
 import android.annotation.TargetApi
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
-import android.content.pm.ServiceInfo
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.media.AudioRecord
@@ -37,6 +34,8 @@ import io.github.wangnan05563.airmirror.media.VideoCodec
 import io.github.wangnan05563.airmirror.media.VideoEncoder
 import io.github.wangnan05563.airmirror.net.ServiceLocator
 import io.github.wangnan05563.airmirror.net.StreamConnection
+import io.github.wangnan05563.airmirror.p2a.P2AFgsPolicy
+import io.github.wangnan05563.airmirror.p2a.P2AForegroundNotification
 import io.github.wangnan05563.airmirror.perf.AvSync
 import io.github.wangnan05563.airmirror.protocol.Auth
 import io.github.wangnan05563.airmirror.protocol.Handshake
@@ -114,6 +113,10 @@ class CaptureService : Service() {
 
     @Volatile
     private var running = false
+
+    /** P2A 反向视频会话：通知文案/前台服务口径与 A2P 区分。 */
+    @Volatile
+    private var p2a = false
     private var worker: Thread? = null
     private var peerReader: Thread? = null
     private var projection: MediaProjection? = null
@@ -266,7 +269,21 @@ class CaptureService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        startForegroundCompat()
+        p2a = intent.getBooleanExtra(EXTRA_P2A, false)
+        if (p2a) {
+            P2AFgsPolicy.denial(this, projectionGranted = true)?.let { code ->
+                Log.w(TAG, "P2A foreground service denied: $code")
+                SenderReport.last = code
+                stopSelf()
+                return START_NOT_STICKY
+            }
+        }
+        if (!startForegroundCompat()) {
+            Log.w(TAG, "startForeground failed")
+            SenderReport.last = P2AFgsPolicy.FOREGROUND_SERVICE_DENIED
+            stopSelf()
+            return START_NOT_STICKY
+        }
         running = true
         byeSent.set(false)
         val deviceId = intent.getStringExtra(EXTRA_DEVICE_ID).orEmpty()
@@ -1250,61 +1267,18 @@ class CaptureService : Service() {
         // 收不住说明 worker 卡在音频/编码初始化里，收尾只能由主线程代劳；BYE 仍在后台线程发
         if (!joined) Log.w(TAG, "worker still running after stop")
         cleanup()
+        P2AForegroundNotification.stop(this)
         super.onDestroy()
     }
 
-    private fun startForegroundCompat() {
-        val notification = buildNotification()
-        if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION,
-            )
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
-        }
-    }
+    private fun startForegroundCompat(): Boolean =
+        P2AForegroundNotification.start(this, P2AFgsPolicy.text(p2a), p2a)
 
-    private fun buildNotification(text: String = "私有通道传输中"): Notification {
-        val builder = if (Build.VERSION.SDK_INT >= 26) {
-            val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-            if (manager.getNotificationChannel(CHANNEL_ID) == null) {
-                manager.createNotificationChannel(
-                    NotificationChannel(CHANNEL_ID, "投屏中", NotificationManager.IMPORTANCE_LOW),
-                )
-            }
-            Notification.Builder(this, CHANNEL_ID)
-        } else {
-            @Suppress("DEPRECATION")
-            Notification.Builder(this)
-        }
-        // PRD §295/§620：镜像期间可锁屏、切后台，通知栏必须留一条「停止投屏」。
-        // 复用既有 ACTION_STOP，与发送端界面上的停止走同一条收尾路径。
-        val stop = PendingIntent.getService(
-            this,
-            0,
-            Intent(this, CaptureService::class.java).setAction(ACTION_STOP),
-            PendingIntent.FLAG_UPDATE_CURRENT or
-                (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0),
-        )
-        val stopIcon = android.R.drawable.ic_menu_close_clear_cancel
-        if (Build.VERSION.SDK_INT >= 20) {
-            builder.addAction(Notification.Action.Builder(stopIcon, "停止投屏", stop).build())
-        } else {
-            @Suppress("DEPRECATION")
-            builder.addAction(stopIcon, "停止投屏", stop)
-        }
-        return builder
-            .setContentTitle("AirMirror 正在投屏")
-            .setContentText(text)
-            .setSmallIcon(android.R.drawable.stat_sys_upload)
-            .setOngoing(true)
-            .build()
-    }
+    private fun buildNotification(text: String = P2AFgsPolicy.text(p2a)): Notification =
+        P2AForegroundNotification.build(this, text, p2a)
 
     /** 断线恢复期间通知栏也要能看出状态（PRD FS-10 步骤 2：切后台保留控制条）。 */
-    private fun updateNotification(text: String = "私有通道传输中") {
+    private fun updateNotification(text: String = P2AFgsPolicy.text(p2a)) {
         noticeEpoch.incrementAndGet()
         val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         runCatching { manager.notify(NOTIFICATION_ID, buildNotification(text)) }
@@ -1319,12 +1293,14 @@ class CaptureService : Service() {
         const val EXTRA_CREDENTIAL = "credential"
         const val EXTRA_SERVICE_NAME = "serviceName"
 
+        /** true 表示本次是 P2A 反向视频会话，通知文案与前台服务口径按 P2A 处理。 */
+        const val EXTRA_P2A = "p2a"
+
         /** 同进程内已打通的跨网隧道 token；与 host/port 互斥。 */
         const val EXTRA_CROSS_NET_TOKEN = "crossNetToken"
         const val ACTION_STOP = "io.github.wangnan05563.airmirror.STOP_CAPTURE"
         private const val TAG = "AirMirrorCapture"
-        private const val CHANNEL_ID = "airmirror-capture"
-        private const val NOTIFICATION_ID = 1
+        private const val NOTIFICATION_ID = P2AForegroundNotification.NOTIFICATION_ID
         private const val CONNECT_TIMEOUT_MS = 5_000
 
         /** 握手读超时，与接收端的同名上限对齐：连上却迟迟等不到 HELLO_ACK 时不能无限占用采集线程。 */
