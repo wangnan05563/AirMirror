@@ -59,6 +59,7 @@ interface P2AInputSink {
 class P2AControlRouter(
     private val sessions: ControlSessionStateMachine,
     private val sink: P2AInputSink,
+    private val requestAllowed: () -> Boolean = { true },
 ) {
     fun route(payload: ByteArray): P2ARouteResult {
         val packet = try {
@@ -88,6 +89,7 @@ class P2AControlRouter(
     /** Android 授权弹窗点“允许”后调用；只有 REQUESTED 的同 requestId 才能 grant+activate。 */
     @Synchronized
     fun authorize(requestId: String): Boolean {
+        if (!requestAllowed()) return false
         val granted = sessions.grant(requestId)
         if (!granted.ok) return false
         return sessions.activate(requestId).ok
@@ -104,6 +106,7 @@ class P2AControlRouter(
     }
 
     private fun onRequest(packet: ControlPacketCodec.Packet): P2ARouteResult {
+        if (!requestAllowed()) return P2ARouteResult(error = ControlErrorCode.CONTROL_DISABLED.wire)
         val requestId = packet.requestId ?: return P2ARouteResult(error = ControlErrorCode.BAD_PAYLOAD.wire)
         val nonce = packet.nonce ?: return P2ARouteResult(error = ControlErrorCode.BAD_PAYLOAD.wire)
         val decision = sessions.request(ControlPacketCodec.Direction.P2A, requestId, nonce)
@@ -136,6 +139,7 @@ class P2AControlRouter(
     }
 
     private fun onInput(packet: ControlPacketCodec.Packet): P2ARouteResult {
+        if (!requestAllowed()) return P2ARouteResult(error = ControlErrorCode.CONTROL_DISABLED.wire)
         val requestId = packet.requestId ?: return P2ARouteResult(error = ControlErrorCode.BAD_PAYLOAD.wire)
         if (!sessions.canInject(ControlPacketCodec.Direction.P2A, requestId)) {
             val snapshot = sessions.snapshot()

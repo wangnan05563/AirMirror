@@ -83,6 +83,13 @@ class DeviceStore(context: Context) {
         prefs.edit().putBoolean(KEY_AUTO_ALLOW, enabled).apply()
     }
 
+    /** P2A 被控总开关，默认关闭（PRD FR-14：每次会话都确认，总开关也必须显式开启）。 */
+    fun controlEnabled(): Boolean = prefs.getBoolean(KEY_CONTROL_ENABLED, false)
+
+    fun saveControlEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_CONTROL_ENABLED, enabled).apply()
+    }
+
     /** 访问控制模式（T06113）：默认「每次确认」，T06114 读取同一份值接入 PIN。 */
     fun accessMode(): AccessMode =
         AccessMode.parse(prefs.getString(KEY_ACCESS_MODE, null))
@@ -201,6 +208,7 @@ class DeviceStore(context: Context) {
         const val KEY_AUTO_ALLOW = "auto_allow"
         const val KEY_DISPLAY_MODE = "display_mode"
         const val KEY_ACCESS_MODE = "access_mode"
+        const val KEY_CONTROL_ENABLED = "control_enabled"
         const val KEY_PIN_STATE = "pin_state_v1"
         const val KEY_FOLLOW_ROTATION = "follow_rotation"
         const val KEY_PORTRAIT_LABEL = "portrait_label"

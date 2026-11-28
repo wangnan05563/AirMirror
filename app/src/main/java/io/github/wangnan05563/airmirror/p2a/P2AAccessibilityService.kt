@@ -30,7 +30,11 @@ object P2AControlInbox {
 @RequiresApi(Build.VERSION_CODES.N)
 class P2AAccessibilityService : AccessibilityService(), P2AInputSink {
 
-    private val router = P2AControlRouter(ControlSessionStateMachine(), this)
+    private val router = P2AControlRouter(
+        ControlSessionStateMachine(),
+        this,
+        requestAllowed = { P2AInjectionPolicy.isControlEnabled(this) },
+    )
     private var translator: P2AGestureTranslator? = null
     private var gestureRetried = false
     private var lastFailure = ""

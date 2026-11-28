@@ -22,6 +22,10 @@ object P2AInjectionPolicy {
         return enabled.split(':').mapNotNull(ComponentName::unflattenFromString).any { it == expected }
     }
 
+    /** P2A 总开关（设备本地），默认关闭；路由层每次请求/注入都实时读取。 */
+    fun isControlEnabled(context: Context): Boolean =
+        io.github.wangnan05563.airmirror.pairing.DeviceStore(context).controlEnabled()
+
     /** null 表示可以注入；否则返回 UI 可直接展示的拒绝码。 */
     fun denial(context: Context, screenInteractive: Boolean, keyguardLocked: Boolean): String? {
         if (!apiSupported()) return ControlErrorCode.UNSUPPORTED.wire

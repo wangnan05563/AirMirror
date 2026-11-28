@@ -167,4 +167,20 @@ class P2AControlRouterTest {
         assertEquals(ControlErrorCode.BAD_PAYLOAD.wire, router.route("op=broken".toByteArray()).error)
         assertFalse(router.authorize("short"))
     }
+
+    @Test
+    fun `control disabled gate rejects request and input`() {
+        var enabled = false
+        val sink = Sink()
+        val router = P2AControlRouter(ControlSessionStateMachine(), sink, requestAllowed = { enabled })
+        val id = "request-0123456789"
+        assertEquals(ControlErrorCode.CONTROL_DISABLED.wire, router.route(request(id)).error)
+        assertEquals(0, sink.requests.size)
+        enabled = true
+        assertTrue(router.route(request(id)).ok)
+        assertTrue(router.authorize(id))
+        enabled = false
+        assertEquals(ControlErrorCode.CONTROL_DISABLED.wire, router.route(input(id)).error)
+        assertEquals(0, sink.inputs.size)
+    }
 }

@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.text.InputFilter
 import android.text.TextUtils
 import android.util.Log
@@ -40,6 +41,8 @@ import io.github.wangnan05563.airmirror.pairing.CastCode
 import io.github.wangnan05563.airmirror.pairing.DeviceStore
 import io.github.wangnan05563.airmirror.pairing.Pairing
 import io.github.wangnan05563.airmirror.pairing.PinCode
+import io.github.wangnan05563.airmirror.p2a.P2APermissionMode
+import io.github.wangnan05563.airmirror.p2a.P2APermissionWizard
 import io.github.wangnan05563.airmirror.privacy.Diagnostics
 import io.github.wangnan05563.airmirror.perf.DiagnosticReport
 import io.github.wangnan05563.airmirror.perf.PerfHudSnapshot
@@ -157,6 +160,11 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private lateinit var trustSummary: TextView
     private lateinit var trustContainer: LinearLayout
     private lateinit var clearTrustRow: TextView
+    /** T06620 P2A 权限向导：总开关、无障碍状态与每次会话授权说明。 */
+    private lateinit var p2aStatusLine: TextView
+    private lateinit var p2aControlRow: TextView
+    private lateinit var p2aAccessibilityRow: TextView
+    private lateinit var p2aCaptureRow: TextView
     /** T06114 PIN 模式：主等待页显示 4 位 PIN 与锁定倒计时；仅信任模式复用同一块给出说明。 */
     private lateinit var pinArea: LinearLayout
     private lateinit var pinDisplay: TextView
@@ -1057,6 +1065,59 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             LinearLayout.LayoutParams.MATCH_PARENT,
             Theme.dp(this@ReceiverActivity, 1),
         ))
+        // T06620：P2A 权限向导。先总开关，再无障碍，最后说明屏幕授权按会话进行。
+        settingsPanel.addView(sectionLabel("P2A 远程控制"))
+        p2aStatusLine = TextView(this).apply {
+            textSize = FocusPolicy.bodySp(isTv)
+            setTextColor(Theme.TEXT_SECONDARY)
+            setPadding(0, 0, 0, Theme.dp(this@ReceiverActivity, Theme.SPACE_SM_DP))
+        }
+        settingsPanel.addView(p2aStatusLine, matchWidth())
+        p2aControlRow = TextView(this).apply {
+            textSize = FocusPolicy.bodySp(isTv)
+            setTextColor(Theme.TEXT_PRIMARY)
+            setPadding(0, Theme.dp(this@ReceiverActivity, 10), 0, Theme.dp(this@ReceiverActivity, 10))
+            UiKit.touchTarget(this)
+            setOnClickListener {
+                val state = currentP2APermissionState()
+                if (!state.apiSupported) {
+                    showCornerHint("本机 Android 版本过低，不能被电脑控制")
+                    return@setOnClickListener
+                }
+                store.saveControlEnabled(!store.controlEnabled())
+                refreshSettings()
+                Log.i(TAG, "p2a control enabled -> ${store.controlEnabled()}")
+            }
+        }
+        settingsPanel.addView(p2aControlRow, matchWidth())
+        p2aAccessibilityRow = TextView(this).apply {
+            textSize = FocusPolicy.bodySp(isTv)
+            setTextColor(Theme.TEXT_PRIMARY)
+            setPadding(0, Theme.dp(this@ReceiverActivity, 10), 0, Theme.dp(this@ReceiverActivity, 10))
+            UiKit.touchTarget(this)
+            setOnClickListener {
+                val state = currentP2APermissionState()
+                when (state.mode) {
+                    P2APermissionMode.READ_ONLY ->
+                        showCornerHint("本机 Android 版本过低，无需配置无障碍")
+                    P2APermissionMode.NEEDS_CONTROL_OPT_IN ->
+                        showCornerHint("请先开启「允许被控制」")
+                    else -> openAccessibilitySettings()
+                }
+            }
+        }
+        settingsPanel.addView(p2aAccessibilityRow, matchWidth())
+        p2aCaptureRow = TextView(this).apply {
+            text = "屏幕画面：每次会话单独授权（不会预授权）"
+            textSize = FocusPolicy.bodySp(isTv)
+            setTextColor(Theme.TEXT_SECONDARY)
+            setPadding(0, Theme.dp(this@ReceiverActivity, 10), 0, Theme.dp(this@ReceiverActivity, 10))
+        }
+        settingsPanel.addView(p2aCaptureRow, matchWidth())
+        settingsPanel.addView(divider(), LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            Theme.dp(this@ReceiverActivity, 1),
+        ))
         settingsPanel.addView(TextView(this).apply {
             text = "隐私"
             textSize = FocusPolicy.sectionTitleSp(isTv)
@@ -1156,6 +1217,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         refreshAccessRows()
         refreshPinRow()
         refreshTrustRows()
+        refreshP2aRows()
         refreshMaintenanceRows()
         // 画质档位行是探完能力后动态 addView 的，刷新时再扫一次树；不抢当前焦点
         TvFocus.applyTree(settingsPanel, requestInitialFocus = false)
@@ -1195,6 +1257,58 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         refreshWaitingPage()
         Log.i(TAG, "access mode -> ${mode.name}")
         showCornerHint("访问模式已切换为${mode.label}")
+    }
+
+    private fun currentP2APermissionState() = P2APermissionWizard.state(this, store.controlEnabled())
+
+    /** AC-14：API 24+、总开关、无障碍三态在设置页同一处展示；不满足时入口保持灰色。 */
+    private fun refreshP2aRows() {
+        if (!::p2aControlRow.isInitialized) return
+        val state = currentP2APermissionState()
+        p2aStatusLine.text = state.statusText
+        p2aStatusLine.setTextColor(if (state.canControl) Theme.ACCENT else Theme.TEXT_SECONDARY)
+
+        p2aControlRow.isEnabled = state.apiSupported
+        p2aControlRow.text = when {
+            !state.apiSupported -> "允许被控制：系统不支持（API ${state.api}）"
+            state.controlEnabled -> "允许被控制：已开启"
+            else -> "允许被控制：已关闭（默认）"
+        }
+        p2aControlRow.setTextColor(
+            when {
+                !state.apiSupported -> Theme.TEXT_SECONDARY
+                state.controlEnabled -> Theme.TEXT_PRIMARY
+                else -> Theme.TEXT_SECONDARY
+            },
+        )
+        A11y.describe(p2aControlRow, "${state.statusText} ${p2aControlRow.text}")
+        A11y.switchRow(p2aControlRow, state.controlEnabled)
+
+        p2aAccessibilityRow.isEnabled = state.apiSupported
+        p2aAccessibilityRow.text = when {
+            !state.apiSupported -> "无障碍手势注入：系统不支持"
+            state.accessibilityEnabled -> "无障碍手势注入：已开启"
+            else -> "无障碍手势注入：未开启 · 点击去设置"
+        }
+        p2aAccessibilityRow.setTextColor(
+            when {
+                !state.apiSupported -> Theme.TEXT_SECONDARY
+                state.accessibilityEnabled -> Theme.TEXT_PRIMARY
+                else -> Theme.ACCENT
+            },
+        )
+        A11y.describe(p2aAccessibilityRow, "${state.statusText} ${p2aAccessibilityRow.text}")
+        A11y.switchRow(p2aAccessibilityRow, state.accessibilityEnabled)
+    }
+
+    private fun openAccessibilitySettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            showCornerHint("请开启 AirMirror 控制服务")
+        } catch (e: Exception) {
+            Log.w(TAG, "open accessibility settings failed: ${e.javaClass.simpleName}")
+            showCornerHint("无法打开系统无障碍设置")
+        }
     }
 
     /** 设置页 PIN 行：锁定期只显示倒计时与来源掩码，不把可用的 PIN 继续摆在设置里。 */
@@ -1801,6 +1915,8 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     override fun onResume() {
         super.onResume()
         resumed = true
+        // 从系统无障碍设置返回后，设置页的 P2A 状态要立刻刷新，而不是等下次重开。
+        if (::settingsPanel.isInitialized) refreshSettings()
     }
 
     override fun onPause() {

@@ -22,6 +22,7 @@ import io.github.wangnan05563.airmirror.media.VideoCodec
 import io.github.wangnan05563.airmirror.media.VideoDecoder
 import io.github.wangnan05563.airmirror.net.ServiceAdvertiser
 import io.github.wangnan05563.airmirror.net.StreamConnection
+import io.github.wangnan05563.airmirror.p2a.P2APermissionWizard
 import io.github.wangnan05563.airmirror.pairing.AuthGate
 import io.github.wangnan05563.airmirror.pairing.Pairing
 import io.github.wangnan05563.airmirror.pairing.PeerMask
@@ -479,7 +480,10 @@ class ReceiverSession(
         try {
             conn.acceptAsServer(
                 Build.MODEL,
-                Handshake.Capability.VIDEO_H264 or Handshake.Capability.AUDIO_AAC,
+                P2APermissionWizard.advertisedCapabilities(
+                    Handshake.Capability.VIDEO_H264 or Handshake.Capability.AUDIO_AAC,
+                    P2APermissionWizard.state(context, pairing.controlEnabled()),
+                ),
                 // 当前码/令牌 + 宽限期内的上一组：发送端的握手签名要能对上任一受理中的凭据（T04493）。
                 // 跨网还要额外带上「这条隧道建连时用的码」：打洞过去后还隔着录屏授权，
                 // 用户点完可能已跨过 10 秒宽限，只按屏幕上的当前码判就会把刚建好的链路误拒。

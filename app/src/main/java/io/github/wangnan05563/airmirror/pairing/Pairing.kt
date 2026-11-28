@@ -37,6 +37,9 @@ class Pairing(
         store.saveTrustedSnapshot(trust.snapshot())
     }
 
+    /** P2A 被控总开关；握手能力位与运行期请求门禁共用同一个落盘值。 */
+    fun controlEnabled(): Boolean = store.controlEnabled()
+
     /** 改名并同步落盘；未知设备、空名字或超长名字返回 false，不产生半截状态。 */
     fun renameTrusted(fingerprint: String, name: String): Boolean {
         val trimmed = name.trim()
