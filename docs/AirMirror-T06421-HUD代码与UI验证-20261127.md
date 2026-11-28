@@ -46,7 +46,8 @@ gradlew.bat -p D:\code\otherProjects\AirMirror :app:testDebugUnitTest --tests io
 - APK：`release/build/app/outputs/apk/debug/AirMirror-0.1.0-m0-universal-debug.apk`，安装后完成首启三步引导；`shared_prefs/airmirror-pairing.xml` 写入 `perf_hud=true`。
 - 发送端：PC `pc-client`，桌面 GDI 采集，`1920x1080@3`、8000 kbps、音频关闭（本机 WASAPI 报 `Invalid memory access`，与 HUD 无关）。
 - 稳定 HUD 截图文本：`帧率 2.99 fps / 首帧 5795 ms / 丢帧 0 / 收 140 / 延迟 P90 4999 ms`；继续运行后为 `3.10 fps / 收 318`。四行均为真实接收链路数据，非占位值。
-- 1080p 设置页可见「画质 HUD：开（只读）」，且「画质」段显示「本机最高支持 1080p60 · 未达 4K」「本机等级：B 级」「最高画质：1080p60」。
+- 1080p 设置页可见「画质 HUD：开（只读）」；在 TV 设置页用遥控 `ENTER` 切换后变为「画质 HUD：关（默认）」，返回接收端后 HUD 消失，证明 1080p 下开关双向生效。
+- 同页「画质」段显示「本机最高支持 1080p60 · 未达 4K」「本机等级：B 级」「最高画质：1080p60」。
 - HUD 位于左上角，1080p 下字号可读，未遮挡设备名、设置入口与画面主体；打开设置遮罩时 HUD 被覆盖，符合只读叠层预期。
 - 环境备注：冷启动阶段出现过一次 `System UI isn't responding`（点 Wait 后恢复）；AVD 内 `com.morningbrief.app.debug` 会自动抢前台，测试时已 `pm disable-user`，否则接收端会被切后台导致握手断开。
 
@@ -57,6 +58,9 @@ gradlew.bat -p D:\code\otherProjects\AirMirror :app:testDebugUnitTest --tests io
 - `docs/assets/t06421-hud-20261127/pc-jcodec-cast.log`
 - `docs/assets/t06421-hud-20261128-tv1080p/t06421-tv1080p-hud.png`（稳定 HUD 四行）
 - `docs/assets/t06421-hud-20261128-tv1080p/t06421-tv1080p-hud-setting-on.png`（「画质 HUD：开（只读）」）
+- `docs/assets/t06421-hud-20261128-tv1080p/t06421-tv1080p-hud-setting-off.png`（「画质 HUD：关（默认）」）
+- `docs/assets/t06421-hud-20261128-tv1080p/t06421-tv1080p-hud-off.png`（关闭后接收端无 HUD）
+- `docs/assets/t06421-hud-20261128-tv1080p/t06421-tv1080p-settings-off.xml`
 - `docs/assets/t06421-hud-20261128-tv1080p/t06421-tv1080p-quality.png`（1080p60 / B 级）
 - `docs/assets/t06421-hud-20261128-tv1080p/t06421-tv1080p-idle.png`
 - `docs/assets/t06421-hud-20261128-tv1080p/t06421-tv1080p-sender.log`
