@@ -34,10 +34,13 @@ import io.github.wangnan05563.airmirror.media.VideoCodec
 import io.github.wangnan05563.airmirror.media.VideoEncoder
 import io.github.wangnan05563.airmirror.net.ServiceLocator
 import io.github.wangnan05563.airmirror.net.StreamConnection
+import io.github.wangnan05563.airmirror.p2a.P2ACaptureLifecycle
+import io.github.wangnan05563.airmirror.p2a.P2ACaptureState
 import io.github.wangnan05563.airmirror.p2a.P2AFgsPolicy
 import io.github.wangnan05563.airmirror.p2a.P2AForegroundNotification
 import io.github.wangnan05563.airmirror.perf.AvSync
 import io.github.wangnan05563.airmirror.protocol.Auth
+import io.github.wangnan05563.airmirror.protocol.ControlPacketCodec
 import io.github.wangnan05563.airmirror.protocol.Handshake
 import io.github.wangnan05563.airmirror.protocol.Limit
 import io.github.wangnan05563.airmirror.protocol.Protocol
@@ -117,6 +120,8 @@ class CaptureService : Service() {
     /** P2A 反向视频会话：通知文案/前台服务口径与 A2P 区分。 */
     @Volatile
     private var p2a = false
+
+    private var captureLifecycle: P2ACaptureLifecycle? = null
     private var worker: Thread? = null
     private var peerReader: Thread? = null
     private var projection: MediaProjection? = null
@@ -236,6 +241,28 @@ class CaptureService : Service() {
         thread(name = "airmirror-bye") { send.run() }.join(BYE_JOIN_MS)
     }
 
+    /** P2A 撤销/系统回收时广播 control_stop；主线程写 socket 会抛 NetworkOnMainThreadException，必须切后台。 */
+    private fun broadcastControlStop(reason: String) {
+        val conn = connection ?: return
+        val payload = runCatching {
+            ControlPacketCodec.Packet(
+                op = ControlPacketCodec.OP_STOP,
+                direction = ControlPacketCodec.Direction.P2A,
+                requestId = "projrevoked000001",
+                reason = reason,
+            ).encode()
+        }.getOrNull() ?: return
+        val send = Runnable {
+            runCatching { conn.send(Protocol.Frame(Protocol.Type.CONTROL, payload = payload)) }
+                .onFailure { Log.w(TAG, "control_stop failed: ${Redactor.throwable(it)}") }
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            thread(name = "airmirror-control-stop") { send.run() }.join(BYE_JOIN_MS)
+        } else {
+            send.run()
+        }
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent == null || intent.action == ACTION_STOP) {
             // 主动停止必须在这里把 BYE 写出去：走到 onDestroy 时工作线程可能已经把连接关了，
@@ -283,6 +310,22 @@ class CaptureService : Service() {
             SenderReport.last = P2AFgsPolicy.FOREGROUND_SERVICE_DENIED
             stopSelf()
             return START_NOT_STICKY
+        }
+        if (p2a) {
+            val lifecycle = P2ACaptureLifecycle(object : P2ACaptureLifecycle.Listener {
+                override fun onState(state: P2ACaptureState) = Unit
+
+                override fun onStopCapture() {
+                    running = false
+                }
+
+                override fun onStopBroadcast(reason: String) {
+                    broadcastControlStop(reason)
+                }
+            })
+            captureLifecycle = lifecycle
+            lifecycle.requestConsent(activityForeground = true)
+            lifecycle.onForegroundReady()
         }
         running = true
         byeSent.set(false)
@@ -372,6 +415,7 @@ class CaptureService : Service() {
             mediaProjection.registerCallback(
                 object : MediaProjection.Callback() {
                     override fun onStop() {
+                        if (p2a && captureLifecycle?.onProjectionRevoked() == true) return
                         running = false
                     }
                 },
@@ -401,6 +445,7 @@ class CaptureService : Service() {
             }
 
             openEncoder(mediaProjection, currentProfile())
+            captureLifecycle?.markCapturing()
             startAudio(mediaProjection, conn)
 
             val live = LiveSession(conn, host, port, mediaProjection, tunnel, deviceId)
@@ -1267,6 +1312,9 @@ class CaptureService : Service() {
         // 收不住说明 worker 卡在音频/编码初始化里，收尾只能由主线程代劳；BYE 仍在后台线程发
         if (!joined) Log.w(TAG, "worker still running after stop")
         cleanup()
+        captureLifecycle?.let { lifecycle ->
+            if (lifecycle.state != P2ACaptureState.RELEASED) lifecycle.stop("user")
+        }
         P2AForegroundNotification.stop(this)
         super.onDestroy()
     }
