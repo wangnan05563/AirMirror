@@ -5,7 +5,7 @@
 | 任务 | T06421 `[PRD] P1 画质/延迟 HUD（TV 只读，默认关闭）` |
 | 日期 | 2026-11-27 |
 | 范围 | TV 接收端只读 HUD；不新增采集链路，不改投屏协议 |
-| 结论 | 代码级与模拟器 UI 验证通过；物理 TV 1080p 可读性/遮挡与独立性能开销仍待实机 |
+| 结论 | 代码级、手机模拟器与 Android TV 1080p 模拟器 UI 验证通过；物理 TV 实机仍未验证 |
 
 ## 1. 实现
 
@@ -40,15 +40,31 @@ gradlew.bat -p D:\code\otherProjects\AirMirror :app:testDebugUnitTest --tests io
 - 实测 HUD 文本（uiautomator）：`帧率 1.31 fps / 首帧 5743 ms / 丢帧 0 / 收 54 / 延迟 P90 4999 ms`；截图中四行可读，位于左上角，未遮挡设备名、设置入口和画面主体。
 - 该轮无 FFmpeg，PC 回退 JCodec，帧率仅约 1.4 fps；HUD 数值反映真实链路，非 HUD 引入的采集开销。
 
-### 2.4 证据
+### 2.4 Android TV 1080p 模拟器实测（2026-11-28）
+
+- 环境：`hud1080_f`（AVD `tv_1080p`，Android 34 google_apis x86_64，1920×1080，F 盘 `F:\Android\avd`）；`emulator-5556`，`-no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect -no-window`。
+- APK：`release/build/app/outputs/apk/debug/AirMirror-0.1.0-m0-universal-debug.apk`，安装后完成首启三步引导；`shared_prefs/airmirror-pairing.xml` 写入 `perf_hud=true`。
+- 发送端：PC `pc-client`，桌面 GDI 采集，`1920x1080@3`、8000 kbps、音频关闭（本机 WASAPI 报 `Invalid memory access`，与 HUD 无关）。
+- 稳定 HUD 截图文本：`帧率 2.99 fps / 首帧 5795 ms / 丢帧 0 / 收 140 / 延迟 P90 4999 ms`；继续运行后为 `3.10 fps / 收 318`。四行均为真实接收链路数据，非占位值。
+- 1080p 设置页可见「画质 HUD：开（只读）」，且「画质」段显示「本机最高支持 1080p60 · 未达 4K」「本机等级：B 级」「最高画质：1080p60」。
+- HUD 位于左上角，1080p 下字号可读，未遮挡设备名、设置入口与画面主体；打开设置遮罩时 HUD 被覆盖，符合只读叠层预期。
+- 环境备注：冷启动阶段出现过一次 `System UI isn't responding`（点 Wait 后恢复）；AVD 内 `com.morningbrief.app.debug` 会自动抢前台，测试时已 `pm disable-user`，否则接收端会被切后台导致握手断开。
+
+### 2.5 证据
 
 - `docs/assets/t06421-hud-20261127/hud-emulator-1080x2340.png`
 - `docs/assets/t06421-hud-20261127/hud-ui.xml`
 - `docs/assets/t06421-hud-20261127/pc-jcodec-cast.log`
+- `docs/assets/t06421-hud-20261128-tv1080p/t06421-tv1080p-hud.png`（稳定 HUD 四行）
+- `docs/assets/t06421-hud-20261128-tv1080p/t06421-tv1080p-hud-setting-on.png`（「画质 HUD：开（只读）」）
+- `docs/assets/t06421-hud-20261128-tv1080p/t06421-tv1080p-quality.png`（1080p60 / B 级）
+- `docs/assets/t06421-hud-20261128-tv1080p/t06421-tv1080p-idle.png`
+- `docs/assets/t06421-hud-20261128-tv1080p/t06421-tv1080p-sender.log`
+- `docs/assets/t06421-hud-20261128-tv1080p/t06421-tv1080p-settings.xml`
 
 ## 3. 未完成/风险
 
-- 未在物理 Android TV 或电视盒子上完成 1920×1080 实测；本轮为 1080×2340 手机模拟器，不能宣称 TV 1080p 验收通过。
-- 未做 HUD 开/关的同场景性能对照，缺少独立开销数据；当前只能确认 HUD 不新增采集链路、仅 1Hz 更新 TextView。
-- 设置遮罩覆盖 HUD 的行为已按布局推断，未单独截图验证；物理 TV 的焦点/遮挡仍需实机确认。
-- 结论：代码级与模拟器 UI 通过，任务保持待办，待 TV 实机补证后再 verified。
+- 未在物理 Android TV 或电视盒子上复测；本轮为 Android TV 1080p 模拟器（1920×1080），可证明 TV 布局与 1080p 可读性，不能等同于物理 TV 验收。
+- 未做 HUD 开/关的同场景 A/B 性能对照，缺少严格独立开销数据；当前只能确认 HUD 不新增采集链路、仅 1Hz 更新 TextView，且 1080p 模拟器在 3 fps 发送下 HUD 显示 2.99–3.10 fps。
+- 设置遮罩覆盖 HUD 已在 1080p TV 设置页截图确认；物理 TV 的遥控焦点仍需实机补充。
+- 结论：代码级、手机 1080×2340 模拟器与 Android TV 1920×1080 模拟器均通过，任务可标记 done；物理 TV 与严格开销对照保留为未验证项。
