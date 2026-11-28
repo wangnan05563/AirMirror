@@ -86,7 +86,7 @@ class P2AVideoWindow(private val deviceName: String) : JFrame("远程 Android ·
     private val statusLabel = JLabel("P2A · 等待画面")
     private val latencyLabel = JLabel("延迟 —")
     private val toolbarHost = JPanel(BorderLayout()).apply {
-        background = Color(0xF4, 0xF6, 0xF8)
+        background = P2AColors.surface
         preferredSize = Dimension(0, P2AControlToolbar.HEIGHT_DP)
         add(toolbar, BorderLayout.CENTER)
     }
@@ -105,7 +105,7 @@ class P2AVideoWindow(private val deviceName: String) : JFrame("远程 Android ·
         minimumSize = Dimension(1024, 720)
         defaultCloseOperation = DISPOSE_ON_CLOSE
         contentPane.layout = BorderLayout()
-        contentPane.background = Color(0xF4, 0xF6, 0xF8)
+        contentPane.background = P2AColors.surface
         contentPane.add(header(), BorderLayout.NORTH)
         contentPane.add(videoView, BorderLayout.CENTER)
         contentPane.add(toolbarHost, BorderLayout.SOUTH)
@@ -230,13 +230,13 @@ class P2AVideoWindow(private val deviceName: String) : JFrame("远程 Android ·
     }
 
     private fun header(): JPanel = JPanel(BorderLayout(8, 0)).apply {
-        background = Color(0xF4, 0xF6, 0xF8)
+        background = P2AColors.surface
         border = BorderFactory.createEmptyBorder(8, 12, 8, 12)
-        deviceLabel.foreground = Color(0x0F, 0x17, 0x2A)
+        deviceLabel.foreground = P2AColors.textPrimary
         deviceLabel.font = deviceLabel.font.deriveFont(java.awt.Font.BOLD, 15f)
-        statusLabel.foreground = Color(0x47, 0x55, 0x69)
+        statusLabel.foreground = P2AColors.textSecondary
         statusLabel.border = BorderFactory.createEmptyBorder(0, 24, 0, 0)
-        latencyLabel.foreground = Color(0x64, 0x74, 0x8B)
+        latencyLabel.foreground = P2AColors.textMuted
         add(deviceLabel, BorderLayout.WEST)
         add(statusLabel, BorderLayout.CENTER)
         add(latencyLabel, BorderLayout.EAST)

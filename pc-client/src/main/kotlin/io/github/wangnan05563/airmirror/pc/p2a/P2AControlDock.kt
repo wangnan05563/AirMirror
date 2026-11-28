@@ -1,7 +1,6 @@
 package io.github.wangnan05563.airmirror.pc.p2a
 
 import io.github.wangnan05563.airmirror.protocol.ControlPacketCodec
-import java.awt.Color
 import java.awt.Dimension
 import java.awt.FlowLayout
 import java.awt.Font
@@ -89,7 +88,7 @@ class P2AControlToolbar(
 
     private val buttons = LinkedHashMap<P2AControlAction, JButton>()
     private val gestureHint = JLabel("画面即触控 · 单击 / 拖拽 / 长按 / 双指滚动").apply {
-        foreground = Color(0x47, 0x55, 0x69)
+        foreground = P2AColors.textSecondary
         font = font.deriveFont(Font.PLAIN, 13f)
     }
     private val hideTimer = Timer(250) { tickVisibility() }.apply { isRepeats = true }
@@ -106,13 +105,13 @@ class P2AControlToolbar(
                 preferredSize = Dimension(if (action == P2AControlAction.BACK) 76 else 96, 40)
                 font = font.deriveFont(Font.BOLD, 14f)
                 isFocusable = action != P2AControlAction.STOP
-                foreground = Color(0x0F, 0x17, 0x2A)
+                foreground = P2AColors.textPrimary
                 background = when (action) {
-                    P2AControlAction.STOP -> Color(0xD9, 0x3B, 0x3B)
-                    P2AControlAction.EXIT -> Color(0xDC, 0xE3, 0xEA)
-                    else -> Color(0xE2, 0xE8, 0xF0)
+                    P2AControlAction.STOP -> P2AColors.danger
+                    P2AControlAction.EXIT -> P2AColors.buttonSecondary
+                    else -> P2AColors.buttonNeutral
                 }
-                if (action == P2AControlAction.STOP) foreground = Color.WHITE
+                if (action == P2AControlAction.STOP) foreground = P2AColors.onDanger
                 isOpaque = true
                 toolTipText = when (action) {
                     P2AControlAction.BACK -> "发送返回键（P2A global back）"
@@ -167,7 +166,7 @@ class P2AControlToolbar(
     override fun paintComponent(g: Graphics) {
         val g2 = g as Graphics2D
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-        g2.color = Color(0xF1, 0xF5, 0xF9, 240)
+        g2.color = P2AColors.toolbarSurface
         g2.fillRect(0, 0, width, height)
         super.paintComponent(g)
     }
