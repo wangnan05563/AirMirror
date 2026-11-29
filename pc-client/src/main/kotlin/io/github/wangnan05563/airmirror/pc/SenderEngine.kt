@@ -414,15 +414,19 @@ class SenderEngine(
         val width = fields["w"]?.toIntOrNull() ?: 0
         val height = fields["h"]?.toIntOrNull() ?: 0
         if (width <= 0 || height <= 0) return
-        val fps = (fields["fps"]?.toIntOrNull() ?: 0).coerceIn(1, 60)
+        // 接收端上限只能往下压，不能把本机采集配置往上抬：本机 --fps 30 时
+        // 接收端声明 1080p60 也仍按 30 发，避免为了“达标”反而超采。
+        val cappedWidth = minOf(width, config.width)
+        val cappedHeight = minOf(height, config.height)
+        val fps = (fields["fps"]?.toIntOrNull() ?: 0).coerceIn(1, config.fps)
         val bitrate = (fields["br"]?.toIntOrNull() ?: 0).coerceIn(300, 100_000)
-        if (width == limitWidth && height == limitHeight && fps == limitFps && bitrate == limitBitrate) return
-        limitWidth = width
-        limitHeight = height
+        if (cappedWidth == limitWidth && cappedHeight == limitHeight && fps == limitFps && bitrate == limitBitrate) return
+        limitWidth = cappedWidth
+        limitHeight = cappedHeight
         limitFps = fps
         limitBitrate = bitrate
         limitGeneration.incrementAndGet()
-        onStatus("接收端画质上限 ${width}x${height}@$fps ${bitrate}kbps，重建编码器")
+        onStatus("接收端画质上限 ${cappedWidth}x${cappedHeight}@$fps ${bitrate}kbps，重建编码器")
         ffmpegEncoder?.stop()
     }
 }
