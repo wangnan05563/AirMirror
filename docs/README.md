@@ -85,6 +85,9 @@
 | [sonar-reports/AirMirror-SonarQube-修复前报告-20261114.md](sonar-reports/AirMirror-SonarQube-修复前报告-20261114.md) | 2026-11-14 首轮 SonarQube 扫描：70 条问题的级别/规则/文件分布、修复策略与误报判定 |
 | [sonar-reports/AirMirror-SonarQube-修复后报告-20261114.md](sonar-reports/AirMirror-SonarQube-修复后报告-20261114.md) | 复扫 0 问题、质量门禁状态、测试与生产构建结果 |
 | [sonar-reports/AirMirror-SonarQube-问题修复记录-20261114.md](sonar-reports/AirMirror-SonarQube-问题修复记录-20261114.md) | 逐规则修复方式与代码落点、8 处 NOSONAR 理由、编译与测试过程 |
+| [sonar-reports/AirMirror-SonarQube-修复前报告-20261126.md](sonar-reports/AirMirror-SonarQube-修复前报告-20261126.md) | 2026-11-26 第二轮扫描：三模块 45 条问题的级别/规则/文件分布与重点研判 |
+| [sonar-reports/AirMirror-SonarQube-修复后报告-20261126.md](sonar-reports/AirMirror-SonarQube-修复后报告-20261126.md) | 复扫 0 问题、质量门禁条件、测试与生产构建结果 |
+| [sonar-reports/AirMirror-SonarQube-问题修复记录-20261126.md](sonar-reports/AirMirror-SonarQube-问题修复记录-20261126.md) | 18 个 S3776 拆分点、逐规则修复方式、2 处 NOSONAR 误报理由 |
 
 ## 维护约定
 

@@ -17,6 +17,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ThemeRuntime.applySystem(this)
         Diagnostics(this).install()
         // PRD §11.5：TV 上按 3 米观看距离取字号，手机端仍用 14sp 正文
         val isTv = TvFocus.isTvMode(this)

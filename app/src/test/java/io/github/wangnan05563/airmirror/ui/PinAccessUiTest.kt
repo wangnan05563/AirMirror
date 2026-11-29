@@ -138,8 +138,9 @@ class PinAccessUiTest {
     @Test
     fun ownerCanChangeThePinWithTheRemoteFriendlyKeypad() {
         DeviceStore(ApplicationProvider.getApplicationContext<Context>()).apply {
-            // 同进程测试可能继承上一条的锁定快照；改 PIN 用例从干净状态起步。
+            // 同进程测试可能继承上一条的锁定快照与访问模式；改 PIN 用例从 PIN 模式、干净状态起步。
             savePinState("")
+            saveAccessMode(AccessMode.PIN)
             setFirstLaunch(false)
         }
         val a = setup()

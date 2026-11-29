@@ -91,28 +91,30 @@ class H264VideoEncoder(
         val starts = ArrayList<Int>()
         var i = 0
         while (i < data.size - 3) {
-            if (data[i] == 0.toByte() && data[i + 1] == 0.toByte()) {
-                if (data[i + 2] == 1.toByte()) {
-                    starts += i
-                    i += 3
-                    continue
-                }
-                if (i + 3 < data.size && data[i + 2] == 0.toByte() && data[i + 3] == 1.toByte()) {
-                    starts += i
-                    i += 4
-                    continue
-                }
+            val len = startCodeLength(data, i)
+            if (len == 0) {
+                i++
+                continue
             }
-            i++
+            starts += i
+            i += len
         }
         if (starts.isEmpty()) return emptyList()
         val nals = ArrayList<Nal>(starts.size)
         for ((index, start) in starts.withIndex()) {
             val end = if (index + 1 < starts.size) starts[index + 1] else data.size
-            val header = start + if (data[start + 2] == 1.toByte()) 3 else 4
+            val header = start + startCodeLength(data, start)
             if (header >= end) continue
             nals += Nal(data[header].toInt() and 0x1f, data.copyOfRange(start, end))
         }
         return nals
+    }
+
+    /** 返回 Annex-B 起始码长度（3 或 4），不是起始码返回 0。 */
+    private fun startCodeLength(data: ByteArray, i: Int): Int {
+        if (data[i] != 0.toByte() || data[i + 1] != 0.toByte()) return 0
+        if (data[i + 2] == 1.toByte()) return 3
+        if (i + 3 < data.size && data[i + 2] == 0.toByte() && data[i + 3] == 1.toByte()) return 4
+        return 0
     }
 }

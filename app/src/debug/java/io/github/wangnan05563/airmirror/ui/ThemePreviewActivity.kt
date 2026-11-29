@@ -54,13 +54,13 @@ class ThemePreviewView(context: Context) : ScrollView(context) {
             ),
         ))
         addView(tokenLine("Raw extras", listOf(
-            "ink950-40" to raw.ink950_40,
-            "ink950-80" to raw.ink950_80,
-            "ink950-90" to raw.ink950_90,
-            "ink900-20" to raw.ink900_20,
-            "ink900-90" to raw.ink900_90,
-            "teal-20" to raw.teal500_20,
-            "teal-12" to raw.teal500_12,
+            "ink950-40" to raw.ink950A40,
+            "ink950-80" to raw.ink950A80,
+            "ink950-90" to raw.ink950A90,
+            "ink900-20" to raw.ink900A20,
+            "ink900-90" to raw.ink900A90,
+            "teal-20" to raw.teal500A20,
+            "teal-12" to raw.teal500A12,
             "white-10" to raw.white10,
             "white-8" to raw.white8,
         )))

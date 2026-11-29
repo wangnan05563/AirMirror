@@ -50,9 +50,9 @@ class PcmConverter(private val input: WasapiLoopbackCapture.Format) {
             input.isFloat && input.bitsPerSample == 64 -> buffer.getDouble(offset).toFloat()
             input.bitsPerSample == 16 -> buffer.getShort(offset) / 32768f
             input.bitsPerSample == 24 -> {
-                val lo = buffer.get(offset).toInt() and 0xFF
-                val mid = buffer.get(offset + 1).toInt() and 0xFF
-                val hi = buffer.get(offset + 2).toInt()
+                val lo = buffer.get(offset).toInt() and 0xFF // NOSONAR: ByteBuffer 绝对位置读取，不是索引访问
+                val mid = buffer.get(offset + 1).toInt() and 0xFF // NOSONAR: 同上
+                val hi = buffer.get(offset + 2).toInt() // NOSONAR: 同上
                 ((hi shl 16) or (mid shl 8) or lo) / 8388608f
             }
             input.bitsPerSample == 32 -> buffer.getInt(offset) / 2147483648f

@@ -244,7 +244,7 @@ class SsdpResponder(
             val st = Ssdp.searchTarget(text) ?: continue
             if (!Ssdp.matches(st, targets)) continue
             val replies = Ssdp.searchResponses(st, location, usnBase, targets)
-            for ((target, payload) in replies) {
+            for ((_, payload) in replies) {
                 val bytes = payload.toByteArray(Charsets.US_ASCII)
                 listener.send(DatagramPacket(bytes, bytes.size, packet.address, packet.port))
             }
@@ -359,20 +359,23 @@ fun localIpv4(): String? {
             if (!networkInterface.isUp || networkInterface.isLoopback) continue
             val addresses = networkInterface.inetAddresses ?: continue
             while (addresses.hasMoreElements()) {
-                val address = addresses.nextElement()
-                if (address is java.net.Inet4Address && !address.isLoopbackAddress && address.isSiteLocalAddress) {
-                    val host = address.hostAddress ?: continue
-                    // 有线/Wi-Fi 是投屏实际走的网卡；VPN/Tailscale 的 10.x 地址也满足 siteLocal，
-                    // 先返回它会把 LOCATION 指到手机根本路由不到的地址。
-                    if (isLanInterface(networkInterface.name)) return host
-                    if (fallback == null) fallback = host
-                }
+                val host = siteLocalHost(addresses.nextElement()) ?: continue
+                // 有线/Wi-Fi 是投屏实际走的网卡；VPN/Tailscale 的 10.x 地址也满足 siteLocal，
+                // 先返回它会把 LOCATION 指到手机根本路由不到的地址。
+                if (isLanInterface(networkInterface.name)) return host
+                if (fallback == null) fallback = host
             }
         }
     } catch (e: Exception) {
+        // 枚举网卡失败：已收集到的回退地址仍然可用
         return fallback
     }
     return fallback
+}
+
+private fun siteLocalHost(address: java.net.InetAddress): String? {
+    if (address !is java.net.Inet4Address || address.isLoopbackAddress || !address.isSiteLocalAddress) return null
+    return address.hostAddress
 }
 
 private fun isLanInterface(name: String): Boolean {

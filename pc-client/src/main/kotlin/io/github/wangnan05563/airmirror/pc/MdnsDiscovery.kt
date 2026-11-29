@@ -235,48 +235,49 @@ internal object MdnsPacket {
     }
 
     private fun decodeData(bytes: ByteArray, start: Int, length: Int, type: Int): RData = when (type) {
-        TYPE_PTR -> {
-            val (target, _) = readName(bytes, start)
-            RData.Ptr(target)
-        }
-        TYPE_SRV -> {
-            if (length < 7) RData.Other
-            else {
-                val port = readU16(bytes, start + 4)
-                val (target, _) = readName(bytes, start + 6)
-                RData.Srv(target, port)
-            }
-        }
-        TYPE_TXT -> {
-            val values = LinkedHashMap<String, String>()
-            var p = start
-            val end = start + length
-            while (p < end) {
-                val len = bytes[p].toInt() and 0xFF
-                p++
-                if (p + len > end) break
-                val text = String(bytes, p, len, Charsets.UTF_8)
-                val eq = text.indexOf('=')
-                if (eq > 0) values[text.substring(0, eq)] = text.substring(eq + 1)
-                p += len
-            }
-            RData.Txt(values)
-        }
-        TYPE_A -> {
-            if (length != 4) RData.Other
-            else {
-                val host = (start until start + 4).joinToString(".") { (bytes[it].toInt() and 0xFF).toString() }
-                RData.Address(host)
-            }
-        }
-        TYPE_AAAA -> {
-            if (length != 16) RData.Other
-            else RData.Address((0 until 16 step 2).joinToString(":") {
-                "%02x%02x".format(bytes[start + it].toInt() and 0xFF, bytes[start + it + 1].toInt() and 0xFF)
-            })
-        }
+        TYPE_PTR -> decodePtr(bytes, start)
+        TYPE_SRV -> decodeSrv(bytes, start, length)
+        TYPE_TXT -> decodeTxt(bytes, start, length)
+        TYPE_A -> if (length == 4) RData.Address(ipv4Text(bytes, start)) else RData.Other
+        TYPE_AAAA -> if (length == 16) RData.Address(ipv6Text(bytes, start)) else RData.Other
         else -> RData.Other
     }
+
+    private fun decodePtr(bytes: ByteArray, start: Int): RData {
+        val (target, _) = readName(bytes, start)
+        return RData.Ptr(target)
+    }
+
+    private fun decodeSrv(bytes: ByteArray, start: Int, length: Int): RData {
+        if (length < 7) return RData.Other
+        val port = readU16(bytes, start + 4)
+        val (target, _) = readName(bytes, start + 6)
+        return RData.Srv(target, port)
+    }
+
+    private fun decodeTxt(bytes: ByteArray, start: Int, length: Int): RData {
+        val values = LinkedHashMap<String, String>()
+        var p = start
+        val end = start + length
+        while (p < end) {
+            val len = bytes[p].toInt() and 0xFF
+            p++
+            if (p + len > end) break
+            val text = String(bytes, p, len, Charsets.UTF_8)
+            val eq = text.indexOf('=')
+            if (eq > 0) values[text.substring(0, eq)] = text.substring(eq + 1)
+            p += len
+        }
+        return RData.Txt(values)
+    }
+
+    private fun ipv4Text(bytes: ByteArray, start: Int): String =
+        (start until start + 4).joinToString(".") { (bytes[it].toInt() and 0xFF).toString() }
+
+    private fun ipv6Text(bytes: ByteArray, start: Int): String =
+        (0 until 16 step 2).joinToString(":") {
+            "%02x%02x".format(bytes[start + it].toInt() and 0xFF, bytes[start + it + 1].toInt() and 0xFF)
+        }
 
     private fun writeName(out: ByteArrayOutputStream, name: String) {
         val labels = name.trim('.').split('.')
@@ -313,9 +314,8 @@ internal object MdnsPacket {
         while (pos < bytes.size) {
             if (depth++ > 32) error("mDNS name pointer loop")
             val len = bytes[pos].toInt() and 0xFF
-            if (len and 0xC0 == 0xC0) {
-                if (pos + 1 >= bytes.size) error("truncated mDNS pointer")
-                val pointer = ((len and 0x3F) shl 8) or (bytes[pos + 1].toInt() and 0xFF)
+            val pointer = pointerTarget(bytes, pos, len)
+            if (pointer >= 0) {
                 if (!jumped) next = pos + 2
                 jumped = true
                 pos = pointer
@@ -326,12 +326,23 @@ internal object MdnsPacket {
                 if (!jumped) next = pos
                 break
             }
-            if (pos + 1 + len > bytes.size) error("truncated mDNS label")
-            labels += String(bytes, pos + 1, len, Charsets.UTF_8)
+            labels += labelText(bytes, pos, len)
             pos += 1 + len
         }
         if (!jumped) next = pos
         return labels.joinToString(".") to next
+    }
+
+    /** 压缩指针目标；普通标签返回 -1，调用方据此走线性读取。 */
+    private fun pointerTarget(bytes: ByteArray, pos: Int, len: Int): Int {
+        if (len and 0xC0 != 0xC0) return -1
+        if (pos + 1 >= bytes.size) error("truncated mDNS pointer")
+        return ((len and 0x3F) shl 8) or (bytes[pos + 1].toInt() and 0xFF)
+    }
+
+    private fun labelText(bytes: ByteArray, pos: Int, len: Int): String {
+        if (pos + 1 + len > bytes.size) error("truncated mDNS label")
+        return String(bytes, pos + 1, len, Charsets.UTF_8)
     }
 }
 

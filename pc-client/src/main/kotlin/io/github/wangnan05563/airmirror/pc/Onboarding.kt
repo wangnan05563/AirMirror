@@ -31,6 +31,9 @@ import javax.swing.Timer
 import javax.swing.WindowConstants
 import kotlin.concurrent.thread
 
+/** 可能隔离局域网、却仍让网卡看起来「已连接」的虚拟网卡关键字。 */
+private val VPN_MARKERS = listOf("vpn", "tap", "wg", "wireguard", "tailscale")
+
 /**
  * 首启向导状态。文件固定为 `%APPDATA%\AirMirror\onboarding.json`；
  * `completed` 只在真实首帧发出后写 true，`skipped` 表示用户主动跳过，不再自动弹向导。
@@ -471,45 +474,52 @@ class OnboardingWizard(
     private fun scanNetwork() {
         networkStatus.text = "正在检查网络…"
         thread(name = "airmirror-onboarding-network", isDaemon = true) {
-            val choices = runCatching {
-                Collections.list(NetworkInterface.getNetworkInterfaces())
-                    .filter { it.isUp && !it.isLoopback }
-                    .flatMap { face ->
-                        Collections.list(face.inetAddresses)
-                            .filterIsInstance<Inet4Address>()
-                            .filter { !it.isLoopbackAddress && !it.isLinkLocalAddress }
-                            .map { address ->
-                                val vpn = face.name.lowercase().let {
-                                    it.contains("vpn") || it.contains("tap") || it.contains("wg") ||
-                                        it.contains("wireguard") || it.contains("tailscale")
-                                }
-                                NetChoice("${face.displayName} · ${address.hostAddress}", address.hostAddress, vpn)
-                            }
-                    }
-            }.getOrDefault(emptyList())
+            val choices = runCatching { collectNetChoices() }.getOrDefault(emptyList())
             SwingUtilities.invokeLater {
                 networkBox.removeAllItems()
                 choices.forEach(networkBox::addItem)
-                if (choices.isEmpty()) {
-                    val onlyLoopback = runCatching {
-                        Collections.list(NetworkInterface.getNetworkInterfaces())
-                            .filter { it.isUp }
-                            .flatMap { Collections.list(it.inetAddresses) }
-                            .any { it.isLoopbackAddress }
-                    }.getOrDefault(false)
-                    networkStatus.text = if (onlyLoopback) "只找到回环地址，无法发现电视" else "没有检测到网络"
-                    networkDetail.text = "先连 Wi-Fi 或网线，再点“上一步/下一步”重试。"
-                    state = state.copy(networkStep = if (onlyLoopback) "loopback" else "no_network")
-                } else {
-                    val vpn = choices.firstOrNull { it.vpn }
-                    networkStatus.text = if (vpn != null) "网络正常 · VPN 可能隔离局域网" else "网络正常 · ${choices.first().host}"
-                    networkDetail.text = if (vpn != null) "VPN 网卡：${vpn.label}；若发现失败请临时断开 VPN。" else "已选择默认网卡。"
-                    networkBox.selectedIndex = 0
-                    state = state.copy(networkStep = if (vpn != null) "vpn_warning" else "ok")
-                }
+                if (choices.isEmpty()) renderNoNetwork() else renderNetworks(choices)
                 store.save(state)
             }
         }
+    }
+
+    private fun collectNetChoices(): List<NetChoice> =
+        Collections.list(NetworkInterface.getNetworkInterfaces())
+            .filter { it.isUp && !it.isLoopback }
+            .flatMap { face ->
+                Collections.list(face.inetAddresses)
+                    .filterIsInstance<Inet4Address>()
+                    .filter { !it.isLoopbackAddress && !it.isLinkLocalAddress }
+                    .map { address ->
+                        NetChoice("${face.displayName} · ${address.hostAddress}", address.hostAddress, isVpn(face.name))
+                    }
+            }
+
+    /** VPN/Tailscale 网卡会让「网络正常」变成假象：单独标出来，发现失败时提示临时断开。 */
+    private fun isVpn(interfaceName: String): Boolean {
+        val lower = interfaceName.lowercase()
+        return VPN_MARKERS.any { lower.contains(it) }
+    }
+
+    private fun renderNoNetwork() {
+        val onlyLoopback = runCatching {
+            Collections.list(NetworkInterface.getNetworkInterfaces())
+                .filter { it.isUp }
+                .flatMap { Collections.list(it.inetAddresses) }
+                .any { it.isLoopbackAddress }
+        }.getOrDefault(false)
+        networkStatus.text = if (onlyLoopback) "只找到回环地址，无法发现电视" else "没有检测到网络"
+        networkDetail.text = "先连 Wi-Fi 或网线，再点“上一步/下一步”重试。"
+        state = state.copy(networkStep = if (onlyLoopback) "loopback" else "no_network")
+    }
+
+    private fun renderNetworks(choices: List<NetChoice>) {
+        val vpn = choices.firstOrNull { it.vpn }
+        networkStatus.text = if (vpn != null) "网络正常 · VPN 可能隔离局域网" else "网络正常 · ${choices.first().host}"
+        networkDetail.text = if (vpn != null) "VPN 网卡：${vpn.label}；若发现失败请临时断开 VPN。" else "已选择默认网卡。"
+        networkBox.selectedIndex = 0
+        state = state.copy(networkStep = if (vpn != null) "vpn_warning" else "ok")
     }
 
     private fun checkFirewall() {
@@ -595,39 +605,37 @@ class OnboardingWizard(
         deviceBox.model = DefaultComboBoxModel(arrayOf(DeviceItem(null)))
         discoveryStartedAt = System.nanoTime()
         val scanner = MdnsDiscovery(
-            onFound = { device ->
-                SwingUtilities.invokeLater {
-                    val model = deviceBox.model as DefaultComboBoxModel<DeviceItem>
-                    val exists = (0 until model.size).any { model.getElementAt(it).device?.fingerprint == device.fingerprint }
-                    if (!exists) model.addElement(DeviceItem(device))
-                    if (deviceBox.selectedIndex <= 0) deviceBox.selectedIndex = model.size - 1
-                    discoveryStatus.text = "找到 ${model.size - 1} 台电视"
-                    discoveryDetail.text = "选择要投屏的电视；多台时必须手动选择。"
-                }
-            },
-            onLost = { fingerprint ->
-                SwingUtilities.invokeLater {
-                    val model = deviceBox.model as DefaultComboBoxModel<DeviceItem>
-                    for (i in model.size - 1 downTo 1) {
-                        if (model.getElementAt(i).device?.fingerprint == fingerprint) model.removeElementAt(i)
-                    }
-                }
-            },
-            onError = { message ->
-                SwingUtilities.invokeLater { discoveryDetail.text = "发现异常：$message" }
-            },
+            onFound = { device -> SwingUtilities.invokeLater { addFoundDevice(device) } },
+            onLost = { fingerprint -> SwingUtilities.invokeLater { removeLostDevice(fingerprint) } },
+            onError = { message -> SwingUtilities.invokeLater { discoveryDetail.text = "发现异常：$message" } },
         )
         discovery = scanner
         scanner.start()
-        discoveryTimer = Timer(500) {
-            val seconds = (System.nanoTime() - discoveryStartedAt) / 1_000_000_000.0
-            if ((deviceBox.model as DefaultComboBoxModel<DeviceItem>).size <= 1) {
-                discoveryStatus.text = "正在同一网络里找电视… ${"%.1f".format(seconds)}s"
-                if (seconds >= 3.0) {
-                    discoveryDetail.text = "3 秒内没有结果：确认电视在同一 Wi-Fi，或手动填 IP。"
-                }
-            }
-        }.apply { start() }
+        discoveryTimer = Timer(500) { tickDiscovery() }.apply { start() }
+    }
+
+    private fun addFoundDevice(device: MdnsDiscovery.Device) {
+        val model = deviceBox.model as DefaultComboBoxModel<DeviceItem>
+        val exists = (0 until model.size).any { model.getElementAt(it).device?.fingerprint == device.fingerprint }
+        if (!exists) model.addElement(DeviceItem(device))
+        if (deviceBox.selectedIndex <= 0) deviceBox.selectedIndex = model.size - 1
+        discoveryStatus.text = "找到 ${model.size - 1} 台电视"
+        discoveryDetail.text = "选择要投屏的电视；多台时必须手动选择。"
+    }
+
+    private fun removeLostDevice(fingerprint: String) {
+        val model = deviceBox.model as DefaultComboBoxModel<DeviceItem>
+        for (i in model.size - 1 downTo 1) {
+            if (model.getElementAt(i).device?.fingerprint == fingerprint) model.removeElementAt(i)
+        }
+    }
+
+    /** 只在还没发现设备时刷新计时文案，超过 3 秒补一句手动填 IP 的提示。 */
+    private fun tickDiscovery() {
+        val seconds = (System.nanoTime() - discoveryStartedAt) / 1_000_000_000.0
+        if ((deviceBox.model as DefaultComboBoxModel<DeviceItem>).size > 1) return
+        discoveryStatus.text = "正在同一网络里找电视… ${"%.1f".format(seconds)}s"
+        if (seconds >= 3.0) discoveryDetail.text = "3 秒内没有结果：确认电视在同一 Wi-Fi，或手动填 IP。"
     }
 
     private fun stopDiscovery() {

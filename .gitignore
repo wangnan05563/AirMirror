@@ -61,6 +61,7 @@ __pycache__/
 
 # ---- 临时与缓存 ----
 .cache/
+cleanup-logs/
 tmp/
 temp/
 *.tmp
@@ -77,6 +78,13 @@ replay_pid*.log
 
 # ---- 本机模拟器启动/取证临时目录（各片按 .mtask_tmp 布局另放） ----
 build-emu-tmp/
+
+# ---- WGC 助手本地工具链与构建输出 ----
+pc-client/wgc-helper/.tools/
+pc-client/wgc-helper/target/
+
+# ---- Sonar 原始问题快照（正式报告仍保留在 docs/sonar-reports） ----
+docs/sonar-reports/before-issues-*.json
 
 # ---- 本项目的内部工作区（任务系统取证快照与脚本，不对外发布） ----
 .mtask_tmp/

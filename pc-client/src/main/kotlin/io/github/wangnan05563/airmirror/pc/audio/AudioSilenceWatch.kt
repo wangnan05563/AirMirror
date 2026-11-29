@@ -39,10 +39,7 @@ class AudioSilenceWatch(private val hintAfterMs: Long = HINT_AFTER_MS) {
     fun silentForMs(nowMs: Long): Long =
         if (silentSinceMs == NO_SILENCE) 0L else (nowMs - silentSinceMs).coerceAtLeast(0L)
 
-    fun reset() {
-        silentSinceMs = NO_SILENCE
-        hinted = false
-    }
+    fun reset() = onSound()
 
     companion object {
         private const val NO_SILENCE = Long.MIN_VALUE

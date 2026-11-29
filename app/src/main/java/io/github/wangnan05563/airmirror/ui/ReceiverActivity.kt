@@ -3,6 +3,8 @@ package io.github.wangnan05563.airmirror.ui
 import android.app.Activity
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -1334,66 +1336,12 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
      * 给一块 0–9 数字键盘 + 清空/删除；保存按钮只有满 4 位才可用。
      */
     private fun showPinEditor() {
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(
-                Theme.dp(this@ReceiverActivity, Theme.SPACE_XL_DP),
-                0,
-                Theme.dp(this@ReceiverActivity, Theme.SPACE_XL_DP),
-                Theme.dp(this@ReceiverActivity, Theme.SPACE_SM_DP),
-            )
-        }
         val entry = StringBuilder()
-        val entryText = TextView(this).apply {
-            codeStyle(this)
-            A11y.describe(this, A11yCopy.pinEntry(0))
-        }
-        content.addView(entryText, matchWidth())
-        val hint = TextView(this).apply {
-            text = "在电视上用遥控器输入新的 4 位 PIN；保存后旧 PIN 立即失效"
-            textSize = FocusPolicy.bodySp(isTv)
-            setTextColor(Theme.TEXT_SECONDARY)
-            gravity = Gravity.CENTER
-            setPadding(0, Theme.dp(this@ReceiverActivity, Theme.SPACE_SM_DP), 0, Theme.dp(this@ReceiverActivity, Theme.SPACE_MD_DP))
-        }
-        content.addView(hint, matchWidth())
-
-        val keys = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "清空", "0", "删除")
-        var positive: Button? = null
-        fun render() {
-            val slots = (0 until PinCode.PIN_LENGTH).joinToString(" ") { index ->
-                if (index < entry.length) entry[index].toString() else "○"
-            }
-            entryText.text = slots
-            A11y.describe(entryText, A11yCopy.pinEntry(entry.length))
-            positive?.isEnabled = entry.length == PinCode.PIN_LENGTH
-        }
-        for (rowStart in keys.indices step 3) {
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            for (index in rowStart until minOf(rowStart + 3, keys.size)) {
-                val label = keys[index]
-                val key = TextView(this).apply {
-                    text = label
-                    textSize = FocusPolicy.titleSp(isTv)
-                    gravity = Gravity.CENTER
-                    setTextColor(Theme.TEXT_PRIMARY)
-                    UiKit.touchTarget(this)
-                    A11y.describe(this, A11yCopy.pinKey(label))
-                    setOnClickListener {
-                        when (label) {
-                            "清空" -> entry.clear()
-                            "删除" -> if (entry.isNotEmpty()) entry.deleteCharAt(entry.length - 1)
-                            else -> if (entry.length < PinCode.PIN_LENGTH) entry.append(label)
-                        }
-                        render()
-                    }
-                }
-                row.addView(key, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                    marginEnd = Theme.dp(this@ReceiverActivity, if (index < rowStart + 2) Theme.SPACE_SM_DP else 0)
-                })
-            }
-            content.addView(row, matchWidth())
-        }
+        val entryText = pinEntryText()
+        val content = pinEditorContent(entryText)
+        val positive = arrayOfNulls<Button>(1)
+        val render: () -> Unit = { renderPinEntry(entry, entryText, positive[0]) }
+        addPinKeypad(content, entry, render)
 
         val dialog = UiKit.dialog(this)
             .setTitle("修改电视 PIN")
@@ -1412,12 +1360,83 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             .create()
         dialog.setOnShowListener {
             UiKit.styleDialogButtons(dialog)
-            positive = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            positive[0] = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
             render()
         }
         dialog.show()
         TvFocus.applyTree(content)
         render()
+    }
+
+    private fun pinEntryText(): TextView = TextView(this).apply {
+        codeStyle(this)
+        A11y.describe(this, A11yCopy.pinEntry(0))
+    }
+
+    private fun pinEditorContent(entryText: TextView): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(
+            Theme.dp(this@ReceiverActivity, Theme.SPACE_XL_DP),
+            0,
+            Theme.dp(this@ReceiverActivity, Theme.SPACE_XL_DP),
+            Theme.dp(this@ReceiverActivity, Theme.SPACE_SM_DP),
+        )
+        addView(entryText, matchWidth())
+        addView(pinHint(), matchWidth())
+    }
+
+    private fun pinHint(): TextView = TextView(this).apply {
+        text = "在电视上用遥控器输入新的 4 位 PIN；保存后旧 PIN 立即失效"
+        textSize = FocusPolicy.bodySp(isTv)
+        setTextColor(Theme.TEXT_SECONDARY)
+        gravity = Gravity.CENTER
+        setPadding(0, Theme.dp(this@ReceiverActivity, Theme.SPACE_SM_DP), 0, Theme.dp(this@ReceiverActivity, Theme.SPACE_MD_DP))
+    }
+
+    private fun addPinKeypad(content: LinearLayout, entry: StringBuilder, render: () -> Unit) {
+        val keys = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "清空", "0", "删除")
+        for (rowStart in keys.indices step 3) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            for (index in rowStart until minOf(rowStart + 3, keys.size)) {
+                row.addView(
+                    pinKey(keys[index], entry, render),
+                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        marginEnd = Theme.dp(this@ReceiverActivity, if (index < rowStart + 2) Theme.SPACE_SM_DP else 0)
+                    },
+                )
+            }
+            content.addView(row, matchWidth())
+        }
+    }
+
+    private fun pinKey(label: String, entry: StringBuilder, render: () -> Unit): TextView = TextView(this).apply {
+        text = label
+        textSize = FocusPolicy.titleSp(isTv)
+        gravity = Gravity.CENTER
+        setTextColor(Theme.TEXT_PRIMARY)
+        UiKit.touchTarget(this)
+        A11y.describe(this, A11yCopy.pinKey(label))
+        setOnClickListener {
+            applyPinKey(label, entry)
+            render()
+        }
+    }
+
+    private fun applyPinKey(label: String, entry: StringBuilder) {
+        when (label) {
+            "清空" -> entry.clear()
+            "删除" -> if (entry.isNotEmpty()) entry.deleteCharAt(entry.length - 1)
+            else -> if (entry.length < PinCode.PIN_LENGTH) entry.append(label)
+        }
+    }
+
+    private fun renderPinEntry(entry: StringBuilder, entryText: TextView, positive: Button?) {
+        val slots = (0 until PinCode.PIN_LENGTH).joinToString(" ") { index ->
+            if (index < entry.length) entry[index].toString() else "○"
+        }
+        entryText.text = slots
+        A11y.describe(entryText, A11yCopy.pinEntry(entry.length))
+        positive?.isEnabled = entry.length == PinCode.PIN_LENGTH
     }
 
     /** 信任列表每次重建：撤销/改名/过期都会改变条目数，复用旧行只会留下幽灵设备。 */
@@ -1934,11 +1953,9 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             return
         }
         // 首启引导：返回上一步；第一步再按返回才交给 Activity 默认行为
-        if (::onboarding.isInitialized && onboarding.visibility == View.VISIBLE) {
-            if (onboardStep > 1) {
-                prevOnboardingStep()
-                return
-            }
+        if (::onboarding.isInitialized && onboarding.visibility == View.VISIBLE && onboardStep > 1) {
+            prevOnboardingStep()
+            return
         }
         // 配对确认条：返回键等价拒绝，不能把未决请求挂在那里直接退出接收端
         if (::promptBar.isInitialized && promptBar.visibility == View.VISIBLE) {
@@ -2363,48 +2380,50 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         val seconds = pairing.pin.secondsLeft()
         val mask = pairing.pin.peerMask()
         when (mode) {
-            AccessMode.PIN -> {
-                val pin = pairing.pin.pin()
-                val locked = pairing.pin.state() == PinCode.State.LOCKED
-                pinDisplay.text = pin.toCharArray().joinToString(" ")
-                pinDisplay.setTextColor(if (locked) Theme.DANGER else Theme.ACCENT)
-                pinLockText.text = if (locked) {
-                    "已锁定 · ${seconds} 秒后可重试" + if (mask.isBlank()) "" else " · 来源 $mask"
-                } else {
-                    "在发送端输入这 4 位数字"
-                }
-                pinLockText.setTextColor(if (locked) Theme.DANGER else StatusColors.secondaryText(highContrastUi))
-                val key = "pin:$locked:$pin:$mask"
-                if (key != lastPinA11yKey) {
-                    val first = lastPinA11yKey == null
-                    lastPinA11yKey = key
-                    A11y.describe(pinDisplay, if (locked) A11yCopy.pinLockedLabel() else A11yCopy.pinWaiting(pin))
-                    A11y.describe(
-                        pinLockText,
-                        if (locked) "PIN 锁定期间不接受输入" else "在发送端输入电视上显示的四位数字",
-                    )
-                    if (!first) {
-                        if (locked) {
-                            A11y.announce(pinArea, A11yCopy.pinLocked(seconds, mask), "pin-locked")
-                        } else {
-                            A11y.announce(pinArea, A11yCopy.pinWaiting(pin), "pin-unlocked")
-                        }
-                    }
-                }
-            }
-            AccessMode.TRUSTED_ONLY -> {
-                pinDisplay.text = "仅信任设备"
-                pinDisplay.setTextColor(Theme.TEXT_PRIMARY)
-                pinLockText.text = "新设备需先在电视加入信任列表"
-                pinLockText.setTextColor(StatusColors.secondaryText(highContrastUi))
-                if ("trusted-only" != lastPinA11yKey) {
-                    lastPinA11yKey = "trusted-only"
-                    A11y.describe(pinDisplay, A11yCopy.pinTrustedOnly())
-                    A11y.describe(pinLockText, "新设备连接前需由机主在电视添加信任")
-                }
-            }
+            AccessMode.PIN -> renderPinMode(seconds, mask)
+            AccessMode.TRUSTED_ONLY -> renderTrustedOnlyMode()
             AccessMode.CONFIRM -> Unit
         }
+    }
+
+    private fun renderPinMode(seconds: Int, mask: String) {
+        val pin = pairing.pin.pin()
+        val locked = pairing.pin.state() == PinCode.State.LOCKED
+        pinDisplay.text = pin.toCharArray().joinToString(" ")
+        pinDisplay.setTextColor(if (locked) Theme.DANGER else Theme.ACCENT)
+        pinLockText.text = if (locked) {
+            "已锁定 · ${seconds} 秒后可重试" + if (mask.isBlank()) "" else " · 来源 $mask"
+        } else {
+            "在发送端输入这 4 位数字"
+        }
+        pinLockText.setTextColor(if (locked) Theme.DANGER else StatusColors.secondaryText(highContrastUi))
+        val key = "pin:$locked:$pin:$mask"
+        if (key == lastPinA11yKey) return
+        val first = lastPinA11yKey == null
+        lastPinA11yKey = key
+        describePin(locked, pin)
+        if (first) return
+        if (locked) {
+            A11y.announce(pinArea, A11yCopy.pinLocked(seconds, mask), "pin-locked")
+        } else {
+            A11y.announce(pinArea, A11yCopy.pinWaiting(pin), "pin-unlocked")
+        }
+    }
+
+    private fun describePin(locked: Boolean, pin: String) {
+        A11y.describe(pinDisplay, if (locked) A11yCopy.pinLockedLabel() else A11yCopy.pinWaiting(pin))
+        A11y.describe(pinLockText, if (locked) "PIN 锁定期间不接受输入" else "在发送端输入电视上显示的四位数字")
+    }
+
+    private fun renderTrustedOnlyMode() {
+        pinDisplay.text = "仅信任设备"
+        pinDisplay.setTextColor(Theme.TEXT_PRIMARY)
+        pinLockText.text = "新设备需先在电视加入信任列表"
+        pinLockText.setTextColor(StatusColors.secondaryText(highContrastUi))
+        if ("trusted-only" == lastPinA11yKey) return
+        lastPinA11yKey = "trusted-only"
+        A11y.describe(pinDisplay, A11yCopy.pinTrustedOnly())
+        A11y.describe(pinLockText, "新设备连接前需由机主在电视添加信任")
     }
 
     /** 投屏码面板：锁定期用占位符；描述只在换码/锁定翻转时改写与播报，每秒倒计时不打断读屏（R8）。 */

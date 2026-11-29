@@ -258,6 +258,7 @@ class SenderActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ThemeRuntime.applySystem(this)
         store = DeviceStore(this)
         cameraAvailable = QrPhotoScan.canCapture(this)
         entryMode = TwoStepCastPolicy.defaultMode(cameraAvailable)
@@ -556,20 +557,29 @@ class SenderActivity : Activity() {
     private fun refreshEntryVisibility() {
         if (!::entryPanel.isInitialized || !::scanRow.isInitialized || !::codeRow.isInitialized) return
         val busy = lastCasting || (::loadingCard.isInitialized && loadingCard.visibility == View.VISIBLE)
-        val rows = devices.rows()
         val codeMode = entryMode == TwoStepCastPolicy.EntryMode.CODE
+        val rows = devices.rows()
         val scanVisible = !busy && TwoStepCastPolicy.scanEntryVisible(rows, entryMode)
-        scanRow.visibility = if (scanVisible) View.VISIBLE else View.GONE
-        codeRow.visibility = if (!busy && codeMode) View.VISIBLE else View.GONE
-        codeToScan.visibility = if (!busy && codeMode && cameraAvailable) View.VISIBLE else View.GONE
-        entryPanel.visibility = if (scanVisible || (!busy && codeMode)) View.VISIBLE else View.GONE
-        entryNote.text = when {
-            codeMode && entryReason.isNotEmpty() -> entryReason
-            codeMode -> "输入电视上的 4 位 PIN 或 6 位投屏码"
-            entryReason.isNotEmpty() -> entryReason
-            else -> "电视上的二维码；相机不可用可直接用投屏码"
-        }
+        applyEntryRows(busy, codeMode, scanVisible)
+        entryNote.text = entryHint(codeMode)
         entryNote.setTextColor(if (entryReason.isNotEmpty()) Theme.ACCENT else Theme.TEXT_SECONDARY)
+    }
+
+    private fun applyEntryRows(busy: Boolean, codeMode: Boolean, scanVisible: Boolean) {
+        scanRow.visibility = visibleIf(scanVisible)
+        codeRow.visibility = visibleIf(!busy && codeMode)
+        codeToScan.visibility = visibleIf(!busy && codeMode && cameraAvailable)
+        entryPanel.visibility = visibleIf(scanVisible || (!busy && codeMode))
+    }
+
+    private fun visibleIf(visible: Boolean): Int = if (visible) View.VISIBLE else View.GONE
+
+    /** 入口提示优先解释「为什么只剩投屏码」，其次才是常规输入说明。 */
+    private fun entryHint(codeMode: Boolean): String = when {
+        codeMode && entryReason.isNotEmpty() -> entryReason
+        codeMode -> "输入电视上的 4 位 PIN 或 6 位投屏码"
+        entryReason.isNotEmpty() -> entryReason
+        else -> "电视上的二维码；相机不可用可直接用投屏码"
     }
 
     /**
@@ -627,19 +637,24 @@ class SenderActivity : Activity() {
         }
     }
 
+    /** 删掉扫码临时照片：删除失败只记日志，绝不能因为清理动作打断投屏主流程。 */
+    private fun discardCapture(file: File?) {
+        if (file != null && !file.delete()) Log.w(TAG, "临时扫码照片删除失败：${file.name}")
+    }
+
     /** 扫码返回文本 → 本地校验 → 直接把一次性令牌交给既有连接链路；失败只切投屏码，不弹堆栈。 */
     private fun handleQrCaptureResult(resultCode: Int) {
         val file = qrCaptureFile
         qrCaptureFile = null
         if (resultCode != RESULT_OK) {
-            file?.delete()
+            discardCapture(file)
             // 取消不是失败：不切投屏码、不额外扣一次决策，用户可重拍
             decisions.reset()
             toast("已取消扫码")
             return
         }
         val text = file?.let { QrPhotoScan.decodeFile(it) }
-        file?.delete()
+        discardCapture(file)
         if (text.isNullOrBlank()) {
             switchToCode("没识别到投屏二维码，已切换到投屏码", charge = false)
             toast(A11yCopy.scanResultFailed())
@@ -862,30 +877,36 @@ class SenderActivity : Activity() {
             this,
             A11yCopy.card(row.name, row.online, usable != null, row.fingerprint == expandedFingerprint, lastConnectedLabel(row)),
         )
-        addView(TextView(this@SenderActivity).apply {
-            text = row.name
-            textSize = Theme.DEVICE_NAME_SP
-            setTextColor(if (row.online) Theme.TEXT_PRIMARY else StatusColors.offlineText())
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            A11y.decorative(this)
-        })
-        addView(DeviceCardTag.chip(this@SenderActivity, DeviceCardPolicy.tag(card, usable?.let { ProtocolBoundary.badgeFor(it) }.orEmpty())).apply {
-            A11y.decorative(this)
-        })
+        addView(deviceNameLabel(row))
+        addView(deviceTagChip(card, usable))
         // PRD §11.3：点击先展开两个动作，不再「点一下就先连上再选」
-        setOnClickListener {
-            if (actions.isEmpty()) {
-                toast(if (row.online) ProtocolBoundary.describe(row.strongest).text() else DeviceCardPolicy.offlineHint())
-            } else {
-                if (expandedFingerprint != row.fingerprint && !decisions.take()) {
-                    toast("本次投屏已用 2 步，请直接点「镜像屏幕」")
-                    return@setOnClickListener
-                }
-                userChoseEntry = true
-                expandedFingerprint = DeviceCardPolicy.toggle(expandedFingerprint, row.fingerprint)
-                renderList()
-            }
+        setOnClickListener { handleHeaderClick(row, actions) }
+    }
+
+    private fun deviceNameLabel(row: DeviceRegistry.Row): TextView = TextView(this@SenderActivity).apply {
+        text = row.name
+        textSize = Theme.DEVICE_NAME_SP
+        setTextColor(if (row.online) Theme.TEXT_PRIMARY else StatusColors.offlineText())
+        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        A11y.decorative(this)
+    }
+
+    private fun deviceTagChip(card: DeviceCardPolicy.Card, usable: String?): View =
+        DeviceCardTag.chip(this@SenderActivity, DeviceCardPolicy.tag(card, usable?.let { ProtocolBoundary.badgeFor(it) }.orEmpty()))
+            .apply { A11y.decorative(this) }
+
+    private fun handleHeaderClick(row: DeviceRegistry.Row, actions: List<DeviceCardPolicy.CardAction>) {
+        if (actions.isEmpty()) {
+            toast(if (row.online) ProtocolBoundary.describe(row.strongest).text() else DeviceCardPolicy.offlineHint())
+            return
         }
+        if (expandedFingerprint != row.fingerprint && !decisions.take()) {
+            toast("本次投屏已用 2 步，请直接点「镜像屏幕」")
+            return
+        }
+        userChoseEntry = true
+        expandedFingerprint = DeviceCardPolicy.toggle(expandedFingerprint, row.fingerprint)
+        renderList()
     }
 
     /** PRD UI-05：离线说清「上次连接 + 可能原因」，在线且近期连过给「最近使用」，其余不占行。 */
@@ -933,27 +954,31 @@ class SenderActivity : Activity() {
 
     private fun actionButton(row: DeviceRegistry.Row, target: Target, action: DeviceCardPolicy.CardAction): Button =
         UiKit.button(this).apply {
-            text = when (action) {
-                DeviceCardPolicy.CardAction.MIRROR -> "镜像屏幕"
-                DeviceCardPolicy.CardAction.PUSH_VIDEO -> "推送视频"
-            }
+            text = actionLabel(action)
             setTextColor(Theme.ACCENT)
             A11y.describe(this, A11yCopy.cardAction(row.name, action == DeviceCardPolicy.CardAction.MIRROR))
-            setOnClickListener {
-                if (!decisions.take()) {
-                    toast("本次投屏已用 2 步，请重新扫码或输入投屏码")
-                    return@setOnClickListener
-                }
-                userChoseEntry = true
-                expandedFingerprint = null
-                renderList()
-                when (action) {
-                    DeviceCardPolicy.CardAction.MIRROR -> connectTo(target)
-                    // 本片不伪装修好推送链路：按 7.3 给可执行替代路径
-                    DeviceCardPolicy.CardAction.PUSH_VIDEO -> toast(DeviceCardPolicy.pushVideoFallback())
-                }
-            }
+            setOnClickListener { handleActionClick(target, action) }
         }
+
+    private fun actionLabel(action: DeviceCardPolicy.CardAction): String = when (action) {
+        DeviceCardPolicy.CardAction.MIRROR -> "镜像屏幕"
+        DeviceCardPolicy.CardAction.PUSH_VIDEO -> "推送视频"
+    }
+
+    private fun handleActionClick(target: Target, action: DeviceCardPolicy.CardAction) {
+        if (!decisions.take()) {
+            toast("本次投屏已用 2 步，请重新扫码或输入投屏码")
+            return
+        }
+        userChoseEntry = true
+        expandedFingerprint = null
+        renderList()
+        when (action) {
+            DeviceCardPolicy.CardAction.MIRROR -> connectTo(target)
+            // 本片不伪装修好推送链路：按 7.3 给可执行替代路径
+            DeviceCardPolicy.CardAction.PUSH_VIDEO -> toast(DeviceCardPolicy.pushVideoFallback())
+        }
+    }
 
     /** 最近一次连接距今多久：没有记录就说「还没连过」，有记录才提示间隔。 */
     private fun lastConnectedLabel(row: DeviceRegistry.Row): String {
@@ -974,54 +999,65 @@ class SenderActivity : Activity() {
         val verdict = scanner?.verdict()
             ?: DiscoveryLadder.Verdict.Nothing(DiscoveryLadder.Empty.SEARCHING, "")
         // T06107：T06106 的链路/15 秒窗口判决先于旧的城市空态；未联网和无接收端不再伪装成“搜索中”。
-        val networkResult = if (searchStartedAt > 0L) {
-            val snapshot = network.snapshot(
-                lastScanAt = searchStartedAt,
-                foundReceivers = devices.rows().count { it.online },
-            )
-            network.check(
-                startedAt = searchStartedAt,
-                snapshot = snapshot,
-                verdict = verdict,
-                registry = registry,
-            )
-        } else {
-            null
-        }
-        when (networkResult?.state) {
-            EmptyNetworkCheck.State.NO_NETWORK,
-            EmptyNetworkCheck.State.NO_RECEIVER,
-            EmptyNetworkCheck.State.PAIRING_FAILED -> {
-                val networkCause = networkResult.cause ?: ErrorNotice.Cause.NO_DISCOVERY
-                diagnosisCard.bind(networkCause, networkResult.actions.ifEmpty { EmptyDiagnosis.ACTIONS })
-                diagnosisCard.visibility = View.VISIBLE
-                hint.text = ""
-                hint.visibility = View.GONE
-                return
-            }
-            else -> Unit
-        }
+        if (showNetworkProblem(checkEmptyNetwork(verdict, registry))) return
         val cause = EmptyDiagnosis.of(verdict, registry)
         if (cause == null) {
-            val searchingEmpty = verdict is DiscoveryLadder.Verdict.Nothing &&
-                verdict.reason == DiscoveryLadder.Empty.SEARCHING &&
-                registry == DeviceRegistry.EmptyReason.NONE_FOUND &&
-                list.childCount == 0
-            if (searchingEmpty) {
-                // T06104：搜索窗口未结束但一台都没出现，显式给无设备空态；三动作保持 EmptyDiagnosis 固定顺序。
-                diagnosisCard.bind(ErrorNotice.Cause.NO_DISCOVERY, EmptyDiagnosis.ACTIONS)
-                diagnosisCard.visibility = View.VISIBLE
-                hint.text = ""
-                hint.visibility = View.GONE
-            } else {
-                diagnosisCard.visibility = View.GONE
-                hint.text = if (registry == DeviceRegistry.EmptyReason.HAS_ONLINE) "点设备名开始投屏" else ""
-                hint.visibility = if (hint.text.isEmpty()) View.GONE else View.VISIBLE
-            }
+            renderNoCause(verdict, registry)
             return
         }
         // 三套插画、稳定错误码、原因/下一步、主次兜底三动作都由 ErrorStateCard 统一渲染。
+        bindDiagnosis(cause)
+    }
+
+    private fun checkEmptyNetwork(
+        verdict: DiscoveryLadder.Verdict,
+        registry: DeviceRegistry.EmptyReason,
+    ): EmptyNetworkCheck.Result? {
+        if (searchStartedAt <= 0L) return null
+        val snapshot = network.snapshot(
+            lastScanAt = searchStartedAt,
+            foundReceivers = devices.rows().count { it.online },
+        )
+        return network.check(startedAt = searchStartedAt, snapshot = snapshot, verdict = verdict, registry = registry)
+    }
+
+    /** 返回 true 表示链路判决已接管空态，调用方不再往下渲染。 */
+    private fun showNetworkProblem(result: EmptyNetworkCheck.Result?): Boolean = when (result?.state) {
+        EmptyNetworkCheck.State.NO_NETWORK,
+        EmptyNetworkCheck.State.NO_RECEIVER,
+        EmptyNetworkCheck.State.PAIRING_FAILED,
+        -> {
+            bindDiagnosisWith(result.cause ?: ErrorNotice.Cause.NO_DISCOVERY, result.actions.ifEmpty { EmptyDiagnosis.ACTIONS })
+            true
+        }
+        else -> false
+    }
+
+    private fun renderNoCause(verdict: DiscoveryLadder.Verdict, registry: DeviceRegistry.EmptyReason) {
+        val searchingEmpty = verdict is DiscoveryLadder.Verdict.Nothing &&
+            verdict.reason == DiscoveryLadder.Empty.SEARCHING &&
+            registry == DeviceRegistry.EmptyReason.NONE_FOUND &&
+            list.childCount == 0
+        if (searchingEmpty) {
+            // T06104：搜索窗口未结束但一台都没出现，显式给无设备空态；三动作保持 EmptyDiagnosis 固定顺序。
+            bindDiagnosis(ErrorNotice.Cause.NO_DISCOVERY)
+            return
+        }
+        diagnosisCard.visibility = View.GONE
+        hint.text = if (registry == DeviceRegistry.EmptyReason.HAS_ONLINE) "点设备名开始投屏" else ""
+        hint.visibility = if (hint.text.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    private fun bindDiagnosis(cause: ErrorNotice.Cause) {
         diagnosisCard.bind(cause, EmptyDiagnosis.ACTIONS)
+        diagnosisCard.visibility = View.VISIBLE
+        hint.text = ""
+        hint.visibility = View.GONE
+    }
+
+    /** 链路判决自带动作时用它，避免把网络模块建议的三动作再覆盖成默认三动作。 */
+    private fun bindDiagnosisWith(cause: ErrorNotice.Cause, actions: List<ErrorNotice.Action>) {
+        diagnosisCard.bind(cause, actions)
         diagnosisCard.visibility = View.VISIBLE
         hint.text = ""
         hint.visibility = View.GONE
@@ -1804,7 +1840,7 @@ class SenderActivity : Activity() {
         main.removeCallbacks(loadingTimeout)
         main.removeCallbacks(autoSettle)
         main.removeCallbacks(emptyTimeout)
-        qrCaptureFile?.delete()
+        discardCapture(qrCaptureFile)
         qrCaptureFile = null
         // 已建好但还没交给前台服务的跨网隧道必须在这里释放，daemon 线程不会替我们做这件事
         pendingCrossNetToken?.let { CrossNetLinkRegistry.discard(it) }

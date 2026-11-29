@@ -20,6 +20,7 @@ class AboutActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ThemeRuntime.applySystem(this)
         val isTv = TvFocus.isTvMode(this)
         val bodySp = FocusPolicy.bodySp(isTv)
         val titleSp = FocusPolicy.titleSp(isTv)

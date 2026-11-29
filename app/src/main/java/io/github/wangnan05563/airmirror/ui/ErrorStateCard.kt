@@ -103,46 +103,50 @@ class ErrorStateCard @JvmOverloads constructor(
     private fun renderActions(actions: List<ErrorNotice.Action>) {
         actionsBar.removeAllViews()
         val buttonHeight = Theme.dp(context, if (isTv) 56 else 48)
-        for ((index, action) in actions.withIndex()) {
-            val role = ErrorVisualSpec.roleFor(index)
-            val button = UiKit.button(
-                context,
-                text = ErrorNotice.actionLabel(action),
-                kind = when (role) {
-                    ErrorVisualSpec.ActionRole.PRIMARY -> UiKit.Kind.Primary
-                    ErrorVisualSpec.ActionRole.SECONDARY -> UiKit.Kind.Secondary
-                    ErrorVisualSpec.ActionRole.GHOST -> UiKit.Kind.Ghost
-                },
-            ).apply {
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-                if (!isTv && compact) {
-                    textSize = Theme.PHONE_BUTTON_COMPACT_SP
-                    setPadding(
-                        Theme.dp(context, Theme.SPACE_XS_DP),
-                        0,
-                        Theme.dp(context, Theme.SPACE_XS_DP),
-                        0,
-                    )
-                }
-                minimumHeight = buttonHeight
-                A11y.describe(this, when (action) {
-                    ErrorNotice.Action.RETRY_DISCOVERY -> A11yCopy.diagnosisRetry()
-                    ErrorNotice.Action.ENTER_CODE -> A11yCopy.diagnosisCode()
-                    ErrorNotice.Action.ENTER_IP -> A11yCopy.diagnosisIp()
-                    else -> ErrorNotice.actionLabel(action)
-                })
-                setOnClickListener { onAction?.invoke(action) }
+        actions.forEachIndexed { index, action ->
+            actionsBar.addView(actionButton(action, index, buttonHeight), actionLayout(index, buttonHeight))
+        }
+    }
+
+    private fun actionButton(action: ErrorNotice.Action, index: Int, buttonHeight: Int): TextView =
+        UiKit.button(
+            context,
+            text = ErrorNotice.actionLabel(action),
+            kind = when (ErrorVisualSpec.roleFor(index)) {
+                ErrorVisualSpec.ActionRole.PRIMARY -> UiKit.Kind.Primary
+                ErrorVisualSpec.ActionRole.SECONDARY -> UiKit.Kind.Secondary
+                ErrorVisualSpec.ActionRole.GHOST -> UiKit.Kind.Ghost
+            },
+        ).apply {
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            if (!isTv && compact) applyCompactPadding()
+            minimumHeight = buttonHeight
+            A11y.describe(this, actionDescription(action))
+            setOnClickListener { onAction?.invoke(action) }
+        }
+
+    private fun TextView.applyCompactPadding() {
+        textSize = Theme.PHONE_BUTTON_COMPACT_SP
+        setPadding(Theme.dp(context, Theme.SPACE_XS_DP), 0, Theme.dp(context, Theme.SPACE_XS_DP), 0)
+    }
+
+    private fun actionDescription(action: ErrorNotice.Action): CharSequence = when (action) {
+        ErrorNotice.Action.RETRY_DISCOVERY -> A11yCopy.diagnosisRetry()
+        ErrorNotice.Action.ENTER_CODE -> A11yCopy.diagnosisCode()
+        ErrorNotice.Action.ENTER_IP -> A11yCopy.diagnosisIp()
+        else -> ErrorNotice.actionLabel(action)
+    }
+
+    /** 紧凑模式按钮横排等分，常规模式竖排占满整行；间隔只加在第二个及以后的按钮上。 */
+    private fun actionLayout(index: Int, buttonHeight: Int): LayoutParams {
+        if (!compact) {
+            return LayoutParams(LayoutParams.MATCH_PARENT, buttonHeight).apply {
+                if (index > 0) topMargin = gap
             }
-            actionsBar.addView(button, if (compact) {
-                LayoutParams(0, buttonHeight, 1f).apply {
-                    if (index > 0) leftMargin = gap
-                }
-            } else {
-                LayoutParams(LayoutParams.MATCH_PARENT, buttonHeight).apply {
-                    if (index > 0) topMargin = gap
-                }
-            })
+        }
+        return LayoutParams(0, buttonHeight, 1f).apply {
+            if (index > 0) leftMargin = gap
         }
     }
 

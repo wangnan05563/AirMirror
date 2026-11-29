@@ -57,7 +57,7 @@ object TwoStepCastPolicy {
         if (input.connecting || input.casting) return null
         val trusted = input.trusted ?: return null
         if (trusted.fingerprint.isBlank() || trusted.usedAt <= 0L) return null
-        val expired = if (input.now < trusted.usedAt) false else input.now - trusted.usedAt >= input.trustedTtl
+        val expired = input.now >= trusted.usedAt && input.now - trusted.usedAt >= input.trustedTtl
         if (expired) return null
         val online = input.rows.filter { it.online }
         if (online.size != 1) return null

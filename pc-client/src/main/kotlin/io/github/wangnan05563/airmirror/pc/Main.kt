@@ -21,6 +21,9 @@ import javax.swing.JTextField
 import javax.swing.SwingUtilities
 import javax.swing.WindowConstants
 
+/** 默认设备名：输入框初值、空名兜底与命令行缺省共用一处，避免三处文案漂移。 */
+private const val DEFAULT_DEVICE_NAME = "AirMirror PC"
+
 private data class Preset(val label: String, val width: Int, val height: Int, val fps: Int) {
     override fun toString(): String = label
 }
@@ -37,7 +40,7 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
     private val hostField = JTextField("127.0.0.1", 14)
     private val portField = JTextField("41523", 6)
     private val codeField = JTextField(6)
-    private val nameField = JTextField("AirMirror PC", 12)
+    private val nameField = JTextField(DEFAULT_DEVICE_NAME, 12)
     private val deviceBox = JComboBox<DeviceChoice>()
     private val refreshButton = JButton("刷新发现")
     private val pairedBox = JComboBox<PairedChoice>()
@@ -369,7 +372,7 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
                 host = host,
                 port = port,
                 code = code,
-                deviceName = nameField.text.trim().ifEmpty { "AirMirror PC" },
+                deviceName = nameField.text.trim().ifEmpty { DEFAULT_DEVICE_NAME },
                 width = preset.width,
                 height = preset.height,
                 fps = preset.fps,
@@ -511,7 +514,7 @@ object Main {
         val height = options["height"]?.toIntOrNull() ?: 1080
         val fps = options["fps"]?.toIntOrNull() ?: 30
         val bitrate = options["bitrate"]?.toIntOrNull() ?: 8000
-        val name = options["name"] ?: "AirMirror PC"
+        val name = options["name"] ?: DEFAULT_DEVICE_NAME
         val audio = options["audio"]?.toBooleanStrictOrNull() ?: true
         val volume = options["volume"]?.toIntOrNull() ?: 100
         val rawHwnd = options["window-hwnd"]

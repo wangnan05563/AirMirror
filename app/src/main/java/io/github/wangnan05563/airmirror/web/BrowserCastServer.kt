@@ -122,12 +122,12 @@ class BrowserCastServer(
         if (parts.size < 2) return
         val method = parts[0]
         val path = parts[1].substringBefore('?')
-        if (!allowed()) return respond(client, 404, MIME_TEXT_PLAIN, "not found")
-        if (!tokenMatches(path)) return respond(client, 404, MIME_TEXT_PLAIN, "not found")
+        if (!allowed()) return respond(client, 404, MIME_TEXT_PLAIN, NOT_FOUND)
+        if (!tokenMatches(path)) return respond(client, 404, MIME_TEXT_PLAIN, NOT_FOUND)
         when {
             method == "GET" && path == pagePath -> respond(client, 200, "text/html; charset=utf-8", page())
             method == "POST" && path == uploadPath -> handleUpload(client, input, lines)
-            else -> respond(client, 404, MIME_TEXT_PLAIN, "not found")
+            else -> respond(client, 404, MIME_TEXT_PLAIN, NOT_FOUND)
         }
     }
 
@@ -237,6 +237,9 @@ class BrowserCastServer(
     companion object {
         /** 纯文本应答的 Content-Type：错误路径与 404 都走同一份，避免编码声明写错。 */
         private const val MIME_TEXT_PLAIN = "text/plain; charset=utf-8"
+
+        /** 404 的固定应答体：三条拒绝路径共用，避免文案分叉。 */
+        private const val NOT_FOUND = "not found"
 
         const val DEFAULT_MAX_BYTES = 200L * 1024 * 1024
         private const val MAX_HEAD_BYTES = 16 * 1024

@@ -1,0 +1,10 @@
+I/AirMirrorReceiver( 2331): received=870 decoded=870 rendered=869 等关键帧丢 0 晚到丢 0 音画偏差 0ms 音帧 0/已播 0 n=869 p50=4999ms p90=4999ms p99=4999ms avg=956225ms max=961932ms over=869
+I/AirMirrorReceiver( 2331): received=900 decoded=900 rendered=899 等关键帧丢 0 晚到丢 0 音画偏差 0ms 音帧 0/已播 0 n=899 p50=4999ms p90=4999ms p99=4999ms avg=956223ms max=961932ms over=899
+I/AirMirrorReceiver( 2331): received=930 decoded=930 rendered=930 等关键帧丢 0 晚到丢 0 音画偏差 0ms 音帧 0/已播 0 n=930 p50=4999ms p90=4999ms p99=4999ms avg=956222ms max=961932ms over=930
+I/AirMirrorReceiver( 2331): received=960 decoded=960 rendered=959 等关键帧丢 0 晚到丢 0 音画偏差 0ms 音帧 0/已播 0 n=959 p50=4999ms p90=4999ms p99=4999ms avg=956220ms max=961932ms over=959
+I/AirMirrorReceiver( 2331): received=990 decoded=990 rendered=989 等关键帧丢 0 晚到丢 0 音画偏差 0ms 音帧 0/已播 0 n=989 p50=4999ms p90=4999ms p99=4999ms avg=956219ms max=961932ms over=989
+I/AirMirrorReceiver( 2331): received=1020 decoded=1020 rendered=1019 等关键帧丢 0 晚到丢 0 音画偏差 0ms 音帧 0/已播 0 n=1019 p50=4999ms p90=4999ms p99=4999ms avg=956215ms max=961932ms over=1019
+I/AirMirrorReceiver( 2331): received=1050 decoded=1050 rendered=1049 等关键帧丢 0 晚到丢 0 音画偏差 0ms 音帧 0/已播 0 n=1049 p50=4999ms p90=4999ms p99=4999ms avg=956208ms max=961932ms over=1049
+I/AirMirrorReceiver( 2331): received=1080 decoded=1080 rendered=1079 等关键帧丢 0 晚到丢 0 音画偏差 0ms 音帧 0/已播 0 n=1079 p50=4999ms p90=4999ms p99=4999ms avg=956204ms max=961932ms over=1079
+I/AirMirrorReceiver( 2331): received=1110 decoded=1110 rendered=1109 等关键帧丢 0 晚到丢 0 音画偏差 0ms 音帧 0/已播 0 n=1109 p50=4999ms p90=4999ms p99=4999ms avg=956205ms max=961932ms over=1109
+I/AirMirrorReceiver( 2331): received=1140 decoded=1140 rendered=1140 等关键帧丢 0 晚到丢 0 音画偏差 0ms 音帧 0/已播 0 n=1140 p50=4999ms p90=4999ms p99=4999ms avg=956203ms max=961932ms over=1140

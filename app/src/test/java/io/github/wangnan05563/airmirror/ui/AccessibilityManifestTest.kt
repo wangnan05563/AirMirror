@@ -42,11 +42,13 @@ class AccessibilityManifestTest {
      * 源码计数由 11 增至 16；三处新增入口都有 A11y 描述。
      * T06120 诊断指标看板在 Receiver 新增 2 个接线点（设置页指标行、弹窗导出摘要），源码计数由 31 增至 33；
      * 入口与导出按钮都有 A11y 描述，正文保留可读文本。
+     * 2026-11-26 S3776 重构：SenderActivity 的设备头/动作按钮点击体抽成命名方法，
+     * 两处 `return@setOnClickListener` 标签随之移除（该标签此前被 substring 计入接线点），源码计数由 16 回到 14。
      */
     @Test
     fun `点击接线点数量与无障碍决策表一致`() {
         assertEquals(4, countOf(source("MainActivity.kt"), "setOnClickListener"))
-        assertEquals(16, countOf(source("SenderActivity.kt"), "setOnClickListener"))
+        assertEquals(14, countOf(source("SenderActivity.kt"), "setOnClickListener"))
         assertEquals(33, countOf(source("ReceiverActivity.kt"), "setOnClickListener"))
         assertEquals(3, countOf(source("AboutActivity.kt"), "setOnClickListener"))
         assertEquals(1, countOf(source("ReceiverActivity.kt"), "setOnLongClickListener"))
@@ -58,7 +60,7 @@ class AccessibilityManifestTest {
     fun `每个点击接线点都配了可访问名`() {
         mapOf(
             "MainActivity.kt" to 4,
-            "SenderActivity.kt" to 16,
+            "SenderActivity.kt" to 14,
             "ReceiverActivity.kt" to 33,
             "AboutActivity.kt" to 3,
             "ErrorStateCard.kt" to 1,

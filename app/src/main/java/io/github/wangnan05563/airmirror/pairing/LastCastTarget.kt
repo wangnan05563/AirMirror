@@ -58,6 +58,6 @@ object LastCastTarget {
             val parsed = value.substring(i * 2, i * 2 + 2).toIntOrNull(16) ?: return null
             bytes[i] = parsed.toByte()
         }
-        return bytes.toString(Charsets.UTF_8)
+        return String(bytes, Charsets.UTF_8)
     }
 }

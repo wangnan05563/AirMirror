@@ -33,7 +33,7 @@ class EmptyDiagnosisGuardTest {
         val c = card()
         assertTrue(
             "按钮要遍历 EmptyDiagnosis.ACTIONS",
-            c.contains("for ((index, action) in actions.withIndex())"),
+            c.contains("actions.forEachIndexed { index, action ->"),
         )
         assertTrue("默认动作集走统一出口", c.contains("actions: List<ErrorNotice.Action> = EmptyDiagnosis.ACTIONS"))
         assertTrue("按钮文案走统一出口", c.contains("text = ErrorNotice.actionLabel(action)"))
@@ -50,7 +50,7 @@ class EmptyDiagnosisGuardTest {
         assertTrue("诊断原因交给组件统一绑定", s.contains("diagnosisCard.bind(cause, EmptyDiagnosis.ACTIONS)"))
         assertTrue(
             "搜索中 0 台也要给无设备入口",
-            s.contains("diagnosisCard.bind(ErrorNotice.Cause.NO_DISCOVERY, EmptyDiagnosis.ACTIONS)"),
+            s.contains("bindDiagnosis(ErrorNotice.Cause.NO_DISCOVERY)"),
         )
     }
 

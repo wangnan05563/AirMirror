@@ -54,16 +54,7 @@ data class PerfSummary(
 object PerfSummaryReader {
 
     fun latest(lines: List<String>): PerfSummary? {
-        // 取最后一条有效事件的会话 id，而不是只认 SESSION_START：30 分钟会话可能已把
-        // 起始行滚出最近 1500 行窗口，只认起始行会让看板误报「暂无数据」。
-        var target = ""
-        for (line in lines) {
-            val obj = parse(line) ?: continue
-            val id = obj.optString("s")
-            if (id.isNotEmpty()) target = id
-        }
-        if (target.isEmpty()) return null
-
+        val target = lastSessionId(lines) ?: return null
         var startedAt = 0L
         var endedAt = 0L
         var summary = PerfSummary(sessionId = target)
@@ -72,56 +63,68 @@ object PerfSummaryReader {
             if (obj.optString("s") != target) continue
             val t = obj.optString("t").toLongOrNull() ?: 0L
             if (t > endedAt) endedAt = t
-            val event = obj.optString("e")
-            val values = obj.optJSONObject("v") ?: JSONObject()
-            when (event) {
-                PerfTrace.Event.SESSION_START -> {
-                    startedAt = t
-                    summary = summary.copy(encrypted = values.optString("encrypted").toBoolean())
-                }
-                PerfTrace.Event.SESSION_END -> summary = summary.copy(
-                    received = maxOf(summary.received, values.long("received")),
-                    decoded = maxOf(summary.decoded, values.long("decoded")),
-                    audioFrames = maxOf(summary.audioFrames, values.long("audio_frames")),
-                )
-                PerfTrace.Event.CONFIG -> summary = summary.copy(
-                    codec = values.optString("codec"),
-                    width = values.int("width"),
-                    height = values.int("height"),
-                )
-                PerfTrace.Event.FIRST_FRAME -> summary = summary.copy(
-                    firstFrameAuthMs = values.long("auth_ms"),
-                    firstFrameConfigMs = values.long("config_ms"),
-                )
-                PerfTrace.Event.METRICS -> summary = summary.copy(
-                    p90Ms = values.long("p90_ms"),
-                    p95Ms = values.long("p95_ms"),
-                    driftMs = values.long("drift_ms"),
-                    received = maxOf(summary.received, values.long("received")),
-                    decoded = maxOf(summary.decoded, values.long("decoded")),
-                    rendered = maxOf(summary.rendered, values.long("rendered")),
-                    dropped = maxOf(summary.dropped, values.long("dropped")),
-                    audioFrames = maxOf(summary.audioFrames, values.long("audio_frames")),
-                )
-                PerfTrace.Event.DROP -> {
-                    val untilKey = values.long("until_key")
-                    val late = values.long("late")
-                    if (untilKey >= 0L && late >= 0L) {
-                        summary = summary.copy(dropped = maxOf(summary.dropped, untilKey + late))
-                    }
-                }
-                PerfTrace.Event.AUDIO_OPEN -> summary = summary.copy(
-                    audioSampleRate = values.int("sr"),
-                    audioChannels = values.int("ch"),
-                    audioCodec = values.optString("codec"),
-                )
-                PerfTrace.Event.AUDIO_GAP -> summary = summary.copy(
-                    audioGaps = summary.audioGaps + 1,
-                    silentGaps = summary.silentGaps + if (values.optString("reason") == "silent") 1 else 0,
-                )
-            }
+            if (obj.optString("e") == PerfTrace.Event.SESSION_START) startedAt = t
+            summary = applyEvent(summary, obj)
         }
         return summary.copy(startedAtMs = startedAt, endedAtMs = endedAt)
+    }
+
+    /** 取最后一条有效事件的会话 id，而不是只认 SESSION_START：30 分钟会话可能已把
+     *  起始行滚出最近 1500 行窗口，只认起始行会让看板误报「暂无数据」。 */
+    private fun lastSessionId(lines: List<String>): String? = lines.asSequence()
+        .mapNotNull(::parse)
+        .map { it.optString("s") }
+        .lastOrNull { it.isNotEmpty() }
+
+    /** 单条事件的增量合并；未知事件原样返回，坏字段由 [long]/[int] 兜底成未采集。 */
+    private fun applyEvent(summary: PerfSummary, obj: JSONObject): PerfSummary {
+        val values = obj.optJSONObject("v") ?: JSONObject()
+        return when (obj.optString("e")) {
+            PerfTrace.Event.SESSION_START ->
+                summary.copy(encrypted = values.optString("encrypted").toBoolean())
+            PerfTrace.Event.SESSION_END -> summary.copy(
+                received = maxOf(summary.received, values.long("received")),
+                decoded = maxOf(summary.decoded, values.long("decoded")),
+                audioFrames = maxOf(summary.audioFrames, values.long("audio_frames")),
+            )
+            PerfTrace.Event.CONFIG -> summary.copy(
+                codec = values.optString("codec"),
+                width = values.int("width"),
+                height = values.int("height"),
+            )
+            PerfTrace.Event.FIRST_FRAME -> summary.copy(
+                firstFrameAuthMs = values.long("auth_ms"),
+                firstFrameConfigMs = values.long("config_ms"),
+            )
+            PerfTrace.Event.METRICS -> summary.copy(
+                p90Ms = values.long("p90_ms"),
+                p95Ms = values.long("p95_ms"),
+                driftMs = values.long("drift_ms"),
+                received = maxOf(summary.received, values.long("received")),
+                decoded = maxOf(summary.decoded, values.long("decoded")),
+                rendered = maxOf(summary.rendered, values.long("rendered")),
+                dropped = maxOf(summary.dropped, values.long("dropped")),
+                audioFrames = maxOf(summary.audioFrames, values.long("audio_frames")),
+            )
+            PerfTrace.Event.DROP -> dropEvent(summary, values)
+            PerfTrace.Event.AUDIO_OPEN -> summary.copy(
+                audioSampleRate = values.int("sr"),
+                audioChannels = values.int("ch"),
+                audioCodec = values.optString("codec"),
+            )
+            PerfTrace.Event.AUDIO_GAP -> summary.copy(
+                audioGaps = summary.audioGaps + 1,
+                silentGaps = summary.silentGaps + if (values.optString("reason") == "silent") 1 else 0,
+            )
+            else -> summary
+        }
+    }
+
+    private fun dropEvent(summary: PerfSummary, values: JSONObject): PerfSummary {
+        val untilKey = values.long("until_key")
+        val late = values.long("late")
+        if (untilKey < 0L || late < 0L) return summary
+        return summary.copy(dropped = maxOf(summary.dropped, untilKey + late))
     }
 
     private fun parse(line: String): JSONObject? =
@@ -138,10 +141,11 @@ object PerfSummaryReader {
 /** 诊断看板的文案与导出脱敏；纯 JVM 可测，不碰 Android UI。 */
 object DiagnosticReport {
 
+    private const val EMPTY_TEXT = "最近一次会话：暂无数据\n投屏一次后，这里会显示首帧、P95、丢帧和音频指标。"
+    private const val SOURCE_NOTE = "数据来源：本机 perf JSONL；不含画面、文件名、IP、设备名。"
+
     fun summaryText(summary: PerfSummary?): String {
-        if (summary == null) {
-            return "最近一次会话：暂无数据\n投屏一次后，这里会显示首帧、P95、丢帧和音频指标。"
-        }
+        if (summary == null) return EMPTY_TEXT
         val firstFrame = verdict(
             summary.firstFrameAuthMs,
             PerfSummary.FIRST_FRAME_TARGET_MS,
@@ -149,51 +153,55 @@ object DiagnosticReport {
         )
         val latency = verdict(summary.p95Ms, PerfSummary.P95_TARGET_MS, "≤200ms")
         val dropRate = summary.dropRatePercent
-        val drop = when {
-            dropRate < 0.0 -> "未采集"
-            dropRate <= PerfSummary.DROP_TARGET_PERCENT -> "达标"
-            else -> "未达标"
-        }
-        val duration = if (summary.startedAtMs <= 0L || summary.endedAtMs <= 0L) {
-            "时长未采集"
-        } else {
-            durationText(summary.durationMs)
-        }
-        val codec = when {
-            summary.codec.isBlank() -> "未采集"
-            summary.width > 0 && summary.height > 0 -> "${summary.codec.uppercase(Locale.US)} ${summary.width}x${summary.height}"
-            else -> summary.codec.uppercase(Locale.US)
-        }
-        val latencyText = when {
-            summary.p95Ms < 0L -> "P90 未采集 · P95 未采集"
-            summary.p90Ms < 0L -> "P90 未采集 · P95 ${summary.p95Ms}ms"
-            else -> "P90 ${summary.p90Ms}ms · P95 ${summary.p95Ms}ms"
-        }
-        val dropText = if (dropRate < 0.0) {
-            "丢帧未采集"
-        } else {
-            "丢帧 ${summary.dropped} / 收 ${summary.received}（${"%.2f".format(Locale.US, dropRate)}%）"
-        }
-        val audio = if (summary.audioSampleRate <= 0) {
-            "音频未采集"
-        } else {
-            "${summary.audioSampleRate}Hz/${summary.audioChannels}ch ${summary.audioCodec.uppercase(Locale.US)}" +
-                " · ${summary.audioFrames} 帧 · 中断 ${summary.audioGaps} 次（静音 ${summary.silentGaps}）"
-        }
+        val duration = durationOf(summary)
         return buildString {
             append("会话：").append(timeText(summary.startedAtMs)).append(" · ").append(duration)
             append(if (summary.encrypted) " · 已加密" else " · 明文").append('\n')
             append("首帧：").append(msText(summary.firstFrameAuthMs)).append("（授权起） · ")
             append(msText(summary.firstFrameConfigMs)).append("（配置起） · ").append(firstFrame).append('\n')
-            append("延迟：").append(latencyText)
+            append("延迟：").append(latencyDetail(summary))
             if (summary.p95Ms >= 0L) append(" · 偏差 ").append(summary.driftMs).append("ms")
             append(" · ").append(latency).append('\n')
-            append(dropText).append(" · ").append(drop).append('\n')
-            append("音频：").append(audio).append('\n')
-            append("画质：").append(codec).append(" · 解码 ").append(summary.decoded)
+            append(dropDetail(summary, dropRate)).append(" · ").append(dropLabel(dropRate)).append('\n')
+            append("音频：").append(audioDetail(summary)).append('\n')
+            append("画质：").append(codecDetail(summary)).append(" · 解码 ").append(summary.decoded)
             append(" · 渲染 ").append(summary.rendered).append('\n')
-            append("数据来源：本机 perf JSONL；不含画面、文件名、IP、设备名。")
+            append(SOURCE_NOTE)
         }
+    }
+
+    private fun durationOf(summary: PerfSummary): String =
+        if (summary.startedAtMs <= 0L || summary.endedAtMs <= 0L) "时长未采集" else durationText(summary.durationMs)
+
+    private fun codecDetail(summary: PerfSummary): String = when {
+        summary.codec.isBlank() -> "未采集"
+        summary.width > 0 && summary.height > 0 -> "${summary.codec.uppercase(Locale.US)} ${summary.width}x${summary.height}"
+        else -> summary.codec.uppercase(Locale.US)
+    }
+
+    private fun latencyDetail(summary: PerfSummary): String = when {
+        summary.p95Ms < 0L -> "P90 未采集 · P95 未采集"
+        summary.p90Ms < 0L -> "P90 未采集 · P95 ${summary.p95Ms}ms"
+        else -> "P90 ${summary.p90Ms}ms · P95 ${summary.p95Ms}ms"
+    }
+
+    private fun dropLabel(dropRate: Double): String = when {
+        dropRate < 0.0 -> "未采集"
+        dropRate <= PerfSummary.DROP_TARGET_PERCENT -> "达标"
+        else -> "未达标"
+    }
+
+    private fun dropDetail(summary: PerfSummary, dropRate: Double): String =
+        if (dropRate < 0.0) {
+            "丢帧未采集"
+        } else {
+            "丢帧 ${summary.dropped} / 收 ${summary.received}（${"%.2f".format(Locale.US, dropRate)}%）"
+        }
+
+    private fun audioDetail(summary: PerfSummary): String {
+        if (summary.audioSampleRate <= 0) return "音频未采集"
+        return "${summary.audioSampleRate}Hz/${summary.audioChannels}ch ${summary.audioCodec.uppercase(Locale.US)}" +
+            " · ${summary.audioFrames} 帧 · 中断 ${summary.audioGaps} 次（静音 ${summary.silentGaps}）"
     }
 
     /** 导出前再次过 Redactor：即使未来字段误带地址/文件名，也不会原样离开设备。 */
