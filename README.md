@@ -11,7 +11,7 @@
 ## 现状
 
 - 主文档：[AirMirror 产品需求文档 v1.6](docs/AirMirror-PRD-v1.1.md) —— 注意文件名仍是 `v1.1`，内部版本号已到 v1.6，改名会在 §15 与评审文档里留下断链，故保留。
-- 文档布局：PRD、评审、设计、验收与分诊文档统一放在 [`docs/`](docs/README.md)，仓库根只保留本文件与构建入口。
+- 文档布局：现行 PRD、设计规范、协议、调研、验证与质量文档按主题放在 [`docs/`](docs/README.md)，仓库根只保留本文件与构建入口。
 - 里程碑路线：M0 协议验证 → M1 最小可用 → M2 P0 完整 → M3 P1 → M4 P2（见 PRD §15）。
 - 目标设备：接收端为 Android 5.1（API 22）及以上的电视与盒子。Q-5 原裁 Android 4.4（API 19），2026-11-12 经 T04908 裁决 1 重签为 API 22，以启用无障碍遍历顺序 API；Android 4.4–5.0 设备不再受支持。
 
@@ -80,7 +80,7 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1 -Silent
 # 包内 scripts\fix-firewall.ps1 / uninstall.ps1 分别修复防火墙与卸载
 ```
 
-PC 包自带精简 JRE 17，不需要系统 Java；安装/卸载/防火墙规则与首启向导见 `docs/AirMirror-PC安装包与首启向导-v2.0-20261122.md`。`scripts\test-pc-package.ps1` 可在本机复跑 ZIP 布局、静默安装、自检、防火墙 dry-run 与卸载。
+PC 包自带精简 JRE 17，不需要系统 Java；安装/卸载/防火墙规则与首启向导见 [`docs/pc/AirMirror-规范-PC安装与卸载-v2.0.md`](docs/pc/AirMirror-规范-PC安装与卸载-v2.0.md)。`scripts\test-pc-package.ps1` 可在本机复跑 ZIP 布局、静默安装、自检、防火墙 dry-run 与卸载。
 
 版本号约定：`versionName` 是对外展示的可读版本；`versionCode` 由 `versionPatch`（`YYYYMMDD-NNN`）派生为「日期后 6 位 × 1000 + 序号」，例如 `20261116-009 -> 261116009`，保证单调递增。在线更新覆盖安装必须提升 `versionCode`，只改 `versionName` 会被系统当成不可安装；debug 包保留 `-debug` 标记，不为了“正式感”去掉它。
 
@@ -99,7 +99,7 @@ $env:GITHUB_TOKEN = '<your token>'   # 仅无 gh 时需要；不要写进仓库
 
 发布与构建已联动：显式 `-Tag v0.1.0-m0.20261118-003` 时，构建会使用 tag 尾部的 `20261118-003` 作为 `versionPatch`，保证 APK 的 `versionName` 与 tag 一致；脚本在发布前用 `aapt dump badging` 复核，不一致直接失败。`-SkipBuild` 复用已有产物时会同时校验版本号，并要求 APK 修改时间不早于 `HEAD`（否则不是当前提交构建的包，拒绝发布）；`-SkipTests` 可把跳过单测的意图传给构建。`release.ps1` 默认还会执行 `package-pc.ps1` 并把 PC ZIP 一起上传；`-SkipPc` 可跳过。构建脚本的 `-VersionPatch` 成功后会把该 patch 同步回 `.build-state/`，避免下一次自动构建又生成一个已发布号。
 
-所有可重复构建文件都收敛在 `release/`：Gradle 的中间产物在 `release/build/<module>/`，项目缓存与 Kotlin 持久化目录在 `release/.gradle`、`release/kotlin`，SonarScanner 工作目录在 `release/scannerwork`，可直接安装的包汇总在 `release/debug/`（`AirMirror-<版本>-universal-debug.apk` 为全 ABI 包，如 `AirMirror-0.1.0-m0-universal-debug.apk`，版本号取 `versionName`、debug 标记保留；构建脚本从 `release/build/app/outputs/apk/debug` 复制过来）和 `release/release/`（签名后的 `-universal-release.apk`）。删掉整个 `release/` 即可彻底清理，下一次构建自动重建；版本号序列状态单独放在 `.build-state/`，不随清理重置。
+所有可重复构建文件都收敛在 `release/`：Gradle 的中间产物在 `release/build/<module>/`，项目缓存与 Kotlin 持久化目录在 `release/.gradle`、`release/kotlin`，WGC 原生助手的 cargo target 在 `release/build/wgc-helper/`，SonarScanner 工作目录在 `release/scannerwork`，可直接安装的包汇总在 `release/debug/`（`AirMirror-<版本>-universal-debug.apk` 为全 ABI 包，如 `AirMirror-0.1.0-m0-universal-debug.apk`，版本号取 `versionName`、debug 标记保留；构建脚本从 `release/build/app/outputs/apk/debug` 复制过来）和 `release/release/`（签名后的 `-universal-release.apk`）。删掉整个 `release/` 即可彻底清理，下一次构建自动重建；版本号序列状态单独放在 `.build-state/`，不随清理重置。
 
 清理时先停掉 Gradle daemon（Windows 下 daemon 可能占用 `release/.gradle`），再删目录：
 
@@ -123,19 +123,17 @@ scripts\push-apk.cmd emulator-5554 clean   :: 清 App 数据，复验首启引�
 - 私有通道（AMRC 帧格式 + HKDF 密钥派生 + AES 端到端加密）、DLNA 接收端（SSDP/描述/SOAP/媒体播放）、局域网发现（NSD + 广播 + 定向探测）。
 - 安全与隐私：投屏内容不落盘、诊断默认关闭、连接限流、中继侧不可解密（帧头明文，内容加密）。
 
-## 仓库里的评审与规划文档
+## 仓库里的产品与开发文档
 
-完整索引（含设计、验收与分诊文档）见 [`docs/README.md`](docs/README.md)。常用入口：
+完整索引见 [`docs/README.md`](docs/README.md)。常用入口：
 
 | 文件 | 内容 |
 | --- | --- |
-| [`docs/AirMirror-PRD-v1.1.md`](docs/AirMirror-PRD-v1.1.md) | 产品需求文档（当前 v1.6） |
-| [`docs/AirMirror-需求详细评审-T03781.md`](docs/AirMirror-需求详细评审-T03781.md) | P0 边界、协议支持与验收标准的逐行评审，含 12 条裁决 |
-| [`docs/AirMirror-PRD修订草案-T03781.md`](docs/AirMirror-PRD修订草案-T03781.md) | 上述评审落到 PRD 的修订清单（已写入 v1.3/v1.4） |
-| [`docs/AirMirror-代表设备选型-T03931.md`](docs/AirMirror-代表设备选型-T03931.md) | A/B/C 三级代表设备（C 级已于 2026-11-12 重新选型，见该文档第九节） |
-| [`docs/AirMirror-WBS收敛dry-run表.md`](docs/AirMirror-WBS收敛dry-run表.md) | 工作分解结构收敛方案与执行记录 |
-| [`docs/AirMirror-待办分诊报告.md`](docs/AirMirror-待办分诊报告.md) | 待办批量导入后的分诊结论 |
-| [`docs/AirMirror-通用需求10单归属判定.md`](docs/AirMirror-通用需求10单归属判定.md) | 跨项目搬运需求的归属与执行时点判定 |
+| [`docs/AirMirror-PRD-v1.1.md`](docs/AirMirror-PRD-v1.1.md) | 产品需求文档（当前 v1.6，稳定文件名） |
+| [`docs/product/AirMirror-PRD-v1.2-跨终端远程控制-20261126.md`](docs/product/AirMirror-PRD-v1.2-跨终端远程控制-20261126.md) | 跨终端远程控制现行 PRD |
+| [`docs/validation/AirMirror-方案-代表设备选型.md`](docs/validation/AirMirror-方案-代表设备选型.md) | A/B/C 三级代表设备与重新选型记录 |
+| [`docs/validation/AirMirror-验证状态-20261129.md`](docs/validation/AirMirror-验证状态-20261129.md) | 当前验证结论、已知风险与待补环境 |
+| [`docs/quality/AirMirror-质量-SonarQube-20261126.md`](docs/quality/AirMirror-质量-SonarQube-20261126.md) | 最终 SonarQube 指标与质量门禁结论 |
 
 ## 许可与复用边界
 

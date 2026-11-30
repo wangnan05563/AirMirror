@@ -45,6 +45,33 @@ $env:GRADLE_USER_HOME='E:\Android\gradle_cache'
 .\release\build\pc-client\install\pc-client\bin\pc-client.bat --host 192.168.1.20 --port 41523 --code 123456 --width 1920 --height 1080 --fps 30 --bitrate 8000
 ```
 
+## WGC 原生助手（可选组件）
+
+`wgc-helper/` 是 Windows Graphics Capture 单窗口捕获的 Rust 助手，运行期由 `WgcHelperLocator` 查找，
+未编出可执行文件时发送端自动回退 GDI/FFmpeg 路径，不影响主流程。
+
+构建只依赖**机器级共享工具链**，工作空间内不存放任何 SDK 或编译器：
+
+- 全局 rustup 的 `stable-x86_64-pc-windows-msvc` 工具链（`rustup toolchain install stable-x86_64-pc-windows-msvc`）
+- 便携 MSVC + Windows SDK（msvc-kit）。脚本按 `-MsvcKit` → `$env:AIRMIRROR_MSVC_KIT` →
+  `D:\code\Data_MSVC\msvc-kit\data` → `%LOCALAPPDATA%\msvc-kit\data` 顺序自动查找
+
+```powershell
+.\scripts\build-wgc-helper.ps1                 # release 构建
+.\scripts\build-wgc-helper.ps1 -Debug          # debug 构建
+.\scripts\build-wgc-helper.ps1 -CopyTo <目录>  # 构建并复制到指定目录
+```
+
+产物：`release/build/wgc-helper/release/airmirror-wgc-helper.exe`（随 `release/` 一并丢弃）。
+运行时可用 `AIRMIRROR_WGC_HELPER` 环境变量指定该 exe 的绝对路径。
+
+两个容易踩的坑：
+
+- **必须从 PowerShell 运行**。在 Git Bash 里构建时，Git 自带的 coreutils `link.exe` 会抢先命中，
+  rustc 链接阶段报 `link: extra operand` 而不是缺库。脚本会把 MSVC 目录前置并断言 `link.exe` 来源。
+- **不要再用 GNU 目标规避 MSVC**。`x86_64-pc-windows-gnu` 需要 `dlltool`/binutils，rustup 自带的那份
+  在不加 PATH 时找不到、加上后又要凑齐同目录 DLL，历史上正是这条路促成了内嵌 716 MB w64devkit —— 已废弃。
+
 ## 已验证 / 未验证
 
 已在 `:pc-client:test` 中验证：
