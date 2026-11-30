@@ -133,8 +133,8 @@ service-account*.json
 /performance/
 /perf_output/
 
-# ---- 文档证据与根目录截图例外（必须放在通配规则之后） ----
+# ---- 文档证据例外（必须放在通配规则之后） ----
+# 根 build/ 曾用于存放单测截图（需 !/build/** 放行）。2026-11-30 起 Robolectric 证据
+# 截图统一输出到 release/evidence/，随 release/ 一并清理、不进版本库，故不再有例外。
 !docs/assets/**/*.log
 !docs/quality/*.log
-!/build/
-!/build/**

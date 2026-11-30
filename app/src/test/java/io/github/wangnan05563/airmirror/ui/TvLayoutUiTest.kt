@@ -121,7 +121,7 @@ class TvLayoutUiTest {
         ShadowLooper.idleMainLooper()
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         decor.draw(Canvas(bitmap))
-        val file = File(projectRoot(), "build/$name.png")
+        val file = File(projectRoot(), "release/evidence/$name.png")
         file.parentFile?.mkdirs()
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         assertTrue("截图未生成：${file.absolutePath}", file.length() > 1024)

@@ -7,7 +7,7 @@
 | 验收项 | AC-05（30 天未用重新确认、PIN 锁定跨重启、撤销信任立即断开） |
 | 日期 | 2026-11-23 |
 | 代码基线 | `PinCode.kt`、`PeerMask.kt`、`AuthGate.kt`、`DeviceStore.kt`、`Pairing.kt`、`ReceiverSession.kt`、`ReceiverActivity.kt`、`SenderActivity.kt`、`ErrorNotice.kt`、`A11yCopy.kt`、`BrowserCastServer.kt` |
-| 截图证据 | `build/pin-locked-20261123.png`（Robolectric 1920×1080 TV 比例） |
+| 截图证据 | `release/evidence/pin-locked-20261123.png`（`PinAccessUiTest` 输出，Robolectric 1920×1080 TV 比例；随 `release/` 清理，重跑单测即重建） |
 
 ## 01 基线问题
 
@@ -139,7 +139,7 @@ $env:ANDROID_HOME='E:\Android\sdk'
 
 ### 截图证据
 
-`build/pin-locked-20261123.png`：1920×1080、`w960dp-h540dp-320dpi`，PIN 模式等待页；PIN、60 秒锁定倒计时与 `192.168.1.*` 来源掩码同屏可见。
+`release/evidence/pin-locked-20261123.png`（由 `PinAccessUiTest` 生成，删掉 `release/` 后重跑 `:app:testDebugUnitTest` 即可重建，不进版本库）：1920×1080、`w960dp-h540dp-320dpi`，PIN 模式等待页；PIN、60 秒锁定倒计时与 `192.168.1.*` 来源掩码同屏可见。
 
 ### 未覆盖 / 需真机验证
 

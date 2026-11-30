@@ -7,7 +7,7 @@
 | 验收项 | REQ-022（UI 复用 T06112 的 v2 schema）；AC-05 中“撤销信任立即断开”可在本 UI 触发的部分 |
 | 日期 | 2026-11-22 |
 | 代码基线 | `ReceiverActivity.kt`、`AccessMode.kt`、`DeviceStore.kt`、`Pairing.kt`、`TrustRegistry.kt`、`TrustUiPolicy.kt`、`A11yCopy.kt` |
-| 截图证据 | `build/trust-settings-20261122.png`（Robolectric 1920×1080 TV 比例） |
+| 截图证据 | `release/evidence/trust-settings-20261122.png`（`TrustSettingsUiTest` 输出，Robolectric 1920×1080 TV 比例；随 `release/` 清理，重跑单测即重建） |
 
 ## 01 基线问题
 
@@ -114,7 +114,7 @@ $env:ANDROID_HOME='E:\Android\sdk'
 
 ### 截图证据
 
-`build/trust-settings-20261122.png`：1920×1080、`w960dp-h540dp-320dpi` 的 TV 比例，滚动到访问控制分组，含三档模式、2 台信任设备（其中 1 台“正在投屏”）与清空入口。
+`release/evidence/trust-settings-20261122.png`（由 `TrustSettingsUiTest` 生成，删掉 `release/` 后重跑 `:app:testDebugUnitTest` 即可重建，不进版本库）：1920×1080、`w960dp-h540dp-320dpi` 的 TV 比例，滚动到访问控制分组，含三档模式、2 台信任设备（其中 1 台“正在投屏”）与清空入口。
 
 ### 未覆盖 / 需真机验证
 

@@ -99,7 +99,7 @@ $env:GITHUB_TOKEN = '<your token>'   # 仅无 gh 时需要；不要写进仓库
 
 发布与构建已联动：显式 `-Tag v0.1.0-m0.20261118-003` 时，构建会使用 tag 尾部的 `20261118-003` 作为 `versionPatch`，保证 APK 的 `versionName` 与 tag 一致；脚本在发布前用 `aapt dump badging` 复核，不一致直接失败。`-SkipBuild` 复用已有产物时会同时校验版本号，并要求 APK 修改时间不早于 `HEAD`（否则不是当前提交构建的包，拒绝发布）；`-SkipTests` 可把跳过单测的意图传给构建。`release.ps1` 默认还会执行 `package-pc.ps1` 并把 PC ZIP 一起上传；`-SkipPc` 可跳过。构建脚本的 `-VersionPatch` 成功后会把该 patch 同步回 `.build-state/`，避免下一次自动构建又生成一个已发布号。
 
-所有可重复构建文件都收敛在 `release/`：Gradle 的中间产物在 `release/build/<module>/`，项目缓存与 Kotlin 持久化目录在 `release/.gradle`、`release/kotlin`，WGC 原生助手的 cargo target 在 `release/build/wgc-helper/`，SonarScanner 工作目录在 `release/scannerwork`，可直接安装的包汇总在 `release/debug/`（`AirMirror-<版本>-universal-debug.apk` 为全 ABI 包，如 `AirMirror-0.1.0-m0-universal-debug.apk`，版本号取 `versionName`、debug 标记保留；构建脚本从 `release/build/app/outputs/apk/debug` 复制过来）和 `release/release/`（签名后的 `-universal-release.apk`）。删掉整个 `release/` 即可彻底清理，下一次构建自动重建；版本号序列状态单独放在 `.build-state/`，不随清理重置。
+所有可重复构建文件都收敛在 `release/`：Gradle 的中间产物在 `release/build/<module>/`，项目缓存与 Kotlin 持久化目录在 `release/.gradle`、`release/kotlin`，WGC 原生助手的 cargo target 在 `release/build/wgc-helper/`，Robolectric 证据截图在 `release/evidence/`（由单测生成，不进版本库；删掉 `release/` 后重跑 `:app:testDebugUnitTest` 即重建），SonarScanner 工作目录在 `release/scannerwork`，可直接安装的包汇总在 `release/debug/`（`AirMirror-<版本>-universal-debug.apk` 为全 ABI 包，如 `AirMirror-0.1.0-m0-universal-debug.apk`，版本号取 `versionName`、debug 标记保留；构建脚本从 `release/build/app/outputs/apk/debug` 复制过来）和 `release/release/`（签名后的 `-universal-release.apk`）。删掉整个 `release/` 即可彻底清理，下一次构建自动重建；版本号序列状态单独放在 `.build-state/`，不随清理重置。
 
 清理时先停掉 Gradle daemon（Windows 下 daemon 可能占用 `release/.gradle`），再删目录：
 
