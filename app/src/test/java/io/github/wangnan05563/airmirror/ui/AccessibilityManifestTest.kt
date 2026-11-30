@@ -29,6 +29,14 @@ class AccessibilityManifestTest {
     private fun countOf(src: String, needle: String): Int = src.split(needle).size - 1
 
     /**
+     * 真实点击接线点。`return@setOnClickListener` 是提前返回标签，不是接线点，但 substring 计数
+     * 会把它算进去：SenderActivity 曾因此虚高 2（见下方决策表说明），ReceiverActivity 现在虚高 3。
+     * 只减去标签、不追着数字改预期，避免每次重构都把决策表推高一次。
+     */
+    private fun clickSites(src: String): Int =
+        countOf(src, "setOnClickListener") - countOf(src, "return@setOnClickListener")
+
+    /**
      * 设计基线 34（Main 3 / Sender 11 / Receiver 20）之后的两次产品改动各新增一个接线点：
      * UX-01 空态诊断卡（Sender +1）、UI-02 次要入口折叠（Receiver +1），因此为 36；
      * UI-07 关于页入口（Main +1）与 About 页返回/开源声明/项目主页（+3），当前为 40。
@@ -44,16 +52,19 @@ class AccessibilityManifestTest {
      * 入口与导出按钮都有 A11y 描述，正文保留可读文本。
      * 2026-11-26 S3776 重构：SenderActivity 的设备头/动作按钮点击体抽成命名方法，
      * 两处 `return@setOnClickListener` 标签随之移除（该标签此前被 substring 计入接线点），源码计数由 16 回到 14。
+     * 2026-11-30 计数口径改为 [clickSites]：只数真实接线，扣除 `return@` 标签，因此不再被重构标签扰动。
+     * 同口径下 Receiver 的两次功能增量为：T06421 画质 HUD 行 +1（31→32）、
+     * T06620 P2A 权限向导 +2（控制总开关行、无障碍行，32→34），三处均经 A11y.describe 配名。
      */
     @Test
     fun `点击接线点数量与无障碍决策表一致`() {
-        assertEquals(4, countOf(source("MainActivity.kt"), "setOnClickListener"))
-        assertEquals(14, countOf(source("SenderActivity.kt"), "setOnClickListener"))
-        assertEquals(33, countOf(source("ReceiverActivity.kt"), "setOnClickListener"))
-        assertEquals(3, countOf(source("AboutActivity.kt"), "setOnClickListener"))
+        assertEquals(4, clickSites(source("MainActivity.kt")))
+        assertEquals(14, clickSites(source("SenderActivity.kt")))
+        assertEquals(34, clickSites(source("ReceiverActivity.kt")))
+        assertEquals(3, clickSites(source("AboutActivity.kt")))
         assertEquals(1, countOf(source("ReceiverActivity.kt"), "setOnLongClickListener"))
-        assertEquals(1, countOf(source("ErrorStateCard.kt"), "setOnClickListener"))
-        assertEquals(1, countOf(source("LoadingStateCard.kt"), "setOnClickListener"))
+        assertEquals(1, clickSites(source("ErrorStateCard.kt")))
+        assertEquals(1, clickSites(source("LoadingStateCard.kt")))
     }
 
     @Test
@@ -61,7 +72,7 @@ class AccessibilityManifestTest {
         mapOf(
             "MainActivity.kt" to 4,
             "SenderActivity.kt" to 14,
-            "ReceiverActivity.kt" to 33,
+            "ReceiverActivity.kt" to 34,
             "AboutActivity.kt" to 3,
             "ErrorStateCard.kt" to 1,
             "LoadingStateCard.kt" to 1,

@@ -90,6 +90,16 @@ object ControlUiCopy {
 
     fun gestureHint(): String = "单指点击是左键，拖拽是移动，长按是右键，双指上下滑是滚动"
 
+    /** 浮层三个动作按钮的可访问名：文案层唯一出口，界面层只经 A11y.describe 接线。 */
+    fun stopControlDescription(): String = "停止控制，立即释放鼠标并退出"
+
+    fun exitControlDescription(): String = "退出控制，返回投屏画面"
+
+    fun gestureHintDescription(): String = "查看手势提示：单指点击左键，拖拽移动，长按右键，双指上下滚动"
+
+    /** 主动停止后的播报文案。 */
+    fun stoppedAnnouncement(): String = "已停止控制"
+
     fun reasonLabel(reason: String?): String = when (reason) {
         "timeout" -> "授权超时"
         "lock" -> "电脑已锁屏"

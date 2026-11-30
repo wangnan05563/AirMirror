@@ -94,12 +94,17 @@ class ThemeRenderEvidenceTest {
             0x1AFFFFFF.toInt(), // tag offline
             0x14FFFFFF.toInt(), // tag unsupported
         )
+        // T06664 起 Theme.* 跟随系统明暗切换，Robolectric 默认浅色 → 取到 Light 调色板。
+        // 这里的旧色值来自 Midnight，基线必须钉在旧常量所属的 Midnight 上，否则比的是两个主题。
+        val midnight = ThemeTokens.midnight
+        val semantic = midnight.semantic
+        val component = midnight.component
         val tokens = listOf(
-            Theme.BACKGROUND, Theme.SURFACE, Theme.SURFACE_ELEVATED, Theme.ACCENT,
-            Theme.TEXT_PRIMARY, Theme.TEXT_SECONDARY, Theme.OFFLINE, Theme.DANGER,
-            Theme.FOCUS_FILL, Theme.SCRIM, Theme.SCRIM_STRONG, Theme.PANEL,
-            Theme.DIVIDER, Theme.SURFACE_STROKE,
-            Theme.component.tagProtocolBg, Theme.component.tagOfflineBg, Theme.component.tagUnsupportedBg,
+            semantic.background, semantic.surface, semantic.surfaceElevated, semantic.accent,
+            semantic.textPrimary, semantic.textSecondary, semantic.offline, semantic.danger,
+            semantic.focusFill, semantic.scrim, semantic.scrimStrong, semantic.panel,
+            semantic.divider, semantic.surfaceStroke,
+            component.tagProtocolBg, component.tagOfflineBg, component.tagUnsupportedBg,
         )
 
         val cell = 64

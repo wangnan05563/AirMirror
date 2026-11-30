@@ -75,9 +75,9 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
             textSize = controlTextSize(context)
             setTextColor(Theme.TEXT_PRIMARY)
             background = rounded(Theme.DANGER, Theme.RADIUS_BUTTON_DP)
-            contentDescription = "停止控制，立即释放鼠标并退出"
+            A11y.describe(this, ControlUiCopy.stopControlDescription())
             setOnClickListener {
-                A11y.announce(this, "已停止控制")
+                A11y.announce(this, ControlUiCopy.stoppedAnnouncement())
                 render(state.copy(phase = ControlUiPhase.STOPPED))
                 onStop?.invoke()
             }
@@ -92,14 +92,14 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
             background = rounded(Theme.SCRIM, Theme.RADIUS_CARD_DP)
         }
         exitButton = actionButton("退出控制").apply {
-            contentDescription = "退出控制，返回投屏画面"
+            A11y.describe(this, ControlUiCopy.exitControlDescription())
             setOnClickListener {
                 this@ControlOverlayView.visibility = View.GONE
                 onExit?.invoke()
             }
         }
         hintButton = actionButton("手势提示").apply {
-            contentDescription = "查看手势提示：单指点击左键，拖拽移动，长按右键，双指上下滚动"
+            A11y.describe(this, ControlUiCopy.gestureHintDescription())
             setOnClickListener { showGestureHint() }
         }
         bottomBar.addView(exitButton)
@@ -127,7 +127,9 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
         if (!ControlUiCopy.visible(next)) return
 
         statusText.text = ControlUiCopy.status(next)
-        statusText.contentDescription = ControlUiCopy.statusDescription(next)
+        // 状态描述允许为空（IDLE 已在上方 return），空串不接线，避免 A11y.describe 的 blank 断言。
+        val statusDescription = ControlUiCopy.statusDescription(next)
+        if (statusDescription.isNotBlank()) A11y.describe(statusText, statusDescription)
         directionText.text = ControlUiCopy.direction(next)
         directionText.visibility = if (directionText.text.isNullOrEmpty()) View.GONE else View.VISIBLE
         stopButton.text = ControlUiCopy.stopLabel(next)
