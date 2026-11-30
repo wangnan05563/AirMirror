@@ -651,6 +651,8 @@ class ReceiverSession(
         val holdMs = AvSync.holdMs(frame.ptsUs, clock)
         if (holdMs > 0) {
             stats.held++
+            // 上限跟着当前档位帧率走：队列按墙钟时长封顶，不按帧数封顶（T06821）
+            videoHold.capFps(ladder.step(latencyPolicy.stepIndex).fps)
             videoHold.add(HeldFrame(frame, arrivedAtUs, System.nanoTime() / 1_000), System.currentTimeMillis() + holdMs)
             return
         }
