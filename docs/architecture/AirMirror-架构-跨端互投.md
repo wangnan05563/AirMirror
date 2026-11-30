@@ -26,10 +26,10 @@
 
 ### 2.1 工程结构
 
-- `settings.gradle.kts` 仅 `include(":app")`，**没有 desktop / harmony / shared 模块**。
+- 2026-11-15 当时 `settings.gradle.kts` 仅 `include(":app")`。**现状（2026-12-01 复核）已变**：`include(":app", ":protocol-core", ":pc-client")`，M0 抽取与 M1 Windows 发送端均已落地；`harmony-client` 仍不存在。
 - `README.md` 平台徽标为 Android 5.1+；接收端目标为 Android TV/盒子。
 - `app/src/main` 下只有 `java`、`res` 等目录，**无 `jni/`、无 `cpp/`、无 `.so`**：现有能力全部是 Kotlin + Android Framework，没有可复用的 C++/Rust 核心。
-- 2026-11-08 产品裁决将桌面端移出 P1；T05757 与该裁决冲突，需重新确认范围。
+- 范围裁决：2026-11-08「桌面端移出 P1」已被 **2026-11-15 裁决推翻**（PC 端重新进入 P1，见本页顶部裁决更新条与 T05757 处理结果）；本行只作过程记录，不再是当前口径。
 
 ### 2.2 私有通道协议（可直接复用的事实）
 
@@ -171,7 +171,7 @@ AirMirror
 
 | 编号 | 风险/决策 | 影响 | 建议 |
 |---|---|---|---|
-| R1 | T05757 与 2026-11-08「桌面端移出 P1」裁决冲突 | 范围反复、验收口径不一致 | 产品明确恢复 PC 为 P1，或把本单降为“预研” |
+| R1 | ~~T05757 与 2026-11-08「桌面端移出 P1」裁决冲突~~ **已消解**：2026-11-15 裁决恢复 PC 为 P1 | 范围反复、验收口径不一致 | 无需再裁决；后续按 M2（Windows 接收端）推进即可 |
 | R2 | 鸿蒙目标版本未定（NEXT vs 兼容 Android） | 决定是否需要原生 HAP | 优先确认；若只需兼容版，直接验证 APK 即可，不新建客户端 |
 | R3 | 当前环境无 DevEco/SDK/鸿蒙真机 | M3/M4 无法开工 | 先装 DevEco + 借测真机，或把鸿蒙阶段挂起 |
 | R4 | H.264/AAC 专利与 FFmpeg 许可证 | 分发合规风险 | 用平台硬编 / OpenH264；AAC 走系统编码器；避免 GPL |
@@ -200,12 +200,12 @@ AirMirror
 
 ## 附录：证据位置
 
-- 帧协议：`app/src/main/java/io/github/wangnan05563/airmirror/protocol/Protocol.kt`
-- 版本协商：`.../protocol/Version.kt`
-- 握手与能力：`.../protocol/Handshake.kt`
-- 密钥协商：`.../protocol/KeyExchange.kt`
-- 媒体加密：`.../protocol/MediaCipher.kt`
-- 发现：`.../net/Discovery.kt`、`ProbeProtocol.kt`、`DiscoveryLadder.kt`
-- 配对：`.../pairing/CastCode.kt`、`PairingLink.kt`
-- 工程结构：`settings.gradle.kts`（仅 `:app`）
-- 范围裁决：2026-11-08 产品裁决「桌面端移出 P1」（历史过程稿不再保留）
+- 帧协议：`protocol-core/src/main/kotlin/io/github/wangnan05563/airmirror/protocol/Protocol.kt`（M0 后自 `app` 抽出）
+- 版本协商：`protocol-core/.../protocol/Version.kt`
+- 握手与能力：`protocol-core/.../protocol/Handshake.kt`
+- 密钥协商：`protocol-core/.../protocol/KeyExchange.kt`
+- 媒体加密：`protocol-core/.../protocol/MediaCipher.kt`
+- 发现：`app/src/main/java/io/github/wangnan05563/airmirror/net/Discovery.kt`、`ProbeProtocol.kt`、`DiscoveryLadder.kt`；PC 侧 `pc-client/.../MdnsDiscovery.kt`
+- 配对：`app/.../pairing/CastCode.kt`、`protocol-core/.../pairing/PairingLink.kt`
+- 工程结构：`settings.gradle.kts` = `include(":app", ":protocol-core", ":pc-client")`（2026-12-01 复核）
+- 范围裁决：2026-11-08「桌面端移出 P1」→ **2026-11-15 裁决推翻，PC 端重新进入 P1**（历史过程稿不再保留）
