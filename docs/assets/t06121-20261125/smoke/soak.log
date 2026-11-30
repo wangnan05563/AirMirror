@@ -1,0 +1,9 @@
+[13:46:09] 设备 emulator-5554，包 com.android.settings，计划 1 分钟 / 每 30 秒采样
+[13:46:13] 预检完成：sdk_gphone64_x86_64 / API 34 / Physical size: 720x1280
+[13:46:15] logcat 已启动（pid 26464）
+[13:46:18] 样本 0/2  t=0s  PSS=  CPU=3.2  Temp=25
+[13:46:55] 样本 1/2  t=30s  PSS=  CPU=  Temp=
+[13:47:19] 样本 2/2  t=60s  PSS=  CPU=  Temp=
+[13:47:19] 采样写入 D:\code\otherProjects\AirMirror\docs\assets\t06121-20261125\smoke\samples.csv（3 行）
+[13:47:23] 汇总写入 D:\code\otherProjects\AirMirror\docs\assets\t06121-20261125\smoke\summary.json / D:\code\otherProjects\AirMirror\docs\assets\t06121-20261125\smoke\summary.md
+[13:47:23] 完成。证据目录：D:\code\otherProjects\AirMirror\docs\assets\t06121-20261125\smoke

@@ -1,0 +1,10 @@
+[13:54:01] 设备 emulator-5554，包 com.android.settings，计划 1 分钟 / 每 60 秒采样
+[13:54:47] 预检完成：sdk_gphone64_x86_64 / API 34 / Physical size: 720x1280
+[13:54:53] logcat 已启动（pid 23612）
+[13:55:18] 样本 0/1  t=0s  PSS=34984  CPU=1.5  Temp=25
+[13:56:19] 样本 1/1  t=60s  PSS=41151  CPU=0.5  Temp=25
+[13:56:20] 采样写入 D:\code\otherProjects\AirMirror\docs\assets\t06121-20261125\smoke3\samples.csv（2 行）
+[13:56:20] logcat 已停止
+[13:56:23] perf 拉取：无文件或 run-as 不可用
+[13:56:43] 汇总写入 D:\code\otherProjects\AirMirror\docs\assets\t06121-20261125\smoke3\summary.json / D:\code\otherProjects\AirMirror\docs\assets\t06121-20261125\smoke3\summary.md
+[13:56:43] 完成。证据目录：D:\code\otherProjects\AirMirror\docs\assets\t06121-20261125\smoke3

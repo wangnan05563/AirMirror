@@ -8,8 +8,8 @@ import org.junit.Test
  * T06624 事件量 soak：以 60Hz × 30 分钟 = 108,000 帧 P2A input 作为载荷，
  * 在 JVM 侧连续编码/解码，验证编解码无异常、字段不漂移，并记录耗时与堆增量。
  *
- * 这是加速事件量测试，不等价于真实 30 分钟 Android/PC 挂机；真实设备链路证据见
- * docs/AirMirror-T06624-P2A稳定性-20261128.md。
+ * 这是加速事件量测试，不等价于真实 30 分钟 Android/PC 挂机；当前验证边界见
+ * docs/validation/AirMirror-验证状态-20261129.md。
  */
 class ControlSoakTest {
 
