@@ -150,6 +150,20 @@ object AvSync {
         }
     }
 
+    /**
+     * 画面早到要扣多久（毫秒），0 表示直接上屏。
+     * 容忍区内不动；主时钟还没锚定时也不动，否则整段画面会被凭空压住。
+     * 上限锁在 [MAX_HOLD_MS]：等待本身就是延迟，基准再离谱也不能把画面扣成幻灯片。
+     */
+    fun holdMs(framePtsUs: Long, audioClockUs: Long): Int {
+        if (audioClockUs <= 0L) return 0
+        val aheadMs = ((framePtsUs - audioClockUs) / 1_000L).toInt()
+        return if (aheadMs > TOLERANCE_MS) (aheadMs - TOLERANCE_MS).coerceAtMost(MAX_HOLD_MS) else 0
+    }
+
+    /** 单次等待上限：比音频链路可能的滞后还宽一档，只挡基准错位时的失控等待 */
+    const val MAX_HOLD_MS = 600
+
     enum class State {
         SYNCED,
         MICRO_ADJUST,

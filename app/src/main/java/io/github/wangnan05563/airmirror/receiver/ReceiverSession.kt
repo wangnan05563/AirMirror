@@ -35,6 +35,7 @@ import io.github.wangnan05563.airmirror.perf.LatencyPolicy
 import io.github.wangnan05563.airmirror.perf.PerfHudSnapshot
 import io.github.wangnan05563.airmirror.perf.PerfLog
 import io.github.wangnan05563.airmirror.perf.PerfTrace
+import io.github.wangnan05563.airmirror.perf.VideoHold
 import io.github.wangnan05563.airmirror.protocol.Auth
 import io.github.wangnan05563.airmirror.protocol.ControlPacketCodec
 import io.github.wangnan05563.airmirror.protocol.Handshake
@@ -145,6 +146,10 @@ class ReceiverSession(
     /** 同步状态机与调整节拍器按会话重建：上一场留下的次数不该影响新一场（PRD「连续三次」的口径） */
     private var avSync = AvSync.Tracker()
     private var pacer = AvSync.Pacer()
+    /** 早到帧的等待队列（PRD FR-09「早到的帧等待」）：画面按音频主时钟的节奏放行 */
+    private val videoHold = VideoHold<HeldFrame>()
+    /** 当前这路推流的计数实例：主时钟换基准时要就地放行扣着的帧，够得着同一份统计 */
+    private var activeStats: FlowStats? = null
 
     /** 本机分级与画质上限，扫能力表有开销，放到首次真正用到时才算（PRD FS-12 步骤 1） */
     private val gradeFacts: DeviceFacts by lazy { DeviceProbe.facts(context) }
@@ -429,8 +434,13 @@ class ReceiverSession(
         var decodeFailures = 0
         var droppedUntilKey = 0
         var droppedLate = 0
+        /** 累计被扣住等待主时钟的早到帧数（当前排队数看 videoHold.size()） */
+        var held = 0
         var audioFrames = 0L
     }
+
+    /** 扣在等待队列里的一帧画面，连同到点要用的到达时刻，放行时保持原样喂给解码器。 */
+    private class HeldFrame(val frame: Protocol.Frame, val arrivedAtUs: Long)
 
     private fun handleConnection(conn: StreamConnection, peer: String, tunnelCredential: String? = null): String? {
         val hello = acceptHello(conn, peer, tunnelCredential)
@@ -457,6 +467,7 @@ class ReceiverSession(
         endRequested = false
         P2AControlInbox.sender = { payload -> sendControl(payload, "p2a control") }
         val stats = FlowStats()
+        activeStats = stats
         var byeReceived = false
         try {
             byeReceived = pumpFrames(conn, hello, stats)
@@ -502,6 +513,7 @@ class ReceiverSession(
     private fun resetSessionGauges() {
         avSync = AvSync.Tracker()
         pacer = AvSync.Pacer()
+        videoHold.drain()
         bandwidth.reset()
         lastBandwidthPollAtMs = 0L
         lastAudioAtMs = 0L
@@ -615,7 +627,7 @@ class ReceiverSession(
         if (stats.received % 30 == 0) logProgress(hello, stats, codec)
     }
 
-    /** 正常喂帧：晚到超容忍区的丢到下一个 IDR，其余交给解码器。 */
+    /** 正常喂帧：先放行扣着的早到帧，晚到超容忍区的丢到下一个 IDR，早到的按主时钟扣住，其余交给解码器。 */
     private fun feedFrame(
         codec: VideoDecoder,
         frame: Protocol.Frame,
@@ -624,6 +636,7 @@ class ReceiverSession(
         arrivedAtUs: Long,
     ) {
         val clock = audioOut?.clockUs() ?: 0L
+        releaseHeld(codec, stats, System.currentTimeMillis())
         if (clock > 0L && AvSync.videoAction(frame.ptsUs, clock, key) == AvSync.VideoAction.DROP) {
             // 晚到超容忍区只能「丢到下一个 IDR」：单独抽掉一个中间帧会断参考链、画面发花，
             // 关键帧不参与丢弃（PRD FR-09「丢非关键帧，避免花屏」）
@@ -633,12 +646,46 @@ class ReceiverSession(
             Log.i(TAG, "video late beyond tolerance, dropping until key frame")
             return
         }
+        // 画面比声音早：扣到主时钟追上来再喂，喂解码器就是上屏，没有第二次机会
+        val holdMs = AvSync.holdMs(frame.ptsUs, clock)
+        if (holdMs > 0) {
+            stats.held++
+            videoHold.add(HeldFrame(frame, arrivedAtUs), System.currentTimeMillis() + holdMs)
+            return
+        }
         runCatching { codec.decode(frame.payload, frame.ptsUs, arrivedAtUs) }
             .onSuccess {
                 stats.decoded++
                 stats.decodeFailures = 0
             }
             .onFailure { error -> onDecodeFailure(codec, error, stats) }
+    }
+
+    /** 到点的早到帧按入队顺序补喂；队列空时什么都不做。 */
+    private fun releaseHeld(codec: VideoDecoder, stats: FlowStats, nowMs: Long) {
+        if (videoHold.isEmpty()) return
+        for (held in videoHold.takeDue(nowMs)) {
+            runCatching { codec.decode(held.frame.payload, held.frame.ptsUs, held.arrivedAtUs) }
+                .onSuccess {
+                    stats.decoded++
+                    stats.decodeFailures = 0
+                }
+                .onFailure { error -> onDecodeFailure(codec, error, stats) }
+        }
+    }
+
+    /** 主时钟换基准（硬对齐/重新对齐）：扣着的帧不能再等旧基准，立即按序放行。 */
+    private fun flushHeld() {
+        val codec = decoder ?: return
+        val stats = activeStats ?: return
+        for (held in videoHold.drain()) {
+            runCatching { codec.decode(held.frame.payload, held.frame.ptsUs, held.arrivedAtUs) }
+                .onSuccess {
+                    stats.decoded++
+                    stats.decodeFailures = 0
+                }
+                .onFailure { error -> onDecodeFailure(codec, error, stats) }
+        }
     }
 
     /**
@@ -754,6 +801,8 @@ class ReceiverSession(
                 Log.w(TAG, "audio output failed: ${Redactor.throwable(it)}")
                 closeAudio()
             }
+        // 音频每 21ms 一拍，比画面还密：扣住的早到帧借这一拍放行，画面才不会卡在队列里
+        decoder?.let { releaseHeld(it, stats, System.currentTimeMillis()) }
         if (stats.audioFrames % AV_SAMPLE_FRAMES == 0L) sampleAvSync(hello.deviceName)
     }
 
@@ -1336,6 +1385,7 @@ class ReceiverSession(
         avSync.onResync(now)
         pacer.reset()
         audioOut?.hardAlign()
+        flushHeld()
         Log.i(TAG, "av clock re-anchored, back in tolerance within ${AvSync.RESYNC_WINDOW_MS}ms")
         onStatus("$statusText · 重新对齐音画")
     }
@@ -1360,7 +1410,8 @@ class ReceiverSession(
             Log.i(
                 TAG,
                 "av-drift ${driftMs}ms 画面PTS ${videoPts / 1_000}ms 音频时钟 ${clock / 1_000}ms " +
-                    "缓冲 ${out.levelMs()}ms -> $action/${avSync.state}",
+                    "缓冲 ${out.levelMs()}ms 扣帧 队列=${videoHold.size()}/峰值=${videoHold.peak} "
+                        + "累计=${activeStats?.held ?: 0} 提前放行=${videoHold.forced} -> $action/${avSync.state}",
             )
         }
         when (action) {
@@ -1378,6 +1429,7 @@ class ReceiverSession(
                 // 一次跳变把声音拉到画面那一侧（PRD「允许一帧内的轻微跳变」），欠账按新基准重算
                 out.hardAlign()
                 pacer.reset()
+                flushHeld()
                 avSync.afterHardAlign()
                 // PRD FR-09 异常表：长时间偏差「不提示用户」，只做硬对齐。
                 // 旧实现每秒弹一次 3 秒浮层，浮层永远顶不掉，正是用户看到的“反复提示”。
