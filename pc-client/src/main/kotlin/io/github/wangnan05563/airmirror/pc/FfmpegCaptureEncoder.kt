@@ -41,8 +41,6 @@ class FfmpegCaptureEncoder(
     private companion object {
         /** ffmpeg 的像素格式参数名：四种采集后端的命令行都要用，抽常量防止拼错。 */
         const val PIX_FMT_ARG = "-pix_fmt"
-        /** 每 10 秒（30fps）打一条采集→编码时延，真机取证用。 */
-        const val LOG_EVERY_FRAMES = 300L
     }
 
     private val running = AtomicBoolean(false)
@@ -54,11 +52,6 @@ class FfmpegCaptureEncoder(
     private var helperPumpThread: Thread? = null
     @Volatile private var lastConfig: ByteArray? = null
     @Volatile private var invalidConfig = false
-    /** 视频帧的采集时刻来源：由 FFmpeg stderr 上的 showinfo 行喂入，按输出顺序取用。 */
-    private val arrivals = FrameArrivalClock()
-    @Volatile private var stampedFrames = 0L
-    @Volatile private var fallbackStamps = 0L
-    private val lagSamples = ArrayDeque<Long>()
     /** ddagrab 回退只做一次，失败后再失败就换编码器，避免两个采集后端反复重试。 */
     private var ddagrabFallbackDone = false
     /** 单窗口 gdigrab 失败时回退桌面 gdigrab 也只做一次，避免窗口消失时反复重试。 */
@@ -256,8 +249,7 @@ class FfmpegCaptureEncoder(
         val args = ArrayList<String>()
         args += listOf(
             ffmpeg.absolutePath,
-            // showinfo 的逐帧行是视频采集时刻的唯一来源，必须开 info 级；-nostats 挡掉 frame= 进度行
-            "-hide_banner", "-nostdin", "-nostats", "-loglevel", "info",
+            "-hide_banner", "-nostdin", "-loglevel", "warning",
             "-fflags", "nobuffer", "-flags", "low_delay",
         )
         if (mode == CaptureMode.WINDOW_WGC) {
@@ -270,7 +262,7 @@ class FfmpegCaptureEncoder(
                 // FFmpeg 会把 60 帧当成 1 秒，实际输出反而翻倍，接收端解码队列会被灌满。
                 "-r", "60",
                 "-i", "pipe:0",
-                "-vf", "fps=$fps,showinfo",
+                "-vf", "fps=$fps",
             )
         } else if (mode == CaptureMode.WINDOW_GDIGRAB) {
             val input = when {
@@ -283,13 +275,13 @@ class FfmpegCaptureEncoder(
                 "-framerate", "$fps",
                 "-draw_mouse", "1",
                 "-i", input,
-                "-vf", "scale=$width:$height:flags=fast_bilinear,showinfo",
+                "-vf", "scale=$width:$height:flags=fast_bilinear",
             )
         } else if (mode == CaptureMode.DDAGRAB) {
             args += listOf(
                 "-f", "lavfi",
                 "-i", "ddagrab=0:framerate=$fps:output_fmt=bgra",
-                "-vf", "hwdownload,format=bgra,scale=$width:$height:flags=fast_bilinear,showinfo",
+                "-vf", "hwdownload,format=bgra,scale=$width:$height:flags=fast_bilinear",
             )
         } else {
             args += listOf(
@@ -297,7 +289,7 @@ class FfmpegCaptureEncoder(
                 "-framerate", "$fps",
                 "-draw_mouse", "1",
                 "-i", "desktop",
-                "-vf", "scale=$width:$height:flags=fast_bilinear,showinfo",
+                "-vf", "scale=$width:$height:flags=fast_bilinear",
             )
         }
         args += listOf(
@@ -354,16 +346,12 @@ class FfmpegCaptureEncoder(
         } else {
             process.outputStream.close()
         }
-        // 每一路 FFmpeg 用独立的时钟代号：重建编码器时旧进程迟到的尾帧不能再喂新流
-        val streamToken = arrivals.newStream()
         stderrThread = Thread({
             runCatching {
                 BufferedReader(InputStreamReader(process.errorStream)).use { reader ->
                     while (running.get()) {
                         val line = reader.readLine() ?: break
-                        val ptsUs = FrameArrivalClock.parseShowInfo(line)
-                        if (ptsUs != null) arrivals.onFrameLogged(ptsUs, System.nanoTime(), streamToken)
-                        else if (line.isNotBlank()) System.err.println("[ffmpeg] $line")
+                        if (line.isNotBlank()) System.err.println("[ffmpeg] $line")
                     }
                 }
             }
@@ -444,35 +432,13 @@ class FfmpegCaptureEncoder(
         val changed = goodConfig != null && !goodConfig.contentEquals(lastConfig ?: ByteArray(0))
         if (changed) lastConfig = goodConfig
         val packedConfig = packChangedConfig(goodConfig, changed)
-        val outNanos = System.nanoTime()
-        val captureNanos = arrivals.pollCaptureNanos()
-        if (captureNanos != null) {
-            stampedFrames++
-            // 管线时延不进时间轴（这正是偏差来源），只打点供真机取证
-            lagSamples.addLast((outNanos - captureNanos) / 1_000_000L)
-            if (lagSamples.size > 120) lagSamples.removeFirst()
-        } else {
-            fallbackStamps++
-        }
-        logTimingIfDue()
         onFrame(
             Encoded(
                 config = packedConfig,
                 payload = unit.payload,
                 keyFrame = unit.keyFrame,
             ),
-            (captureNanos ?: outNanos) / 1_000,
-        )
-    }
-
-    private fun logTimingIfDue() {
-        val total = stampedFrames + fallbackStamps
-        if (total == 0L || total % LOG_EVERY_FRAMES != 0L) return
-        val sorted = lagSamples.sorted()
-        val p50 = if (sorted.isEmpty()) -1L else sorted[sorted.size / 2]
-        System.err.println(
-            "[avtiming] 采集戳=$stampedFrames/$total 兜底=$fallbackStamps 队列=${arrivals.queued()} " +
-                "采集→编码p50=${p50}ms 截断=${arrivals.truncated}",
+            System.nanoTime() / 1000,
         )
     }
 
