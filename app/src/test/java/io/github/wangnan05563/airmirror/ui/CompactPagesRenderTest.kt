@@ -32,7 +32,7 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w360dp-h640dp-320dpi")
 class CompactPagesRenderTest {
-    private val outDir = File("/home/user/Doubao/chats/38453123841898754/AirMirror-audit/docs/assets/ui-audit-20261120/round360")
+    private val outDir = File(projectRoot(), "release/evidence/ui-audit-20261120/round360")
     private val width = 720
     private val height = 1280
 
@@ -187,5 +187,14 @@ class CompactPagesRenderTest {
         captureDialog(dialog, "08-update-dialog")
         val positive = (dialog as androidx.appcompat.app.AlertDialog).getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE)
         assertTrue("下载按钮高度应 ≥48dp", positive.height >= 96)
+    }
+
+    private fun projectRoot(): File {
+        var dir = File(System.getProperty("user.dir") ?: ".")
+        repeat(8) {
+            if (File(dir, "settings.gradle.kts").isFile) return dir
+            dir = dir.parentFile ?: return@repeat
+        }
+        throw AssertionError("未定位到项目根：${System.getProperty("user.dir")}")
     }
 }

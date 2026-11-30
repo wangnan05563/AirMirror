@@ -27,7 +27,7 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-420dpi")
 class AllPagesRenderTest {
-    private val outDir = File("/home/user/Doubao/chats/38453123841898754/AirMirror-audit/docs/assets/ui-audit-20261120/round1")
+    private val outDir = File(projectRoot(), "release/evidence/ui-audit-20261120/round1")
     private val width = 1080
     private val height = 2400
 
@@ -182,5 +182,14 @@ class AllPagesRenderTest {
         captureDialog(dialog, "08-update-dialog")
         dump(dialog.window!!.decorView, 0)
         println("SCREEN ${dialog.window!!.decorView.width}x${dialog.window!!.decorView.height}")
+    }
+
+    private fun projectRoot(): File {
+        var dir = File(System.getProperty("user.dir") ?: ".")
+        repeat(8) {
+            if (File(dir, "settings.gradle.kts").isFile) return dir
+            dir = dir.parentFile ?: return@repeat
+        }
+        throw AssertionError("未定位到项目根：${System.getProperty("user.dir")}")
     }
 }
