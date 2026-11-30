@@ -440,7 +440,8 @@ class ReceiverSession(
     }
 
     /** 扣在等待队列里的一帧画面，连同到点要用的到达时刻，放行时保持原样喂给解码器。 */
-    private class HeldFrame(val frame: Protocol.Frame, val arrivedAtUs: Long)
+    /** [holdStartUs] 是进扣帧队列的本机时刻，放行时用它算出「主动等待」多久。 */
+    private class HeldFrame(val frame: Protocol.Frame, val arrivedAtUs: Long, val holdStartUs: Long)
 
     private fun handleConnection(conn: StreamConnection, peer: String, tunnelCredential: String? = null): String? {
         val hello = acceptHello(conn, peer, tunnelCredential)
@@ -650,7 +651,7 @@ class ReceiverSession(
         val holdMs = AvSync.holdMs(frame.ptsUs, clock)
         if (holdMs > 0) {
             stats.held++
-            videoHold.add(HeldFrame(frame, arrivedAtUs), System.currentTimeMillis() + holdMs)
+            videoHold.add(HeldFrame(frame, arrivedAtUs, System.nanoTime() / 1_000), System.currentTimeMillis() + holdMs)
             return
         }
         runCatching { codec.decode(frame.payload, frame.ptsUs, arrivedAtUs) }
@@ -664,8 +665,11 @@ class ReceiverSession(
     /** 到点的早到帧按入队顺序补喂；队列空时什么都不做。 */
     private fun releaseHeld(codec: VideoDecoder, stats: FlowStats, nowMs: Long) {
         if (videoHold.isEmpty()) return
+        val handoffUs = System.nanoTime() / 1_000
         for (held in videoHold.takeDue(nowMs)) {
-            runCatching { codec.decode(held.frame.payload, held.frame.ptsUs, held.arrivedAtUs) }
+            // 扣帧等待从延迟样本里减掉：它衡量的是同步选择，不是这一档画质跑不跑得动
+            val heldUs = handoffUs - held.holdStartUs
+            runCatching { codec.decode(held.frame.payload, held.frame.ptsUs, held.arrivedAtUs, heldUs) }
                 .onSuccess {
                     stats.decoded++
                     stats.decodeFailures = 0
@@ -676,10 +680,14 @@ class ReceiverSession(
 
     /** 主时钟换基准（硬对齐/重新对齐）：扣着的帧不能再等旧基准，立即按序放行。 */
     private fun flushHeld() {
+        // 一次性放行扣着的帧会形成一小段突发，这几窗读数偏高是等待的账、不是这一档跑不动
+        if (!videoHold.isEmpty()) latencyPolicy.notePipelineChange()
         val codec = decoder ?: return
         val stats = activeStats ?: return
+        val handoffUs = System.nanoTime() / 1_000
         for (held in videoHold.drain()) {
-            runCatching { codec.decode(held.frame.payload, held.frame.ptsUs, held.arrivedAtUs) }
+            val heldUs = handoffUs - held.holdStartUs
+            runCatching { codec.decode(held.frame.payload, held.frame.ptsUs, held.arrivedAtUs, heldUs) }
                 .onSuccess {
                     stats.decoded++
                     stats.decodeFailures = 0
@@ -1238,6 +1246,8 @@ class ReceiverSession(
         val current = ladder.step(latencyPolicy.stepIndex)
         ladder = LatencyLadder(start)
         latencyPolicy.anchorAt(ladder.indexNearest(current.tier, current.fps))
+        // 阶梯重建 = 发送端要换档重建编码器，头几窗的成串帧不能当成新档位跑不动
+        latencyPolicy.notePipelineChange()
         Log.i(TAG, "latency ladder: ${ladder.steps.joinToString(" → ") { it.text() }} 当前第 ${latencyPolicy.stepIndex} 档")
     }
 
@@ -1314,6 +1324,7 @@ class ReceiverSession(
             return
         }
         latencyPolicy.anchorAt(index)
+        latencyPolicy.notePipelineChange()
         sendControl(Limit.encode(ceilingOf(step.tier, step.fps)), "bandwidth ${sustained}kbps")
         val headline = ErrorNotice.noticeFor(ErrorNotice.Cause.BANDWIDTH_JUMP).headline
         onNotice("$deviceName · $headline · 现在 ${step.text()}")
