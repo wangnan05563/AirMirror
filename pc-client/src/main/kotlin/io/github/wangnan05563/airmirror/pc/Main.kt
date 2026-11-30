@@ -591,7 +591,7 @@ object Main {
                 else -> FfmpegCaptureEncoder.CaptureMode.AUTO
             }
             else -> error("--capture 只支持 auto/wgc/gdi/desktop（auto=ddagrab 全 HD 实测可到 30fps+；" +
-                "gdi/desktop 为 GDI 采集，1920x1080 实测上限约 15fps，高于它会被自动夹住）")
+                "gdi/desktop 抓整屏，1920x1080 桌面实测上限约 15fps 且与输出分辨率无关，高于它会被自动夹住）")
         }
         if (captureMode == FfmpegCaptureEncoder.CaptureMode.WINDOW_WGC && windowHwnd == null) {
             error("--capture wgc 需要 --window-hwnd（WGC 只按 HWND 捕获，title 仅用于 GDI 回退）")

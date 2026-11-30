@@ -43,9 +43,13 @@ class FfmpegCaptureEncoder(
         const val PIX_FMT_ARG = "-pix_fmt"
 
         /**
-         * 桌面/窗口 gdigrab 在 1920x1080 的实测采集上限（A/B：同一台 PC、同一段内容，
+         * 桌面/窗口 gdigrab 在 1920x1080 **采集源**下的实测上限。A/B：本机桌面 1920x1080，
          * `--capture auto`(ddagrab) 稳定 29.8~30.2fps，`--capture gdi` 只有 14.9~15.0fps
-         * 并刷 `More than 1000 frames duplicated`）。低于全 HD 没有实测依据，不夹。
+         * 并刷 `More than 1000 frames duplicated`。
+         *
+         * 注意那轮 gdi 的**编码输出只有 1280x720**，速率仍被钉在 15fps：gdigrab 先按显示器
+         * 原生分辨率整屏 BitBlt，`-vf scale` 缩小并不省采集成本。所以上限判据必须是采集源尺寸，
+         * 不是目标画质尺寸（低于全 HD 的采集源没有实测依据，不夹）。
          */
         const val GDIGRAB_FPS_CEILING = 15
     }
@@ -224,16 +228,33 @@ class FfmpegCaptureEncoder(
      * 不夹的后果不是「少几帧」：ffmpeg 会用重复帧把时间线补满，码率白花、
      * 发送端统计读数虚高，帧还成串到达——接收端延迟阶梯会把这看成「这一档画质跑不动」
      * 而一路降档（见 T06820）。显式选 `--capture gdi` 与自动回退走同一条夹取逻辑。
+     *
+     * 判据用 [sourceWidth]/[sourceHeight]（真正被抓取的面积）而不是编码输出尺寸：
+     * 桌面 gdigrab 抓的是整屏，把输出缩到 720p 并不会让采集变快（实测如此）。
      */
-    internal fun applyCaptureCeiling(mode: CaptureMode) {
+    internal fun applyCaptureCeiling(mode: CaptureMode, sourceWidth: Int, sourceHeight: Int) {
         if (mode != CaptureMode.GDIGRAB && mode != CaptureMode.WINDOW_GDIGRAB) return
-        if (width < 1920 && height < 1080) return
+        if (sourceWidth < 1920 && sourceHeight < 1080) return
         val capped = minOf(fps, GDIGRAB_FPS_CEILING)
         if (capped == effectiveFps) return
         effectiveFps = capped
-        onError("采集档 ${mode.name} 在 ${width}x${height} 实测上限约 ${GDIGRAB_FPS_CEILING}fps，" +
-            "已按 ${capped}fps 出帧（请求 ${fps}fps，继续按请求值只会补重复帧）")
+        onError("采集档 ${mode.name} 抓取 ${sourceWidth}x$sourceHeight，实测上限约 ${GDIGRAB_FPS_CEILING}fps，" +
+            "已按 ${capped}fps 出帧（请求 ${fps}fps；输出缩到 ${width}x$height 不省采集，" +
+            "继续按请求值只会补重复帧）")
     }
+
+    /**
+     * 本档实际抓取的面积：桌面 gdigrab 是整屏（与编码输出无关），窗口档按目标尺寸估。
+     * 整屏尺寸读不到（无头会话/远程会话断开）时按全 HD 处理——宁可夹住也不让 ffmpeg 补重复帧。
+     */
+    private fun captureSourceSize(mode: CaptureMode): Pair<Int, Int> =
+        if (mode == CaptureMode.GDIGRAB) desktopSourceSize() else width to height
+
+    private fun desktopSourceSize(): Pair<Int, Int> = runCatching {
+        val bounds = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
+            .defaultScreenDevice.defaultConfiguration.bounds
+        bounds.width to bounds.height
+    }.getOrDefault(1920 to 1080)
 
     /** 本实例实际出帧率：命令行 `-framerate` 与 GOP 都按它构造，展示画质档时也应以此为准。 */
     fun currentFps(): Int = effectiveFps
@@ -282,7 +303,8 @@ class FfmpegCaptureEncoder(
     private fun startProcess(mode: CaptureMode): Process {
         val encoder = encoderFor(mode)
         val args = ArrayList<String>()
-        applyCaptureCeiling(mode)
+        val source = captureSourceSize(mode)
+        applyCaptureCeiling(mode, source.first, source.second)
         val effFps = effectiveFps
         args += listOf(
             ffmpeg.absolutePath,
