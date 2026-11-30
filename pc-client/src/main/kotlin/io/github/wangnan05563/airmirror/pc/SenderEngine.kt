@@ -1,5 +1,6 @@
 package io.github.wangnan05563.airmirror.pc
 
+import io.github.wangnan05563.airmirror.pc.audio.AudioProfile
 import io.github.wangnan05563.airmirror.pc.audio.AudioSender
 import io.github.wangnan05563.airmirror.pc.audio.WasapiLoopbackCapture
 import io.github.wangnan05563.airmirror.protocol.Handshake
@@ -38,6 +39,8 @@ class SenderEngine(
         val audioEnabled: Boolean = true,
         /** 发送增益 0..100，仅影响音频，不改变系统播放音量。 */
         val volumePercent: Int = 100,
+        /** 音频编码档位（采样率/声道/码率），会话建立后固定。 */
+        val audioProfile: AudioProfile = AudioProfile.DEFAULT,
         /** 采集模式；WINDOW_GDIGRAB 时只抓 windowHwnd/windowTitle 指定的顶层窗口。 */
         val captureMode: FfmpegCaptureEncoder.CaptureMode = FfmpegCaptureEncoder.CaptureMode.AUTO,
         val windowHwnd: Long = 0L,
@@ -188,6 +191,7 @@ class SenderEngine(
             initialEnabled = config.audioEnabled,
             initialVolume = config.volumePercent,
             epochNanos = mediaEpochNanos,
+            profile = config.audioProfile,
             onStatus = onStatus,
             onNotice = onStatus,
             onError = { message -> onStatus("音频：$message") },

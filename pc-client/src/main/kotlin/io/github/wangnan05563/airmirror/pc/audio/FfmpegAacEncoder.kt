@@ -15,6 +15,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 class FfmpegAacEncoder(
     private val ffmpeg: File,
+    private val profile: AudioProfile = AudioProfile.DEFAULT,
     private val onFrame: (ByteArray) -> Unit,
     private val onError: (String) -> Unit = {},
 ) : AutoCloseable {
@@ -29,9 +30,12 @@ class FfmpegAacEncoder(
         val args = listOf(
             ffmpeg.absolutePath,
             "-hide_banner", "-nostdin", "-loglevel", "warning",
-            "-f", "s16le", "-ar", "${PcAudioFormat.SAMPLE_RATE}", "-ac", "${PcAudioFormat.CHANNELS}",
+            // 输入侧的 -ac 是对 stdin 字节流的声明，不是重混：PcmConverter 恒定输出双声道交织 s16，
+            // 所以这里必须写死 CHANNELS，声道数在输出侧用 -ac 降混。
+            "-f", "s16le", "-ar", "${profile.sampleRate}", "-ac", "${PcAudioFormat.CHANNELS}",
             "-i", "pipe:0",
-            "-c:a", "aac", "-profile:a", "aac_low", "-b:a", "${PcAudioFormat.BIT_RATE_KBPS}k",
+            "-c:a", "aac", "-profile:a", "aac_low", "-b:a", "${profile.bitRateKbps}k",
+            "-ac", "${profile.channels}",
             "-f", "adts", "-flush_packets", "1",
             "pipe:1",
         )

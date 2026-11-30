@@ -15,7 +15,7 @@ class WasapiLoopbackCaptureTest {
         val done = CountDownLatch(1)
         var error: String? = null
         val capture = WasapiLoopbackCapture(
-            onPcm = {},
+            onPcm = { _, _ -> },
             onFormat = { println("format=$it") },
             onSilent = {},
             onError = { error = it; println("onError=$it"); done.countDown() },
