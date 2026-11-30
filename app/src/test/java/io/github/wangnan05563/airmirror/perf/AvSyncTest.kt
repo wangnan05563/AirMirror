@@ -2,6 +2,7 @@ package io.github.wangnan05563.airmirror.perf
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -154,5 +155,21 @@ class AvSyncTest {
         assertFalse(AvSync.audioInterrupted(lastAudioAtMs = 0L, nowMs = 10_000L))
         assertFalse(AvSync.audioInterrupted(1_000L, 1_999L))
         assertTrue(AvSync.audioInterrupted(1_000L, 2_001L))
+    }
+
+    @Test
+    fun `the audible drift adds back what the master clock has not played yet`() {
+        // 主时钟按 playbackHeadPosition 走，比真发声超前：画面偏 -25ms（滞后于送卡钟），
+        // 声卡还有 60ms 没响出来，那对耳朵其实是超前 35ms
+        assertEquals(35, AvSync.audibleDriftMs(-25, 60))
+        assertEquals(-13, AvSync.audibleDriftMs(-25, 12))
+        // 超前的量确实为 0 是合法读数（低延迟直通），不能被当成「读不到」
+        assertEquals(-25, AvSync.audibleDriftMs(-25, 0))
+    }
+
+    @Test
+    fun `an unmeasurable presentation timestamp is reported as unknown instead of zero`() {
+        assertNull(AvSync.audibleDriftMs(-25, null))
+        assertNull(AvSync.audibleDriftMs(-25, -1))
     }
 }
