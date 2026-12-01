@@ -15,7 +15,7 @@ class TrustUiPolicyTest {
         name: String = "客厅电视",
         fingerprint: String = "fp-phone-a-0123456789",
         lastUsedAt: Long = now,
-    ) = TrustRegistry.TrustedDevice(fingerprint, name, lastUsedAt)
+    ) = TrustRegistry.TrustedDevice(fingerprint, name, lastUsedAt, anchored = true)
 
     @Test
     fun relativeTimeCoversJustNowMinutesHoursAndDays() {

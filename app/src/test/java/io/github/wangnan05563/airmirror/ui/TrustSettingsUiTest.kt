@@ -169,7 +169,7 @@ class TrustSettingsUiTest {
         ShadowLooper.idleMainLooper()
 
         assertTrue(pairing.trust.trusted().isEmpty())
-        assertEquals("# AirMirror TrustRegistry v2", (field(a, "store") as DeviceStore).trustedSnapshot())
+        assertEquals("# AirMirror TrustRegistry v3", (field(a, "store") as DeviceStore).trustedSnapshot())
         assertEquals("尚无信任设备 · 新设备连接需先通过访问控制", summary.text.toString())
         assertFalse(trustContainer.childCount > 0)
     }

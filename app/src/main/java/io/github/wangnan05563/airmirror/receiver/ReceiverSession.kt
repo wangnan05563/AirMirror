@@ -38,6 +38,7 @@ import io.github.wangnan05563.airmirror.perf.PerfTrace
 import io.github.wangnan05563.airmirror.perf.VideoHold
 import io.github.wangnan05563.airmirror.protocol.Auth
 import io.github.wangnan05563.airmirror.protocol.ControlPacketCodec
+import io.github.wangnan05563.airmirror.protocol.DeviceIdentity
 import io.github.wangnan05563.airmirror.protocol.Handshake
 import io.github.wangnan05563.airmirror.protocol.Limit
 import io.github.wangnan05563.airmirror.protocol.Protocol
@@ -200,6 +201,13 @@ class ReceiverSession(
 
     @Volatile
     private var activeDeviceId: String? = null
+
+    /**
+     * 当前会话验签通过的发送端长期公钥（十六进制），没验到就是空串。
+     * 断线时随保留窗口一起冻结，续会必须重新证明持有同一把私钥（T06827）。
+     */
+    @Volatile
+    private var activeDeviceKey: String = ""
 
     /** 接管进行中时，旧会话的「连接结束」状态不覆盖大屏上的换人提示 */
     @Volatile
@@ -460,11 +468,13 @@ class ReceiverSession(
             pairing.throttle.refuse(peer)
             return null
         }
-        val deviceId = admit(conn, request, hello.deviceName, peer) ?: return null
+        val senderKey = verifiedKey(conn, request)
+        val deviceId = admit(conn, request, hello.deviceName, peer, senderKey) ?: return null
         val done = CountDownLatch(1)
         sessionDone = done
         activeConn = conn
         activeDeviceId = deviceId
+        activeDeviceKey = senderKey
         endRequested = false
         P2AControlInbox.sender = { payload -> sendControl(payload, "p2a control") }
         val stats = FlowStats()
@@ -892,10 +902,11 @@ class ReceiverSession(
         }
         if (isDropped(owns, byeReceived)) {
             // PRD FS-10：短暂中断不重来，保留最后一帧并等原设备在 30 秒内回来
-            startRecovery(activeDeviceId ?: deviceId, deviceName)
+            startRecovery(activeDeviceId ?: deviceId, deviceName, activeDeviceKey)
         } else {
             if (owns) {
                 activeDeviceId = null
+                activeDeviceKey = ""
                 endRequested = false
                 hasCast = false
             }
@@ -912,46 +923,87 @@ class ReceiverSession(
             activeDeviceId != null && hasCast
 
     /**
+     * 这条 AUTH 是否真的来自那台设备：验 [Auth.Request] 里的持有证明，只认**验签通过**的公钥。
+     * 返回空串表示「这一端没证明身份」（没带公钥/签名、签名不对、或这条连接没交换过临时公钥），
+     * 调用方按未锚定处理，不能当成攻击者来处理成静默期。
+     */
+    private fun verifiedKey(
+        conn: StreamConnection,
+        request: Auth.Request,
+    ): String {
+        val identity = request.identity() ?: return ""
+        val challenge = conn.identityChallenge(request.deviceId) ?: return ""
+        if (!DeviceIdentity.verify(identity.first, challenge, identity.second)) return ""
+        return DeviceIdentity.toHex(identity.first)
+    }
+
+    /**
      * HELLO 之后的第一道判定（PRD FS-10）：恢复请求只认保留窗口内的原设备；
      * 窗口期内其他设备一律「正在恢复中，请稍候」，避免断线一瞬被抢占。
+     * [deviceKey] 是这条连接验签通过的发送端公钥。
      */
-    private fun admit(conn: StreamConnection, request: Auth.Request, senderName: String, peer: String): String? {
+    private fun admit(
+        conn: StreamConnection,
+        request: Auth.Request,
+        senderName: String,
+        peer: String,
+        deviceKey: String,
+    ): String? {
         val window = recovery.active()
         if (request.resume) {
             if (window == null || window.deviceId != request.deviceId) {
-                Log.i(TAG, "resume refused for ${request.deviceId}, window=${window?.deviceId}")
+                Log.i(TAG, "resume refused for ${idHint(request.deviceId)}, window=${idHint(window?.deviceId)}")
                 refuse(conn, Resume.REASON_LOST)
                 onStatus("$senderName 恢复失败，需要重新连接")
                 // 恢复失败不记账：FS-10 本来就是短时间内重试三次，拦它等于自己掐自己的恢复路径
                 return null
             }
+            // T06827：续会不认「一句自报的 deviceId + resume 标记」。公钥和被切断那次不一致，
+            // 就等于有人趁断线窗口顶替原设备接走这块屏，按恢复失败收口、回到正常授权。
+            if (!recovery.resumable(request.deviceId, deviceKey)) {
+                Log.w(TAG, "resume identity mismatch, refused: peer=${PeerMask.mask(peer)}")
+                refuse(conn, Resume.REASON_LOST)
+                onStatus("$senderName 恢复失败，需要重新连接")
+                return null
+            }
             return resumeSession(conn, window, senderName, peer)
         }
         if (window != null && window.deviceId != request.deviceId) {
-            Log.i(TAG, "recovery busy, ${request.deviceId} denied")
+            Log.i(TAG, "recovery busy, ${idHint(request.deviceId)} denied")
             refuse(conn, Resume.REASON_BUSY)
             onStatus("$senderName 连接被拒绝：正在恢复中")
             return null
         }
-        return authorize(conn, request, senderName, peer)
+        return authorize(conn, request, senderName, peer, deviceKey)
     }
 
     /** 原设备在保留窗口内回来：不弹授权、不重发投屏码，直接续上会话。 */
     private fun resumeSession(conn: StreamConnection, window: RecoveryWindow.Holder, senderName: String, peer: String): String {
-        Log.i(TAG, "session resumed by ${window.deviceId}")
+        Log.i(TAG, "session resumed by ${idHint(window.deviceId)}")
         grant(conn, senderName, permanent = false, window.deviceId, peer)
         onStatus("$senderName 已恢复投屏")
         onNotice("$senderName 已恢复投屏")
         return window.deviceId
     }
 
+    /** 日志里的设备标识只留尾 4 位：够对上同一次连接，不够拼出可关联的完整身份。 */
+    private fun idHint(deviceId: String?): String = when {
+        deviceId.isNullOrEmpty() -> "无"
+        deviceId.length <= 4 -> "…" + deviceId
+        else -> "…" + deviceId.takeLast(4)
+    }
+
     /**
      * 连接意外中断：开 30 秒保留窗口，期间大屏保持最后一帧、拒绝新设备；
      * 到点仍未续会则收口并给出结论（PRD FS-10 步骤 4）。
      */
-    private fun startRecovery(deviceId: String, deviceName: String) {
-        val window = recovery.open(deviceId, deviceName)
-        Log.i(TAG, "link lost, holding ${window.deadline - System.currentTimeMillis()}ms for $deviceId")
+    private fun startRecovery(
+        deviceId: String,
+        deviceName: String,
+        deviceKey: String,
+    ) {
+        val window = recovery.open(deviceId, deviceName, deviceKey)
+        Log.i(TAG, "link lost, holding ${window.deadline - System.currentTimeMillis()}ms for ${idHint(deviceId)}")
         onRecovery(true)
         onStatus("连接中断，正在恢复")
         thread(name = "airmirror-recovery") {
@@ -965,8 +1017,9 @@ class ReceiverSession(
             if (!running) return@thread
             // 已被续会或主动收尾时 expire 返回 false，不能误判成超时
             if (!recovery.expire(deviceId)) return@thread
-            Log.i(TAG, "recovery window expired for $deviceId")
+            Log.i(TAG, "recovery window expired for ${idHint(deviceId)}")
             activeDeviceId = null
+            activeDeviceKey = ""
             hasCast = false
             pairing.trust.releaseSession(deviceId)
             onRecovery(false)
@@ -976,7 +1029,13 @@ class ReceiverSession(
     }
 
     /** 未授权设备不上屏：HELLO 之后必须先过 AUTH，过不了就直接回错误并断开。 @return 放行后的设备标识 */
-    private fun authorize(conn: StreamConnection, request: Auth.Request, senderName: String, peer: String): String? {
+    private fun authorize(
+        conn: StreamConnection,
+        request: Auth.Request,
+        senderName: String,
+        peer: String,
+        deviceKey: String,
+    ): String? {
         // 来源维度拦「换 IP 重来的同一台设备」，设备维度拦「换设备标识重来的同一个来源」，两道门各挡一半
         val secondsLeft = pairing.throttle.secondsLeft(request.deviceId)
         if (secondsLeft > 0) {
@@ -986,7 +1045,11 @@ class ReceiverSession(
             onStatus("$senderName 连接过于频繁，请 $secondsLeft 秒后再试")
             return null
         }
-        val verdict = pairing.gate.authorize(request.deviceId, senderName, request.credential, peer)
+        // 递了公钥却验不过签名 = 有人拿别人的 deviceId 冒充已信任设备，这必须留一行
+        if (deviceKey.isEmpty() && request.identity() != null) {
+            Log.w(TAG, "identity proof refused: peer=${PeerMask.mask(peer)} device=${idHint(request.deviceId)}")
+        }
+        val verdict = pairing.gate.authorize(request.deviceId, senderName, request.credential, peer, deviceKey)
         return when (verdict) {
             is AuthGate.Verdict.Authorized -> {
                 grant(conn, verdict.deviceName, verdict.permanent, request.deviceId, peer)
@@ -996,7 +1059,12 @@ class ReceiverSession(
                 onPrompt(Prompt(verdict.deviceId, verdict.deviceName, verdict.autoAllowAt))
                 val allowed = awaitDecision(verdict.autoAllowAt)
                 if (allowed) {
-                    val confirmed = pairing.gate.confirm(verdict.deviceId, verdict.deviceName, permanent = true)
+                    val confirmed = pairing.gate.confirm(
+                        verdict.deviceId,
+                        verdict.deviceName,
+                        permanent = true,
+                        deviceKey = verdict.deviceKey,
+                    )
                     grant(conn, confirmed.deviceName, confirmed.permanent, verdict.deviceId, peer)
                     verdict.deviceId
                 } else {

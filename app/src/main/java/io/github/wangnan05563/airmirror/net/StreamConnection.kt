@@ -30,8 +30,25 @@ class StreamConnection private constructor(private val channel: FrameChannel) : 
     private var writeCipher: MediaCipher? = null
     private var readCipher: MediaCipher? = null
 
+    /**
+     * 这条连接的双方临时公钥，按「谁是发送端」定序（T06827 身份锚的挑战值要用）。
+     * 两端各自算出的转录相同，所以发送端不必等大屏下发就能签名；没交换过临时公钥（老对端）时保持 null。
+     */
+    private var clientPublicSpki: ByteArray? = null
+    private var serverPublicSpki: ByteArray? = null
+
     /** 这一条连接是否已加密；老对端为 false，界面与日志都按这个口径说话。 */
     val secure: Boolean get() = writeCipher != null
+
+    /**
+     * 设备身份锚的挑战值：deviceId + 本条连接的双方临时公钥。
+     * 返回 null 表示这条连接绑不了身份（没交换公钥），调用方要按「未锚定」处理，不能当成验签失败。
+     */
+    fun identityChallenge(deviceId: String): ByteArray? {
+        val client = clientPublicSpki ?: return null
+        val server = serverPublicSpki ?: return null
+        return io.github.wangnan05563.airmirror.protocol.DeviceIdentity.challenge(deviceId, client, server)
+    }
 
     /**
      * 客户端：发 HELLO（带本端临时公钥），收 HELLO_ACK。
@@ -234,6 +251,9 @@ class StreamConnection private constructor(private val channel: FrameChannel) : 
             anchor?.let(CodeAnchor::anchorTag),
         )
         secret.fill(0)
+        // 公钥本身不是秘密，留着是给 T06827 的身份签名当转录；换任何一端的公钥，签名就废了
+        this.clientPublicSpki = clientPublicSpki
+        this.serverPublicSpki = serverPublicSpki
         val fromClient = MediaCipher(keys.clientToServer)
         val fromServer = MediaCipher(keys.serverToClient)
         keys.clientToServer.fill(0)

@@ -2,6 +2,7 @@ package io.github.wangnan05563.airmirror.pc
 
 import io.github.wangnan05563.airmirror.protocol.Auth
 import io.github.wangnan05563.airmirror.protocol.CodeAnchor
+import io.github.wangnan05563.airmirror.protocol.DeviceIdentity
 import io.github.wangnan05563.airmirror.protocol.Handshake
 import io.github.wangnan05563.airmirror.protocol.KeyExchange
 import io.github.wangnan05563.airmirror.protocol.MediaCipher
@@ -26,10 +27,24 @@ class PcConnection(private val socket: Socket) : Closeable {
     private var writeCipher: MediaCipher? = null
     private var readCipher: MediaCipher? = null
 
+    /** 这条连接的双方临时公钥，按「PC 是客户端」定序；没交换过（老接收端）时保持 null（T06827）。 */
+    private var clientPublicSpki: ByteArray? = null
+    private var serverPublicSpki: ByteArray? = null
+
     val secure: Boolean get() = writeCipher != null
 
     init {
         runCatching { socket.tcpNoDelay = true }
+    }
+
+    /**
+     * 设备身份锚的挑战值：deviceId + 本条连接的双方临时公钥。
+     * null 表示这条连接绑不了身份（对面是不交换公钥的老接收端），AUTH 就按无身份发出。
+     */
+    fun identityChallenge(deviceId: String): ByteArray? {
+        val client = clientPublicSpki ?: return null
+        val server = serverPublicSpki ?: return null
+        return DeviceIdentity.challenge(deviceId, client, server)
     }
 
     fun connectAsClient(
@@ -81,9 +96,23 @@ class PcConnection(private val socket: Socket) : Closeable {
         return ack
     }
 
-    /** 授权；接收端可能先回 PING，忽略后继续等 AUTH_RESULT。 */
-    fun authorize(deviceId: String, credential: String, timeoutMs: Int = 90_000): Auth.Result {
-        send(Protocol.Frame(Protocol.Type.AUTH, payload = Auth.request(deviceId, credential)))
+    /**
+     * 授权；接收端可能先回 PING，忽略后继续等 AUTH_RESULT。
+     * [identity] 是 PC 的长期密钥：带上时这条 AUTH 自带公钥与本次握手的持有证明，
+     * 让大屏把「pc-xxxx」认成一台具体机器，而不是一句自报的话（T06827）。
+     */
+    fun authorize(
+        deviceId: String,
+        credential: String,
+        timeoutMs: Int = 90_000,
+        identity: DeviceIdentity.Key? = null,
+    ): Auth.Result {
+        send(
+            Protocol.Frame(
+                Protocol.Type.AUTH,
+                payload = Auth.request(deviceId, credential, identity = identity, challenge = identityChallenge(deviceId)),
+            ),
+        )
         socket.soTimeout = timeoutMs
         try {
             while (true) {
@@ -156,6 +185,9 @@ class PcConnection(private val socket: Socket) : Closeable {
             anchor?.let(CodeAnchor::anchorTag),
         )
         secret.fill(0)
+        // 公钥本身不是秘密，留着是给 T06827 的身份签名当转录；换任何一端的公钥，签名就废了
+        this.clientPublicSpki = clientPublicSpki
+        this.serverPublicSpki = serverPublicSpki
         val fromClient = MediaCipher(keys.clientToServer)
         val fromServer = MediaCipher(keys.serverToClient)
         keys.clientToServer.fill(0)

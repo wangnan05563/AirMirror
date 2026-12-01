@@ -11,6 +11,8 @@ class RecoveryWindowTest {
 
     private var clock = 1_000L
     private val window = RecoveryWindow(windowMillis = 30_000L, now = { clock })
+    private val keyA = "a1".repeat(33)
+    private val keyB = "b2".repeat(33)
 
     @Test
     fun `open keeps the device for the whole window`() {
@@ -65,5 +67,31 @@ class RecoveryWindowTest {
         assertEquals("phone-1", window.peek()?.deviceId)
         assertNull(window.active())
         assertNull(window.peek())
+    }
+
+    @Test
+    fun `resume requires the same identity anchor as the cut session`() {
+        window.open("phone-1", "Pixel", keyA)
+        assertTrue(window.resumable("phone-1", keyA))
+        // 同网段里知道 deviceId 的另一台设备：设备标识对得上、公钥对不上，不算续会
+        assertFalse(window.resumable("phone-1", keyB))
+        assertFalse(window.resumable("phone-1", ""))
+        assertFalse(window.resumable("phone-2", keyA))
+    }
+
+    @Test
+    fun `a legacy window still resumes only without an anchor`() {
+        window.open("tv-old", "老接收端")
+        assertTrue("升级前的发送端没有身份锚，续会仍按旧口径放行", window.resumable("tv-old", ""))
+        assertFalse("递上新公钥也不能顶替那次未验签的会话", window.resumable("tv-old", keyA))
+    }
+
+    @Test
+    fun `an expired window cannot be resumed by anyone`() {
+        window.open("phone-1", "Pixel", keyA)
+        clock += 29_999L
+        assertTrue(window.resumable("phone-1", keyA))
+        clock += 1L
+        assertFalse(window.resumable("phone-1", keyA))
     }
 }

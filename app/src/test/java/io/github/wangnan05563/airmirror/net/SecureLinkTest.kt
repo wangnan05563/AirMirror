@@ -1,12 +1,14 @@
 package io.github.wangnan05563.airmirror.net
 
 import io.github.wangnan05563.airmirror.protocol.CodeAnchor
+import io.github.wangnan05563.airmirror.protocol.DeviceIdentity
 import io.github.wangnan05563.airmirror.protocol.Handshake
 import io.github.wangnan05563.airmirror.protocol.KeyExchange
 import io.github.wangnan05563.airmirror.protocol.Protocol
 import io.github.wangnan05563.airmirror.protocol.Version
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -245,5 +247,46 @@ class SecureLinkTest {
         ready.await()
         serverSocket.close()
         assertTrue("服务端也必须把这条连接判成失败", failure.get() is Handshake.HandshakeException)
+    }
+
+    /**
+     * T06827：身份签名的挑战值来自这条连接自己的握手转录。
+     * 两端定序不同但必须算出同一个值，否则发送端签、接收端验不上，正常配对会被挡死。
+     */
+    @Test
+    fun bothEndsDeriveTheSameIdentityChallengeForThisConnection() {
+        val link = negotiated(KeyExchange.generate(), KeyExchange.generate())
+        val client = link.client.identityChallenge("phone-a")
+        val server = link.server.identityChallenge("phone-a")
+        assertTrue("两端都要算出挑战值", client != null && server != null)
+        assertTrue("两端必须算出同一个 32 字节转录", client!!.contentEquals(server!!))
+        assertEquals(32, server.size)
+        // 换 deviceId 就是另一个挑战：抄来的签名不能顶给第二个设备号
+        assertFalse(client.contentEquals(link.server.identityChallenge("phone-b")!!))
+        // 换一条连接（临时公钥不同）也是另一个挑战：旧 AUTH 重放到新连接验不过
+        val another = negotiated(KeyExchange.generate(), KeyExchange.generate())
+        assertFalse(client.contentEquals(another.server.identityChallenge("phone-a")!!))
+    }
+
+    @Test
+    fun identityProofFollowsTheRealHandshakeTranscript() {
+        val link = negotiated(KeyExchange.generate(), KeyExchange.generate())
+        val key = DeviceIdentity.generate()
+        val challenge = link.client.identityChallenge("phone-a")!!
+        val proof = DeviceIdentity.sign(key, challenge)
+        assertTrue("接收端拿登记的公钥 + 自己的转录必须验得过", DeviceIdentity.verify(key.publicSpki, link.server.identityChallenge("phone-a")!!, proof))
+        // 中间人只偷到 deviceId 与这条 AUTH：换到别的连接就废
+        val other = negotiated(KeyExchange.generate(), KeyExchange.generate())
+        assertFalse(DeviceIdentity.verify(key.publicSpki, other.server.identityChallenge("phone-a")!!, proof))
+        // 冒充者用自己的私钥签同一条转录，已锚定公钥验不过
+        assertFalse(DeviceIdentity.verify(key.publicSpki, challenge, DeviceIdentity.sign(DeviceIdentity.generate(), challenge)))
+    }
+
+    @Test
+    fun aLegacyConnectionHasNoTranscriptToAnchorIdentityTo() {
+        // 老对端不交换公钥：拿不到挑战，发送端只能按「无身份」发 AUTH，接收端退回大屏确认而不是默认放行
+        val link = negotiated(clientKey = null, serverKey = KeyExchange.generate())
+        assertNull(link.client.identityChallenge("phone-a"))
+        assertNull(link.server.identityChallenge("phone-a"))
     }
 }

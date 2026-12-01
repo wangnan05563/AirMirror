@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.os.Build
 import io.github.wangnan05563.airmirror.device.DisplayMode
 import io.github.wangnan05563.airmirror.device.QualityTier
+import io.github.wangnan05563.airmirror.protocol.DeviceIdentity
 import io.github.wangnan05563.airmirror.util.Onboarding
 import java.util.UUID
 
@@ -23,6 +24,30 @@ class DeviceStore(context: Context) {
         prefs.edit().putString(KEY_ID, fresh).apply()
         return fresh
     }
+
+    /**
+     * 发送端长期身份密钥（T06827）：第一次用到时生成，之后重装才变，与 [deviceId] 同生命周期。
+     * 接收端只见过公钥；私钥留在本机应用私有目录里。它保护的是「这台设备是谁」而不是画面内容，
+     * 拿到它的进程本来也已能读到可信列表与 deviceId，因此不额外上 Keystore——
+     * 上 Keystore 会让备份恢复后 deviceId 还在、密钥却换了，等于把所有已信任设备打回未锚定。
+     */
+    fun deviceIdentity(): DeviceIdentity.Key {
+        val stored = prefs.getString(KEY_DEV_KEY, null)
+        if (!stored.isNullOrEmpty()) {
+            val parts = stored.split(':')
+            val priv = parts.getOrNull(0)?.let { DeviceIdentity.fromHex(it) }
+            val pub = parts.getOrNull(1)?.let { DeviceIdentity.fromHex(it) }
+            if (priv != null && pub != null) return DeviceIdentity.Key(priv, pub)
+        }
+        val fresh = DeviceIdentity.generate()
+        prefs.edit()
+            .putString(KEY_DEV_KEY, DeviceIdentity.toHex(fresh.privatePkcs8) + ":" + DeviceIdentity.toHex(fresh.publicSpki))
+            .commit()
+        return fresh
+    }
+
+    /** 接收端与发送端共用这一份身份：大屏把公钥记进可信列表时也用它认自己。 */
+    fun devicePublicKeyHex(): String = DeviceIdentity.toHex(deviceIdentity().publicSpki)
 
     fun trustedSnapshot(): String = prefs.getString(KEY_TRUSTED, "").orEmpty()
 
@@ -204,6 +229,7 @@ class DeviceStore(context: Context) {
         const val KEY_RECENT = "recent_targets"
         const val KEY_LAST_CAST = "last_cast_target"
         const val KEY_NAME = "device_name"
+        const val KEY_DEV_KEY = "device_identity_key"
         const val KEY_FIRST_LAUNCH = "first_launch"
         const val KEY_AUTO_ALLOW = "auto_allow"
         const val KEY_DISPLAY_MODE = "display_mode"

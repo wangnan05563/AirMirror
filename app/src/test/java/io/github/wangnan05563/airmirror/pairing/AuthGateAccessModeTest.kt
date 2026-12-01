@@ -13,6 +13,8 @@ class AuthGateAccessModeTest {
     private lateinit var code: CastCode
     private lateinit var pin: PinCode
     private lateinit var gate: AuthGate
+    private val keyA = "a1".repeat(33)
+    private val keyB = "b2".repeat(33)
 
     private fun setup(initial: AccessMode): AuthGate {
         mode = initial
@@ -52,11 +54,21 @@ class AuthGateAccessModeTest {
     @Test
     fun trustedDeviceSkipsPinInPinMode() {
         val subject = setup(AccessMode.PIN)
-        subject.confirm("phone-a", "手机")
+        subject.confirm("phone-a", "手机", deviceKey = keyA)
         assertEquals(
             AuthGate.Verdict.Authorized("手机", permanent = true),
-            subject.authorize("phone-a", "手机", ""),
+            subject.authorize("phone-a", "手机", "", deviceKey = keyA),
         )
+    }
+
+    @Test
+    fun pinModeDoesNotTrustAStolenDeviceIdWithoutItsKey() {
+        // T06827：只抄到 deviceId、拿不到私钥的对端在 PIN 模式下仍要过 PIN，不能借白名单绕过。
+        val subject = setup(AccessMode.PIN)
+        subject.confirm("phone-a", "手机", deviceKey = keyA)
+        assertEquals(AuthGate.Refused.PIN_REQUIRED, refused(subject.authorize("phone-a", "手机", "")))
+        assertEquals(AuthGate.Refused.PIN_REQUIRED, refused(subject.authorize("phone-a", "手机", "", deviceKey = keyB)))
+        assertTrue(pin.remainingAttempts() == 5)
     }
 
     @Test
@@ -101,11 +113,20 @@ class AuthGateAccessModeTest {
     @Test
     fun trustedOnlyModeStillAllowsTheWhitelist() {
         val subject = setup(AccessMode.TRUSTED_ONLY)
-        subject.confirm("phone-a", "电视")
+        subject.confirm("phone-a", "电视", deviceKey = keyA)
         assertEquals(
             AuthGate.Verdict.Authorized("电视", permanent = true),
-            subject.authorize("phone-a", "电视", ""),
+            subject.authorize("phone-a", "电视", "", deviceKey = keyA),
         )
+    }
+
+    @Test
+    fun trustedOnlyModeRejectsAStolenDeviceIdWithoutItsKey() {
+        // T06827：白名单命中要同时命中锚定公钥，否则「仅已信任设备」等于只挡陌生 id。
+        val subject = setup(AccessMode.TRUSTED_ONLY)
+        subject.confirm("phone-a", "电视", deviceKey = keyA)
+        assertEquals(AuthGate.Refused.TRUSTED_ONLY, refused(subject.authorize("phone-a", "电视", "")))
+        assertEquals(AuthGate.Refused.TRUSTED_ONLY, refused(subject.authorize("phone-a", "电视", "", deviceKey = keyB)))
     }
 
     @Test

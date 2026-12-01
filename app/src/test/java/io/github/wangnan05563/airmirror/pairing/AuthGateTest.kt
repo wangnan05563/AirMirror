@@ -7,12 +7,15 @@ import org.junit.Test
 /**
  * 授权门禁：把「投屏码 / 扫码令牌 / 可信列表」三条路径与「同一时刻单会话」「拒绝后静默」
  * 的约束收在一个可测的判定层里（PRD FR-03 + 14.4「未授权设备无法直接上屏」）。
+ * T06827：可信免确认只认「这次连接验签通过的公钥与记录一致」，只偷到 deviceId 的设备回落到大屏确认。
  */
 class AuthGateTest {
 
     private var clock = 1_000_000L
     private lateinit var trust: TrustRegistry
     private lateinit var code: CastCode
+    private val keyA = "a1".repeat(33)
+    private val keyB = "b2".repeat(33)
 
     private fun gate(autoAllowMillis: Long = 5_000L, vararg codes: Int): AuthGate {
         var index = 0
@@ -59,11 +62,39 @@ class AuthGateTest {
     @Test
     fun aTrustedDeviceConnectsWithoutAnyPrompt() {
         val subject = gate(codes = intArrayOf(123_456))
-        subject.confirm("phone-a", "小明的手机")
+        subject.confirm("phone-a", "小明的手机", deviceKey = keyA)
         assertEquals(
             AuthGate.Verdict.Authorized("小明的手机", permanent = true),
-            subject.authorize("phone-a", "小明的手机", ""),
+            subject.authorize("phone-a", "小明的手机", "", deviceKey = keyA),
         )
+    }
+
+    @Test
+    fun aStolenDeviceIdWithoutItsKeyFallsBackToTheBigScreenPrompt() {
+        // T06827 复现脚本：已信任设备的 deviceId 从二维码截图/日志里漏出去，拿它直连不再免确认
+        val subject = gate(codes = intArrayOf(123_456))
+        subject.confirm("phone-a", "小明的手机", deviceKey = keyA)
+        val verdict = subject.authorize("phone-a", "小明的手机", "") as AuthGate.Verdict.PendingPrompt
+        assertEquals("", verdict.deviceKey)
+    }
+
+    @Test
+    fun anotherSenderKeyUnderTheSameDeviceIdIsNotTheTrustedDevice() {
+        val subject = gate(codes = intArrayOf(123_456))
+        subject.confirm("phone-a", "小明的手机", deviceKey = keyA)
+        val verdict = subject.authorize("phone-a", "小明的手机", "", deviceKey = keyB) as AuthGate.Verdict.PendingPrompt
+        // 确认之后记住的是这次真正连上的那把公钥，原设备的旧记录被替换
+        subject.confirm(verdict.deviceId, verdict.deviceName, deviceKey = verdict.deviceKey)
+        assertTrue(subject.authorize("phone-a", "小明的手机", "", deviceKey = keyB) is AuthGate.Verdict.Authorized)
+        assertTrue(subject.authorize("phone-a", "小明的手机", "", deviceKey = keyA) is AuthGate.Verdict.PendingPrompt)
+    }
+
+    @Test
+    fun confirmingWithoutAnIdentityStillRecordsNoAnchor() {
+        val subject = gate(codes = intArrayOf(123_456))
+        subject.confirm("pad", "访客平板")
+        assertTrue(trust.trusted().single().anchored.not())
+        assertTrue(subject.authorize("pad", "访客平板", "") is AuthGate.Verdict.PendingPrompt)
     }
 
     @Test
@@ -161,10 +192,10 @@ class AuthGateTest {
     @Test
     fun aTrustedDeviceCanRequestTakeoverToo() {
         val subject = gate(codes = intArrayOf(123_456))
-        subject.confirm("phone-a", "a")
-        subject.confirm("phone-b", "b")
+        subject.confirm("phone-a", "a", deviceKey = keyA)
+        subject.confirm("phone-b", "b", deviceKey = keyB)
         trust.acquireSession("phone-a")
-        val verdict = subject.authorize("phone-b", "b", "") as AuthGate.Verdict.TakeoverRequired
+        val verdict = subject.authorize("phone-b", "b", "", deviceKey = keyB) as AuthGate.Verdict.TakeoverRequired
         assertEquals(true, verdict.permanent)
         trust.releaseSession("phone-a")
         assertEquals(

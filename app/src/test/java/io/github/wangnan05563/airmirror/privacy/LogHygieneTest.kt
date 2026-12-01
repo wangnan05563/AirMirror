@@ -78,4 +78,24 @@ class LogHygieneTest {
         assertTrue("卸载即清空要求 allowBackup=false", manifest.contains("android:allowBackup=\"false\""))
         println("[落盘] 外部存储/公共目录通道 0 处，writeText 1 处，allowBackup=false")
     }
+
+    /**
+     * T06827：身份锚的价值全在私钥不外露。日志一旦带上私钥或 AUTH 的身份列，
+     * 「偷到 deviceId」就升级成「偷到整台设备」，所以这条守卫要跟着源码一直红着有人看。
+     */
+    @Test
+    fun `设备身份私钥与身份列不出现在任何日志行`() {
+        val forbidden = listOf("privatePkcs8", "identityKey", "deviceIdentity(", "request.proof", "request.deviceKey")
+        val hits = mutableListOf<String>()
+        for (file in sources()) {
+            file.readLines().forEachIndexed { index, line ->
+                val bad = forbidden.filter { line.contains(it) && line.contains("Log.") }
+                if (bad.isNotEmpty()) hits += "${file.name} L${index + 1}: $bad -> ${line.trim()}"
+            }
+        }
+        assertTrue("以下日志行可能带出身份密钥材料：\n${hits.joinToString("\n")}", hits.isEmpty())
+        // 身份列只允许在 ReceiverSession 的判定层里读，落盘与打印都要过 Mask
+        val all = sources().joinToString("\n") { it.readText() }
+        assertTrue("AUTH 身份列要由 DeviceIdentity 统一编解码", all.contains("DeviceIdentity.verify("))
+    }
 }

@@ -5,6 +5,10 @@ package io.github.wangnan05563.airmirror.pairing
  *
  * 发送端在 HELLO 之后必须交一个凭据：6 位投屏码、扫码拿到的一次性令牌，或者什么都不交
  * （此时按设备指纹查可信列表，查不到就走大屏确认）。判定本身不含任何 IO。
+ *
+ * T06827 起多一个 [deviceKey]：调用方（ReceiverSession）已经用本次握手的临时公钥验过发送端的
+ * 持有证明，把**验签通过**的长期公钥（十六进制）递进来。传空即「这一端没证明自己是它」。
+ * 验签本身不在这里做——门禁只吃结论，保持可测。
  */
 class AuthGate(
     private val trust: TrustRegistry,
@@ -27,8 +31,13 @@ class AuthGate(
     sealed interface Verdict {
         data class Authorized(val deviceName: String, val permanent: Boolean) : Verdict
 
-        /** 需要大屏确认；[autoAllowAt] 为自动放行上限时刻。空凭据会话（未递有效凭据）一律不带自动允许，必须由大屏显式确认（T04496）。 */
-        data class PendingPrompt(val deviceId: String, val deviceName: String, val autoAllowAt: Long) : Verdict
+        /** 需要大屏确认；[autoAllowAt] 为自动放行上限时刻。空凭据会话（未递有效凭据）一律不带自动允许，必须由大屏显式确认（T04496）。[deviceKey] 是这次连接验签通过的长期公钥，确认时随记录一起落盘（T06827）。 */
+        data class PendingPrompt(
+            val deviceId: String,
+            val deviceName: String,
+            val autoAllowAt: Long,
+            val deviceKey: String = "",
+        ) : Verdict
 
         /**
          * 凭据有效但已有别的设备在投屏（PRD FS-09 步骤 4）：可向当前发送端申请接管，
@@ -43,9 +52,14 @@ class AuthGate(
         data class Rejected(val reason: Refused, val secondsLeft: Int) : Verdict
     }
 
-    /** 用户在屏幕上点了「允许」或 5 秒无操作后由界面代为调用。 */
-    fun confirm(deviceId: String, deviceName: String, permanent: Boolean = true): Verdict.Authorized {
-        trust.allow(deviceId, deviceName, permanent)
+    /** 用户在屏幕上点了「允许」或 5 秒无操作后由界面代为调用；[deviceKey] 是这条连接验签通过的公钥。 */
+    fun confirm(
+        deviceId: String,
+        deviceName: String,
+        permanent: Boolean = true,
+        deviceKey: String = "",
+    ): Verdict.Authorized {
+        trust.allow(deviceId, deviceName, permanent, deviceKey)
         trust.acquireSession(deviceId)
         return Verdict.Authorized(deviceName, permanent)
     }
@@ -59,11 +73,17 @@ class AuthGate(
     fun promote(deviceId: String, deviceName: String, permanent: Boolean): Verdict.Authorized? =
         if (trust.acquireSession(deviceId)) Verdict.Authorized(deviceName, permanent) else null
 
-    fun authorize(deviceId: String, deviceName: String, credential: String, peer: String = ""): Verdict {
+    fun authorize(
+        deviceId: String,
+        deviceName: String,
+        credential: String,
+        peer: String = "",
+        deviceKey: String = "",
+    ): Verdict {
         val id = deviceId.ifBlank { "unknown" }
         val cred = credential.trim()
         // 拒绝后的静默期对凭据路径同样生效：否则刚点过「拒绝」的设备换个码就能上屏
-        val decision = trust.decide(id)
+        val decision = trust.decide(id, deviceKey)
         if (decision.verdict == TrustRegistry.Verdict.SUPPRESSED) {
             return Verdict.Rejected(Refused.NOT_TRUSTED, 0)
         }
@@ -81,29 +101,35 @@ class AuthGate(
                 if (decision.verdict == TrustRegistry.Verdict.TRUSTED) {
                     return admit(id, deviceName, permanent = true)
                 }
-                return authorizeByPin(id, deviceName, cred, peer)
+                return authorizeByPin(id, deviceName, cred, peer, deviceKey)
             }
             AccessMode.CONFIRM -> Unit
         }
-        if (cred.isNotEmpty()) return authorizeByCode(id, deviceName, cred)
+        if (cred.isNotEmpty()) return authorizeByCode(id, deviceName, cred, deviceKey)
         if (decision.verdict == TrustRegistry.Verdict.TRUSTED) return admit(id, deviceName, permanent = true)
         val held = trust.active()
         if (held != null && held != id) return Verdict.Rejected(Refused.SESSION_BUSY, 0)
         // 走到这里的会话都没有递过有效凭据（有效凭据已在上方 CastCode 分支即时放行）：
         // 按 T04496 裁决选项1，空凭据一律不自动放行，必须由大屏显式确认。5 秒/无人表态的超时
         // 由 ReceiverSession.awaitDecision 退回拒绝（decline），不再把匿名同网设备永久写入可信列表。
-        return Verdict.PendingPrompt(id, deviceName, Long.MAX_VALUE)
+        return Verdict.PendingPrompt(id, deviceName, Long.MAX_VALUE, deviceKey)
     }
 
     /** PIN 模式下的未知设备：只认 4 位 PIN，成功是一次性会话，不写可信列表。 */
-    private fun authorizeByPin(id: String, deviceName: String, cred: String, peer: String): Verdict {
+    private fun authorizeByPin(
+        id: String,
+        deviceName: String,
+        cred: String,
+        peer: String,
+        deviceKey: String,
+    ): Verdict {
         val subject = pin ?: return Verdict.Rejected(Refused.PIN_REQUIRED, 0)
         if (cred.isEmpty() || !cred.matches(FOUR_DIGITS)) {
             return Verdict.Rejected(Refused.PIN_REQUIRED, 0)
         }
         return when (val outcome = subject.submit(cred, peer)) {
             PinCode.Outcome.Accepted -> {
-                trust.allow(id, deviceName, permanent = false)
+                trust.allow(id, deviceName, permanent = false, deviceKey)
                 admit(id, deviceName, permanent = false)
             }
             is PinCode.Outcome.Locked -> Verdict.Rejected(Refused.PIN_LOCKED, outcome.secondsLeft)
@@ -112,7 +138,12 @@ class AuthGate(
     }
 
     /** 一次性凭据：6 位码或 16 位令牌，命中即放行但只记本次会话，不写可信列表。 */
-    private fun authorizeByCode(id: String, deviceName: String, cred: String): Verdict {
+    private fun authorizeByCode(
+        id: String,
+        deviceName: String,
+        cred: String,
+        deviceKey: String,
+    ): Verdict {
         val outcome = when {
             cred.matches(SIX_DIGITS) -> code.submit(cred)
             cred.matches(HEX_TOKEN) -> code.submitToken(cred)
@@ -129,7 +160,7 @@ class AuthGate(
             }
             CastCode.Outcome.Accepted -> {
                 // 扫码/投屏码属一次性授权：不入可信列表，除非用户随后选「记住这台设备」
-                trust.allow(id, deviceName, permanent = false)
+                trust.allow(id, deviceName, permanent = false, deviceKey)
                 admit(id, deviceName, permanent = false)
             }
         }

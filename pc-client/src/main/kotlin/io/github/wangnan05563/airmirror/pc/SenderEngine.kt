@@ -143,7 +143,7 @@ class SenderEngine(
             )
             onStatus("握手成功 v${ack.chosenVersion}，对方=${ack.deviceName}，${if (conn.secure) "已加密" else "明文"}")
 
-            val auth = conn.authorize(PcIdentity.deviceId(), cfg.code)
+            val auth = conn.authorize(PcIdentity.deviceId(), cfg.code, identity = PcIdentity.deviceIdentity())
             if (!auth.accepted) throw IOException("投屏码被拒：${auth.reason}")
             onAuthorized(Session(ack.deviceName, cfg.host, cfg.port))
             onStatus("已授权，开始采集 ${cfg.width}x${cfg.height}@${cfg.fps}")

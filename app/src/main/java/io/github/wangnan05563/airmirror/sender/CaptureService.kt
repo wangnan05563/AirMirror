@@ -201,6 +201,25 @@ class CaptureService : Service() {
 
     private var displayManager: DisplayManager? = null
 
+    /** 本机的长期身份密钥（T06827）：每次 AUTH 都要用它对本次握手转录签名，首次用到时才生成落盘。 */
+    private val identityKey: io.github.wangnan05563.airmirror.protocol.DeviceIdentity.Key by lazy {
+        io.github.wangnan05563.airmirror.pairing.DeviceStore(this).deviceIdentity()
+    }
+
+    /** 有临时公钥可绑就带上持有证明；老接收端（没交换 keyShare）时 challenge 为 null，这一条按无身份发出。 */
+    private fun authPayload(
+        conn: StreamConnection,
+        deviceId: String,
+        credential: String,
+        resume: Boolean,
+    ): ByteArray = Auth.request(
+        deviceId,
+        credential,
+        resume = resume,
+        identity = identityKey,
+        challenge = conn.identityChallenge(deviceId),
+    )
+
     /** 手机旋转时交换采集宽高并重建编码器，大屏才能跟着换方向（PRD FS-08 步骤 2）。 */
     private val displayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) = Unit
@@ -374,7 +393,7 @@ class CaptureService : Service() {
     private fun authorize(conn: StreamConnection, deviceId: String, credential: String): Boolean {
         // 14.1「投屏码校验：提交到结果 ≤1 秒」的取样点，含网络往返与接收端判定
         val sentAt = System.nanoTime()
-        conn.send(Protocol.Frame(Protocol.Type.AUTH, payload = Auth.request(deviceId, credential)))
+        conn.send(Protocol.Frame(Protocol.Type.AUTH, payload = authPayload(conn, deviceId, credential, resume = false)))
         // 首次授权可能停在大屏的人工确认上（空凭据最长等 60 秒），不能套续会那 4 秒；
         // 但也必须有上限：大屏进程挂死时无限等会让这条采集线程永远卡在 receive 上，
         // 用户在界面上点停止也收不回来（worker.join 超时后线程仍挂着，只能杀进程）。
@@ -987,7 +1006,7 @@ class CaptureService : Service() {
                 runCatching { conn.setReadTimeout(0) }
             }
             peerAcceptsAudio = ack.capabilities and Handshake.Capability.AUDIO_AAC != 0
-            conn.send(Protocol.Frame(Protocol.Type.AUTH, payload = Auth.request(deviceId, "", resume = true)))
+            conn.send(Protocol.Frame(Protocol.Type.AUTH, payload = authPayload(conn, deviceId, "", resume = true)))
             conn.setReadTimeout(AUTH_WAIT_MS)
             val reply = try {
                 conn.receive()
