@@ -2,6 +2,7 @@ package io.github.wangnan05563.airmirror.perf
 
 import io.github.wangnan05563.airmirror.device.QualityTier
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -336,5 +337,21 @@ class LatencyPolicyTest {
         assertTrue(held.text().contains("扣帧p90=260ms"))
         assertEquals(1.0, held.heldRatio, 0.0)
         assertEquals(0.0, window(150).heldRatio, 0.0)
+    }
+
+    @Test
+    fun `window text carries the pairing key and the p80 view`() {
+        // 两条取证行只有带上同一个窗口序号，跨行配对才成立（T06869 的 53% 一致率是跨窗比出来的）
+        val held = window(150).copy(
+            holdFrames = 30L, p50WithHoldMs = 300L, p80WithHoldMs = 330L, p90WithHoldMs = 350L,
+            holdP50Ms = 200L, holdP90Ms = 260L, p80Ms = 140L, seq = 7L,
+        )
+        assertTrue(
+            held.text().endsWith("延迟(含扣帧)p50=300ms 延迟(含扣帧)p80=330ms 管线p80=140ms win=7"),
+        )
+        // 无扣帧的会话一个新字段都不许多出来，历史日志的解析形态必须保持不变
+        assertFalse(window(150).text().contains("win="))
+        assertFalse(window(150).text().contains("p80"))
+        assertEquals(0L, window(150).seq)
     }
 }

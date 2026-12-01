@@ -1437,7 +1437,7 @@ class ReceiverSession(
                 "av-drift ${driftMs}ms 画面PTS ${videoPts / 1_000}ms 音频时钟 ${clock / 1_000}ms " +
                     "缓冲 ${out.levelMs()}ms 扣帧 队列=${videoHold.size()}/峰值=${videoHold.peak} "
                         + "累计=${activeStats?.held ?: 0} 提前放行=${videoHold.forced} "
-                        + "扣帧时长=$holdText 画面延迟(管线/含扣帧)p90=$p90Text "
+                        + "扣帧时长=$holdText 画面延迟(管线/含扣帧)p90=$p90Text win=${holdWin?.seq ?: "UNKNOWN"} "
                         + "钟领先发声=${lead ?: "UNKNOWN"}ms 对耳=${ear?.toString() ?: "UNKNOWN"}ms -> $action/${avSync.state}",
             )
         }

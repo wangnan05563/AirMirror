@@ -207,4 +207,41 @@ class FrameLatencyTest {
         assertEquals(1.0, window.heldRatio, 0.0)
         assertTrue(window.text().contains("延迟(含扣帧)p90=250ms"))
     }
+
+    @Test
+    fun `each closed window carries a unique sequence number`() {
+        val latency = FrameLatency()
+        repeat(30) { latency.record(40L, 210L) }
+        val first = latency.snapshot()
+        latency.reset()
+        repeat(30) { latency.record(45L, 60L) }
+        val second = latency.snapshot()
+        // 取证行按 win 序号配对；reset 只清桶、编号继续往前，否则重连前后会出现两个 win=1
+        assertTrue(first.seq > 0L)
+        assertTrue(second.seq > first.seq)
+        assertTrue(first.text().endsWith("win=${first.seq}"))
+        assertTrue(second.text().endsWith("win=${second.seq}"))
+        latency.reset()
+        assertTrue(latency.snapshot().seq > second.seq)
+    }
+
+    @Test
+    fun `p80 view stays monotonic and inside the hold bound`() {
+        val latency = FrameLatency()
+        // 混合分布：前 40 帧延迟递增、扣帧 20/60ms 交替，后 40 帧固定 60ms 延迟 + 180ms 扣帧，
+        // 让 p50/p80/p90 真的落在不同桶里——全同值的分布证不了分位数口径
+        repeat(40) { latency.record((10 + it).toLong(), if (it % 2 == 0) 20L else 60L) }
+        repeat(40) { latency.record(60L, 180L) }
+        val w = latency.snapshot()
+        assertTrue(w.p50Ms <= w.p80Ms && w.p80Ms <= w.p90Ms)
+        assertTrue(w.p50WithHoldMs <= w.p80WithHoldMs && w.p80WithHoldMs <= w.p90WithHoldMs)
+        // 同一分位上「含扣帧」不可能比「管线」更快
+        assertTrue(w.p50WithHoldMs >= w.p50Ms)
+        assertTrue(w.p80WithHoldMs >= w.p80Ms)
+        // 上界：p80(含扣帧) ≤ p90(管线)+p90(扣帧)+2×桶宽，越界说明两个口径不是同一批帧
+        assertTrue("${w.p80WithHoldMs} vs ${w.p90Ms + w.holdP90Ms + 2}", w.p80WithHoldMs <= w.p90Ms + w.holdP90Ms + 2)
+        assertTrue(w.text().contains("管线p80=${w.p80Ms}ms"))
+        assertTrue(w.text().contains("延迟(含扣帧)p80=${w.p80WithHoldMs}ms"))
+        assertTrue(latency.summary().contains("管线p80=${latency.percentile(80)}ms"))
+    }
 }
