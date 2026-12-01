@@ -1420,11 +1420,16 @@ class ReceiverSession(
         val action = avSync.onDrift(kotlin.math.abs(driftMs), now)
         if (now - avLoggedAtMs >= AV_LOG_INTERVAL_MS) {
             avLoggedAtMs = now
+            // 两种口径同时打印：对送卡钟（现有 AC-03 用的这个）与对耳朵（扣掉声卡未发声段后的真值）。
+            // 量不到出声时间戳时打 UNKNOWN，不用 0 冒充「已对齐」（T06822）。
+            val lead = out.clockLeadMs()
+            val ear = AvSync.audibleDriftMs(driftMs, lead)
             Log.i(
                 TAG,
                 "av-drift ${driftMs}ms 画面PTS ${videoPts / 1_000}ms 音频时钟 ${clock / 1_000}ms " +
                     "缓冲 ${out.levelMs()}ms 扣帧 队列=${videoHold.size()}/峰值=${videoHold.peak} "
-                        + "累计=${activeStats?.held ?: 0} 提前放行=${videoHold.forced} -> $action/${avSync.state}",
+                        + "累计=${activeStats?.held ?: 0} 提前放行=${videoHold.forced} "
+                        + "钟领先发声=${lead ?: "UNKNOWN"}ms 对耳=${ear?.toString() ?: "UNKNOWN"}ms -> $action/${avSync.state}",
             )
         }
         when (action) {

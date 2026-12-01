@@ -161,6 +161,20 @@ object AvSync {
         return if (aheadMs > TOLERANCE_MS) (aheadMs - TOLERANCE_MS).coerceAtMost(MAX_HOLD_MS) else 0
     }
 
+    /**
+     * 把「对主时钟」的画面偏差换算成「对耳朵」的偏差。
+     *
+     * 主时钟取 `AudioTrack.playbackHeadPosition`，语义是「被取进混音缓冲的样本」，
+     * 比真正可听的发声点超前（这段差值由 [io.github.wangnan05563.airmirror.media.AudioOut.clockLeadMs]
+     * 用 `getTimestamp` 量出来），所以同一片画面，对耳朵的偏差 = 对送卡钟的偏差 + 主时钟超前的量。
+     *
+     * 公开 SDK 里没有 `AudioTrack.getLatency()`（android-34/35 的 android.jar 均已确认无此方法），
+     * 只有 `getTimestamp(AudioTimestamp)` 能给「正在播出的那一帧」，本口径就建立在它上面。
+     * 时间戳不可用时如实回 null：拿 0 顶替等于宣称声卡零延迟，会把「口径未知」伪装成「已对齐」。
+     */
+    fun audibleDriftMs(driftMs: Int, clockLeadMs: Int?): Int? =
+        clockLeadMs?.takeIf { it >= 0 }?.let { driftMs + it }
+
     /** 单次等待上限：比音频链路可能的滞后还宽一档，只挡基准错位时的失控等待 */
     const val MAX_HOLD_MS = 600
 

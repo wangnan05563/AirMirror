@@ -4,6 +4,7 @@ import android.media.AudioAttributes
 import android.media.AudioFormat as AndroidAudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
+import android.media.AudioTimestamp
 import android.media.MediaCodec
 import android.media.MediaFormat
 import android.os.Build
@@ -210,6 +211,32 @@ class AudioOut(private val spec: AudioFormat.Spec) {
 
     private fun playedSamples(): Long =
         if (Build.VERSION.SDK_INT >= 21) track.playbackHeadPosition.toLong() else writtenSamples - queue.size.toLong()
+
+    /**
+     * 此刻真正「已经在播/已出声」的帧位置，与 [playedSamples] 同一计数域；量不到回 null。
+     *
+     * `playbackHeadPosition` 只表示样本被取进混音缓冲，声卡还要再压一段才响。公开 SDK 没有
+     * `AudioTrack.getLatency()`（android-34/35 的 android.jar 已核实），`getTimestamp` 才是
+     * 能给出「正在播出那一帧」的公开 API（T06822）。
+     * 时间戳是过去某一瞬间的采样点，按 `nanoTime` 到现在的间隔外推，并夹在播放头以内不外溢。
+     */
+    fun soundedSamples(): Long? {
+        val ts = AudioTimestamp()
+        val ok = runCatching { track.getTimestamp(ts) }.getOrDefault(false)
+        if (!ok || ts.framePosition < 0L) return null
+        // AudioTimestamp.nanoTime 是 CLOCK_MONOTONIC，与 System.nanoTime 同域
+        val elapsedNs = (System.nanoTime() - ts.nanoTime).coerceAtLeast(0L)
+        val advanced = elapsedNs * spec.sampleRate / 1_000_000_000L
+        return (ts.framePosition + advanced).coerceAtMost(playedSamples())
+    }
+
+    /** 主时钟比真实发声超前多少毫秒（送卡位置 − 播出位置）；时间戳不可用时回 null，不当 0 用。 */
+    fun clockLeadMs(): Int? {
+        val sounded = soundedSamples() ?: return null
+        val played = playedSamples()
+        if (played < sounded) return null
+        return ((played - sounded) * 1_000 / spec.sampleRate).toInt()
+    }
 
     /** 追帧：丢掉排在声卡前面的若干个 PCM 帧，把声音往前赶。 */
     fun skip(frames: Int) {
