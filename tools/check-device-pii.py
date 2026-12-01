@@ -1,0 +1,187 @@
+#!/usr/bin/env python3
+"""设备标识防回归守卫（T06906 / SLO v2.0 §06 门禁）。
+
+扫描纳入版本库的证据与文档，命中「真机序列号样式 / 机型串 / 局域网 IP /
+网卡 MAC / 系统账号名」即失败退出，禁止把可关联到用户设备的硬件标识提交进公开仓库。
+本脚本**不含任何真实标识值**，只做样式判定；口径来自 docs/validation/AirMirror-规范-性能SLO-v2.0.md §04。
+
+用法：
+  python tools/check-device-pii.py [仓库目录]            # 扫描 git 跟踪文件
+  python tools/check-device-pii.py --self-test           # 断言守卫本身有效
+  python tools/check-device-pii.py --allow tools/device-pii-allow.txt
+退出码：0 通过 / 1 命中 / 2 用法或环境错误
+"""
+import argparse, os, re, subprocess, sys
+
+RULES = [
+    ("ADB_SERIAL",
+     re.compile(r"\b[A-Z0-9]{9,16}\b"),
+     re.compile(r"(?i)(adb\s+devices|adb\s+-s|-Serial\b|序列号|serial)")),
+    ("MODEL",
+     re.compile(r"\b(?:SM|GT|SAMSUNG)[-_ ][A-Z][0-9]{3,4}[A-Z0-9]{0,2}\b", re.I),
+     None),
+    ("PRODUCT_BOARD",
+     re.compile(r"(?i)\b(product|device):p3q[a-z0-9]*\b"),
+     None),
+    ("LAN_IPV4",
+     re.compile(r"\b(?:192\.168|172\.(?:1[6-9]|2\d|3[01])|10\.(?!0\.2\.)\d{1,3})\.\d{1,3}\.\d{1,3}\b"),
+     None),
+    ("MAC",
+     re.compile(r"\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b"),
+     None),
+    ("ACCOUNT",
+     re.compile(r"(?:C:\\+Users\\+(?!\.)(?!Public)(?!Default)(?!<)[A-Za-z0-9._-]{3,}"
+                r"|[A-Za-z0-9._-]*\\administrator\b"
+                r"|\bwhoami\s*=\s*[A-Za-z0-9._-]+\\[A-Za-z0-9._-]{3,})", re.I),
+     None),
+]
+BENIGN = {
+    "ADB_SERIAL": {"EMULATOR00", "BUILD SUCCESS", "SDK_GPHONE64"},
+    "MAC": {"00:00:00:00:00:00", "ff:ff:ff:ff:ff:ff", "FF:FF:FF:FF:FF:FF",
+            "02:00:00:00:00:00"},
+}
+SCOPE = ("docs/", "tools/", "release/", "scripts/", "README.md", "pc-client/README.md")
+# 硬件标识类规则全仓生效（源码里本就不该出现）；网络/账号类只管证据与文档，
+# 避免把 app/src/test 里的合成夹具判成泄漏。
+ALWAYS = {"ADB_SERIAL", "MODEL", "PRODUCT_BOARD"}
+
+
+def benign(kind, tok, line):
+    norm = tok.lower().replace("-", ":")
+    if norm in {b.lower().replace("-", ":") for b in BENIGN.get(kind, set())}:
+        return True
+    if kind == "MAC" and norm.startswith("01:00:5e"):
+        return True
+    if kind == "ADB_SERIAL":
+        core = tok.replace("-", "")
+        if len(core) < 9 or sum(c.isdigit() for c in core) < 2 or sum(c.isalpha() for c in core) < 2:
+            return True
+        if not re.search(r"[A-Z]", tok) or re.search(r"[a-z]", tok):
+            return True
+    if kind == "LAN_IPV4" and re.search(r"\b192\.0\.2\.\d+", line):
+        return True
+    return False
+
+
+def load_allow(path):
+    out = []
+    if path and os.path.isfile(path):
+        for line in open(path, encoding="utf-8"):
+            line = line.split("#", 1)[0].strip()
+            if line:
+                out.append(re.compile(line))
+    return out
+
+
+def tracked(root):
+    r = subprocess.run(["git", "-C", root, "ls-files", "-z"], capture_output=True)
+    if r.returncode != 0:
+        return None
+    return [x.decode("utf-8", "replace") for x in r.stdout.split(b"\0") if x]
+
+
+def scan(root, allow):
+    files = tracked(root)
+    if files is None:
+        print("错误：不是 git 仓库，无法枚举跟踪文件：%s" % root)
+        return None
+    findings = []
+    for rel in files:
+        fp = os.path.join(root, rel)
+        if not os.path.isfile(fp):
+            continue
+        in_scope = rel.startswith(SCOPE)
+        raw = open(fp, "rb").read()
+        if b"\0" in raw:
+            continue
+        text = raw.decode("utf-8", "ignore")
+        for i, line in enumerate(text.splitlines(), 1):
+            for kind, pat, ctx in RULES:
+                if kind not in ALWAYS and not in_scope:
+                    continue
+                if ctx and not ctx.search(line):
+                    continue
+                for m in pat.finditer(line):
+                    tok = m.group(0)
+                    if benign(kind, tok, line) or any(a.search(line) for a in allow):
+                        continue
+                    findings.append((rel, i, kind, tok))
+    return findings
+
+
+SELF = [
+    ("adb -s A1-sha256-8ec2ba71 install -r app.apk", "ADB_SERIAL"),
+    ("-Serial A1-sha256-8ec2ba71", "ADB_SERIAL"),
+    ("model:A2-sha256-31a63415 A3-sha256-6abf7aad transport_id:4", "MODEL"),
+    ("ro.product.model=A2-sha256-3bdc2fc2", "MODEL"),
+    ("A3-sha256-ee2208e3", "PRODUCT_BOARD"),
+    ("peer IP-sha256-4ec9ddb1 accepted", "LAN_IPV4"),
+    ("route IP-sha256-d6173554 dynamic", "LAN_IPV4"),
+    ("adapter MAC-sha256-5c80253a", "MAC"),
+    ("shortcut ACCT-sha256-eafa0dce\\x.lnk", "ACCOUNT"),
+    ("ACCT-sha256-71d43189 OS=x", "ACCOUNT"),
+]
+NEG = [
+    "emulator-5554 device product:sdk_gphone64_x86_64 model:sdk_gphone64_x86_64",
+    "A1-sha256-395146c8 device:a-board 档位代号",
+    "manual IP: 192.0.2.240 documented sample",
+    "gateway 10.0.2.2 (QEMU emulator)",
+    "adapter <MAC> removed by T06906",
+    "shortcut C:\\Users\\<DEV-ACCOUNT>\\x.lnk",
+    "ff-ff-ff-ff-ff-ff broadcast",
+    "BUILD SUCCESSFUL in 7m 8s",
+]
+
+
+def kinds_for(line):
+    out = set()
+    for k, p, c in RULES:
+        if c and not c.search(line):
+            continue
+        for m in p.finditer(line):
+            if not benign(k, m.group(0), line):
+                out.add((k, m.group(0)))
+    return out
+
+
+def self_test():
+    bad = 0
+    for line, want in SELF:
+        hit = {k for k, _ in kinds_for(line)}
+        ok = want in hit
+        print("  %s %-14s %s" % ("PASS" if ok else "FAIL", want, line[:56]))
+        bad += 0 if ok else 1
+    for line in NEG:
+        hits = kinds_for(line)
+        print("  %s NEGATIVE       %s%s" % ("PASS" if not hits else "FAIL", line[:56],
+                                            "" if not hits else " -> 误报 %s" % sorted(hits)))
+        bad += 0 if not hits else 1
+    print("self-test: %d 条断言, 失败 %d" % (len(SELF) + len(NEG), bad))
+    return 1 if bad else 0
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("root", nargs="?", default=".")
+    ap.add_argument("--self-test", action="store_true")
+    ap.add_argument("--allow", default=os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                                    "device-pii-allow.txt"))
+    ap.add_argument("--quiet", action="store_true")
+    a = ap.parse_args()
+    if a.self_test:
+        return self_test()
+    allow = load_allow(a.allow)
+    f = scan(os.path.abspath(a.root), allow)
+    if f is None:
+        return 2
+    if not f:
+        print("device-pii 守卫：通过（%d 条命中，allow=%d 条规则）" % (0, len(allow)))
+        return 0
+    for rel, i, kind, tok in f:
+        print("%s:%d [%s] %s" % (rel, i, kind, tok))
+    print("device-pii 守卫：失败，%d 条命中（脱敏口径见 SLO 规范 §04；本单 T06906）" % len(f))
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
