@@ -162,10 +162,10 @@ class SenderEngine(
                 if (!ok && running.get() && !sessionFailed.get()) {
                     runCatching { ffmpegEncoder?.stop() }
                     ffmpegEncoder = null
-                    runLegacy(conn)
+                    runLegacy(conn, ffmpegExitReason)
                 }
             } else {
-                runLegacy(conn)
+                runLegacy(conn, SenderFallback.NO_FFMPEG)
             }
             if (sessionFailed.get() && running.get()) throw IOException("接收端连接已断开")
         } finally {
@@ -200,8 +200,12 @@ class SenderEngine(
         sender.start()
     }
 
+    /** FFmpeg 采集上一次退出的原因，交给 runLegacy 印真实文案，不再由回退处猜测。 */
+    private var ffmpegExitReason = SenderFallback.UNKNOWN
+
     private fun runFfmpeg(conn: PcConnection, ffmpeg: java.io.File): Boolean {
         val cfg = config
+        ffmpegExitReason = SenderFallback.UNKNOWN
         onStatus("FFmpeg 原生采集：${ffmpeg.absolutePath}")
         val start = mediaEpochNanos.takeIf { it > 0L } ?: System.nanoTime()
         var statWindow = start
@@ -215,6 +219,7 @@ class SenderEngine(
             val fps = limitFps.takeIf { it > 0 } ?: cfg.fps
             val bitrate = limitBitrate.takeIf { it > 0 } ?: cfg.bitrateKbps
             onStatus("FFmpeg 采集 ${width}x$height@$fps ${bitrate}kbps（上限代次 $generation）")
+            onStatus(SenderFallback.gearText(cfg.width, cfg.height, cfg.fps, cfg.bitrateKbps, width, height, fps, bitrate, generation))
             statWindow = System.nanoTime()
             statFrames = 0
             val encoder = FfmpegCaptureEncoder(
@@ -245,7 +250,10 @@ class SenderEngine(
             var startedAt = System.nanoTime()
             var gdiFallbackGraceUsed = false
             while (running.get() && !sessionFailed.get() && limitGeneration.get() == generation) {
-                if (encoder.hasInvalidConfig()) return false
+                if (encoder.hasInvalidConfig()) {
+                    ffmpegExitReason = SenderFallback.INVALID_CONFIG
+                    return false
+                }
                 if (!encoder.isAlive()) {
                     // WGC 子进程/helper 提前退出时，编码器内部可能刚把 activeMode 切到 GDI；
                     // 给回退链一次重新出帧的宽限，避免外层过早掉到 JCodec。
@@ -256,6 +264,7 @@ class SenderEngine(
                         startedAt = System.nanoTime()
                         continue
                     }
+                    ffmpegExitReason = SenderFallback.CAPTURE_EXITED
                     return false
                 }
                 if (encoder.lastFrameNanos() == 0L && System.nanoTime() - startedAt >= noFrameTimeoutNs) {
@@ -266,7 +275,10 @@ class SenderEngine(
                         startedAt = System.nanoTime()
                         continue
                     }
-                    onStatus("FFmpeg 5 秒无帧，回退 JCodec")
+                    ffmpegExitReason = SenderFallback.NO_FIRST_FRAME
+                    val stderrTail = encoder.stderrTailText()
+                    onStatus("FFmpeg 5 秒无帧，采集进程仍在运行")
+                    if (stderrTail.isNotBlank()) onStatus("FFmpeg stderr 尾部：" + stderrTail)
                     return false
                 }
                 Thread.sleep(100)
@@ -308,9 +320,9 @@ class SenderEngine(
         }
     }
 
-    private fun runLegacy(conn: PcConnection) {
+    private fun runLegacy(conn: PcConnection, reason: String) {
         val cfg = config
-        onStatus("未找到 FFmpeg，回退 JCodec（低帧率）：${cfg.width}x${cfg.height}@${cfg.fps}")
+        onStatus(SenderFallback.legacyText(reason, cfg.width, cfg.height, cfg.fps))
         val capture = ScreenCapture(cfg.width, cfg.height)
         this.capture = capture
         val encoder = H264VideoEncoder(cfg.width, cfg.height, keyInterval = cfg.fps * 2)

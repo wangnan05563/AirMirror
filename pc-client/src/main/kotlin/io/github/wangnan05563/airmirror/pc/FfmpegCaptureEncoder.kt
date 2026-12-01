@@ -61,6 +61,36 @@ class FfmpegCaptureEncoder(
     private var worker: Thread? = null
     private var stderrThread: Thread? = null
 
+    /** 采集子进程 stderr 的滚动尾部：回退发生时进程还在跑，光看主日志没有现场。 */
+    private val stderrTail = ArrayDeque<String>()
+    private val stderrLogMaxBytes = 262_144L
+    private val stderrLogFile: java.io.File? by lazy {
+        System.getenv("AIRMIRROR_SENDER_STDERR_DIR")
+            ?.takeIf { it.isNotBlank() }
+            ?.let { dir ->
+                runCatching {
+                    val d = java.io.File(dir)
+                    if (!d.isDirectory) d.mkdirs()
+                    java.io.File(d, "ffmpeg-capture-${System.currentTimeMillis()}.log")
+                }.getOrNull()
+            }
+    }
+
+    private fun recordStderr(line: String) {
+        synchronized(stderrTail) {
+            if (stderrTail.size >= 40) stderrTail.removeFirst()
+
+            stderrTail.addLast(line)
+        }
+        val file = stderrLogFile ?: return
+        runCatching { if (file.length() < stderrLogMaxBytes) file.appendText(line + System.lineSeparator()) }
+    }
+
+    /** 最近若干行 stderr，压成单行便于进状态流；空表示采集进程还没说话。 */
+    fun stderrTailText(maxLines: Int = 12): String = synchronized(stderrTail) {
+        stderrTail.takeLast(maxLines).joinToString(" | ").take(600)
+    }
+
     /**
      * 采集档实际使用的帧率：回退到 GDI 这类跟不上请求档的采集源时按能力夹住，
      * 见 [applyCaptureCeiling]。GOP/关键帧间隔必须跟着它走，否则按请求帧率算出的
@@ -410,7 +440,10 @@ class FfmpegCaptureEncoder(
                 BufferedReader(InputStreamReader(process.errorStream)).use { reader ->
                     while (running.get()) {
                         val line = reader.readLine() ?: break
-                        if (line.isNotBlank()) System.err.println("[ffmpeg] $line")
+                        if (line.isNotBlank()) {
+                            recordStderr(line)
+                            System.err.println("[ffmpeg] $line")
+                        }
                     }
                 }
             }
