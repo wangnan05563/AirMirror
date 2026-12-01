@@ -590,8 +590,8 @@ object Main {
                 windowTitle != null -> FfmpegCaptureEncoder.CaptureMode.WINDOW_GDIGRAB
                 else -> FfmpegCaptureEncoder.CaptureMode.AUTO
             }
-            else -> error("--capture 只支持 auto/wgc/gdi/desktop（auto=ddagrab 全 HD 实测可到 30fps+；" +
-                "gdi/desktop 抓整屏，1920x1080 桌面实测上限约 15fps 且与输出分辨率无关，高于它会被自动夹住）")
+            else -> error("--capture 只支持 auto/wgc/gdi/desktop（auto=ddagrab 全 HD 真机实测 1920x1080@60 可稳持（600s 均值 60.0fps，T06870）；" +
+                "gdi/desktop 抓整屏，1920x1080 桌面吞吐上限待复核（旧口径写约 15fps，2026-12-01 显式 gdi 腿实测 29.9fps，见 T06819）且与输出分辨率无关，高于上限会被自动夹住）")
         }
         if (captureMode == FfmpegCaptureEncoder.CaptureMode.WINDOW_WGC && windowHwnd == null) {
             error("--capture wgc 需要 --window-hwnd（WGC 只按 HWND 捕获，title 仅用于 GDI 回退）")
@@ -606,8 +606,9 @@ object Main {
                 windowTitle = windowTitle,
             ),
             onStatus = { println("[status] $it") },
-            onStats = { println("[stats] frames=${it.frames} fps=${"%.1f".format(it.fps)} encode=${it.encodeMs}ms") },
+            onStats = { println("[stats] frames=${it.frames} fps=${"%.1f".format(it.fps)} req=$fps encode=${it.encodeMs}ms") },
         )
+        println("[status] 请求档 ${width}x$height@$fps 采集档 $captureMode（实际出帧率见 [stats] 的 fps=/req= 对照）")
         sender.start()
         Runtime.getRuntime().addShutdownHook(Thread { sender.stop() })
         Thread.sleep(Long.MAX_VALUE)
