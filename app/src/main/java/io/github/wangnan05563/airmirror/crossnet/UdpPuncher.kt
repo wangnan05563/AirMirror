@@ -40,7 +40,10 @@ class UdpPuncher(
         require(intervalMs > 0) { "punch interval must be positive" }
         val start = now()
         val deadline = start + timeoutMs
-        val probe = PunchWire.encode(sessionId, role, false, credential)
+        // 密钥一次慢派生（~10 万轮 PBKDF2），探针与 ACK 复用：既不让打洞包变成 CPU 放大器，
+        // 也让「码 + 本次 sessionId」的判别式无法跨会话预计算（T06828）
+        val key = PunchWire.newKey(credential, sessionId)
+        val probe = PunchWire.encode(sessionId, role, false, key)
         var lastRound: Long? = null
         var sent = 0
 
@@ -68,10 +71,10 @@ class UdpPuncher(
                 val buffer = ByteArray(PunchWire.PACKET_SIZE)
                 val packet = DatagramPacket(buffer, buffer.size)
                 socket.receive(packet)
-                val reply = PunchWire.decode(packet.data.copyOf(packet.length), credential) ?: continue
+                val reply = PunchWire.decode(packet.data.copyOf(packet.length), key) ?: continue
                 if (reply.sessionId != sessionId || reply.role == role) continue
                 if (!reply.ack) {
-                    val ack = PunchWire.encode(sessionId, role, true, credential)
+                    val ack = PunchWire.encode(sessionId, role, true, key)
                     runCatching {
                         socket.send(DatagramPacket(ack, ack.size, packet.address, packet.port))
                     }

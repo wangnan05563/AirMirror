@@ -43,6 +43,52 @@ object CodeAnchor {
     fun matches(expected: ByteArray, actual: ByteArray?): Boolean =
         actual != null && MessageDigest.isEqual(expected, actual)
 
+    /**
+     * 慢派生锚（T06828）：给「码会出现在明文可验证位置」的场合用，把猜一次的代价从一次哈希抬到
+     * [SLOW_ITERATIONS] 轮 HMAC-SHA256。
+     *
+     * 投屏码只有 10^6 种，任何**只由码决定**的线上传值都能被整表穷举：攻击者花一次工算完 10^6 条，
+     * 之后抓到什么都可以 O(1) 查表还原。所以这里必须再吃一个**每会话/每窗口新造**的 [salt]
+     * （信令分配的 sessionId、跨网码哈希的域分隔串），让穷举工作无法跨会话摊薄。
+     * 两端各自只派生一次，多花的时间落在握手之外的秒级流程里，用户感知不到。
+     */
+    fun slowAnchor(credential: String, salt: String, iterations: Int = SLOW_ITERATIONS): ByteArray {
+        require(iterations >= 1_000) { "iterations too small to matter: $iterations" }
+        val mac = Mac.getInstance("HmacSHA256")
+        mac.init(SecretKeySpec((PREFIX + "SLOW|" + credential).toByteArray(Charsets.UTF_8), "HmacSHA256"))
+        val saltBytes = salt.toByteArray(Charsets.UTF_8)
+        val out = ByteArray(32)
+        var written = 0
+        var block = 1
+        while (written < out.size) {
+            var u = mac.doFinal(saltBytes + byteArrayOf(
+                (block ushr 24).toByte(),
+                (block ushr 16).toByte(),
+                (block ushr 8).toByte(),
+                block.toByte(),
+            ))
+            val accumulator = u.copyOf()
+            repeat(iterations - 1) {
+                u = mac.doFinal(u)
+                for (i in accumulator.indices) {
+                    accumulator[i] = (accumulator[i].toInt() xor u[i].toInt()).toByte()
+                }
+            }
+            val take = minOf(accumulator.size, out.size - written)
+            System.arraycopy(accumulator, 0, out, written, take)
+            written += take
+            block++
+        }
+        return out
+    }
+
+    /**
+     * 跨网打洞探针的密钥：盐用信令刚分配的 [sessionId]，一条会话一个密钥。
+     * 换成固定盐就等于把可离线穷举的判别式又放回线上，T06828 要堵的正是这类位置。
+     */
+    fun punchKey(credential: String, sessionId: String): ByteArray =
+        slowAnchor(credential, "AMCX-PUNCH/v2|" + sessionId)
+
     private fun anchorKey(credential: String): ByteArray =
         MessageDigest.getInstance("SHA-256").digest((PREFIX + credential).toByteArray(Charsets.UTF_8))
 
@@ -53,6 +99,7 @@ object CodeAnchor {
     }
 
     private const val PREFIX = "AMRC-ANCHOR/v1|"
+    private const val SLOW_ITERATIONS = 120_000
     private val CLIENT = "client|".toByteArray(Charsets.UTF_8)
     private val SERVER = "server|".toByteArray(Charsets.UTF_8)
 }

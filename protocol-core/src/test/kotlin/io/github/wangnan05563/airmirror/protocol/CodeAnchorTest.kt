@@ -1,9 +1,12 @@
 package io.github.wangnan05563.airmirror.protocol
 
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.security.MessageDigest
 
 /**
  * 握手身份锚（T04493）：投屏码是唯一「只在两端知道」的短秘密，用它签字才能在主动中间人面前立住身份。
@@ -69,5 +72,53 @@ class CodeAnchorTest {
     @Test
     fun anchorTagsDifferPerCode() {
         assertNotEquals(CodeAnchor.anchorTag("123456").toList(), CodeAnchor.anchorTag("654321").toList())
+    }
+
+    /**
+     * 慢派生（T06828）：投屏码只有 10^6 种，任何**只由码决定**的线上传值都能被整表穷举。
+     * 这里锁两点 —— 换盐必须发散（穷举结果无法跨会话复用），以及猜一次的成本确实抬高了。
+     */
+    @Test
+    fun slowAnchorDivergesPerSalt() {
+        val salted = CodeAnchor.slowAnchor("123456", "AMCX-CODE-KDF/v2")
+        assertEquals(32, salted.size)
+        assertArrayEquals(salted, CodeAnchor.slowAnchor("123456", "AMCX-CODE-KDF/v2"))
+        assertFalse(salted.contentEquals(CodeAnchor.slowAnchor("123456", "AMCX-CODE-KDF/v2|other")))
+        assertFalse(salted.contentEquals(CodeAnchor.slowAnchor("123457", "AMCX-CODE-KDF/v2")))
+        assertFalse("慢派生不得退化成锚标签本身", salted.contentEquals(CodeAnchor.anchorTag("123456")))
+    }
+
+    @Test
+    fun iterationsActuallyFeedTheDerivation() {
+        val cheap = CodeAnchor.slowAnchor("123456", "AMCX-CODE-KDF/v2", iterations = 1_000)
+        val costly = CodeAnchor.slowAnchor("123456", "AMCX-CODE-KDF/v2", iterations = 5_000)
+        assertFalse("轮数写死不参与计算的话，调参等于没调", cheap.contentEquals(costly))
+    }
+
+    @Test
+    fun oneGuessCostsOrdersOfMagnitudeMoreThanADigest() {
+        // 判据用相对成本：CI 快慢不一，但谁把慢派生换回一次哈希，比值立刻掉到 1 附近，这条就红
+        val input = "123456".toByteArray()
+        val digest = MessageDigest.getInstance("SHA-256")
+        repeat(200) { digest.digest(input) }
+        val rounds = 2_000
+        val digestStart = System.nanoTime()
+        repeat(rounds) { digest.digest(input) }
+        val digestNs = (System.nanoTime() - digestStart) / rounds
+
+        CodeAnchor.slowAnchor("123456", "AMCX-PUNCH/v2|warmup")
+        val slowStart = System.nanoTime()
+        CodeAnchor.slowAnchor("123456", "AMCX-PUNCH/v2|measured")
+        val slowNs = System.nanoTime() - slowStart
+        val ratio = slowNs / maxOf(1L, digestNs)
+        assertTrue("单次猜测须 ≥ 一次 SHA-256 的 200 倍（实测比值=$ratio）", ratio >= 200L)
+    }
+
+    @Test
+    fun punchKeyIsPerSession() {
+        val left = CodeAnchor.punchKey("123456", "a".repeat(32))
+        assertArrayEquals(left, CodeAnchor.punchKey("123456", "a".repeat(32)))
+        assertFalse(left.contentEquals(CodeAnchor.punchKey("123456", "b".repeat(32))))
+        assertFalse(left.contentEquals(CodeAnchor.punchKey("654321", "a".repeat(32))))
     }
 }

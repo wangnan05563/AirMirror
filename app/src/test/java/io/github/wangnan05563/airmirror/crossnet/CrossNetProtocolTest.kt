@@ -7,6 +7,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.security.MessageDigest
 
 class CrossNetProtocolTest {
 
@@ -140,17 +141,31 @@ class CrossNetProtocolTest {
     }
 
     @Test
-    fun `打洞包回环 错码与坏包都解不开`() {
+    fun `打洞包回环 错密钥与坏包都解不开`() {
         val session = CrossNetProtocol.newSessionId()
-        val packet = PunchWire.encode(session, CrossNetProtocol.Role.SENDER, false, "123456")
-        val decoded = PunchWire.decode(packet, "123456")
+        val key = PunchWire.newKey("123456", session)
+        val packet = PunchWire.encode(session, CrossNetProtocol.Role.SENDER, false, key)
+        val decoded = PunchWire.decode(packet, key)
         assertNotNull(decoded)
         assertEquals(session, decoded!!.sessionId)
         assertEquals(CrossNetProtocol.Role.SENDER, decoded.role)
         assertFalse(decoded.ack)
-        assertNull(PunchWire.decode(packet, "654321"))
-        assertNull(PunchWire.decode(packet.copyOf().also { it[4] = 2 }, "123456"))
-        assertNull(PunchWire.decode(packet.copyOf(packet.size - 1), "123456"))
+        assertNull(PunchWire.decode(packet, PunchWire.newKey("654321", session)))
+        assertNull(PunchWire.decode(packet.copyOf().also { it[4] = 2 }, key))
+        assertNull(PunchWire.decode(packet.copyOf(packet.size - 1), key))
+    }
+
+    /**
+     * T06828：探针密钥必须吃本会话的 sessionId。
+     * 只用码派生的话，抓到任意一个探针就能拿 10^6 个码整表穷举，且这张表一次算完永久可用。
+     */
+    @Test
+    fun `打洞密钥按会话独立 换会话即解不开`() {
+        val left = CrossNetProtocol.newSessionId()
+        val right = CrossNetProtocol.newSessionId()
+        val packet = PunchWire.encode(left, CrossNetProtocol.Role.SENDER, false, PunchWire.newKey("123456", left))
+        assertNotNull(PunchWire.decode(packet, PunchWire.newKey("123456", left)))
+        assertNull(PunchWire.decode(packet, PunchWire.newKey("123456", right)))
     }
 
     @Test
@@ -170,5 +185,20 @@ class CrossNetProtocolTest {
     fun `码哈希只随投屏码变化`() {
         assertArrayEquals(CrossNetProtocol.codeHash("123456"), CrossNetProtocol.codeHash("123456"))
         assertFalse(CrossNetProtocol.codeHash("123456").contentEquals(CrossNetProtocol.codeHash("123457")))
+    }
+
+    /**
+     * T06828 项②：旧口径是 `SHA-256("AMCX-CODE/v1|码")` 前 8 字节，10^6 个码一次哈希就能建表。
+     * 新口径必须是慢派生，且明确不再是裸哈希 —— 信令服务被拖库时，拿这张表反推投屏码要付 10^6 × 轮数。
+     */
+    @Test
+    fun `码哈希不是裸SHA256`() {
+        val legacy = MessageDigest.getInstance("SHA-256")
+            .digest("AMCX-CODE/v1|123456".toByteArray(Charsets.UTF_8))
+            .copyOf(CrossNetProtocol.CODE_HASH_BYTES)
+        assertFalse(
+            "码哈希仍走单次 SHA-256，信令侧可整表穷举",
+            CrossNetProtocol.codeHash("123456").contentEquals(legacy),
+        )
     }
 }
