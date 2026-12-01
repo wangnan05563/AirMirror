@@ -36,6 +36,9 @@ class VideoDecoder(private val surface: Surface) {
      */
     private val window = FrameLatency()
     private val pendingWindow = java.util.concurrent.atomic.AtomicReference<LatencyWindow?>(null)
+
+    /** 最新一张窗口快照的只读副本：`av-drift` 取证行要在不夺走策略输入的场合读到扣帧分位（T06823）。 */
+    private val lastWindow = java.util.concurrent.atomic.AtomicReference<LatencyWindow?>(null)
     private var windowFrames = 0L
 
     /** 本解码器第一次真正投递显示的时刻（nanoTime），未出画为 0；接收端据此算首帧耗时。 */
@@ -63,6 +66,7 @@ class VideoDecoder(private val surface: Surface) {
         window.reset()
         windowFrames = 0L
         pendingWindow.set(null)
+        lastWindow.set(null)
         firstRenderAtNano = 0L
         lastRenderedPtsUs = 0L
         val format = when (videoCodec) {
@@ -168,17 +172,23 @@ class VideoDecoder(private val surface: Surface) {
             window.record(-1L)
             return
         }
+        val holdMs = heldUs / 1_000
         val sample = (nowNano / 1_000 - arrivalUs - heldUs) / 1_000
-        latency.record(sample)
-        window.record(sample)
+        // 同一帧同时记两个口径：sample 供阶梯判决，sample+holdMs 供对外延迟声明（T06823）
+        latency.record(sample, holdMs)
+        window.record(sample, holdMs)
         if (++windowFrames >= WINDOW_FRAMES) {
             windowFrames = 0L
             val snapshot = window.snapshot()
             window.reset()
             // 只留最新一张：收流线程取慢了也不该把过期窗口当成当前状态
+            lastWindow.set(snapshot)
             pendingWindow.set(snapshot)
         }
     }
+
+    /** 最近一张窗口统计的只读引用（不清空），给取证日志行用；策略输入仍走 [takeLatencyWindow]。 */
+    fun peekLatencyWindow(): LatencyWindow? = lastWindow.get()
 
     /** 取走最近一张窗口统计（没有则 null）；降级策略只关心最新一段，取走即清空。 */
     fun takeLatencyWindow(): LatencyWindow? = pendingWindow.getAndSet(null)

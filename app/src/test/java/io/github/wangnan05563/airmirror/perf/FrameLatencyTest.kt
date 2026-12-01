@@ -132,4 +132,79 @@ class FrameLatencyTest {
         latency.record(10)
         assertEquals(10L, latency.percentile(50))
     }
+
+    @Test
+    fun `hold time only inflates the hold-inclusive view`() {
+        val latency = FrameLatency()
+        repeat(90) { latency.record(30L, 200L) }
+        repeat(10) { latency.record(40L, 200L) }
+        // 阶梯判决口径：扣帧是我们自己选的等待，不能算成档位跑不动
+        assertEquals(30L, latency.percentile(90))
+        // 对外口径：用户看到的画面确实被推迟了 200ms
+        assertEquals(230L, latency.percentileWithHold(90))
+        assertEquals(200L, latency.holdPercentile(90))
+        assertEquals(200L, latency.holdMaxMs())
+        assertEquals(100L, latency.samples)
+        assertEquals(100L, latency.heldFrameCount())
+    }
+
+    @Test
+    fun `summary keeps legacy keys first and appends the hold view`() {
+        val latency = FrameLatency()
+        repeat(100) { latency.record(20L, 50L) }
+        val text = latency.summary()
+        // 取证脚本按前缀解析管线口径，键名与顺序一旦变动就会静默读到旧数
+        assertTrue(text.startsWith("n=100 p50=20ms p90=20ms p99=20ms avg=20ms max=20ms"))
+        assertTrue(text.contains("延迟(含扣帧)p90=70ms"))
+        assertTrue(text.contains("扣帧p90=50ms"))
+        assertTrue(text.contains("holdN=100"))
+    }
+
+    @Test
+    fun `a session without hold logs exactly the old summary`() {
+        val latency = FrameLatency()
+        repeat(10) { latency.record(25L) }
+        assertEquals("n=10 p50=25ms p90=25ms p99=25ms avg=25ms max=25ms", latency.summary())
+        assertEquals(0L, latency.heldFrameCount())
+    }
+
+    @Test
+    fun `untrustworthy samples never become a plausible hold reading`() {
+        val latency = FrameLatency()
+        latency.record(-1L, 300L)
+        latency.record(-800L, 300L)
+        assertEquals(2L, latency.clockSkewCount)
+        // 时钟对不上的帧连等待时长一起丢：-1 + 300 看着像 299ms 的正常延迟，实际没有观测支撑
+        assertEquals(0L, latency.percentileWithHold(90))
+        assertEquals(0L, latency.holdMaxMs())
+        assertEquals(0L, latency.holdPercentile(90))
+        assertEquals("n=0 p50=0ms p90=0ms p99=0ms avg=0ms max=0ms skew=2", latency.summary())
+    }
+
+    @Test
+    fun `reset wipes all three views`() {
+        val latency = FrameLatency()
+        repeat(40) { latency.record(30L, 180L) }
+        latency.reset()
+        assertEquals(0L, latency.percentileWithHold(90))
+        assertEquals(0L, latency.holdMaxMs())
+        assertEquals(0L, latency.holdPercentile(50))
+        latency.record(12L)
+        assertEquals(12L, latency.percentile(90))
+        assertEquals(12L, latency.percentileWithHold(90))
+        assertEquals(0L, latency.heldFrameCount())
+    }
+
+    @Test
+    fun `snapshot carries both views so the gate can name its subject`() {
+        val latency = FrameLatency()
+        repeat(30) { latency.record(40L, 210L) }
+        val window = latency.snapshot()
+        assertEquals(40L, window.p90Ms)
+        assertEquals(250L, window.p90WithHoldMs)
+        assertEquals(210L, window.holdP90Ms)
+        assertEquals(30L, window.holdFrames)
+        assertEquals(1.0, window.heldRatio, 0.0)
+        assertTrue(window.text().contains("延迟(含扣帧)p90=250ms"))
+    }
 }
