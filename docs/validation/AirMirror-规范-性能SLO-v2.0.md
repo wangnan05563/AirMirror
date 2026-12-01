@@ -138,17 +138,36 @@
 - **失败处置**：任一主指标不达标，先定位是网络档、设备档、编码档还是实现退化；不得用“平均达标”掩盖 P95 失败。
 - **回滚线**：release 后首帧 P95 回退 >30%、丢帧 >2 倍或崩溃率 >0.5%，触发回滚/热修。
 
-## 07 当前基线（2026-11-22）
+## 07 当前基线（2026-12-01 回写，**仅 A 档**实测）
 
 | 指标 | 当前值 | 状态 |
 | --- | --- | --- |
-| release APK | 5,338,905 B（5.09MiB） | 在 8MB 硬顶内；相对 001 debug 不可比 |
-| release 单测 | 779 通过 / 0 失败 | 通过 |
-| 首帧 | 未在 A/B/C 全档实测 | 待 T06121 |
-| P95 延迟 | 仅有模拟器/开发数据，未按玻璃到玻璃测 | 待 T06121 |
-| 1080p60 丢帧 | 未在真实电视测 | 待 T06121 |
-| 30 分钟 soak | 未执行 | 待 T06121 |
-| 内存 | 未采集 PSS 曲线 | 待 T06119/T06121 |
+| release APK | **2,353,862 B（2.24MiB）**，分支基线 `ebff2c9`，产物 `AirMirror-0.1.0-m0-universal-release-unsigned.apk`（未签名），SHA256 `0eb78d8b1cbd183e0ca4f8ed72a7061f8d04b530d0d08cb73015e849075f6aa5`，`aapt` 回读 versionCode 261126001 / versionName 0.1.0-m0 / minSdk 22 / targetSdk 35，`apksigner verify` 返回 rc=1（未签名，符合预期） | 硬顶 8MB **PASS**；同配置增量 **+161,916 B（+0.15MiB）≤2MB PASS**，口径见 §07.1 |
+| release 单测 | **147 类 / 1050 用例 / 0 失败 / 0 错误 / 0 跳过**（`ebff2c9`，`:app:testReleaseUnitTest`，BUILD SUCCESSFUL 4m1s，JUnit XML 逐类聚合） | **PASS**；同提交 `:app:testDebugUnitTest` = 148 类 / 1053 例 / 0 失败，差异恰为 `io.github.wangnan05563.airmirror.ui.ThemeRenderEvidenceTest`（3 例，仅 debug 变体执行），非用例丢失 |
+| 首帧 | A 档 5G 仅 2 个有效样本：`auth起=2175ms`（config+194ms）、`auth起=2279ms`（config+203ms） | **n=2/20**，P95 无统计意义，SLO-01 判「样本不足」（补齐属真机腿） |
+| P95 延迟 | 30 分钟轮 p90 读数 min=107 / 中位=193 / max=320ms，>150ms 的行 719/921；15 分钟修复验证轮中位=13ms、max=14ms | **判定挂起**：上报口径自 4f827c0 起剔除主动扣帧等待，两数不可互换（见 T06823） |
+| 1080p60 丢帧 | 等关键帧丢 0 / 晚到丢 0；30 分钟轮 Δ=27,600 帧、15 分钟轮 Δ=27,750 帧 → **0.00%** | 丢帧率本身 PASS，**但 SLO-08 的 1080p60 前提未成立**：发送端采集能力实测夹到 `1280x720@30→15`、`854x480@15/30`，进流 15.12 帧/s（30 分钟轮）与 30.03 帧/s（15 分钟轮）（见 T06870）；接收端能力门限同轮实测 `ceiling 720p30 gates=720p30 lock=auto`，两端共同把稳态档压到 720p30 |
+| 30 分钟 soak | `FATAL EXCEPTION` 0、`Fatal signal` 0、`ANR in` 0、`tombstone` 0、`has died` 0、接收端 `Start proc` 0 次（整轮未重启进程）；统计连续 921 行、断点 0 | **PASS（仅 A 档）**；B/C 档无物理设备，G2 不成立 |
+| 内存 | PSS 141.3 → 146.4 MiB（末样 149,958 kB，**+5.1MB**）；电池温度 34.3 → 35.0 °C；CPU 见 §03.7 诊断项 | **PASS（仅 A 档）**：≤+80MB 且无单调增长 |
+
+### 07.1 体积口径（SLO-12 增量为何暂不判）
+
+11-22 记录的 5,338,905 B 出自 `1ed55fc`，该提交 `app/build.gradle.kts:124` 为 `isMinifyEnabled = false`；
+T06123 起 release 打开 R8（`app/build.gradle.kts:125` `isMinifyEnabled = true`）。两者按本规范 §3.6「不同构建类型不可直接比较」即不可比。实测：
+
+- `1ed55fc` 原样重建 → **5,254,787 B**，与记录值差 −84,118 B（−1.58%），证明旧基线可信、构建可复现；
+- `1ed55fc` 仅叠加 minify（同 §3.6 的 R8 配置，未提交、测量专用工作树）→ **2,191,946 B（2.09MiB）**；
+- 当前 `ebff2c9` + R8 → **2,353,862 B**，同配置代码增量 **+161,916 B（+0.15MiB）** → SLO-12 增量项判 **PASS**（≤2MB）。
+
+首个「相邻版本」体积基准要等正式签名包发布后才建立（签名密钥归属属 T04593，需用户授权）。
+
+叠加测量口径（可复现）：测量专用工作树 `.scratch/t06824-min`（detached `1ed55fc`，**改动不提交**），
+把 release 块改成与 main 同形的 `isMinifyEnabled = true` + `isShrinkResources = false` +
+`proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))` → 2,191,946 B（SHA256 `806e8b60a43992f3da6a8eae34018eaa64eec0395871f8fdad64c8bc945c993a`）。
+该处**未**带 `app/proguard-rules.pro`——此文件在 `1ed55fc` 尚不存在，由 T06123 随 R8 一起引入，内容只有
+`-keepattributes SourceFile,LineNumberTable` 与 `-renamesourcefileattribute SourceFile`（保崩溃栈可读性，不额外 keep 整包）。
+因此这两条 keep 会让当前包略增，**+161,916 B 是同配置增量的上界**，判 PASS 不受影响。
+
 
 ## 08 评审记录
 

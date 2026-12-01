@@ -1,0 +1,278 @@
+{
+  "report": "slo-v2.0",
+  "generated_at": "2026-12-01T23:50:00+08:00",
+  "schema_ref": "docs/validation/AirMirror-规范-性能SLO-v2.0.md#04-埋点事件",
+  "redaction": {
+    "session_id": "随机 UUID，每事件独立，不与设备/会话可逆关联",
+    "excluded": [
+      "设备型号",
+      "USB 序列号",
+      "IP/端口",
+      "投屏码/PIN",
+      "账号"
+    ],
+    "note": "本文件为人工汇编的 release 门禁快照，字段名与 §04 对齐；未采集的字段显式置 null，不填估算值。"
+  },
+  "release_candidate": {
+    "commit": "ebff2c9",
+    "branch": "t06824（未并 main）",
+    "variant": "release",
+    "minify": true,
+    "shrink_resources": false,
+    "signed": false,
+    "signing_gap": "T04593 待用户授权",
+    "apk": "AirMirror-0.1.0-m0-universal-release-unsigned.apk",
+    "apk_bytes": 2353862,
+    "apk_mib": 2.24,
+    "apk_sha256": "0eb78d8b1cbd183e0ca4f8ed72a7061f8d04b530d0d08cb73015e849075f6aa5",
+    "apk_uncompressed_entries_bytes": 3479002,
+    "apk_compressed_entries_bytes": 2244546,
+    "version_code": 261126001,
+    "version_name": "0.1.0-m0",
+    "min_sdk": 22,
+    "target_sdk": 35,
+    "aapt": "E:/Android/sdk/build-tools/35.0.0/aapt",
+    "apksigner_verify_rc": 1,
+    "build_command": "./gradlew :app:assembleRelease --console=plain",
+    "build_log": ".scratch/t06824-build.log",
+    "build_duration": "6m20s"
+  },
+  "unit_tests": {
+    "commit": "ebff2c9",
+    "note": "同一提交、同一工作树（分支 t06824，未并 main）分别跑 release 与 debug 两个单测变体，避免旧记录里 debug 数被当作 release 数",
+    "release_variant": {
+      "task": ":app:testReleaseUnitTest",
+      "test_classes": 147,
+      "cases": 1050,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "build": "BUILD SUCCESSFUL 4m1s",
+      "log": ".scratch/t06824-releaseTest.log"
+    },
+    "debug_variant": {
+      "task": ":app:testDebugUnitTest",
+      "test_classes": 148,
+      "cases": 1053,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "build": "BUILD SUCCESSFUL 5m1s",
+      "log": ".scratch/t06824-debugTest.log"
+    },
+    "variant_diff": "release 独有类 0 个；debug 独有类 1 个 = io.github.wangnan05563.airmirror.ui.ThemeRenderEvidenceTest（3 例，主题渲染证据仅 debug 变体执行）",
+    "aggregation": "JUnit XML 逐类（TEST-*.xml）聚合，非 gradle 控制台行数",
+    "prior_record": "2026-11-22 §07 的「779 通过」与 4f827c0 的 147 类/1056 例均为更早提交的 debug 值，已被本行替换",
+    "gate_G1": "PASS（0 失败 / 0 错误 / 0 跳过，双变体）",
+    "pc_client": {
+      "task": ":pc-client:test",
+      "test_classes": 22,
+      "cases": 78,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "build": "BUILD SUCCESSFUL 1m53s",
+      "log": ".scratch/t06824-pctest.log",
+      "note": "旧记录 93 用例在 ebff2c9 不可复现：main 的 pc-client Test.kt = 22 个，分支 t06869 = 25、t06889 = 26，旧值含未合并分支改动"
+    }
+  },
+  "size_baseline_note": {
+    "recorded_2026_11_22_bytes": 5338905,
+    "reproduced_at_1ed55fc_bytes": 5254787,
+    "delta_vs_record_bytes": -84118,
+    "delta_vs_record_pct": -1.58,
+    "comparable": false,
+    "reason": "1ed55fc 时 isMinifyEnabled=false，T06123 起为 true；§3.6 禁止跨构建类型比较",
+    "same_config_minify_on_1ed55fc_bytes": 2191946,
+    "same_config_minify_on_1ed55fc_sha256": "806e8b60a43992f3da6a8eae34018eaa64eec0395871f8fdad64c8bc945c993a",
+    "same_config_code_delta_bytes": 161916,
+    "same_config_code_delta_mib": 0.155,
+    "delta_verdict": "PASS（≤2MB）；+161,916 B 为上界：overlay 未带 1ed55fc 之后才引入的 app/proguard-rules.pro（仅 -keepattributes SourceFile,LineNumberTable）",
+    "measurement_worktrees": {
+      "faithful": ".scratch/t06824-base",
+      "same_config_overlay": ".scratch/t06824-min（改动不提交）"
+    }
+  },
+  "gates": [
+    {
+      "case": "SLO-01 首帧 A/5G",
+      "threshold": "P95 ≤3s，20 次",
+      "samples": 2,
+      "measured": "2175ms / 2279ms",
+      "verdict": "样本不足",
+      "gap": "需 18 次冷启动，真机腿"
+    },
+    {
+      "case": "SLO-04 重连 A/5G",
+      "threshold": "≤3s，10 次",
+      "samples": 0,
+      "measured": "同会话恢复行 6.6s/21.1s 等 5 条 >3s（非规定断网注入）",
+      "verdict": "未取证",
+      "gap": "断网注入需走真实 WLAN 链路（adb forward 会伪装成不断流）"
+    },
+    {
+      "case": "SLO-06 延迟 A/B",
+      "threshold": "P95 ≤200ms，5 分钟",
+      "samples": null,
+      "measured": "30 分钟轮 p90 中位 193ms（含扣帧口径未定）；15 分钟轮 p90 中位 13ms（剔除扣帧）",
+      "verdict": "不可判定",
+      "gap": "T06823 口径待裁决"
+    },
+    {
+      "case": "SLO-08 丢帧 A/B 1080p60",
+      "threshold": "≤1%，10 分钟",
+      "samples": null,
+      "measured": "0/27600 与 0/27750 = 0.00%",
+      "verdict": "丢帧 PASS，档位前提不成立",
+      "gap": "1080p60 现场不可达（T06870）"
+    },
+    {
+      "case": "SLO-10 内存 30 分钟",
+      "threshold": "+80MB 内且无单调增长",
+      "samples": 7,
+      "measured": "PSS 141.3→146.4MiB（+5.1MB），末段斜率 −281.6kB/min",
+      "verdict": "PASS（仅 A 档）"
+    },
+    {
+      "case": "SLO-11 soak 30 分钟",
+      "threshold": "无崩溃/无断流/指标达标",
+      "samples": 1,
+      "measured": "FATAL 0 / Fatal signal 0 / ANR 0 / tombstone 0 / has died 0 / Start proc 0；统计连续 921 行、断点 0",
+      "verdict": "PASS（仅 A 档）",
+      "gap": "B/C 档无物理设备，G2 连「有条件通过」都不成立"
+    },
+    {
+      "case": "SLO-12 APK 体积",
+      "threshold": "增量 ≤2MB、硬顶 8MB",
+      "samples": null,
+      "measured": "2,353,862 B（release 未签名，R8 on）；同配置基线 2,191,946 B → 增量 +161,916 B",
+      "verdict": "PASS：硬顶 8MB 内、同配置增量 ≤2MB",
+      "note": "跨构建类型的 11-22 记录值不可比，已在规范 §07.1 改正口径"
+    }
+  ],
+  "diagnostics": {
+    "battery_temperature_c": [
+      34.3,
+      35.0
+    ],
+    "cpu_pct_2026_11_25_round": {
+      "avg": 38.86,
+      "peak": 46.0
+    },
+    "ac03_hit_rate": {
+      "30min": "877/921=95.2%",
+      "15min_30fps": "746/926=80.6%"
+    },
+    "capture_ceiling_trace": [
+      "1280x720@30",
+      "1280x720@15",
+      "854x480@15",
+      "854x480@30",
+      "854x480@15",
+      "854x480@30",
+      "854x480@15"
+    ]
+  },
+  "events": [
+    {
+      "event": "cast_first_frame",
+      "session_id": "5ddb625d-8be5-4035-938b-52b1f93e0f6a",
+      "device_tier": "A",
+      "network": "5G",
+      "resolution": "1280x720",
+      "fps": 30,
+      "t_request_ns": null,
+      "t_first_frame_ns": null,
+      "first_frame_ms": 2175,
+      "p95_latency_ms": null,
+      "dropped_frames": null,
+      "total_frames": null,
+      "pss_kb": null,
+      "cpu_pct": null,
+      "av_diff_ms": null,
+      "cause": null,
+      "source": ".scratch/t06121-m3-1080p60-logcat.txt:2661",
+      "note": "config+194ms auth+2175ms（冷启动）"
+    },
+    {
+      "event": "cast_first_frame",
+      "session_id": "f4ee6a12-59a5-4429-8ea4-819bcc9d7044",
+      "device_tier": "A",
+      "network": "5G",
+      "resolution": "1280x720",
+      "fps": 30,
+      "t_request_ns": null,
+      "t_first_frame_ns": null,
+      "first_frame_ms": 2279,
+      "p95_latency_ms": null,
+      "dropped_frames": null,
+      "total_frames": null,
+      "pss_kb": null,
+      "cpu_pct": null,
+      "av_diff_ms": null,
+      "cause": null,
+      "source": ".scratch/t06121-t06820-60-logcat.txt",
+      "note": "config+203ms auth+2279ms（冷启动）"
+    },
+    {
+      "event": "cast_soak_30min",
+      "session_id": "f160ef84-5784-4792-b917-03352cddbc5c",
+      "device_tier": "A",
+      "network": "5G",
+      "resolution": "854x480",
+      "fps": 15,
+      "t_request_ns": null,
+      "t_first_frame_ns": null,
+      "first_frame_ms": null,
+      "p95_latency_ms": null,
+      "dropped_frames": 0,
+      "total_frames": 27600,
+      "pss_kb": 149958,
+      "cpu_pct": null,
+      "av_diff_ms": 79,
+      "cause": "稳态被能力上限夹到 854x480@15，非 1080p60",
+      "source": ".scratch/t06121-m3-1080p60-analysis.txt / -resource.csv",
+      "note": "|v|p95=79ms；AC-03 ≤80ms 命中 877/921=95.2%；PSS 144733→149958kB；温度 34.3→35.0℃"
+    },
+    {
+      "event": "cast_soak_15min",
+      "session_id": "bc6bf3c6-f431-41ec-85f9-b987d014fe82",
+      "device_tier": "A",
+      "network": "5G",
+      "resolution": "1280x720",
+      "fps": 30,
+      "t_request_ns": null,
+      "t_first_frame_ns": null,
+      "first_frame_ms": null,
+      "p95_latency_ms": null,
+      "dropped_frames": 0,
+      "total_frames": 27750,
+      "pss_kb": null,
+      "cpu_pct": null,
+      "av_diff_ms": null,
+      "cause": "p90 读数中位 13ms，但该口径已剔除主动扣帧等待",
+      "source": ".scratch/t06121-t06820-60-analysis.txt",
+      "note": "AC-03 ≤80ms 命中 746/926=80.6%；进流 30.03 帧/s"
+    },
+    {
+      "event": "cast_recover",
+      "session_id": "15412ddf-5ca6-4ec9-9c2d-b3e426a6c5dc",
+      "device_tier": "A",
+      "network": "5G",
+      "resolution": "1280x720",
+      "fps": 30,
+      "t_request_ns": null,
+      "t_first_frame_ns": null,
+      "first_frame_ms": 6647,
+      "p95_latency_ms": null,
+      "dropped_frames": null,
+      "total_frames": null,
+      "pss_kb": null,
+      "cpu_pct": null,
+      "av_diff_ms": null,
+      "cause": "同会话内重出帧（非冷启动），不计入 SLO-01",
+      "source": ".scratch/t06121-m3-1080p60-logcat.txt:3828",
+      "note": "同轮另有 auth+21091ms / +301430ms / +308848ms / +427095ms / +434477ms 共 5 条恢复行，均 >3s，属 SLO-04 重连口径"
+    }
+  ]
+}

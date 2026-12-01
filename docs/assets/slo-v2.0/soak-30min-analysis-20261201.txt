@@ -1,0 +1,69 @@
+===== 画质上限轨迹（发送端）=====
+上限下发次数=7
+  [0] [status] 接收端画质上限 1280x720@30 5000kbps
+  [1] [status] 接收端画质上限 1280x720@15 5000kbps
+  [2] [status] 接收端画质上限 854x480@15 2000kbps
+  [3] [status] 接收端画质上限 854x480@30 2000kbps
+  [4] [status] 接收端画质上限 854x480@15 2000kbps
+  [5] [status] 接收端画质上限 854x480@30 2000kbps
+  [6] [status] 接收端画质上限 854x480@15 2000kbps
+采集重建序列=1280x720@30 -> 1280x720@15 -> 854x480@15 -> 854x480@30 -> 854x480@15 -> 854x480@30 -> 854x480@15
+
+===== 发送端逐分钟 fps（[stats] 取样）=====
+样本数=1730 取值分布=1fps x7, 14fps x17, 15fps x1652, 16fps x37, 17fps x1, 28fps x1, 29fps x2, 30fps x4, 31fps x4, 32fps x1, 34fps x1, 61fps x1, 64fps x2
+首样=0.5 末样=14.8
+末 8 样=15 15.1 14.8 15.1 14.9 15.1 15.1 14.8
+
+===== 接收端统计行（received/解码/渲染/偏差/延迟）=====
+统计行数=921
+音画偏差 均值=-32.1ms |v|中位=33ms |v|p95=79ms 最差=1494ms
+AC-03 命中 ≤80ms 877/921 = 95.2% | ≤100ms 903/921 = 98.0%
+延迟 p90 读数：min=107ms 中位=193ms max=320ms（>150ms 的行数=719/921）
+跨度 01:51:03→02:21:28 received 30→27630（Δ=27600）
+丢帧：等关键帧丢 累计=0 晚到丢 累计=0
+实测进流速率=15.12 帧/s
+关键词 ceiling = 1
+关键词 DOWNGRADE = 0
+关键词 HARD_ALIGN = 3
+关键词 RECOVER = 2
+关键词 扣帧 = 844
+关键词 decoder unusable = 0
+关键词 Codec reported err = 0
+关键词 audio_silent = 0
+关键词 AUDIO_PROTECTED = 0
+接收端 ceiling 行样本：
+  ceiling 720p30 decode H.264+H.265 gates=720p30 lock=auto
+降档/回升动作样本：
+  01:51:03 LatencyConfiguration( 6623): void SPen::LatencyConfiguration::UpdateRefreshRate(float) RefreshRat
+  01:51:03 LatencyConfiguration( 6623): void SPen::LatencyConfiguration::UpdateRefreshRate(float) RefreshRat
+  01:51:03 LatencyStrokeView::SetRefreshRate(float) refresh rate=120.000
+  01:51:06 p90 313ms 超 150ms
+  01:51:08 LatencyConfiguration( 6623): void SPen::LatencyConfiguration::UpdateRefreshRate(float) RefreshRat
+  01:51:08 LatencyConfiguration( 6623): void SPen::LatencyConfiguration::UpdateRefreshRate(float) RefreshRat
+  01:51:08 LatencyStrokeView::SetRefreshRate(float) refresh rate=60.000
+  01:51:09 LatencyConfiguration( 6623): void SPen::LatencyConfiguration::UpdateRefreshRate(float) RefreshRat
+  01:51:09 LatencyConfiguration( 6623): void SPen::LatencyConfiguration::UpdateRefreshRate(float) RefreshRat
+  01:51:09 LatencyStrokeView::SetRefreshRate(float) refresh rate=120.000
+  01:51:10 LatencyConfiguration( 6623): void SPen::LatencyConfiguration::UpdateRefreshRate(float) RefreshRat
+  01:51:10 LatencyConfiguration( 6623): void SPen::LatencyConfiguration::UpdateRefreshRate(float) RefreshRat
+  01:51:10 LatencyStrokeView::SetRefreshRate(float) refresh rate=60.000
+  01:51:16 LatencyConfiguration( 6623): void SPen::LatencyConfiguration::UpdateRefreshRate(float) RefreshRat
+  01:51:16 LatencyConfiguration( 6623): void SPen::LatencyConfiguration::UpdateRefreshRate(float) RefreshRat
+
+===== 首帧时延（接收端 first frame 打点，PRD FS-01 / 14.1 / AC-02 / AC-09）=====
+打点次数=7（>1 说明换过流水线，每次重建都要重新出画）
+  [0] 01:51:03 config+194ms auth+2175ms
+  [1] 01:51:08 config+169ms auth+6647ms
+  [2] 01:51:22 config+148ms auth+21091ms
+  [3] 01:56:03 config+172ms auth+301430ms
+  [4] 01:56:10 config+142ms auth+308848ms
+  [5] 01:58:08 config+204ms auth+427095ms
+会话首帧：auth起=2175ms（≤3000: PASS） config起=194ms
+AC-02 已信任出帧 ≤10s：PASS（2175ms，本轮为已信任自动恢复会话）
+
+===== 资源曲线（PSS/电量/温度/发送帧数）=====
+采样点=20
+PSS(MB) 首=141.3 末=146.4 峰=146.4
+电量(%) 首=90 末=92
+温度(0.1°C) 首=343 末=350 峰=350
+每 5 点抽样：02:01:56,144733,90,343,10064,fps=15.1 | 02:07:08,147056,91,346,14760,fps=14.9 | 02:12:21,146432,91,349,19446,fps=15.1 | 02:17:35,146338,92,349,24152,fps=14.9
