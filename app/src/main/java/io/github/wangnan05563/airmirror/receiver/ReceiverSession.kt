@@ -728,7 +728,10 @@ class ReceiverSession(
         )
         onStatus(
             "${hello.deviceName} · 收 ${stats.received} / 解码 ${stats.decoded} / 渲染 $rendered 帧" +
-                " · P90 ${latency?.percentile(90) ?: 0}ms · 偏差 ${lastDriftMs}ms" +
+                // 状态行过去只有一个 P90，被同时当成「档位跑不跑得动」和「画面慢不慢」读（T06823）：
+                // 这里固定写成「管线/含扣帧」两个数，谁看都知道主语是哪个口径。
+                " · 延迟 ${latency?.percentile(90) ?: 0}/${latency?.percentileWithHold(90) ?: 0}ms" +
+                "(管线/含扣帧) · 偏差 ${lastDriftMs}ms" +
                 qualitySuffix(),
         )
         pollLatency(codec, hello.deviceName)
@@ -1424,11 +1427,17 @@ class ReceiverSession(
             // 量不到出声时间戳时打 UNKNOWN，不用 0 冒充「已对齐」（T06822）。
             val lead = out.clockLeadMs()
             val ear = AvSync.audibleDriftMs(driftMs, lead)
+            // 本窗扣帧时长与两个口径的画面延迟一起打，取证脚本不用再猜「p90 是哪个口径」（T06823）。
+            // 没有窗口快照时打 UNKNOWN，不用 0 冒充「没有等待」。
+            val holdWin = decoder?.peekLatencyWindow()
+            val holdText = holdWin?.let { "p50=${it.holdP50Ms}ms p90=${it.holdP90Ms}ms 扣过 ${it.holdFrames}/${it.frames} 帧" } ?: "UNKNOWN"
+            val p90Text = holdWin?.let { "${it.p90Ms}/${it.p90WithHoldMs}ms" } ?: "UNKNOWN"
             Log.i(
                 TAG,
                 "av-drift ${driftMs}ms 画面PTS ${videoPts / 1_000}ms 音频时钟 ${clock / 1_000}ms " +
                     "缓冲 ${out.levelMs()}ms 扣帧 队列=${videoHold.size()}/峰值=${videoHold.peak} "
                         + "累计=${activeStats?.held ?: 0} 提前放行=${videoHold.forced} "
+                        + "扣帧时长=$holdText 画面延迟(管线/含扣帧)p90=$p90Text "
                         + "钟领先发声=${lead ?: "UNKNOWN"}ms 对耳=${ear?.toString() ?: "UNKNOWN"}ms -> $action/${avSync.state}",
             )
         }

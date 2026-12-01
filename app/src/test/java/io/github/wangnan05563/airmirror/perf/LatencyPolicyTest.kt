@@ -307,4 +307,34 @@ class LatencyPolicyTest {
         policy.anchorAt(0)
         assertEquals(LatencyMove.NOTIFY, policy.badCycle().move)
     }
+
+    @Test
+    fun `a growing hold never moves the ladder`() {
+        // 扣帧等待是同步策略主动加的（画面等音频）。含等待口径涨到 420ms 也不该动画质，
+        // 否则一次成功的对齐会被判成「这一档跑不动」，健康会话被钉死在帧率地板（T06823）。
+        val policy = LatencyPolicy()
+        val held = LatencyWindow(
+            frames = 30L, p50Ms = 60L, p90Ms = 120L, averageMs = 70L, maxMs = 140L,
+            p50WithHoldMs = 260L, p90WithHoldMs = 420L, maxWithHoldMs = 460L,
+            holdFrames = 29L, holdP50Ms = 200L, holdP90Ms = 300L, holdAvgMs = 210L, holdMaxMs = 320L,
+        )
+        repeat(6) { assertEquals(LatencyMove.KEEP, policy.feed(held).move) }
+        assertEquals(0, policy.stepIndex)
+        // 管线口径自己超标才是降档的理由
+        policy.feed(window(400))
+        assertEquals(LatencyMove.DEGRADE, policy.feed(window(400)).move)
+        assertEquals(1, policy.stepIndex)
+    }
+
+    @Test
+    fun `window text names both views without disturbing the legacy keys`() {
+        // 取证脚本靠 `n= p50= p90= max=` 这串锚点取数，新增口径只能追加不能改写
+        assertEquals("n=30 p50=75ms p90=150ms max=160ms", window(150).text())
+        val held = window(150).copy(holdFrames = 30L, p90WithHoldMs = 350L, holdP50Ms = 200L, holdP90Ms = 260L)
+        assertTrue(held.text().startsWith("n=30 p50=75ms p90=150ms max=160ms"))
+        assertTrue(held.text().contains("延迟(含扣帧)p90=350ms"))
+        assertTrue(held.text().contains("扣帧p90=260ms"))
+        assertEquals(1.0, held.heldRatio, 0.0)
+        assertEquals(0.0, window(150).heldRatio, 0.0)
+    }
 }

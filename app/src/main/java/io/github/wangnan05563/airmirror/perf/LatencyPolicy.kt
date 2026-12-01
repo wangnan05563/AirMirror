@@ -8,6 +8,10 @@ import io.github.wangnan05563.airmirror.device.QualityTiers
  *
  * [overWindow] 与 [clockSkew] 必须一起带上：分位数是按桶取的，
  * 落在窗口外的样本全压在同一格子里，只看 p90 会把「延迟爆表」读成刚好卡在边界。
+ *
+ * `WithHold` 一组与 `hold*` 一组是 T06823 补的对外口径：[p50Ms]/[p90Ms]/[maxMs] 只算管线延迟
+ * （供 [LatencyPolicy] 判阶梯），[p90WithHoldMs] 才是画面实际被推迟多久。两组必须同时留下，
+ * 否则「p90 达标」这句话没有主语。
  */
 data class LatencyWindow(
     val frames: Long,
@@ -17,11 +21,30 @@ data class LatencyWindow(
     val maxMs: Long,
     val overWindow: Long = 0L,
     val clockSkew: Long = 0L,
+    val p50WithHoldMs: Long = 0L,
+    val p90WithHoldMs: Long = 0L,
+    val maxWithHoldMs: Long = 0L,
+    val holdFrames: Long = 0L,
+    val holdP50Ms: Long = 0L,
+    val holdP90Ms: Long = 0L,
+    val holdAvgMs: Long = 0L,
+    val holdMaxMs: Long = 0L,
 ) {
     /** 打点本身不可信（负样本占多数）时不能据此降档 */
     val isTrustworthy: Boolean get() = frames > 0 && clockSkew <= frames / 2
 
-    fun text(): String = "n=$frames p50=${p50Ms}ms p90=${p90Ms}ms max=${maxMs}ms"
+    /** 本窗有多少比例的渲染帧被主动扣过，取证要能一眼看出含等待口径覆盖了多大范围。 */
+    val heldRatio: Double get() = if (frames <= 0L) 0.0 else holdFrames.toDouble() / frames.toDouble()
+
+    /**
+     * 前缀 `n= p50= p90= max=` 的键名与顺序是既有取证脚本的解析锚点，不能改；
+     * 含扣帧口径以 `hold*` 追加在后，没有扣帧的会话保持与旧日志逐字节一致。
+     */
+    fun text(): String {
+        val base = "n=$frames p50=${p50Ms}ms p90=${p90Ms}ms max=${maxMs}ms"
+        if (holdFrames <= 0L) return base
+        return "$base 延迟(含扣帧)p90=${p90WithHoldMs}ms 扣帧p50=${holdP50Ms}ms 扣帧p90=${holdP90Ms}ms 扣帧帧数=$holdFrames"
+    }
 }
 
 /**
@@ -236,7 +259,15 @@ class LatencyPolicy(
     private fun keep(reason: String) = LatencyDecision(LatencyMove.KEEP, stepIndex, reason)
 
     companion object {
-        /** PRD REQ-003 / REQ-333 / REQ-380：1080p60 局域网同 Wi-Fi 下 P90 ≤150ms */
+        /**
+         * PRD REQ-003 / REQ-333 / REQ-380：1080p60 局域网同 Wi-Fi 下 P90 ≤150ms。
+         *
+         * ⚠ 本阈值判的是 [LatencyWindow.p90Ms]＝**管线口径**（已剔除 [VideoHold] 的主动等待），
+         * 用途是「这一档画质跑不跑得动」的阶梯判决；它不等于 PRD 那句 glass-to-glass。
+         * 对外声明延迟达标时必须同时给出 [LatencyWindow.p90WithHoldMs]（含扣帧口径），
+         * 否则会出现同一条链路仅改统计口径就从 193ms 读成 13ms 的跨口径误读（T06823）。
+         * 真实 glass-to-glass 仍需外接测量（慢动作拍屏或采集卡对齐时间码）标定。
+         */
         const val DEFAULT_TARGET_P90_MS = 150L
 
         const val DEFAULT_MIN_FRAMES = 20L
