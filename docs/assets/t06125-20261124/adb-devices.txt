@@ -4,14 +4,14 @@
 
 ```
 List of devices attached
-R5CR716VVEM            device A3-sha256-ee2208e3 model:A2-sha256-31a63415 A3-sha256-6abf7aad transport_id:4
+A1-sha256-395146c8            device product:a-prod model:A-DEVICE device:a-board transport_id:4
 emulator-5554          device product:sdk_gphone64_x86_64 model:sdk_gphone64_x86_64 device:emu64xa transport_id:3
 ```
 
-## R5CR716VVEM
+## A1-sha256-395146c8
 
 ```
-ro.product.model=A2-sha256-86941738
+ro.product.model=A-DEVICE
 ro.build.version.release=15
 ro.build.version.sdk=35
 Physical size: 1440x3200
@@ -52,5 +52,5 @@ airmirror_ui2.avd
 BUILD SUCCESSFUL in 7m 8s
 
 adb -s emulator-5554 install -r ...: Success
-adb -s R5CR716VVEM install -r --user 0 ...: Success
+adb -s A1-sha256-395146c8 install -r --user 0 ...: Success
 ```

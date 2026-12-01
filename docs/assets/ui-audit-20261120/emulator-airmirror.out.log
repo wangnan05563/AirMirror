@@ -2,7 +2,7 @@ INFO         | Android emulator version 37.2.12.0 (build_id 16428233) (CL:N/A)
 INFO         | Graphics backend: gfxstream
 INFO         | Found systemPath E:\Android\sdk\system-images\android-34\google_apis\x86_64\
 INFO         | Increasing RAM size to 2560MB
-INFO         | IPv4 server found: 192.168.1.1
+INFO         | IPv4 server found: 192.0.2.1
 INFO         | Ignore IPv6 address: 80ae:9f65:3402:0:80ae:9f65:3402:0
 INFO         | Ignore IPv6 address: 80ae:9f65:3402:0:80ae:9f65:3402:0
 INFO         | Ignore IPv6 address: 80ae:9f65:3402:0:80ae:9f65:3402:0

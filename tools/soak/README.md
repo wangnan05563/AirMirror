@@ -13,7 +13,7 @@
 
 ```powershell
 pwsh -File tools/soak/soak-android.ps1 `
-  -Serial R5CR716VVEM `
+  -Serial A1-sha256-395146c8 `
   -DurationMinutes 30 `
   -IntervalSeconds 300 `
   -OutDir docs/assets/slo-T06121-A

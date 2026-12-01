@@ -116,6 +116,18 @@ Step '前置检查'
 if (-not $git) { Fail '未找到 git。' }
 Ok "git $((& git --version) -replace 'git version ', '')"
 
+# T06906 发布前设备标识守卫：证据与文档里不得留真机序列号/机型/局域网 IP/MAC/系统账号。
+$piiScript = Join-Path $root 'tools\check-device-pii.py'
+if (-not (Test-Path $piiScript)) { Fail "缺少设备标识守卫脚本：$piiScript" }
+if (-not $python) { Fail '设备标识守卫需要 python，环境里没找到。' }
+& $python.Source $piiScript --self-test | Out-Null
+if ($LASTEXITCODE -ne 0) { Fail '设备标识守卫自测失败：守卫本身已失效，不能靠它把关。' }
+& $python.Source $piiScript $root
+if ($LASTEXITCODE -ne 0) {
+    Fail '设备标识守卫未通过：按 SLO 规范 §04 脱敏（序列号→档位代号、IP→192.0.2.x、MAC/账号→占位符）后重试。'
+}
+Ok '设备标识守卫通过（自测 18 条断言 + 全仓硬件标识扫描）'
+
 if (-not $SkipBuild) {
     # 走 build_launcher.ps1：它会按 android-tools.config.json 自动挑选 17-22 区间的 JDK，
     # 避免直接调用 build.ps1 时受机器默认 JAVA_HOME（可能是 25）影响而构建失败。

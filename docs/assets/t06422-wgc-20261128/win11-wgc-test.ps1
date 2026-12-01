@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Continue'
-$root = 'ACCT-sha256-73d43c3e\AppData\Local\Temp\airmirror'
+$root = 'C:\Users\<WIN-ACCOUNT>\AppData\Local\Temp\airmirror'
 $helper = Join-Path $root 'airmirror-wgc-helper.exe'
 $log = Join-Path $root 'win11-wgc-test.log'
 $out = Join-Path $root 'win11-wgc.bmp'

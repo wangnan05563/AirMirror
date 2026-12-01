@@ -15,7 +15,7 @@
     <text x="108" y="178" fill="#B3FFFFFF" font-size="14">网卡：Realtek PCIe GbE · 默认路由</text>
     <text x="32" y="242" fill="#B3FFFFFF" font-size="14">用于投屏的网卡</text>
     <rect x="32" y="254" width="680" height="48" rx="10" fill="#12314F" stroke="#3317C3B2"/>
-    <text x="48" y="284" fill="#FFFFFF" font-size="15">Realtek PCIe GbE（192.168.50.65）</text>
+    <text x="48" y="284" fill="#FFFFFF" font-size="15">Realtek PCIe GbE（192.0.2.65）</text>
     <path d="M684 272 l14 8 l-14 8" fill="none" stroke="#17C3B2" stroke-width="2"/>
     <rect x="32" y="324" width="680" height="72" rx="12" fill="#12314F"/>
     <text x="48" y="350" fill="#FFB86B" font-size="14" font-weight="600">异常态示例：仅回环</text>
