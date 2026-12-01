@@ -26,6 +26,13 @@ class SecureLinkTest {
 
     private class Link(val server: StreamConnection, val client: StreamConnection)
 
+    private class ClearLink(
+        val server: StreamConnection,
+        val client: StreamConnection,
+        val hello: Handshake.Hello,
+        val ack: Handshake.HelloAck,
+    )
+
     private fun negotiated(clientKey: KeyExchange.Ephemeral?, serverKey: KeyExchange.Ephemeral?): Link {
         val serverSocket = ServerSocket(0)
         val accepted = AtomicReference<StreamConnection>()
@@ -162,16 +169,28 @@ class SecureLinkTest {
         }
     }
 
-    /** 与 [negotiated] 同构，但把「发送端要交的码」和「大屏当前受理的码」带上（T04493 身份锚） */
-    private fun negotiatedWithAnchor(clientCredential: String, serverCredentials: List<String>): Link {
+    /**
+     * 与 [negotiated] 同构，但大屏侧受理候选码（当前码 + 宽限期内的上一组）。
+     * T06828 之后发送端不再把码的签名写进 HELLO 明文，所以这里把两端握手结果一起留着断言：
+     * `proof` 是 HELLO/HELLO_ACK 里唯一由码决定的字段，它为 null 就等于线上没有可穷举的判别式。
+     */
+    private fun negotiatedWithServerCode(serverCredential: String): ClearLink {
         val serverSocket = ServerSocket(0)
         val accepted = AtomicReference<StreamConnection>()
+        val hello = AtomicReference<Handshake.Hello>()
         val failure = AtomicReference<Throwable>()
         val ready = CountDownLatch(1)
         val serverThread = thread(isDaemon = true) {
             try {
                 accepted.set(StreamConnection(serverSocket.accept()))
-                accepted.get().acceptAsServer("电视", Handshake.Capability.ALL, KeyExchange.generate(), serverCredentials)
+                hello.set(
+                    accepted.get().acceptAsServer(
+                        "电视",
+                        Handshake.Capability.ALL,
+                        KeyExchange.generate(),
+                        listOf(serverCredential),
+                    ),
+                )
             } catch (e: Throwable) {
                 failure.set(e)
             } finally {
@@ -180,11 +199,16 @@ class SecureLinkTest {
         }
         try {
             val client = StreamConnection(Socket("127.0.0.1", serverSocket.localPort))
-            client.connectAsClient("手机", Handshake.Capability.ALL, KeyExchange.generate(), clientCredential)
+            val ack = client.connectAsClient("手机", Handshake.Capability.ALL, KeyExchange.generate())
             ready.await()
             serverThread.join(2_000)
             failure.get()?.let { throw it }
-            return Link(accepted.get() ?: throw IllegalStateException("server handshake never finished"), client)
+            return ClearLink(
+                accepted.get() ?: throw IllegalStateException("server handshake never finished"),
+                client,
+                hello.get() ?: throw IllegalStateException("hello never captured"),
+                ack,
+            )
         } finally {
             serverSocket.close()
         }
@@ -192,8 +216,10 @@ class SecureLinkTest {
 
     @Test
     fun aCodedConnectionStillEncryptsBothWays() {
-        // 带码是常态：身份锚不能把正常投屏挡死，两端必须仍能解出彼此的帧
-        val link = negotiatedWithAnchor("123456", listOf("123456"))
+        // 投屏码是常态：判别式撤出明文之后，两端必须仍能协商出加密会话并互解帧（校验点移到 AUTH 帧）
+        val link = negotiatedWithServerCode("123456")
+        assertNull("HELLO 明文不得带码派生的判别式", link.hello.proof)
+        assertNull("HELLO_ACK 不得回执码派生的判别式", link.ack.proof)
         assertTrue(link.client.secure)
         assertTrue(link.server.secure)
         link.client.send(Protocol.Frame(Protocol.Type.CONTROL, payload = "audio=1".toByteArray()))
@@ -203,12 +229,40 @@ class SecureLinkTest {
     }
 
     @Test
-    fun aWrongCodeIsRefusedDuringHandshake() {
-        // 码错不再等 AUTH 才知道：签名对不上候选码，HELLO_ACK 都不发，直接 ERROR 关掉
-        val error = assertThrows(Handshake.HandshakeException::class.java) {
-            negotiatedWithAnchor("123456", listOf("654321"))
+    fun aLegacySenderWithTheWrongCodeIsStillRefusedDuringHandshake() {
+        // 线上仍有未升级的发送端把快派生签名放在 HELLO：接收端对它照旧在握手期拒，绝不先建一条「可解密的假连接」
+        val serverSocket = ServerSocket(0)
+        val failure = AtomicReference<Throwable>()
+        val ready = CountDownLatch(1)
+        val serverThread = thread(isDaemon = true) {
+            try {
+                StreamConnection(serverSocket.accept())
+                    .acceptAsServer("电视", Handshake.Capability.ALL, KeyExchange.generate(), listOf("654321"))
+            } catch (e: Throwable) {
+                failure.set(e)
+            } finally {
+                ready.countDown()
+            }
         }
-        assertTrue("拒绝原因要能让界面认成「投屏码不正确」：" + error.message, error.message.orEmpty().contains("不正确"))
+        val senderKey = KeyExchange.generate()
+        val legacyHello = Handshake.Hello(
+            Version.MIN_SUPPORTED,
+            Version.CURRENT,
+            Handshake.Capability.ALL,
+            "手机",
+            senderKey.publicSpki,
+            CodeAnchor.clientProof("123456", senderKey.publicSpki),
+        )
+        Socket("127.0.0.1", serverSocket.localPort).use { socket ->
+            Protocol.write(socket.getOutputStream(), Protocol.Frame(Protocol.Type.HELLO, payload = legacyHello.encode()))
+            socket.soTimeout = 2_000
+            val reply = Protocol.read(socket.getInputStream())
+            assertEquals(Protocol.Type.ERROR, reply!!.type)
+            assertEquals(CodeAnchor.REFUSED, String(reply.payload, Charsets.UTF_8))
+        }
+        ready.await()
+        serverSocket.close()
+        assertTrue("服务端同样不能建立连接", failure.get() is Handshake.HandshakeException)
     }
 
     @Test

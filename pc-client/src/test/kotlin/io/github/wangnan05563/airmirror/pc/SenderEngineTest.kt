@@ -1,12 +1,12 @@
 package io.github.wangnan05563.airmirror.pc
 
 import io.github.wangnan05563.airmirror.protocol.Auth
-import io.github.wangnan05563.airmirror.protocol.CodeAnchor
 import io.github.wangnan05563.airmirror.protocol.Handshake
 import io.github.wangnan05563.airmirror.protocol.KeyExchange
 import io.github.wangnan05563.airmirror.protocol.MediaCipher
 import io.github.wangnan05563.airmirror.protocol.Protocol
 import io.github.wangnan05563.airmirror.protocol.Version
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeFalse
 import org.junit.Test
@@ -39,7 +39,8 @@ class SenderEngineTest {
                     val hello = Handshake.Hello.decode(
                         Protocol.read(socket.getInputStream(), Protocol.HANDSHAKE_MAX_PAYLOAD)!!.payload,
                     )
-                    val proof = CodeAnchor.serverProof(code, hello.keyShare!!, serverKey.publicSpki)
+                    // T06828：新发送端的 HELLO 不带码派生判别式，接收端因此也无锚可回执，密钥按无锚派生
+                    assertNull("HELLO 明文不得出现码派生物", hello.proof)
                     Protocol.write(
                         socket.getOutputStream(),
                         Protocol.Frame(
@@ -49,7 +50,7 @@ class SenderEngineTest {
                                 Handshake.Capability.VIDEO_H264,
                                 "FakeTV",
                                 serverKey.publicSpki,
-                                proof,
+                                null,
                             ).encode(),
                         ),
                     )
@@ -62,7 +63,7 @@ class SenderEngineTest {
                         hello.keyShare!!,
                         serverKey.publicSpki,
                         Version.CURRENT,
-                        CodeAnchor.anchorTag(code),
+                        null,
                     )
                     val readCipher = MediaCipher(keys.clientToServer)
                     val writeCipher = MediaCipher(keys.serverToClient)

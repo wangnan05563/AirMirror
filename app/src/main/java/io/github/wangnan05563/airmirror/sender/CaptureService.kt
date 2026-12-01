@@ -862,12 +862,13 @@ class CaptureService : Service() {
             socket.connect(InetSocketAddress(host, port), CONNECT_TIMEOUT_MS)
             StreamConnection(socket)
         }
-        // 投屏码同时进握手签名与密钥派生（T04493）：中间人换公钥会在 HELLO 阶段被大屏拒掉
+        // 投屏码不进 HELLO 明文（T06828）：握手只交换临时公钥，码的持有证明走加密通道内的 AUTH。
+        // 老接收端仍会在 HELLO 阶段因码错回 ERROR，那条文案要原样传给用户。
         // 握手也要有读超时：对端 accept 之后不发 HELLO_ACK（进程挂死、半开连接、包被吞）时，
         // 无超时的 read 会把这条采集线程永久挂住，用户点停止也收不回来。
         conn.setReadTimeout(HANDSHAKE_TIMEOUT_MS)
         val ack = try {
-            conn.connectAsClient(Build.MODEL, MIRROR_CAPABILITIES, credential = credential)
+            conn.connectAsClient(Build.MODEL, MIRROR_CAPABILITIES)
         } catch (e: Exception) {
             conn.close()
             // 锚校验失败的真实原因（码错/链路被替换）必须原样传给界面，不能落成一句「连不上」

@@ -1,13 +1,13 @@
 package io.github.wangnan05563.airmirror.pc
 
 import io.github.wangnan05563.airmirror.protocol.Auth
-import io.github.wangnan05563.airmirror.protocol.CodeAnchor
 import io.github.wangnan05563.airmirror.protocol.Handshake
 import io.github.wangnan05563.airmirror.protocol.KeyExchange
 import io.github.wangnan05563.airmirror.protocol.MediaCipher
 import io.github.wangnan05563.airmirror.protocol.Protocol
 import io.github.wangnan05563.airmirror.protocol.Version
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.net.ServerSocket
@@ -34,13 +34,14 @@ class PcConnectionTest {
                         Protocol.read(it.getInputStream(), Protocol.HANDSHAKE_MAX_PAYLOAD)!!.payload,
                     )
                     assertTrue(hello.keyShare != null)
-                    val proof = CodeAnchor.serverProof(code, hello.keyShare!!, serverKey.publicSpki)
+                    // T06828：发送端不再把码的签名写进 HELLO 明文，接收端也就没有可回执的判别式
+                    assertNull("HELLO 明文不得出现码派生物", hello.proof)
                     val ack = Handshake.HelloAck(
                         Version.CURRENT,
                         Handshake.Capability.VIDEO_H264,
                         "FakeTV",
                         serverKey.publicSpki,
-                        proof,
+                        null,
                     )
                     Protocol.write(
                         it.getOutputStream(),
@@ -55,7 +56,7 @@ class PcConnectionTest {
                         hello.keyShare!!,
                         serverKey.publicSpki,
                         Version.CURRENT,
-                        CodeAnchor.anchorTag(code),
+                        null,
                     )
                     val readCipher = MediaCipher(keys.clientToServer)
                     val writeCipher = MediaCipher(keys.serverToClient)
@@ -85,7 +86,7 @@ class PcConnectionTest {
         ready.await(2, TimeUnit.SECONDS)
         Socket("127.0.0.1", server.localPort).use { socket ->
             val conn = PcConnection(socket)
-            val ack = conn.connectAsClient("PC-Test", Handshake.Capability.VIDEO_H264, code)
+            val ack = conn.connectAsClient("PC-Test", Handshake.Capability.VIDEO_H264)
             assertEquals("FakeTV", ack.deviceName)
             assertTrue("ECDH should enable encryption", conn.secure)
             val result = conn.authorize("pc-test", code, timeoutMs = 2000)

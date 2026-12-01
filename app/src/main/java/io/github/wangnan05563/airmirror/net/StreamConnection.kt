@@ -52,28 +52,26 @@ class StreamConnection private constructor(private val channel: FrameChannel) : 
 
     /**
      * 客户端：发 HELLO（带本端临时公钥），收 HELLO_ACK。
-     * [key] 为 null 表示这一端不启用加密，用于对照取证。
-     * [credential] 是本次要交的投屏码/扫码令牌：非空时用它对公钥签名，并把它混进密钥派生（T04493 身份锚）；
-     * 空串（可信设备、断线续会）不产生锚，老接收端也不认这个尾字段，照旧能连。
+     * [key] 为 null 表示这一端不启用加密，只用于对照取证；接收端默认拒绝这种明文会话（T06828）。
+     *
+     * 投屏码**不再进 HELLO 明文**（T06828）：T04493 让发送端用码对临时公钥做 HMAC，等于在加密之前
+     * 就把「一个可用离线穷举验证 10^6 码的判别式」写在明文中，被动抓包一次就能反推当次码。
+     * 码的持有证明改到加密通道内的 AUTH 帧（本来就要发、且已被 throttle 限次），密钥只由
+     * ECDH + 双方公钥转录派生；中间人不知道码，就过不了 AUTH，也拿不到任何可穷举的明文判别式。
+     * 老发送端仍然会带 proof，[acceptAsServer] 照旧校验并把码混进密钥派生，双向兼容不破。
      */
     fun connectAsClient(
         deviceName: String,
         capabilities: Int,
         key: KeyExchange.Ephemeral? = KeyExchange.generate(),
-        credential: String = "",
     ): Handshake.HelloAck {
-        val proof = if (key != null && CodeAnchor.usable(credential)) {
-            CodeAnchor.clientProof(credential, key.publicSpki)
-        } else {
-            null
-        }
         val hello = Handshake.Hello(
             Version.MIN_SUPPORTED,
             Version.CURRENT,
             capabilities,
             deviceName,
             key?.publicSpki,
-            proof,
+            null,
         )
         Protocol.write(output, Protocol.Frame(Protocol.Type.HELLO, payload = hello.encode()))
         // 握手帧只用小上限：此时还没验证任何凭据，不该让对端用一个帧头换来大块堆分配
@@ -87,14 +85,6 @@ class StreamConnection private constructor(private val channel: FrameChannel) : 
         }
         val ack = Handshake.HelloAck.decode(reply.payload)
         val peerKey = ack.keyShare
-        // 只有大屏回了校验值才说明它也认锚：老接收端不回，这一版就按无锚派生，不让它因此连不上
-        val anchor = if (key != null && peerKey != null && CodeAnchor.usable(credential) && ack.proof != null) {
-            val expected = CodeAnchor.serverProof(credential, key.publicSpki, peerKey)
-            if (!CodeAnchor.matches(expected, ack.proof)) throw Handshake.HandshakeException(CodeAnchor.REFUSED)
-            credential
-        } else {
-            null
-        }
         if (key != null && peerKey != null) {
             enableEncryption(
                 myPrivate = key.privateKey,
@@ -103,7 +93,7 @@ class StreamConnection private constructor(private val channel: FrameChannel) : 
                 serverPublicSpki = peerKey,
                 protocolVersion = ack.chosenVersion,
                 iAmClient = true,
-                anchor = anchor,
+                anchor = null,
             )
         }
         return ack

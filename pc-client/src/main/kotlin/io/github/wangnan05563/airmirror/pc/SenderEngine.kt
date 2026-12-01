@@ -139,7 +139,6 @@ class SenderEngine(
                 deviceName = cfg.deviceName,
                 capabilities = Handshake.Capability.VIDEO_H264 or
                     (if (audioCapable) Handshake.Capability.AUDIO_AAC else 0),
-                credential = cfg.code,
             )
             onStatus("握手成功 v${ack.chosenVersion}，对方=${ack.deviceName}，${if (conn.secure) "已加密" else "明文"}")
 

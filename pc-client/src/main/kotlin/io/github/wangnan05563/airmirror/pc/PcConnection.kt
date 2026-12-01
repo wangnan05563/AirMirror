@@ -47,24 +47,22 @@ class PcConnection(private val socket: Socket) : Closeable {
         return DeviceIdentity.challenge(deviceId, client, server)
     }
 
+    /**
+     * 握手：HELLO 只带临时公钥，**不带投屏码派生的校验值**（T06828，与手机端同一口径）。
+     * 码的持有证明走加密通道内的 AUTH；接收端默认拒绝没交换公钥的明文会话。
+     */
     fun connectAsClient(
         deviceName: String,
         capabilities: Int,
-        credential: String,
         key: KeyExchange.Ephemeral = KeyExchange.generate(),
     ): Handshake.HelloAck {
-        val proof = if (CodeAnchor.usable(credential)) {
-            CodeAnchor.clientProof(credential, key.publicSpki)
-        } else {
-            null
-        }
         val hello = Handshake.Hello(
             Version.MIN_SUPPORTED,
             Version.CURRENT,
             capabilities,
             deviceName,
             key.publicSpki,
-            proof,
+            null,
         )
         Protocol.write(output, Protocol.Frame(Protocol.Type.HELLO, payload = hello.encode()))
         val reply = Protocol.read(input, Protocol.HANDSHAKE_MAX_PAYLOAD)
@@ -77,20 +75,13 @@ class PcConnection(private val socket: Socket) : Closeable {
         }
         val ack = Handshake.HelloAck.decode(reply.payload)
         val peerKey = ack.keyShare
-        val anchor = if (peerKey != null && CodeAnchor.usable(credential) && ack.proof != null) {
-            val expected = CodeAnchor.serverProof(credential, key.publicSpki, peerKey)
-            if (!CodeAnchor.matches(expected, ack.proof)) throw Handshake.HandshakeException(CodeAnchor.REFUSED)
-            credential
-        } else {
-            null
-        }
         if (peerKey != null) {
             enableEncryption(
                 myPrivate = key.privateKey,
                 peerPublicSpki = peerKey,
                 clientPublicSpki = key.publicSpki,
                 serverPublicSpki = peerKey,
-                anchor = anchor,
+                anchor = null,
             )
         }
         return ack
