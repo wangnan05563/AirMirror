@@ -249,6 +249,13 @@ object CrossNetProtocol {
  * sessionId 由信令每次新分配且走 TLS/内网通道，预计算表无法跨会话复用。
  * 密钥按会话派生一次、收发复用，不把 PBKDF2 放进每个收包路径 —— 否则任何伪造的 "AMP1"
  * 包都能把它变成 CPU 放大器。
+ *
+ * T06829 时效：光有会话密钥，抓到一条探针仍能在该会话结束前无限重放。令牌现在绑时效档位
+ * （[SLOT_SECONDS] 一档，收端接受 ±[SLOT_TOLERANCE] 档），重放窗口从「整个会话」收窄到最多
+ * 5 档 = 150 秒。
+ * 这里不能像媒体帧那样按密文身份去重：打洞本就靠同一个包反复发才撞得开 NAT，一次性 nonce
+ * 会把「重复发包」这个功能本身打掉，而加 nonce 字段又要动线格式、把未升级的对端踢下线。
+ * 每包只做几次 HMAC（不是 PBKDF2），伪造包同样打不成 CPU 放大器。
  */
 object PunchWire {
     /** "AMP1" */
@@ -258,12 +265,24 @@ object PunchWire {
     const val KEY_BYTES = 32
     const val PACKET_SIZE = 4 + 1 + 1 + CrossNetProtocol.SESSION_BYTES + 1 + TOKEN_BYTES
 
+    /** 令牌时效档位长度（秒）。 */
+    const val SLOT_SECONDS = 30L
+
+    /** 收端接受的档位偏差：既要容住两端对时误差，又决定重放窗口有多长。 */
+    const val SLOT_TOLERANCE = 2L
+
     data class Packet(
         val sessionId: String,
         val role: CrossNetProtocol.Role,
         val ack: Boolean,
         val token: ByteArray,
+        /** 令牌命中的时效档位（见 [currentSlot]），仅用于诊断，不参与会话判定。 */
+        val slot: Long,
     )
+
+    /** 由毫秒时钟取时效档位。 */
+    fun currentSlot(nowMs: Long = System.currentTimeMillis()): Long =
+        Math.floorDiv(nowMs, SLOT_SECONDS * 1000L)
 
     /** 会话级打洞密钥，一次慢派生、整个打洞过程复用。 */
     fun newKey(credential: String, sessionId: String): ByteArray =
@@ -274,6 +293,7 @@ object PunchWire {
         role: CrossNetProtocol.Role,
         ack: Boolean,
         key: ByteArray,
+        slot: Long = currentSlot(),
     ): ByteArray {
         val session = sessionId.hexBytes()
         return ByteArrayOutputStream(PACKET_SIZE).use { bytes ->
@@ -283,14 +303,14 @@ object PunchWire {
             out.writeByte(if (ack) 1 else 0)
             out.write(session)
             out.writeByte(role.code)
-            out.write(token(key, sessionId, role, ack))
+            out.write(token(key, sessionId, role, ack, slot))
             out.flush()
             bytes.toByteArray()
         }
     }
 
-    /** 返回 null 表示不是本会话的打洞包（格式、会话或令牌任一不符）。 */
-    fun decode(payload: ByteArray, key: ByteArray): Packet? {
+    /** 返回 null 表示不是本会话的打洞包（格式、会话、时效或令牌任一不符）。 */
+    fun decode(payload: ByteArray, key: ByteArray, slot: Long = currentSlot()): Packet? {
         if (payload.size != PACKET_SIZE) return null
         return try {
             val input = DataInputStream(ByteArrayInputStream(payload))
@@ -300,10 +320,15 @@ object PunchWire {
             val sessionBytes = ByteArray(CrossNetProtocol.SESSION_BYTES).also { input.readFully(it) }
             val session = sessionBytes.hexString()
             val role = CrossNetProtocol.Role.fromCode(input.readUnsignedByte()) ?: return null
-            val expected = token(key, session, role, ack)
             val actual = ByteArray(TOKEN_BYTES).also { input.readFully(it) }
-            if (!MessageDigest.isEqual(expected, actual)) return null
-            Packet(session, role, ack, actual)
+            // 从当前档位往外逐档试：绝大多数包第一档就命中，只有跨档或两端对时偏差才多算几次
+            for (offset in -SLOT_TOLERANCE..SLOT_TOLERANCE) {
+                val candidate = slot + offset
+                if (MessageDigest.isEqual(token(key, session, role, ack, candidate), actual)) {
+                    return Packet(session, role, ack, actual, candidate)
+                }
+            }
+            null
         } catch (e: IllegalArgumentException) {
             null
         } catch (e: java.io.IOException) {
@@ -316,11 +341,12 @@ object PunchWire {
         sessionId: String,
         role: CrossNetProtocol.Role,
         ack: Boolean,
+        slot: Long,
     ): ByteArray {
         require(key.size == KEY_BYTES) { "punch key must be $KEY_BYTES bytes" }
         val mac = Mac.getInstance("HmacSHA256")
         mac.init(SecretKeySpec(key, "HmacSHA256"))
-        val data = "punch|" + (if (ack) 1 else 0) + "|" + sessionId + "|" + role.code
+        val data = "punch|" + (if (ack) 1 else 0) + "|" + sessionId + "|" + role.code + "|" + slot
         return mac.doFinal(data.toByteArray(Charsets.UTF_8)).copyOf(TOKEN_BYTES)
     }
 

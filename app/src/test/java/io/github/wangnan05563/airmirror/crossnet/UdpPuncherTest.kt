@@ -1,5 +1,6 @@
 package io.github.wangnan05563.airmirror.crossnet
 
+import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
 import java.util.concurrent.Callable
@@ -69,6 +70,39 @@ class UdpPuncherTest {
             right.close()
             pool.shutdownNow()
         }
+    }
+
+    /**
+     * T06829 时效：抓到一个旧探针不能再把洞「打」开。
+     * 正向对照用同一条包只差档位，证明失败确实来自时效判定，不是包根本没送到。
+     */
+    @Test
+    fun `窗口内的探针能打通 越窗的同一条探针打不通`() {
+        val victim = socket()
+        val peer = socket()
+        val session = CrossNetProtocol.newSessionId()
+        val key = PunchWire.newKey("123456", session)
+
+        fun punchWith(probe: ByteArray): UdpPuncher.Result {
+            peer.send(DatagramPacket(probe, probe.size, InetAddress.getByName("127.0.0.1"), victim.localPort))
+            return UdpPuncher(victim, session, CrossNetProtocol.Role.RECEIVER, "123456")
+                .punch(listOf(CrossNetProtocol.Candidate("127.0.0.1", peer.localPort)), timeoutMs = 1_500, intervalMs = 20)
+        }
+
+        val fresh = PunchWire.encode(session, CrossNetProtocol.Role.SENDER, false, key)
+        assertTrue("对端刚发的探针必须能打通", punchWith(fresh).connected)
+
+        val stale = PunchWire.encode(
+            session,
+            CrossNetProtocol.Role.SENDER,
+            false,
+            key,
+            PunchWire.currentSlot() - PunchWire.SLOT_TOLERANCE - 2,
+        )
+        assertEquals("只差时效档位，包长不变", fresh.size, stale.size)
+        val result = punchWith(stale)
+        assertFalse("抓到越窗的旧探针不能凭空把洞打通", result.connected)
+        assertEquals(null, result.peer)
     }
 
     @Test

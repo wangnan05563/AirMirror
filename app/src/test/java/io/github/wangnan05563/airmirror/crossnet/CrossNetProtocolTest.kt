@@ -3,6 +3,7 @@ package io.github.wangnan05563.airmirror.crossnet
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -166,6 +167,46 @@ class CrossNetProtocolTest {
         val packet = PunchWire.encode(left, CrossNetProtocol.Role.SENDER, false, PunchWire.newKey("123456", left))
         assertNotNull(PunchWire.decode(packet, PunchWire.newKey("123456", left)))
         assertNull(PunchWire.decode(packet, PunchWire.newKey("123456", right)))
+    }
+
+    /**
+     * T06829：探针令牌必须吃时效档位。
+     * 打洞靠同一个包反复发才撞得开 NAT，所以这里不能像媒体帧那样按密文身份去重；
+     * 改成按档位生效：容差窗口内原样重放仍然算数，越窗即作废。
+     */
+    @Test
+    fun `打洞令牌绑时效档位 越窗的重放包作废`() {
+        val session = CrossNetProtocol.newSessionId()
+        val key = PunchWire.newKey("123456", session)
+        val slot = 777_777L
+        val packet = PunchWire.encode(session, CrossNetProtocol.Role.SENDER, false, key, slot)
+
+        for (offset in -PunchWire.SLOT_TOLERANCE..PunchWire.SLOT_TOLERANCE) {
+            val decoded = PunchWire.decode(packet, key, slot + offset)
+            assertNotNull("档位差 $offset 在容差内应放行", decoded)
+            assertEquals(slot, decoded!!.slot)
+        }
+        assertNull(PunchWire.decode(packet, key, slot + PunchWire.SLOT_TOLERANCE + 1))
+        assertNull(PunchWire.decode(packet, key, slot - PunchWire.SLOT_TOLERANCE - 1))
+    }
+
+    @Test
+    fun `同档位内重复探针字节一致 换档即换令牌`() {
+        val session = CrossNetProtocol.newSessionId()
+        val key = PunchWire.newKey("123456", session)
+        val same = PunchWire.encode(session, CrossNetProtocol.Role.SENDER, false, key, 10L)
+        assertEquals(same.toList(), PunchWire.encode(session, CrossNetProtocol.Role.SENDER, false, key, 10L).toList())
+        assertNotEquals(same.toList(), PunchWire.encode(session, CrossNetProtocol.Role.SENDER, false, key, 11L).toList())
+        assertNotEquals(same.toList(), PunchWire.encode(session, CrossNetProtocol.Role.SENDER, true, key, 10L).toList())
+        assertEquals(PunchWire.PACKET_SIZE, same.size)
+    }
+
+    @Test
+    fun `时效档位按秒推进 负数向下取整`() {
+        assertEquals(0L, PunchWire.currentSlot(0L))
+        assertEquals(1L, PunchWire.currentSlot(PunchWire.SLOT_SECONDS * 1000L))
+        assertEquals(PunchWire.SLOT_SECONDS - 1L, PunchWire.currentSlot(PunchWire.SLOT_SECONDS * 1000L * PunchWire.SLOT_SECONDS - 1L))
+        assertEquals(-1L, PunchWire.currentSlot(-1L))
     }
 
     @Test
