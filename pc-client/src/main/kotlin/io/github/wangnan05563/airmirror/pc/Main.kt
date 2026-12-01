@@ -1,5 +1,7 @@
 package io.github.wangnan05563.airmirror.pc
 
+import io.github.wangnan05563.airmirror.pc.audio.AudioProfile
+import io.github.wangnan05563.airmirror.pc.audio.AudioProfileStore
 import java.awt.BorderLayout
 import java.awt.Dimension
 import java.awt.FlowLayout
@@ -72,6 +74,15 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         toolTipText = "发送增益 0–100；不改变本机与电视的系统音量"
     }
     private val volumeLabel = JLabel("音量 100%")
+    /** FR-09 音频档位：可配置 + 持久化；档位在建会话时定格，改档下次投屏生效。 */
+    private val audioProfileStore = AudioProfileStore()
+    private val savedAudioProfile = audioProfileStore.load()
+    private var audioRates = profileChoices(AudioProfile.SAMPLE_RATES, savedAudioProfile.sampleRate)
+    private var audioChannelChoices = profileChoices(AudioProfile.CHANNEL_CHOICES, savedAudioProfile.channels)
+    private var audioBitRates = profileChoices(AudioProfile.BIT_RATES, savedAudioProfile.bitRateKbps)
+    private val rateBox = JComboBox(audioRates.map { "${it} Hz" }.toTypedArray())
+    private val channelBox = JComboBox(audioChannelChoices.map { if (it == 1) "单声道" else "双声道" }.toTypedArray())
+    private val bitRateBox = JComboBox(audioBitRates.map { "${it} kbps" }.toTypedArray())
     private val statusLabel = JLabel("未连接")
     private val statsLabel = JLabel(" ")
     private val logArea = JTextArea(8, 48).apply {
@@ -93,6 +104,15 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         onLost = { fingerprint -> SwingUtilities.invokeLater { onDeviceLost(fingerprint) } },
         onError = { message -> appendLog("发现异常：$message") },
     )
+
+    private fun profileChoices(values: IntArray, saved: Int): IntArray =
+        if (values.contains(saved)) values else (values.toList() + saved).sortedDescending().toIntArray()
+
+    private fun selectedAudioProfile(): AudioProfile = AudioProfile.of(
+        sampleRate = audioRates.getOrElse(rateBox.selectedIndex) { AudioProfile.DEFAULT.sampleRate },
+        channels = audioChannelChoices.getOrElse(channelBox.selectedIndex) { AudioProfile.DEFAULT.channels },
+        bitRateKbps = audioBitRates.getOrElse(bitRateBox.selectedIndex) { AudioProfile.DEFAULT.bitRateKbps },
+    ) ?: AudioProfile.DEFAULT
 
     init {
         defaultCloseOperation = WindowConstants.DISPOSE_ON_CLOSE
@@ -129,6 +149,11 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
             add(volumeSlider, BorderLayout.CENTER)
             add(volumeLabel, BorderLayout.EAST)
         })
+        add("音频档位", JPanel(FlowLayout(FlowLayout.LEFT, 6, 0)).apply {
+            add(rateBox)
+            add(channelBox)
+            add(bitRateBox)
+        })
         add("被控", allowControlBox)
 
         val actions = JPanel(FlowLayout(FlowLayout.LEFT, 8, 0))
@@ -163,6 +188,17 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
             volumeLabel.text = "音量 ${volumeSlider.value}%"
             engine?.setVolume(volumeSlider.value)
         }
+        rateBox.selectedIndex = audioRates.indexOf(savedAudioProfile.sampleRate).coerceAtLeast(0)
+        channelBox.selectedIndex = audioChannelChoices.indexOf(savedAudioProfile.channels).coerceAtLeast(0)
+        bitRateBox.selectedIndex = audioBitRates.indexOf(savedAudioProfile.bitRateKbps).coerceAtLeast(0)
+        val persistProfile = java.awt.event.ActionListener {
+            val profile = selectedAudioProfile()
+            audioProfileStore.save(profile)
+            statusLabel.text = "音频档位 ${profile.label()}，下次投屏生效"
+        }
+        rateBox.addActionListener(persistProfile)
+        channelBox.addActionListener(persistProfile)
+        bitRateBox.addActionListener(persistProfile)
         deviceBox.addActionListener {
             if (updatingDevices) return@addActionListener
             val device = (deviceBox.selectedItem as? DeviceChoice)?.device ?: return@addActionListener
@@ -378,6 +414,7 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
                 fps = preset.fps,
                 audioEnabled = audioBox.isSelected,
                 volumePercent = volumeSlider.value,
+                audioProfile = selectedAudioProfile(),
             ),
             onStatus = { message ->
                 SwingUtilities.invokeLater { statusLabel.text = message }
@@ -517,6 +554,20 @@ object Main {
         val name = options["name"] ?: DEFAULT_DEVICE_NAME
         val audio = options["audio"]?.toBooleanStrictOrNull() ?: true
         val volume = options["volume"]?.toIntOrNull() ?: 100
+        val profileStore = AudioProfileStore()
+        val storedProfile = profileStore.load()
+        val audioRate = options["audio-rate"]?.toIntOrNull() ?: storedProfile.sampleRate
+        val audioChannels = options["audio-channels"]?.toIntOrNull() ?: storedProfile.channels
+        val audioBitrate = options["audio-bitrate"]?.toIntOrNull() ?: storedProfile.bitRateKbps
+        val audioProfile = AudioProfile.of(audioRate, audioChannels, audioBitrate) ?: error(
+            "音频档位不合法：$audioRate Hz / $audioChannels 声道 / $audioBitrate kbps。" +
+                "采样率需在 AAC 采样率表内，声道 1 或 2，码率 ${AudioProfile.MIN_BIT_RATE_KBPS}" +
+                "–${AudioProfile.MAX_BIT_RATE_KBPS}kbps",
+        )
+        // 只有显式传参才写回：临时试验不应把用户长期保存的档位改掉。
+        if (listOf("audio-rate", "audio-channels", "audio-bitrate").any { options.containsKey(it) }) {
+            profileStore.save(audioProfile)
+        }
         val rawHwnd = options["window-hwnd"]
         val windowHwnd = when {
             rawHwnd == null -> null
@@ -539,7 +590,8 @@ object Main {
                 windowTitle != null -> FfmpegCaptureEncoder.CaptureMode.WINDOW_GDIGRAB
                 else -> FfmpegCaptureEncoder.CaptureMode.AUTO
             }
-            else -> error("--capture 只支持 auto/wgc/gdi/desktop")
+            else -> error("--capture 只支持 auto/wgc/gdi/desktop（auto=ddagrab 全 HD 实测可到 30fps+；" +
+                "gdi/desktop 抓整屏，1920x1080 桌面实测上限约 15fps 且与输出分辨率无关，高于它会被自动夹住）")
         }
         if (captureMode == FfmpegCaptureEncoder.CaptureMode.WINDOW_WGC && windowHwnd == null) {
             error("--capture wgc 需要 --window-hwnd（WGC 只按 HWND 捕获，title 仅用于 GDI 回退）")
@@ -548,6 +600,7 @@ object Main {
             SenderEngine.Config(
                 host, port, code, name, width, height, fps, bitrate,
                 audioEnabled = audio, volumePercent = volume,
+                audioProfile = audioProfile,
                 captureMode = captureMode,
                 windowHwnd = windowHwnd ?: 0L,
                 windowTitle = windowTitle,

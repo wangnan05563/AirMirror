@@ -137,16 +137,63 @@ class LatencyPolicyTest {
     }
 
     @Test
-    fun `recovery climbs one rung only after a long clean streak`() {
+    fun `recovery climbs one rung after a few comfortable windows`() {
         val policy = LatencyPolicy()
         policy.feed(window(400))
         policy.feed(window(400))
         assertEquals(1, policy.stepIndex)
-        repeat(4) { policy.feed(window(400)) }
-        repeat(11) { assertEquals(LatencyMove.KEEP, policy.feed(window(80)).move) }
+        // 降档动作本身要静默，之后连续几个轻松达标窗就该升回来（T06820：12 窗在 15fps 下要 24 秒，永远回不来）
+        repeat(LatencyPolicy.DEFAULT_SETTLE_WINDOWS + LatencyPolicy.DEFAULT_GOOD_WINDOWS - 1) {
+            assertEquals(LatencyMove.KEEP, policy.feed(window(80)).move)
+        }
         val up = policy.feed(window(80))
         assertEquals(LatencyMove.RECOVER, up.move)
         assertEquals(0, up.stepIndex)
+    }
+
+    @Test
+    fun `a window inside the target but above the recovery line does not climb`() {
+        val policy = LatencyPolicy()
+        policy.feed(window(400))
+        assertEquals(LatencyMove.DEGRADE, policy.feed(window(400)).move)
+        repeat(LatencyPolicy.DEFAULT_SETTLE_WINDOWS) { policy.feed(window(80)) }
+        // 140ms 达标（<150）但高于回升线（150×0.8=120）：只保持，不攒回升计数
+        repeat(10) {
+            val decision = policy.feed(window(140))
+            assertEquals(LatencyMove.KEEP, decision.move)
+            assertTrue(decision.reason, decision.reason.contains("回升线"))
+        }
+        assertEquals(1, policy.stepIndex)
+        // 回到回升线以下才继续累计，四窗一档
+        repeat(LatencyPolicy.DEFAULT_GOOD_WINDOWS - 1) { policy.feed(window(80)) }
+        assertEquals(LatencyMove.RECOVER, policy.feed(window(80)).move)
+    }
+
+    @Test
+    fun `a pipeline change silences the rebuild transient so it cannot be read as an unusable tier`() {
+        val policy = LatencyPolicy()
+        // 会话刚开始就收到对端实际推流档位：阶梯重建，头几窗帧是成串到达的
+        policy.notePipelineChange()
+        repeat(LatencyPolicy.DEFAULT_CHANGE_WINDOWS) {
+            assertEquals("重建瞬态不参与判决", LatencyMove.KEEP, policy.feed(window(400)).move)
+        }
+        // 静默期把「连续超标」的连击也断掉，之后仍需重新凑满两窗才降档
+        assertEquals(LatencyMove.KEEP, policy.feed(window(400)).move)
+        assertEquals(0, policy.stepIndex)
+        assertEquals(LatencyMove.DEGRADE, policy.feed(window(400)).move)
+    }
+
+    @Test
+    fun `a pipeline change never overrides a longer settle window from its own move`() {
+        val policy = LatencyPolicy()
+        policy.feed(window(400))
+        assertEquals(LatencyMove.DEGRADE, policy.feed(window(400)).move)
+        policy.notePipelineChange()
+        repeat(LatencyPolicy.DEFAULT_SETTLE_WINDOWS) {
+            assertEquals(LatencyMove.KEEP, policy.feed(window(400)).move)
+        }
+        assertEquals(LatencyMove.KEEP, policy.feed(window(400)).move)
+        assertEquals(1, policy.stepIndex)
     }
 
     @Test
@@ -180,9 +227,12 @@ class LatencyPolicyTest {
         val current = fullLadder.step(policy.stepIndex)
         assertEquals(1, rebuilt.indexNearest(current.tier, current.fps))
         policy.anchorAt(rebuilt.indexNearest(current.tier, current.fps))
+        // 生产路径 rebuildLadder 之后紧跟着下发上限，发送端要重建编码器：同样要静默
+        policy.notePipelineChange()
         assertEquals(1, policy.stepIndex)
+        repeat(LatencyPolicy.DEFAULT_CHANGE_WINDOWS) { policy.feed(window(400), rebuilt) }
         // 这样下一刀才是 480p，而不是「已经到底」
-        policy.feed(window(400))
+        policy.feed(window(400), rebuilt)
         val down = policy.feed(window(400), rebuilt)
         assertEquals(LatencyMove.DEGRADE, down.move)
         assertEquals(2, down.stepIndex)

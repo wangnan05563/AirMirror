@@ -114,40 +114,46 @@ class VideoDecoder(private val surface: Surface) {
         height = h
     }
 
-    fun decode(data: ByteArray, ptsUs: Long, arrivalUs: Long = 0L) {
+    /**
+     * [arrivalUs] 是本机收到该帧的时刻（[System.nanoTime] 基准），用于测到达→上屏延迟；
+     * [heldUs] 是这帧按主时钟被主动扣住的时长（PRD FR-09「早到的帧等待」）。
+     * 扣帧是我们自己选的等待、不是链路跑不动，必须从样本里减掉，
+     * 否则同步做得越准、读数越高，降档阶梯会把健康的会话一路砍到最低档。
+     */
+    fun decode(data: ByteArray, ptsUs: Long, arrivalUs: Long = 0L, heldUs: Long = 0L) {
         if (released) return
         val decoder = codec ?: return
         // 先抽一次输出。输入队列满时 dequeueInputBuffer 会返回 -1；若此时直接
         // return，输出缓冲同样没人释放，输入/输出互相等待，画面会永久停住。
-        drain(decoder, arrivalUs)
+        drain(decoder, arrivalUs, heldUs)
         val index = decoder.dequeueInputBuffer(10_000)
         if (index < 0) return
         val buffer = inputBuffer(decoder, index)
         buffer.clear()
         buffer.put(data)
         decoder.queueInputBuffer(index, 0, data.size, ptsUs, 0)
-        drain(decoder, arrivalUs)
+        drain(decoder, arrivalUs, heldUs)
     }
 
     fun drain() {
         if (released) return
-        codec?.let { drain(it, 0L) }
+        codec?.let { drain(it, 0L, 0L) }
     }
 
-    private fun drain(decoder: MediaCodec, arrivalUs: Long) {
+    private fun drain(decoder: MediaCodec, arrivalUs: Long, heldUs: Long) {
         val info = MediaCodec.BufferInfo()
         while (true) {
             val index = decoder.dequeueOutputBuffer(info, 0)
             when {
                 index == MediaCodec.INFO_TRY_AGAIN_LATER -> return
                 index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> Unit
-                index >= 0 -> onFrameRendered(decoder, index, info, arrivalUs)
+                index >= 0 -> onFrameRendered(decoder, index, info, arrivalUs, heldUs)
             }
         }
     }
 
     /** 渲染一帧并记延迟：首个渲染时刻、最后一帧 PTS 与窗口统计都在这里更新。 */
-    private fun onFrameRendered(decoder: MediaCodec, index: Int, info: MediaCodec.BufferInfo, arrivalUs: Long) {
+    private fun onFrameRendered(decoder: MediaCodec, index: Int, info: MediaCodec.BufferInfo, arrivalUs: Long, heldUs: Long) {
         decoder.releaseOutputBuffer(index, true)
         renderedFrames++
         val nowNano = System.nanoTime()
@@ -155,11 +161,14 @@ class VideoDecoder(private val surface: Surface) {
         if (info.presentationTimeUs > 0L) lastRenderedPtsUs = info.presentationTimeUs
         // 端到端延迟只能用本机时钟测量：发送端 pts 与接收端 nanoTime 没有共同零点，
         // 直接 now - pts 会算出「几百万秒」的假延迟并把降档阶梯一路打到底。
-        val sample = when {
-            arrivalUs > 0L -> (nowNano / 1_000 - arrivalUs) / 1_000
-            info.presentationTimeUs > 0 -> (nowNano / 1_000 - info.presentationTimeUs) / 1_000
-            else -> return
+        // 没有本机到达时刻（补抽输出）就没有可用基准：计入 skew，
+        // 绝不能拿发送端 pts 与本机 nanoTime 直接相减，那会产出小时级假样本。
+        if (arrivalUs <= 0L) {
+            latency.record(-1L)
+            window.record(-1L)
+            return
         }
+        val sample = (nowNano / 1_000 - arrivalUs - heldUs) / 1_000
         latency.record(sample)
         window.record(sample)
         if (++windowFrames >= WINDOW_FRAMES) {

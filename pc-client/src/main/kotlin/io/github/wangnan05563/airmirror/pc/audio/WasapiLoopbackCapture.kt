@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * 事件驱动、共享模式、100ms 缓冲；回调给 [PcmConverter] 的是设备原始 PCM。
  */
 class WasapiLoopbackCapture(
-    private val onPcm: (ByteArray) -> Unit,
+    private val onPcm: (ByteArray, Long) -> Unit,
     private val onFormat: (Format) -> Unit = {},
     /** 系统标记为静音（`AUDCLNT_BUFFERFLAGS_SILENT`）或本次没有可读数据时回调。 */
     private val onSilent: () -> Unit = {},
@@ -142,12 +142,20 @@ class WasapiLoopbackCapture(
         val data = dataOut.getPointer(0)
         val frames = framesOut.getInt(0)
         val silent = (flagsOut.getInt(0) and AUDCLNT_BUFFERFLAGS_SILENT) != 0
-        if (data != null && frames > 0 && !silent) {
-            val bytes = ByteArray(frames * setup.blockAlign)
-            data.read(0, bytes, 0, bytes.size)
-            if (running.get()) onPcm(bytes)
+        if (frames > 0) {
+            // 静音包同样占住这段时长：不发出去就会在音频时间轴上留空洞，
+            // 接收端音频时钟追不上画面 PTS，偏差会按静默时长一路累积。
+            val bytes = if (data != null && !silent) {
+                ByteArray(frames * setup.blockAlign).also { data.read(0, it, 0, it.size) }
+            } else {
+                ByteArray(frames * setup.blockAlign)
+            }
+            if (running.get()) {
+                onPcm(bytes, qpcOut.getLong(0))
+                if (silent) onSilent()
+            }
         } else if (running.get()) {
-            // 交给上层做连续静音计时，不能把这一段直接当成正常数据。
+            // 本次没有可读数据，仍交给上层做连续静音计时。
             onSilent()
         }
         call(setup.captureClient, 4, frames)

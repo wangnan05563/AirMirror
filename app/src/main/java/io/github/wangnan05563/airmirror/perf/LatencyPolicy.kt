@@ -101,10 +101,12 @@ data class LatencyDecision(val move: LatencyMove, val stepIndex: Int, val reason
 /**
  * 端到端延迟达标的守护策略：输入窗口统计，输出该不该动画质。
  *
- * 三条不可省：
+ * 四条不可省：
  * ① 迟滞——单个窗口超标就动画质，会让画面在档位间来回抖；
  * ② 动作后静默——换档要重建编码器并等 IDR，其间帧数少、延迟也没稳定下来；
- * ③ 到底就停——最低档之后继续「降」只会把流关掉，PRD 明确要不出现黑屏。
+ *    本机主动重建阶梯/下发上限走的是另一条路径，同样要静默（[notePipelineChange]）；
+ * ③ 回升线低于达标线——踩着达标线回升，下一窗大概率又超标，来回砍；
+ * ④ 到底就停——最低档之后继续「降」只会把流关掉，PRD 明确要不出现黑屏。
  */
 class LatencyPolicy(
     private val targetP90Ms: Long = DEFAULT_TARGET_P90_MS,
@@ -112,6 +114,8 @@ class LatencyPolicy(
     private val badWindowsNeeded: Int = DEFAULT_BAD_WINDOWS,
     private val goodWindowsNeeded: Int = DEFAULT_GOOD_WINDOWS,
     private val settleWindows: Int = DEFAULT_SETTLE_WINDOWS,
+    private val changeWindows: Int = DEFAULT_CHANGE_WINDOWS,
+    private val recoverRatio: Double = RECOVER_RATIO,
 ) {
     private var badStreak = 0
     private var goodStreak = 0
@@ -133,6 +137,17 @@ class LatencyPolicy(
 
     /** 会话重新开始：画质回到基线，观察计数全清 */
     fun reset() = anchorAt(0)
+
+    /**
+     * 本机主动换了管线（下发画质上限、阶梯重建、带宽直跳、主时钟换基准）：
+     * 发送端要重建编码器并等 IDR，这几窗的帧成串到达，读数必然偏高。
+     * 策略自己动作后已有 [settling]，但主动重建这条路径不经过它，
+     * 没有这段静默就会把「换档瞬态」当成「这一档跑不动」而连着往下砍（T06820）。
+     */
+    fun notePipelineChange() {
+        badStreak = 0
+        if (settling < changeWindows) settling = changeWindows
+    }
 
     /**
      * 阶梯重建后把当前档对齐到真实画质（接收端自己要求过降分辨率，新序列从那一档起步）。
@@ -161,7 +176,15 @@ class LatencyPolicy(
         }
         if (!window.isTrustworthy) return keep("打点样本不足，不动画质")
         if (window.frames < minFrames) return keep("窗口只有 ${window.frames} 帧")
-        return if (isOver(window)) degrade(window, steps) else recover()
+        return when {
+            isOver(window) -> degrade(window, steps)
+            !isComfortable(window) -> {
+                badStreak = 0
+                goodStreak = 0
+                keep("p90 ${window.p90Ms}ms 未超 ${targetP90Ms}ms，但高于回升线 ${recoverBarMs()}ms")
+            }
+            else -> recover()
+        }
     }
 
     /** 超标窗：连续超窗才动档，锁定只发提示，已到最低档就保画面不黑屏。 */
@@ -205,6 +228,11 @@ class LatencyPolicy(
     private fun isOver(window: LatencyWindow): Boolean =
         window.p90Ms > targetP90Ms || window.overWindow * 2 > window.frames
 
+    /** 回升线：明显优于目标才算「这一档跑得轻松」，踩着达标线回升下一窗大概率又超标 */
+    private fun isComfortable(window: LatencyWindow): Boolean = window.p90Ms <= recoverBarMs()
+
+    private fun recoverBarMs(): Long = (targetP90Ms * recoverRatio).toLong()
+
     private fun keep(reason: String) = LatencyDecision(LatencyMove.KEEP, stepIndex, reason)
 
     companion object {
@@ -213,8 +241,20 @@ class LatencyPolicy(
 
         const val DEFAULT_MIN_FRAMES = 20L
         const val DEFAULT_BAD_WINDOWS = 2
-        const val DEFAULT_GOOD_WINDOWS = 12
+
+        /**
+         * 回升要连续几窗轻松达标。12 窗在 15fps 下≈24 秒，配合降档只需 2 窗，
+         * 降下去就再也回不来（T06820 实测：30 分钟会话全程钉在最低档）。
+         * 4 窗（15fps≈8 秒、60fps≈2 秒）配上 [RECOVER_RATIO] 的滞回才既快又不抖。
+         */
+        const val DEFAULT_GOOD_WINDOWS = 4
         const val DEFAULT_SETTLE_WINDOWS = 4
+
+        /** 本机主动重建阶梯/下发上限后的静默窗数：换档要等编码器重建 + IDR */
+        const val DEFAULT_CHANGE_WINDOWS = 3
+
+        /** 回升线 = 达标线 × 0.8 */
+        const val RECOVER_RATIO = 0.8
 
         /** 一次 30 帧窗口约 0.5～1 秒，静默 10 窗≈10 秒才再说一次「放不稳」 */
         const val NOTIFY_QUIET_WINDOWS = 10
