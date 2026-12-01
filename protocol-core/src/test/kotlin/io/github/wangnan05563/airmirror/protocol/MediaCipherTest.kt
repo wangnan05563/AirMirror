@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MediaCipherTest {
@@ -84,5 +85,50 @@ class MediaCipherTest {
         val config = videoFrame(ByteArray(80) { it.toByte() }, pts = 0L, flags = Protocol.Flags.CONFIG or Protocol.Flags.CODEC_HEVC)
         val opened = cipher.open(wireFrame(config, cipher.seal(config)))
         assertEquals(config.payload.toList(), opened.toList())
+    }
+
+    @Test
+    fun replayedCiphertextIsFlaggedAfterBeingDeliveredOnce() {
+        val cipher = MediaCipher(key)
+        val frame = videoFrame(ByteArray(24) { 5 })
+        val sealed = cipher.seal(frame)
+        assertEquals(frame.payload.toList(), cipher.open(wireFrame(frame, sealed)).toList())
+        assertFalse("首次出现的密文身份必须放行", cipher.isReplay(sealed))
+        assertTrue("原样回放的同一帧必须判为重放", cipher.isReplay(sealed))
+    }
+
+    @Test
+    fun senderRetransmitsTheSameFrameWithoutTriggeringReplay() {
+        // 重传/静止画面重发每帧 IV 都不同，防重放不能把它误杀
+        val cipher = MediaCipher(key)
+        val frame = videoFrame(ByteArray(24) { 6 })
+        val first = cipher.seal(frame)
+        val second = cipher.seal(frame)
+        assertNotEquals(first.toList(), second.toList())
+        assertFalse(cipher.isReplay(first))
+        assertFalse(cipher.isReplay(second))
+    }
+
+    @Test
+    fun identitiesLeaveTheWindowSoTheFrameIsDeliverableAgain() {
+        val cipher = MediaCipher(key, replayWindow = 3)
+        val frame = videoFrame(ByteArray(8) { 7 })
+        val oldest = cipher.seal(frame)
+        assertFalse(cipher.isReplay(oldest))
+        repeat(3) { index ->
+            assertFalse(cipher.isReplay(cipher.seal(videoFrame(ByteArray(8) { (index + 20).toByte() }))))
+        }
+        assertFalse("窗口只需要挡住窗口内的原样重放，超出后按新帧放行", cipher.isReplay(oldest))
+    }
+
+    @Test
+    fun replayWindowIsPerDirectionCipher() {
+        val fromClient = MediaCipher(key)
+        val fromServer = MediaCipher(otherKey)
+        val frame = videoFrame(ByteArray(16) { 8 })
+        val sealed = fromClient.seal(frame)
+        assertFalse(fromClient.isReplay(sealed))
+        assertTrue(fromClient.isReplay(sealed))
+        assertFalse("两个方向各自记账：客户端方向的窗口不该影响服务端方向", fromServer.isReplay(sealed))
     }
 }

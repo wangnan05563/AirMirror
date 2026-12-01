@@ -137,19 +137,25 @@ class PcConnection(private val socket: Socket) : Closeable {
     }
 
     fun receive(): Protocol.Frame? {
-        val frame = Protocol.read(input) ?: return null
-        val cipher = readCipher
-        if (frame.flags and Protocol.Flags.ENCRYPTED != 0) {
-            if (cipher == null) throw Protocol.ProtocolException("encrypted frame on an unencrypted session")
-            return frame.copy(
-                flags = frame.flags and Protocol.Flags.ENCRYPTED.inv(),
-                payload = cipher.open(frame),
-            )
+        while (true) {
+            val frame = Protocol.read(input) ?: return null
+            val cipher = readCipher
+            if (frame.flags and Protocol.Flags.ENCRYPTED != 0) {
+                if (cipher == null) throw Protocol.ProtocolException("encrypted frame on an unencrypted session")
+                // 与接收端同口径（T06829）：改不动一帧，但可以原样再送一遍。
+                // 先过 AEAD 再登记密文身份——未鉴权的包不进窗口；窗口内第二次出现即丢弃，不因此断会话。
+                val plain = cipher.open(frame)
+                if (cipher.isReplay(frame.payload)) continue
+                return frame.copy(
+                    flags = frame.flags and Protocol.Flags.ENCRYPTED.inv(),
+                    payload = plain,
+                )
+            }
+            if (cipher != null && frame.type !in PLAIN_TYPES) {
+                throw Protocol.ProtocolException("plain ${frame.type} on an encrypted session")
+            }
+            return frame
         }
-        if (cipher != null && frame.type !in PLAIN_TYPES) {
-            throw Protocol.ProtocolException("plain ${frame.type} on an encrypted session")
-        }
-        return frame
     }
 
     fun setReadTimeout(timeoutMs: Int) {

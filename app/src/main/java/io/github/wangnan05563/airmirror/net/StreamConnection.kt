@@ -195,19 +195,29 @@ class StreamConnection private constructor(private val channel: FrameChannel) : 
     }
 
     fun receive(): Protocol.Frame? {
-        val frame = Protocol.read(input) ?: return null
-        val cipher = readCipher
-        if (frame.flags and Protocol.Flags.ENCRYPTED != 0) {
-            if (cipher == null) throw Protocol.ProtocolException("encrypted frame on an unencrypted session")
-            return frame.copy(flags = frame.flags and Protocol.Flags.ENCRYPTED.inv(), payload = cipher.open(frame))
+        while (true) {
+            val frame = Protocol.read(input) ?: return null
+            val cipher = readCipher
+            if (frame.flags and Protocol.Flags.ENCRYPTED != 0) {
+                if (cipher == null) throw Protocol.ProtocolException("encrypted frame on an unencrypted session")
+                // 原样回放的帧 AEAD 照样解得开，但这条内容已经消费过一次；
+                // 先过 AEAD 再登记密文身份（未鉴权的包不进窗口），窗口内第二次出现只丢这一帧而不断会话——
+                // 断会话等于把「被动抓到一帧」升级成主动踢人（T06829）。
+                val plain = cipher.open(frame)
+                if (cipher.isReplay(frame.payload)) continue
+                return frame.copy(
+                    flags = frame.flags and Protocol.Flags.ENCRYPTED.inv(),
+                    payload = plain,
+                )
+            }
+            // 已加密的会话里，只有握手类帧可以合法地保持明文（密钥建立前发出，或握手失败的 ERROR）。
+            // 媒体、控制、BYE 出现在明文里说明线路被人插了帧：照单全收等于让中间人注入伪造画面、
+            // 假暂停或假结束，端到端加密的完整性承诺就没了。
+            if (cipher != null && frame.type !in PLAIN_TYPES) {
+                throw Protocol.ProtocolException("plain ${frame.type} on an encrypted session")
+            }
+            return frame
         }
-        // 已加密的会话里，只有握手类帧可以合法地保持明文（密钥建立前发出，或握手失败的 ERROR）。
-        // 媒体、控制、BYE 出现在明文里说明线路被人插了帧：照单全收等于让中间人注入伪造画面、
-        // 假暂停或假结束，端到端加密的完整性承诺就没了。
-        if (cipher != null && frame.type !in PLAIN_TYPES) {
-            throw Protocol.ProtocolException("plain ${frame.type} on an encrypted session")
-        }
-        return frame
     }
 
     /** 读超时：等待对端某一条特定帧时用，0 表示不超时 */

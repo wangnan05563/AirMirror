@@ -97,4 +97,88 @@ class PcConnectionTest {
         server.close()
         failure.get()?.let { throw it }
     }
+
+    /**
+     * T06829 发送端侧：中间人把大屏发来的一条加密帧原样再塞一遍，
+     * 发送端只能收到一次，且不能因为多了一份副本就把会话判死。
+     */
+    @Test
+    fun replayedEncryptedFrameIsDroppedOnTheSenderSide() {
+        val server = ServerSocket(0)
+        val ackRef = AtomicReference<Handshake.HelloAck>()
+        val connRef = AtomicReference<PcConnection>()
+        val failure = AtomicReference<Throwable>()
+        val clientThread = Thread {
+            try {
+                val socket = Socket("127.0.0.1", server.localPort)
+                val conn = PcConnection(socket)
+                connRef.set(conn)
+                ackRef.set(conn.connectAsClient("PC-Test", Handshake.Capability.VIDEO_H264))
+            } catch (t: Throwable) {
+                failure.set(t)
+            }
+        }.apply { start() }
+
+        try {
+            val tv = server.accept()
+            server.close()
+            val serverKey = KeyExchange.generate()
+            val hello = Handshake.Hello.decode(
+                Protocol.read(tv.getInputStream(), Protocol.HANDSHAKE_MAX_PAYLOAD)!!.payload,
+            )
+            val keys = KeyExchange.sessionKeys(
+                KeyExchange.sharedSecret(serverKey.privateKey, KeyExchange.decodePublic(hello.keyShare!!)),
+                hello.keyShare!!,
+                serverKey.publicSpki,
+                Version.CURRENT,
+                null,
+            )
+            Protocol.write(
+                tv.getOutputStream(),
+                Protocol.Frame(
+                    Protocol.Type.HELLO_ACK,
+                    payload = Handshake.HelloAck(
+                        Version.CURRENT,
+                        Handshake.Capability.VIDEO_H264,
+                        "FakeTV",
+                        serverKey.publicSpki,
+                        null,
+                    ).encode(),
+                ),
+            )
+            clientThread.join(3_000)
+            failure.get()?.let { throw it }
+            assertEquals("FakeTV", ackRef.get()?.deviceName)
+            val conn = connRef.get()!!
+            assertTrue("端到端加密必须已建立", conn.secure)
+            conn.setReadTimeout(3_000)
+
+            val fromServer = MediaCipher(keys.serverToClient)
+            fun wire(type: Protocol.Type, text: String): ByteArray {
+                val plain = Protocol.Frame(type, payload = text.toByteArray(Charsets.UTF_8))
+                val sealed = fromServer.seal(plain)
+                val bytes = java.io.ByteArrayOutputStream()
+                Protocol.write(bytes, plain.copy(flags = plain.flags or Protocol.Flags.ENCRYPTED, payload = sealed))
+                return bytes.toByteArray()
+            }
+            val bye = wire(Protocol.Type.BYE, "stop")
+            // 不用 use：关闭输出流等于关掉这条会话，第二次写就只剩 SocketException
+            val tvOut = tv.getOutputStream()
+            tvOut.write(bye)
+            tvOut.write(bye)
+            tvOut.flush()
+
+            assertEquals(Protocol.Type.BYE, conn.receive()?.type)
+            // 副本被跳过后，会话仍能正常收下一帧
+            tvOut.write(wire(Protocol.Type.CONTROL, "resume"))
+            tvOut.flush()
+            val next = conn.receive() ?: error("重放副本不应断开会话")
+            assertEquals(Protocol.Type.CONTROL, next.type)
+            assertEquals("resume", String(next.payload, Charsets.UTF_8))
+            tv.close()
+        } finally {
+            clientThread.join(3_000)
+            server.close()
+        }
+    }
 }
