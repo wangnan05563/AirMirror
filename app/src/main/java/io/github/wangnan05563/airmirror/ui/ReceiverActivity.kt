@@ -80,6 +80,13 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private fun pagePadV(baseDp: Int): Int =
         if (isTv) maxOf(Theme.dp(this, baseDp), safeInsets.vertical) else Theme.dp(this, baseDp)
 
+    /**
+     * T06839：让位系统栏之后的可用内容区。
+     * 画面取景与「比例与屏幕不同」判断都以它为准——用 root 全宽高会把状态栏/手势条那一圈也算进画面。
+     */
+    private val contentWidth: Int get() = root.width - root.paddingLeft - root.paddingRight
+    private val contentHeight: Int get() = root.height - root.paddingTop - root.paddingBottom
+
     private lateinit var store: DeviceStore
     private lateinit var pairing: Pairing
     private lateinit var host: ReceiverHost
@@ -365,6 +372,9 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         // 首启三步引导覆盖在最上层（FrameLayout 后 add 的盖在先 add 的之上）
         root.addView(buildOnboarding(), fullScreen())
         root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> refitVideo() }
+        // T06839：设备名/设置入口（上）与结束/提示条（下）让位系统栏；
+        // 画面本身仍按「内容区」取景，refitVideo 用减去内边距后的盒子算，不会被状态栏压住。
+        SystemBars.inset(root)
         setContentView(root)
         // 待连接页 / 设置面板 / 授权与结束按钮统一接遥控器焦点
         TvFocus.applyTree(root, requestInitialFocus = false)
@@ -839,7 +849,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         val shownPortrait = shownHeight > shownWidth
         val adopted = shownWidth == width && shownHeight == height
         if (isCasting && adopted && shownPortrait && portraitLabel && !lastPortrait) showCornerHint("竖屏")
-        if (isCasting && !shownPortrait && !modeHintShown && DisplayFit.mismatched(root.width, root.height, shownWidth, shownHeight)) {
+        if (isCasting && !shownPortrait && !modeHintShown && DisplayFit.mismatched(contentWidth, contentHeight, shownWidth, shownHeight)) {
             modeHintShown = true
             showCornerHint("比例与屏幕不同 · 长按可切换显示模式")
         }
@@ -852,11 +862,16 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         val videoW = if (dlnaWidth > 0 && dlnaHeight > 0) dlnaWidth else shownWidth
         val videoH = if (dlnaWidth > 0 && dlnaHeight > 0) dlnaHeight else shownHeight
         if (videoW <= 0 || videoH <= 0) return
-        val viewport = DisplayFit.viewport(displayMode, root.width, root.height, videoW, videoH)
+        // T06839：root 的内边距已让位系统栏，取景必须按「可用内容区」算；
+        // 继续用 root.width/height 会让画面比可视区域大一圈，正好压在状态栏/手势条下面。
+        val boxW = contentWidth
+        val boxH = contentHeight
+        if (boxW <= 0 || boxH <= 0) return
+        val viewport = DisplayFit.viewport(displayMode, boxW, boxH, videoW, videoH)
         if (viewport.width <= 0 || viewport.height <= 0) return
         Log.i(
             TAG,
-            "fit ${displayMode.name} video=${videoW}x$videoH box=${root.width}x${root.height} -> ${viewport.width}x${viewport.height}",
+            "fit ${displayMode.name} video=${videoW}x$videoH box=${boxW}x$boxH -> ${viewport.width}x${viewport.height}",
         )
         val params = surfaceView.layoutParams as? FrameLayout.LayoutParams ?: return
         if (params.width == viewport.width && params.height == viewport.height) return
@@ -2542,7 +2557,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             // 第一帧的 CONFIG 早于「投屏中」，方向提示在这里补一次
             if (lastPortrait && portraitLabel) {
                 showCornerHint("竖屏")
-            } else if (!modeHintShown && shownWidth > 0 && DisplayFit.mismatched(root.width, root.height, shownWidth, shownHeight)) {
+            } else if (!modeHintShown && shownWidth > 0 && DisplayFit.mismatched(contentWidth, contentHeight, shownWidth, shownHeight)) {
                 modeHintShown = true
                 showCornerHint("比例与屏幕不同 · 长按可切换显示模式")
             }

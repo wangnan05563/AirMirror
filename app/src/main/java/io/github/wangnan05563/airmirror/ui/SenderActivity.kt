@@ -408,6 +408,8 @@ class SenderActivity : Activity() {
             },
         )
         root.addView(controlBar, matchWidth())
+        // T06839：顶部标题与底部控制条整体让位系统栏，不再靠固定 dp 猜高度
+        SystemBars.inset(root)
         setContentView(root)
 
         // PRD §04「权限申请在真正用到时才弹出，并说明用途」：这里不弹任何权限框，

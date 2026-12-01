@@ -117,6 +117,8 @@ class AboutActivity : Activity() {
             setBackgroundColor(Theme.BACKGROUND)
             addView(content)
         }
+        // T06839：滚动容器让位系统栏，顶部「返回」与底部说明不压状态栏/手势条
+        SystemBars.inset(scroll)
         setContentView(scroll)
         TvFocus.applyTree(scroll)
     }

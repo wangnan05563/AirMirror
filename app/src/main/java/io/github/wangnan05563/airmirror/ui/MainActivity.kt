@@ -111,6 +111,8 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT,
         ).apply { topMargin = Theme.dp(this@MainActivity, Theme.SPACE_SM_DP) })
+        // T06839：Android 15 起内容铺到系统栏下，固定 dp 顶部/底部留白不再够用，交给系统栏自适应
+        SystemBars.inset(root)
         setContentView(root)
         // 全站可点控件统一接遥控器焦点（含「查看完整说明」这类 TextView 入口）
         TvFocus.applyTree(root)
