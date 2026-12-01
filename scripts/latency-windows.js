@@ -20,7 +20,11 @@ if ( !logPath ) {
 const TARGET = Number(targetArg || 150);
 
 // 管线口径键名与顺序是历史锚点（n= p50= p90= max=），含扣帧口径只追加在其后。
-const windowRe = /latency n=(\d+) p50=(\d+)ms p90=(\d+)ms max=(\d+)ms(?:.*?延迟\(含扣帧\)p90=(\d+)ms)?(?:.*?扣帧p50=(\d+)ms)?(?:.*?扣帧p90=(\d+)ms 扣帧帧数=(\d+))?/;
+// 组 9~12 是 T06869 追加的配对锚点：含扣帧 p50/p80、管线 p80、窗口序号 win=。
+const windowRe = /latency n=(\d+) p50=(\d+)ms p90=(\d+)ms max=(\d+)ms(?:.*?延迟\(含扣帧\)p90=(\d+)ms)?(?:.*?扣帧p50=(\d+)ms)?(?:.*?扣帧p90=(\d+)ms 扣帧帧数=(\d+))?(?:.*?延迟\(含扣帧\)p50=(\d+)ms)?(?:.*?延迟\(含扣帧\)p80=(\d+)ms 管线p80=(\d+)ms win=(\d+))?/;
+
+/** 分位数桶宽（FrameLatency.DEFAULT_BUCKET_MS）：分位数取桶下沿，比对必须留这一格容差。 */
+const BUCKET_MS = 1;
 
 const rows = [];
 let legacy = 0;
@@ -37,6 +41,10 @@ for ( const line of fs.readFileSync(logPath, 'utf8').split(/\r?\n/) ) {
     holdP50: m[ 6 ] === undefined ? null : +m[ 6 ],
     holdP90: m[ 7 ] === undefined ? null : +m[ 7 ],
     holdFrames: m[ 8 ] === undefined ? null : +m[ 8 ],
+    p50WithHold: m[ 9 ] === undefined ? null : +m[ 9 ],
+    p80WithHold: m[ 10 ] === undefined ? null : +m[ 10 ],
+    p80: m[ 11 ] === undefined ? null : +m[ 11 ],
+    win: m[ 12 ] === undefined ? null : +m[ 12 ],
   });
 }
 
@@ -77,6 +85,43 @@ const heldRatio = rows.filter(( r ) => r.holdFrames !== null && r.frames > 0 );
 if ( heldRatio.length ) {
   const ratios = heldRatio.map(( r ) => ( r.holdFrames * 100) / r.frames );
   console.log(`被扣帧占渲染帧: 中位=${ q(ratios, 50) }% 最大=${ Math.max(...ratios) }%`);
+}
+
+// T06869 同窗自洽校验：p80 口径补齐后，双口径必须能在一行之内互相验证。
+const dual = rows.filter(( r ) => r.p80WithHold !== null && r.holdP90 !== null );
+if ( dual.length ) {
+  describe('延迟(含扣帧/p80 口径)', dual.map(( r ) => r.p80WithHold ));
+  describe('延迟(管线/p80 口径)', dual.map(( r ) => r.p80 ));
+  let mono = 0;
+  let sameRank = 0;
+  let boundSoft = 0;
+  let boundHard = 0;
+  const worst = [];
+  const seqs = dual.map(( r ) => r.win ).filter(( v ) => v !== null );
+  for ( const r of dual ) {
+    if ( ! ( r.p50 <= r.p80 && r.p80 <= r.p90 ) ) mono++;
+    if ( ! ( r.p50WithHold <= r.p80WithHold && r.p80WithHold <= r.p90WithHold ) ) mono++;
+    if ( r.p50WithHold < r.p50 || r.p80WithHold < r.p80 || r.p90WithHold < r.p90 ) sameRank++;
+    // 理论界：|S80w| = 0.8n 的帧集合里，管线延迟最多 10% 的帧越过 p90(管线)，
+    // 扣帧时长同理，所以逐帧相加的上界要再加一帧容差；越界但仍在 max+扣帧max 之内属分位耦合，
+    // 越过 max+扣帧max 才是统计本身不可能成立（桶计数或口径串了）。
+    const bound = r.p90 + r.holdP90 + 2 * BUCKET_MS;
+    if ( r.p80WithHold > bound ) {
+      if ( r.p80WithHold > r.max + r.holdP90 ) boundHard++;
+      else boundSoft++;
+      if ( worst.length < 3 ) worst.push(r);
+    }
+  }
+  console.log('');
+  console.log('同窗双口径自洽（同一行、同一 win 序号）:');
+  console.log(`  可校验窗口: ${ dual.length } 条，win 序号唯一数: ${ new Set(seqs ).size } 条`);
+  console.log(`  各口径分位单调（p50≤p80≤p90）: ${ mono === 0 ? 'PASS' : `FAIL ${ mono } 处`}`);
+  console.log(`  同分位含扣帧≥管线: ${ sameRank === 0 ? 'PASS' : `FAIL ${ sameRank } 窗`}`);
+  console.log(`  上界 p80(含扣帧)≤p90(管线)+p90(扣帧)+2×桶宽: 越界(分位耦合)=${ boundSoft } 越界(不可能)=${ boundHard }`);
+  for ( const r of worst ) {
+    console.log(`    win=${ r.win } p80含扣帧=${ r.p80WithHold }ms 界=${ r.p90 + r.holdP90 + 2 * BUCKET_MS }ms 管线max=${ r.max }ms`);
+  }
+  if ( boundHard ) console.log('  ⚠ 存在「不可能越界」的样本：说明双口径不是同一批帧，或桶计数有 bug。');
 }
 if ( !withHold.length ) {
   console.log(`⚠ 这批日志没有含扣帧字段（早于 T06823 的打点），只能声明管线口径；对外说「延迟达标」时必须注明口径。`);
