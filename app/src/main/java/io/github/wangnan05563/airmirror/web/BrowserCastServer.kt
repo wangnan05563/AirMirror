@@ -265,11 +265,20 @@ class BrowserCastServer(
          */
         const val DEFAULT_BODY_TIMEOUT_MS = 60_000
 
+        /**
+         * 访客 token（T06828 项④）：原来只有 4 字节 = 32 位，局域网里谁都能连上慢慢试；
+         * 且整页走 HTTP，链路上任何人都能看见 URL。所以熵必须一次给够 —— 16 字节 = 128 位，
+         * 配上 5 分钟到期换新，穷举在有效期内追不完密钥空间的一个零头。
+         * HTTPS 需要证书通道（见派生单），不在这片的可控范围里。
+         */
         fun newToken(): String {
-            val bytes = ByteArray(4)
+            val bytes = ByteArray(TOKEN_BYTES)
             SecureRandom().nextBytes(bytes)
             return bytes.joinToString("") { "%02x".format(it) }
         }
+
+        /** 128 位随机 token 的字节数：这也是「不可穷举」判据的锚点，测试按它断言。 */
+        const val TOKEN_BYTES = 16
 
         /** 只保留文件名本身；路径分隔符与点开头一律清掉，避免写到缓存目录之外。 */
         fun safeName(raw: String): String {

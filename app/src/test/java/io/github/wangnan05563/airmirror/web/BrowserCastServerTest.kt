@@ -44,6 +44,24 @@ class BrowserCastServerTest {
         assertTrue("地址里必须带 token，裸路径不能上传", page.second.contains("/w/"))
     }
 
+    /**
+     * T06828 项④：访客页整页走 HTTP，URL 上的 token 是唯一凭据。
+     * 熵不够就等于给整个局域网开了一个可穷举的门（原来只有 32 位），所以断言长度、字符集与互不相同。
+     */
+    @Test
+    fun `访客 token 至少 128 位且每枚不同`() {
+        val expectedChars = BrowserCastServer.TOKEN_BYTES * 2
+        val tokens = List(64) { BrowserCastServer.newToken() }
+        tokens.forEach {
+            assertEquals("token 长度必须承载 ${BrowserCastServer.TOKEN_BYTES * 8} 位随机", expectedChars, it.length)
+            assertTrue("token 只能是十六进制", it.all { c -> c in '0'..'9' || c in 'a'..'f' })
+        }
+        assertEquals("随机性不足会撞车", tokens.size, tokens.distinct().size)
+        startServer()
+        val urlToken = server!!.url("127.0.0.1").substringAfter("/w/").substringBefore('/')
+        assertEquals("对外地址里的 token 也必须是新口径", expectedChars, urlToken.length)
+    }
+
     @Test
     fun `页面标题行显示实时设备名并转义`() {
         val name = AtomicReference("客厅电视")
