@@ -1,0 +1,6 @@
+=== T06822 对耳口径（AudioTrack 真实发声位置）· 设备现场判据 ===
+输入: t06821abp-base-logcat.txt
+av-drift 行总数: 443
+字段格式命中（含 UNKNOWN）: 443 / 443（不匹配正则: 0）
+钟领先发声 UNKNOWN: 443 条（100.0%）→ getTimestamp 完全不可用（恒 UNKNOWN）
+判定: NO_DATA —— 该设备取不到发声时间戳，只能按「外置时钟估计」路线走
