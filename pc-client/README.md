@@ -42,7 +42,7 @@ $env:GRADLE_USER_HOME='E:\Android\gradle_cache'
 命令行（无 UI，便于自动化）：
 
 ```powershell
-.\release\build\pc-client\install\pc-client\bin\pc-client.bat --host 192.168.1.20 --port 41523 --code 123456 --width 1920 --height 1080 --fps 30 --bitrate 8000
+.\release\build\pc-client\install\pc-client\bin\pc-client.bat --host 192.0.2.20 --port 41523 --code 123456 --width 1920 --height 1080 --fps 30 --bitrate 8000
 ```
 
 ## WGC 原生助手（可选组件）

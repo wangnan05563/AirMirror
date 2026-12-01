@@ -20,8 +20,8 @@
 [12:42:03] AFTER_INSTALL DIR=True START_LNK=True DESKTOP_LNK=True HKCU=True
 [12:42:08] UNINSTALL: REMOVED=2
 [12:42:08] UNINSTALL: [INFO] 防火墙规则已清理
-[12:42:08] UNINSTALL: [INFO] 已删除快捷方式：ACCT-sha256-79e8b1ee\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\AirMirror PC.lnk
-[12:42:08] UNINSTALL: [INFO] 已删除快捷方式：ACCT-sha256-79e8b1ee\Desktop\AirMirror PC.lnk
+[12:42:08] UNINSTALL: [INFO] 已删除快捷方式：C:\Users\<DEV-ACCOUNT>\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\AirMirror PC.lnk
+[12:42:08] UNINSTALL: [INFO] 已删除快捷方式：C:\Users\<DEV-ACCOUNT>\Desktop\AirMirror PC.lnk
 [12:42:08] UNINSTALL: [INFO] 已删除 HKCU 卸载项
 [12:42:08] UNINSTALL: [INFO] CONFIG_KEPT=true
 [12:42:12] UNINSTALL: [INFO] 程序目录已删除

@@ -9,8 +9,8 @@ class OnboardingTest {
 
     @Test
     fun defaultNameKeepsModelAndAppendsTwoDigitSuffix() {
-        val name = Onboarding.defaultDeviceName("SM-G998B") { 42 }
-        assertEquals("SMG998B-42", name)
+        val name = Onboarding.defaultDeviceName("NX-9980") { 42 }
+        assertEquals("NX9980-42", name)
     }
 
     @Test

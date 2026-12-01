@@ -21,7 +21,7 @@ netsim I 11-20 01:31:16.576 netsimd.rs:386 - Args {
     tcp_port: None,
     ws_port: None,
     host_dns: Some(
-        "10.239.65.218",
+        "192.0.2.218",
     ),
     forward_host_mdns: false,
     test_beacons: false,

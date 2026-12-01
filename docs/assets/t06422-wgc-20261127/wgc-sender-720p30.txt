@@ -2,7 +2,7 @@
 [status] 握手成功 v1，对方=sdk_gphone64_x86_64，已加密
 [status] 已授权，开始采集 1280x720@30
 [status] 系统声音：WASAPI 回环 + AAC 128kbps
-[status] FFmpeg 原生采集：ACCT-sha256-79e8b1ee\AppData\Local\Doubao\User Data\sandbox_runtime\bases\fa694f517e5995233c80a9a8db5212c2\python\Lib\site-packages\imageio_ffmpeg\binaries\ffmpeg-win-x86_64-v9.0.2.exe
+[status] FFmpeg 原生采集：C:\Users\<DEV-ACCOUNT>\AppData\Local\Doubao\User Data\sandbox_runtime\bases\fa694f517e5995233c80a9a8db5212c2\python\Lib\site-packages\imageio_ffmpeg\binaries\ffmpeg-win-x86_64-v9.0.2.exe
 [status] 音频：WASAPI：Invalid memory access
 [stats] frames=1 fps=0.2 encode=0ms
 [stats] frames=44 fps=42.5 encode=0ms

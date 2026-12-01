@@ -1,5 +1,5 @@
 ﻿=== PC TEST 2026-11-27T17:08:53.7609845+08:00 CODE=396275 ===
-JAVA=ACCT-sha256-73d43c3e\AppData\Local\Programs\AirMirror-PC\app\runtime\bin\java.exe EXISTS=True
+JAVA=C:\Users\<WIN-ACCOUNT>\AppData\Local\Programs\AirMirror-PC\app\runtime\bin\java.exe EXISTS=True
 PID=34976
 EXITED=False
 === STDOUT ===

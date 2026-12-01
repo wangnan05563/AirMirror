@@ -1,13 +1,13 @@
 ﻿=== WIN11 AC-04 2026-11-27T17:04:21.5564637+08:00 ===
-WHOAMI=win-20260220ins\administrator OS=Microsoft Windows 11 专业版 BUILD=22631
+WHOAMI=<WIN-HOST>\<WIN-ACCOUNT> OS=Microsoft Windows 11 专业版 BUILD=22631
 PKG=C:\AirMirror\pc002
 PRE_INSTALL_EXISTS=False
-[INFO] 安装目录：ACCT-sha256-73d43c3e\AppData\Local\Programs\AirMirror-PC
+[INFO] 安装目录：C:\Users\<WIN-ACCOUNT>\AppData\Local\Programs\AirMirror-PC
 [INFO] 已创建开始菜单快捷方式
 [INFO] 已写入 HKCU 卸载项
-[INFO] 自检通过：AIRMIRROR_PC_SELF_CHECK_OK version=17.0.12 java_home=ACCT-sha256-73d43c3e\AppData\Local\Programs\AirMirro
+[INFO] 自检通过：AIRMIRROR_PC_SELF_CHECK_OK version=17.0.12 java_home=C:\Users\<WIN-ACCOUNT>\AppData\Local\Programs\AirMirro
 r-PC\app\runtime os=Windows 11 arch=amd64
-[OK] AirMirror PC 已安装：ACCT-sha256-73d43c3e\AppData\Local\Programs\AirMirror-PC
+[OK] AirMirror PC 已安装：C:\Users\<WIN-ACCOUNT>\AppData\Local\Programs\AirMirror-PC
 INSTALL_OK
 INSTALL_EXIT=0 INSTALL_MS=679
 INSTALL_EXISTS=True
@@ -24,7 +24,7 @@ FW_COUNT=2
 === UNINSTALL ===
 REMOVED=2
 [INFO] 防火墙规则已清理
-[INFO] 已删除快捷方式：ACCT-sha256-73d43c3e\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\AirMirror PC.lnk
+[INFO] 已删除快捷方式：C:\Users\<WIN-ACCOUNT>\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\AirMirror PC.lnk
 [INFO] 已删除 HKCU 卸载项
 [INFO] CONFIG_KEPT=true
 [INFO] 程序目录已删除

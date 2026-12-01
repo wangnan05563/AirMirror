@@ -335,8 +335,8 @@
 11-25 05:48:28.377   892  1031 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_address_manager.cc:596 OnCommandComplete: Received command complete with op_code LE_SET_RANDOM_ADDRESS
 11-25 05:48:28.377   892  1031 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_address_manager.cc:616 OnCommandComplete: update random address : xx:xx:xx:xx:d0:5b
 11-25 05:48:28.378   892  1031 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_address_manager.cc:294 resume_registered_clients: Resuming registered clients
-11-25 05:48:28.385   527   527 D BluetoothManagerService: Bluetooth Adapter address changed to 02:00:00:BB:BB:BB
-11-25 05:48:28.390   527   527 D BluetoothManagerService: Stored Bluetoothaddress: 02:00:00:BB:BB:BB
+11-25 05:48:28.385   527   527 D BluetoothManagerService: Bluetooth Adapter address changed to <MAC>
+11-25 05:48:28.390   527   527 D BluetoothManagerService: Stored Bluetoothaddress: <MAC>
 11-25 05:48:28.401   892  1079 D AdapterProperties: Name is: sdk_gphone64_x86_64
 11-25 05:48:28.414   892  1079 D AdapterProperties: Scan Mode:20
 11-25 05:48:28.414   892  1079 D AdapterProperties: Discoverable Timeout:120
@@ -697,7 +697,7 @@
 11-25 05:48:30.731   892  1017 I bt_bta_dm: packages/modules/Bluetooth/system/bta/dm/bta_dm_act.cc:3153 bta_dm_set_eir: Generating extended inquiry response packet EIR
 11-25 05:48:30.731   892  1017 I bt_bta_dm: packages/modules/Bluetooth/system/bta/dm/bta_dm_act.cc:3454 bta_dm_eir_update_uuid: EIR Adding UUID=0x110E into extended inquiry response
 11-25 05:48:30.731   892  1017 I bt_bta_dm: packages/modules/Bluetooth/system/bta/dm/bta_dm_act.cc:3153 bta_dm_set_eir: Generating extended inquiry response packet EIR
-11-25 05:48:30.732   892  1017 I bt_stack: [INFO:connection_handler.cc(200)] Connect to device ff:ff:ff:ff:ff:ff
+11-25 05:48:30.732   892  1017 I bt_stack: [INFO:connection_handler.cc(200)] Connect to device <MAC>
 11-25 05:48:30.732   892  1017 I bt_stack: [INFO:connection_handler.cc(222)] virtual bool bluetooth::avrcp::ConnectionHandler::AvrcpConnect(bool, const RawAddress &): handle=0000 status= 000000
 11-25 05:48:30.750   892   892 E AvrcpTargetService: Please use AVRCP version 1.6 to enable cover art
 11-25 05:48:30.753   892   892 D ActivityAttributionService: notifyActivityAttributionInfo UID=1002 packageName=com.google.android.bluetooth deviceAddress=no_active_device_address
@@ -737,18 +737,18 @@
 11-25 05:48:30.943   892  1017 I bluetooth: packages/modules/Bluetooth/system/bta/ag/bta_ag_sdp.cc:146 bta_ag_add_record: features: 135023
 11-25 05:48:30.943   892  1017 I bt_bta_dm: packages/modules/Bluetooth/system/bta/dm/bta_dm_act.cc:3454 bta_dm_eir_update_uuid: EIR Adding UUID=0x111F into extended inquiry response
 11-25 05:48:30.943   892  1017 I bt_bta_dm: packages/modules/Bluetooth/system/bta/dm/bta_dm_act.cc:3153 bta_dm_set_eir: Generating extended inquiry response packet EIR
-11-25 05:48:30.943   892  1017 I bt_stack: [INFO:port_api.cc(220)] RFCOMM_CreateConnectionWithSecurity: bd_addr=ff:ff:ff:ff:ff:ff, scn=2, is_server=1, mtu=256, uuid=0x1112, dlci=4, signal_state=0x0b, p_port=0x769c147e9198
-11-25 05:48:30.943   892  1017 I bt_stack: [INFO:port_api.cc(220)] RFCOMM_CreateConnectionWithSecurity: bd_addr=ff:ff:ff:ff:ff:ff, scn=3, is_server=1, mtu=256, uuid=0x111f, dlci=6, signal_state=0x0b, p_port=0x769c147e9250
-11-25 05:48:30.944   892  1017 I bt_stack: [INFO:port_api.cc(220)] RFCOMM_CreateConnectionWithSecurity: bd_addr=ff:ff:ff:ff:ff:ff, scn=2, is_server=1, mtu=256, uuid=0x1112, dlci=4, signal_state=0x0b, p_port=0x769c147e9308
-11-25 05:48:30.944   892  1017 I bt_stack: [INFO:port_api.cc(220)] RFCOMM_CreateConnectionWithSecurity: bd_addr=ff:ff:ff:ff:ff:ff, scn=3, is_server=1, mtu=256, uuid=0x111f, dlci=6, signal_state=0x0b, p_port=0x769c147e93c0
-11-25 05:48:30.944   892  1017 I bt_stack: [INFO:port_api.cc(220)] RFCOMM_CreateConnectionWithSecurity: bd_addr=ff:ff:ff:ff:ff:ff, scn=2, is_server=1, mtu=256, uuid=0x1112, dlci=4, signal_state=0x0b, p_port=0x769c147e9478
-11-25 05:48:30.945   892  1017 I bt_stack: [INFO:port_api.cc(220)] RFCOMM_CreateConnectionWithSecurity: bd_addr=ff:ff:ff:ff:ff:ff, scn=3, is_server=1, mtu=256, uuid=0x111f, dlci=6, signal_state=0x0b, p_port=0x769c147e9530
-11-25 05:48:30.945   892  1017 I bt_stack: [INFO:port_api.cc(220)] RFCOMM_CreateConnectionWithSecurity: bd_addr=ff:ff:ff:ff:ff:ff, scn=2, is_server=1, mtu=256, uuid=0x1112, dlci=4, signal_state=0x0b, p_port=0x769c147e95e8
-11-25 05:48:30.945   892  1017 I bt_stack: [INFO:port_api.cc(220)] RFCOMM_CreateConnectionWithSecurity: bd_addr=ff:ff:ff:ff:ff:ff, scn=3, is_server=1, mtu=256, uuid=0x111f, dlci=6, signal_state=0x0b, p_port=0x769c147e96a0
-11-25 05:48:30.947   892  1017 I bt_stack: [INFO:port_api.cc(220)] RFCOMM_CreateConnectionWithSecurity: bd_addr=ff:ff:ff:ff:ff:ff, scn=2, is_server=1, mtu=256, uuid=0x1112, dlci=4, signal_state=0x0b, p_port=0x769c147e9758
-11-25 05:48:30.947   892  1017 I bt_stack: [INFO:port_api.cc(220)] RFCOMM_CreateConnectionWithSecurity: bd_addr=ff:ff:ff:ff:ff:ff, scn=3, is_server=1, mtu=256, uuid=0x111f, dlci=6, signal_state=0x0b, p_port=0x769c147e9810
-11-25 05:48:30.947   892  1017 I bt_stack: [INFO:port_api.cc(220)] RFCOMM_CreateConnectionWithSecurity: bd_addr=ff:ff:ff:ff:ff:ff, scn=2, is_server=1, mtu=256, uuid=0x1112, dlci=4, signal_state=0x0b, p_port=0x769c147e98c8
-11-25 05:48:30.947   892  1017 I bt_stack: [INFO:port_api.cc(220)] RFCOMM_CreateConnectionWithSecurity: bd_addr=ff:ff:ff:ff:ff:ff, scn=3, is_server=1, mtu=256, uuid=0x111f, dlci=6, signal_state=0x0b, p_port=0x769c147e9980
+11-25 05:48:30.943   892  1017 I bt_stack: [INFO:port_api.cc(220)] RFCOMM_CreateConnectionWithSecurity: bd_addr=<MAC>, scn=2, is_server=1, mtu=256, uuid=0x1112, dlci=4, signal_state=0x0b, p_port=0x769c147e9198
+11-25 05:48:30.943   892  1017 I bt_stack: [INFO:port_api.cc(220)] RFCOMM_CreateConnectionWithSecurity: bd_addr=<MAC>, scn=3, is_server=1, mtu=256, uuid=0x111f, dlci=6, signal_state=0x0b, p_port=0x769c147e9250
+11-25 05:48:30.944   892  1017 I bt_stack: [INFO:port_api.cc(220)] RFCOMM_CreateConnectionWithSecurity: bd_addr=<MAC>, scn=2, is_server=1, mtu=256, uuid=0x1112, dlci=4, signal_state=0x0b, p_port=0x769c147e9308
+11-25 05:48:30.944   892  1017 I bt_stack: [INFO:port_api.cc(220)] RFCOMM_CreateConnectionWithSecurity: bd_addr=<MAC>, scn=3, is_server=1, mtu=256, uuid=0x111f, dlci=6, signal_state=0x0b, p_port=0x769c147e93c0
+11-25 05:48:30.944   892  1017 I bt_stack: [INFO:port_api.cc(220)] RFCOMM_CreateConnectionWithSecurity: bd_addr=<MAC>, scn=2, is_server=1, mtu=256, uuid=0x1112, dlci=4, signal_state=0x0b, p_port=0x769c147e9478
+11-25 05:48:30.945   892  1017 I bt_stack: [INFO:port_api.cc(220)] RFCOMM_CreateConnectionWithSecurity: bd_addr=<MAC>, scn=3, is_server=1, mtu=256, uuid=0x111f, dlci=6, signal_state=0x0b, p_port=0x769c147e9530
+11-25 05:48:30.945   892  1017 I bt_stack: [INFO:port_api.cc(220)] RFCOMM_CreateConnectionWithSecurity: bd_addr=<MAC>, scn=2, is_server=1, mtu=256, uuid=0x1112, dlci=4, signal_state=0x0b, p_port=0x769c147e95e8
+11-25 05:48:30.945   892  1017 I bt_stack: [INFO:port_api.cc(220)] RFCOMM_CreateConnectionWithSecurity: bd_addr=<MAC>, scn=3, is_server=1, mtu=256, uuid=0x111f, dlci=6, signal_state=0x0b, p_port=0x769c147e96a0
+11-25 05:48:30.947   892  1017 I bt_stack: [INFO:port_api.cc(220)] RFCOMM_CreateConnectionWithSecurity: bd_addr=<MAC>, scn=2, is_server=1, mtu=256, uuid=0x1112, dlci=4, signal_state=0x0b, p_port=0x769c147e9758
+11-25 05:48:30.947   892  1017 I bt_stack: [INFO:port_api.cc(220)] RFCOMM_CreateConnectionWithSecurity: bd_addr=<MAC>, scn=3, is_server=1, mtu=256, uuid=0x111f, dlci=6, signal_state=0x0b, p_port=0x769c147e9810
+11-25 05:48:30.947   892  1017 I bt_stack: [INFO:port_api.cc(220)] RFCOMM_CreateConnectionWithSecurity: bd_addr=<MAC>, scn=2, is_server=1, mtu=256, uuid=0x1112, dlci=4, signal_state=0x0b, p_port=0x769c147e98c8
+11-25 05:48:30.947   892  1017 I bt_stack: [INFO:port_api.cc(220)] RFCOMM_CreateConnectionWithSecurity: bd_addr=<MAC>, scn=3, is_server=1, mtu=256, uuid=0x111f, dlci=6, signal_state=0x0b, p_port=0x769c147e9980
 11-25 05:48:30.948   892  1079 I bt_stack: [INFO:btif_hf.cc(318)] btif_hf_upstreams_evt: AG enable/disable event 0
 11-25 05:48:30.953   331   331 I Zygote  : Entering forkRepeatedly native zygote loop
 11-25 05:48:31.145   527   551 I LogicalDisplayMapper: Applying layout: [{dispId: 0(ON), displayGroupName: , addr: {port=0, model=0x401cec6a7a2b7b}, mThermalBrightnessThrottlingMapId: null, mRefreshRateZoneId: null, mLeadDisplayId: -1, mThermalRefreshRateThrottlingMapId: null}], Previous layout: [{dispId: 0(ON), displayGroupName: , addr: {port=0, model=0x401cec6a7a2b7b}, mThermalBrightnessThrottlingMapId: null, mRefreshRateZoneId: null, mLeadDisplayId: -1, mThermalRefreshRateThrottlingMapId: null}]
@@ -855,10 +855,10 @@
 11-25 05:48:31.779   968  1040 D EGL_emulation: app_time_stats: avg=68.54ms min=10.05ms max=168.21ms count=7
 11-25 05:48:31.784   892  1211 D ObexServerSockets: create(rfcomm = -2, l2capPsm = -2)
 11-25 05:48:31.784   740  1198 I vol.Events: writeEvent level_changed STREAM_BLUETOOTH_SCO 7
-11-25 05:48:31.810   892  1211 I bt_btif_sock: packages/modules/Bluetooth/system/btif/src/btif_sock.cc:161 btif_sock_connection_logger: address=00:00:00:00:00:00, role=1, state=1
+11-25 05:48:31.810   892  1211 I bt_btif_sock: packages/modules/Bluetooth/system/btif/src/btif_sock.cc:161 btif_sock_connection_logger: address=<MAC>, role=1, state=1
 11-25 05:48:31.813   892  1211 I bt_btif_sock_rfcomm: packages/modules/Bluetooth/system/btif/src/btif_sock_rfc.cc:320 btsock_rfc_listen: Adding listening socket service_name: (null) - channel: -2
-11-25 05:48:31.815   892  1017 I bt_stack: [INFO:port_api.cc(220)] RFCOMM_CreateConnectionWithSecurity: bd_addr=ff:ff:ff:ff:ff:ff, scn=4, is_server=1, mtu=990, uuid=000000, dlci=8, signal_state=0x0b, p_port=0x769c147e9a38
-11-25 05:48:31.816   892  1017 I bt_btif_sock: packages/modules/Bluetooth/system/btif/src/btif_sock.cc:161 btif_sock_connection_logger: address=00:00:00:00:00:00, role=1, state=1
+11-25 05:48:31.815   892  1017 I bt_stack: [INFO:port_api.cc(220)] RFCOMM_CreateConnectionWithSecurity: bd_addr=<MAC>, scn=4, is_server=1, mtu=990, uuid=000000, dlci=8, signal_state=0x0b, p_port=0x769c147e9a38
+11-25 05:48:31.816   892  1017 I bt_btif_sock: packages/modules/Bluetooth/system/btif/src/btif_sock.cc:161 btif_sock_connection_logger: address=<MAC>, role=1, state=1
 11-25 05:48:31.820   740  1198 I vol.Events: writeEvent external_ringer_mode_changed unknown
 11-25 05:48:31.821   527   551 D TransparencyService: Job 1740526926 to measure binaries was scheduled successfully.
 11-25 05:48:31.822   527   551 D TransparencyService: Registering APK & Non-Staged APEX updates...
@@ -872,7 +872,7 @@
 11-25 05:48:31.867  1212  1212 W putmethod.latin: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
 11-25 05:48:31.868   527   551 D ActivityManagerTiming: OnBootPhase_1000_com.android.server.telecom.TelecomLoaderService
 11-25 05:48:31.875   527   551 V ActivityManagerTiming: OnBootPhase_1000_com.android.server.telecom.TelecomLoaderService took to complete: 0ms
-11-25 05:48:31.877   892  1211 I bt_btif_sock: packages/modules/Bluetooth/system/btif/src/btif_sock.cc:161 btif_sock_connection_logger: address=00:00:00:00:00:00, role=1, state=1
+11-25 05:48:31.877   892  1211 I bt_btif_sock: packages/modules/Bluetooth/system/btif/src/btif_sock.cc:161 btif_sock_connection_logger: address=<MAC>, role=1, state=1
 11-25 05:48:31.881  1212  1212 E putmethod.latin: Not starting debugger since process cannot load the jdwp agent.
 11-25 05:48:31.882   527   551 D ActivityManagerTiming: OnBootPhase_1000_com.android.server.accounts.AccountManagerService$Lifecycle
 11-25 05:48:31.884   527   551 V ActivityManagerTiming: OnBootPhase_1000_com.android.server.accounts.AccountManagerService$Lifecycle took to complete: 0ms
@@ -885,7 +885,7 @@
 11-25 05:48:31.905   527   551 D ActivityManagerTiming: OnBootPhase_1000_com.android.server.DropBoxManagerService
 11-25 05:48:31.909   527   551 V ActivityManagerTiming: OnBootPhase_1000_com.android.server.DropBoxManagerService took to complete: 0ms
 11-25 05:48:31.911   892  1017 I bt_l2cap: packages/modules/Bluetooth/system/stack/l2cap/l2c_api.cc:172 L2CA_Register: L2CAP Registered service classic PSM: 0x1001
-11-25 05:48:31.911   892  1017 I bt_btif_sock: packages/modules/Bluetooth/system/btif/src/btif_sock.cc:161 btif_sock_connection_logger: address=00:00:00:00:00:00, role=1, state=1
+11-25 05:48:31.911   892  1017 I bt_btif_sock: packages/modules/Bluetooth/system/btif/src/btif_sock.cc:161 btif_sock_connection_logger: address=<MAC>, role=1, state=1
 11-25 05:48:31.912   892  1017 I bluetooth: packages/modules/Bluetooth/system/btif/src/btif_sock_l2cap.cc:357 send_app_psm_or_chan_l: Sending l2cap socket socket_id:1 channel:4097
 11-25 05:48:31.913   527   551 D ActivityManagerTiming: OnBootPhase_1000_com.android.role.RoleService
 11-25 05:48:31.915   527   551 V ActivityManagerTiming: OnBootPhase_1000_com.android.role.RoleService took to complete: 0ms
@@ -1196,10 +1196,10 @@
 11-25 05:48:33.444   527   551 V ActivityManagerTiming: OnBootPhase_1000_com.android.server.stats.StatsCompanion$Lifecycle took to complete: 6ms
 11-25 05:48:33.444   527   551 D ActivityManagerTiming: OnBootPhase_1000_com.android.server.scheduling.RebootReadinessManagerService$Lifecycle
 11-25 05:48:33.446   892   892 D AvrcpVolumeManager: onAudioDevicesAdded: Not expecting device changed
-11-25 05:48:33.461   892  1238 I bt_btif_sock: packages/modules/Bluetooth/system/btif/src/btif_sock.cc:161 btif_sock_connection_logger: address=00:00:00:00:00:00, role=1, state=1
+11-25 05:48:33.461   892  1238 I bt_btif_sock: packages/modules/Bluetooth/system/btif/src/btif_sock.cc:161 btif_sock_connection_logger: address=<MAC>, role=1, state=1
 11-25 05:48:33.462   892  1238 I bt_btif_sock_rfcomm: packages/modules/Bluetooth/system/btif/src/btif_sock_rfc.cc:320 btsock_rfc_listen: Adding listening socket service_name: (null) - channel: -2
-11-25 05:48:33.463   892  1017 I bt_stack: [INFO:port_api.cc(220)] RFCOMM_CreateConnectionWithSecurity: bd_addr=ff:ff:ff:ff:ff:ff, scn=5, is_server=1, mtu=990, uuid=000000, dlci=10, signal_state=0x0b, p_port=0x769c147e9af0
-11-25 05:48:33.463   892  1017 I bt_btif_sock: packages/modules/Bluetooth/system/btif/src/btif_sock.cc:161 btif_sock_connection_logger: address=00:00:00:00:00:00, role=1, state=1
+11-25 05:48:33.463   892  1017 I bt_stack: [INFO:port_api.cc(220)] RFCOMM_CreateConnectionWithSecurity: bd_addr=<MAC>, scn=5, is_server=1, mtu=990, uuid=000000, dlci=10, signal_state=0x0b, p_port=0x769c147e9af0
+11-25 05:48:33.463   892  1017 I bt_btif_sock: packages/modules/Bluetooth/system/btif/src/btif_sock.cc:161 btif_sock_connection_logger: address=<MAC>, role=1, state=1
 11-25 05:48:33.483   527   551 V ActivityManagerTiming: OnBootPhase_1000_com.android.server.scheduling.RebootReadinessManagerService$Lifecycle took to complete: 0ms
 11-25 05:48:33.483   527   551 D ActivityManagerTiming: OnBootPhase_1000_com.android.server.stats.pull.StatsPullAtomService
 11-25 05:48:33.486   740   740 V SystemUIBootTiming: StartServices com.android.systemui.clipboardoverlay.ClipboardListener took to complete: 48ms
@@ -1271,7 +1271,7 @@
 11-25 05:48:33.686   849   849 D GsmCellBroadcastHandler: Idle: release wakelock
 11-25 05:48:33.726   527   655 E WifiChipAidlImpl: getUsableChannels failed with service-specific exception: android.os.ServiceSpecificException:  (code 4)
 11-25 05:48:33.726   527   540 D CompatibilityChangeReporter: Compat change id reported: 182478738; UID 1001; state: ENABLED
-11-25 05:48:33.729   892  1238 I bt_btif_sock: packages/modules/Bluetooth/system/btif/src/btif_sock.cc:161 btif_sock_connection_logger: address=00:00:00:00:00:00, role=1, state=1
+11-25 05:48:33.729   892  1238 I bt_btif_sock: packages/modules/Bluetooth/system/btif/src/btif_sock.cc:161 btif_sock_connection_logger: address=<MAC>, role=1, state=1
 11-25 05:48:33.730   527   662 D ConnectivityService: NetReassign [no changes] [c 0] [a 0] [i 0]
 11-25 05:48:33.742   892  1238 I bluetooth: packages/modules/Bluetooth/system/btif/src/btif_sock_l2cap.cc:332 btsock_l2cap_alloc_l: Allocated l2cap socket structure socket_id:2
 11-25 05:48:33.812  1212  1212 W ContextImpl: Failed to ensure /data/user/0/com.google.android.inputmethod.latin/files: mkdir failed: errno 126 (Required key not available)
@@ -1302,7 +1302,7 @@
 11-25 05:48:33.821  1212  1212 E SplitCompat: 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:552)
 11-25 05:48:33.821  1212  1212 E SplitCompat: 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:971)
 11-25 05:48:33.852   892  1017 I bt_l2cap: packages/modules/Bluetooth/system/stack/l2cap/l2c_api.cc:172 L2CA_Register: L2CAP Registered service classic PSM: 0x1003
-11-25 05:48:33.852   892  1017 I bt_btif_sock: packages/modules/Bluetooth/system/btif/src/btif_sock.cc:161 btif_sock_connection_logger: address=00:00:00:00:00:00, role=1, state=1
+11-25 05:48:33.852   892  1017 I bt_btif_sock: packages/modules/Bluetooth/system/btif/src/btif_sock.cc:161 btif_sock_connection_logger: address=<MAC>, role=1, state=1
 11-25 05:48:33.852   892  1017 I bluetooth: packages/modules/Bluetooth/system/btif/src/btif_sock_l2cap.cc:357 send_app_psm_or_chan_l: Sending l2cap socket socket_id:2 channel:4099
 11-25 05:48:33.866   892  1238 D BluetoothAdapter: listenUsingL2capOn: set assigned channel to 4099
 11-25 05:48:33.866   892  1238 D ObexServerSockets: Succeed to create listening sockets 
@@ -1654,7 +1654,7 @@
 11-25 05:48:35.816   527   527 W Looper  : Slow dispatch took 103ms main h=com.android.server.notification.NotificationManagerService$WorkerHandler c=com.android.server.notification.NotificationManagerService$PostNotificationRunnable$$ExternalSyntheticLambda0@f78233c m=0
 11-25 05:48:35.822   892  1017 I btif_av : packages/modules/Bluetooth/system/btif/src/btif_av.cc:1038 Cleanup: void BtifAvSource::Cleanup()
 11-25 05:48:35.823   892  1017 I bt_btif_storage: packages/modules/Bluetooth/system/btif/src/btif_storage.cc:653 btif_storage_get_adapter_property: btif_storage_get_adapter_property service_mask:0x62500040
-11-25 05:48:35.823   892  1017 I bt_stack: [INFO:btif_av.cc(493)] bool BtifAvSource::SetActivePeer(const RawAddress &, std::promise<void>): peer: 00:00:00:00:00:00
+11-25 05:48:35.823   892  1017 I bt_stack: [INFO:btif_av.cc(493)] bool BtifAvSource::SetActivePeer(const RawAddress &, std::promise<void>): peer: <MAC>
 11-25 05:48:35.823   892  1017 I bt_btif_a2dp_source: packages/modules/Bluetooth/system/btif/src/btif_a2dp_source.cc:525 btif_a2dp_source_cleanup: btif_a2dp_source_cleanup: state=STATE_OFF
 11-25 05:48:35.823   892  1017 I bt_btif_a2dp_source: packages/modules/Bluetooth/system/btif/src/btif_a2dp_source.cc:488 btif_a2dp_source_shutdown: btif_a2dp_source_shutdown: state=STATE_OFF
 11-25 05:48:35.833   527   550 I DropBoxManagerService: add tag=system_server_strictmode isTagEnabled=true flags=0x2
@@ -1662,18 +1662,18 @@
 11-25 05:48:35.843   892  1187 I bt_btif_a2dp_source: packages/modules/Bluetooth/system/btif/src/btif_a2dp_source.cc:539 btif_a2dp_source_cleanup_delayed: btif_a2dp_source_cleanup_delayed: state=STATE_OFF
 11-25 05:48:35.846   892  1187 I bt_stack: [INFO:message_loop_thread.cc(205)] Run: message loop finished for thread bt_a2dp_source_worker_thread
 11-25 05:48:35.847   892   892 D CompatibilityChangeReporter: Compat change id reported: 150939131; UID 1002; state: ENABLED
-11-25 05:48:35.849   892  1017 I bt_bta_av: packages/modules/Bluetooth/system/bta/av/bta_av_aact.cc:864 bta_av_cleanup: bta_av_cleanup peer 00:00:00:00:00:00
-11-25 05:48:35.850   892  1017 I bt_bta_av: packages/modules/Bluetooth/system/bta/av/bta_av_main.cc:331 SetAvdtpVersion: SetAvdtpVersion: AVDTP version for 00:00:00:00:00:00 set to 0x0
-11-25 05:48:35.850   892  1017 I bt_bta_av: packages/modules/Bluetooth/system/bta/av/bta_av_aact.cc:864 bta_av_cleanup: bta_av_cleanup peer 00:00:00:00:00:00
-11-25 05:48:35.850   892  1017 I bt_bta_av: packages/modules/Bluetooth/system/bta/av/bta_av_main.cc:331 SetAvdtpVersion: SetAvdtpVersion: AVDTP version for 00:00:00:00:00:00 set to 0x0
-11-25 05:48:35.850   892  1017 I bt_bta_av: packages/modules/Bluetooth/system/bta/av/bta_av_aact.cc:864 bta_av_cleanup: bta_av_cleanup peer 00:00:00:00:00:00
-11-25 05:48:35.850   892  1017 I bt_bta_av: packages/modules/Bluetooth/system/bta/av/bta_av_main.cc:331 SetAvdtpVersion: SetAvdtpVersion: AVDTP version for 00:00:00:00:00:00 set to 0x0
-11-25 05:48:35.851   892  1017 I bt_bta_av: packages/modules/Bluetooth/system/bta/av/bta_av_aact.cc:864 bta_av_cleanup: bta_av_cleanup peer 00:00:00:00:00:00
-11-25 05:48:35.862   892  1017 I bt_bta_av: packages/modules/Bluetooth/system/bta/av/bta_av_main.cc:331 SetAvdtpVersion: SetAvdtpVersion: AVDTP version for 00:00:00:00:00:00 set to 0x0
-11-25 05:48:35.862   892  1017 I bt_bta_av: packages/modules/Bluetooth/system/bta/av/bta_av_aact.cc:864 bta_av_cleanup: bta_av_cleanup peer 00:00:00:00:00:00
-11-25 05:48:35.862   892  1017 I bt_bta_av: packages/modules/Bluetooth/system/bta/av/bta_av_main.cc:331 SetAvdtpVersion: SetAvdtpVersion: AVDTP version for 00:00:00:00:00:00 set to 0x0
-11-25 05:48:35.862   892  1017 I bt_bta_av: packages/modules/Bluetooth/system/bta/av/bta_av_aact.cc:864 bta_av_cleanup: bta_av_cleanup peer 00:00:00:00:00:00
-11-25 05:48:35.862   892  1017 I bt_bta_av: packages/modules/Bluetooth/system/bta/av/bta_av_main.cc:331 SetAvdtpVersion: SetAvdtpVersion: AVDTP version for 00:00:00:00:00:00 set to 0x0
+11-25 05:48:35.849   892  1017 I bt_bta_av: packages/modules/Bluetooth/system/bta/av/bta_av_aact.cc:864 bta_av_cleanup: bta_av_cleanup peer <MAC>
+11-25 05:48:35.850   892  1017 I bt_bta_av: packages/modules/Bluetooth/system/bta/av/bta_av_main.cc:331 SetAvdtpVersion: SetAvdtpVersion: AVDTP version for <MAC> set to 0x0
+11-25 05:48:35.850   892  1017 I bt_bta_av: packages/modules/Bluetooth/system/bta/av/bta_av_aact.cc:864 bta_av_cleanup: bta_av_cleanup peer <MAC>
+11-25 05:48:35.850   892  1017 I bt_bta_av: packages/modules/Bluetooth/system/bta/av/bta_av_main.cc:331 SetAvdtpVersion: SetAvdtpVersion: AVDTP version for <MAC> set to 0x0
+11-25 05:48:35.850   892  1017 I bt_bta_av: packages/modules/Bluetooth/system/bta/av/bta_av_aact.cc:864 bta_av_cleanup: bta_av_cleanup peer <MAC>
+11-25 05:48:35.850   892  1017 I bt_bta_av: packages/modules/Bluetooth/system/bta/av/bta_av_main.cc:331 SetAvdtpVersion: SetAvdtpVersion: AVDTP version for <MAC> set to 0x0
+11-25 05:48:35.851   892  1017 I bt_bta_av: packages/modules/Bluetooth/system/bta/av/bta_av_aact.cc:864 bta_av_cleanup: bta_av_cleanup peer <MAC>
+11-25 05:48:35.862   892  1017 I bt_bta_av: packages/modules/Bluetooth/system/bta/av/bta_av_main.cc:331 SetAvdtpVersion: SetAvdtpVersion: AVDTP version for <MAC> set to 0x0
+11-25 05:48:35.862   892  1017 I bt_bta_av: packages/modules/Bluetooth/system/bta/av/bta_av_aact.cc:864 bta_av_cleanup: bta_av_cleanup peer <MAC>
+11-25 05:48:35.862   892  1017 I bt_bta_av: packages/modules/Bluetooth/system/bta/av/bta_av_main.cc:331 SetAvdtpVersion: SetAvdtpVersion: AVDTP version for <MAC> set to 0x0
+11-25 05:48:35.862   892  1017 I bt_bta_av: packages/modules/Bluetooth/system/bta/av/bta_av_aact.cc:864 bta_av_cleanup: bta_av_cleanup peer <MAC>
+11-25 05:48:35.862   892  1017 I bt_bta_av: packages/modules/Bluetooth/system/bta/av/bta_av_main.cc:331 SetAvdtpVersion: SetAvdtpVersion: AVDTP version for <MAC> set to 0x0
 11-25 05:48:35.863   892  1017 I bt_bta_dm: packages/modules/Bluetooth/system/bta/dm/bta_dm_act.cc:3458 bta_dm_eir_update_uuid: EIR Removing UUID=0x110A from extended inquiry response
 11-25 05:48:35.863   892  1017 I bt_bta_dm: packages/modules/Bluetooth/system/bta/dm/bta_dm_act.cc:3153 bta_dm_set_eir: Generating extended inquiry response packet EIR
 11-25 05:48:35.867   892  1079 W MediaControlGattService: Feature PLAYER_NAME(BIT 1) support: true
@@ -2019,8 +2019,8 @@
 11-25 05:48:37.716   892  1211 D BluetoothSocket: close() this: XX:XX:XX:XX:00:00, channel: 4097, mSocketIS: android.net.LocalSocketImpl$SocketInputStream@497da65, mSocketOS: android.net.LocalSocketImpl$SocketOutputStream@850f33a, mSocket: android.net.LocalSocket@d6f6beb impl:android.net.LocalSocketImpl@e14bd48 fd:java.io.FileDescriptor@e30b7e1, mSocketState: LISTENING
 11-25 05:48:37.724   892  1224 D ObexServerSockets0: AcceptThread ended for: ServerSocket: Type: TYPE_L2CAP Channel: 4097
 11-25 05:48:37.725   892  1211 D ObexServerSockets0: shutdown called from another thread - interrupt().
-11-25 05:48:37.748   892  1156 I bt_btif_sock: packages/modules/Bluetooth/system/btif/src/btif_sock.cc:161 btif_sock_connection_logger: address=00:00:00:00:00:00, role=5, state=1
-11-25 05:48:37.748   892  1156 I bt_btif_sock: packages/modules/Bluetooth/system/btif/src/btif_sock.cc:161 btif_sock_connection_logger: address=00:00:00:00:00:00, role=5, state=1
+11-25 05:48:37.748   892  1156 I bt_btif_sock: packages/modules/Bluetooth/system/btif/src/btif_sock.cc:161 btif_sock_connection_logger: address=<MAC>, role=5, state=1
+11-25 05:48:37.748   892  1156 I bt_btif_sock: packages/modules/Bluetooth/system/btif/src/btif_sock.cc:161 btif_sock_connection_logger: address=<MAC>, role=5, state=1
 11-25 05:48:37.749   892  1017 I bt_stack: [INFO:port_api.cc(334)] RFCOMM_RemoveServer: handle=14
 11-25 05:48:37.749   892  1156 I bluetooth: packages/modules/Bluetooth/system/btif/src/btif_sock_l2cap.cc:235 btsock_l2cap_free_l: Application has already closed l2cap socket socket_id:1
 11-25 05:48:37.750   892  1017 I bluetooth: packages/modules/Bluetooth/system/btif/src/btif_sock_l2cap.cc:579 on_l2cap_close: Unable to find probably already closed l2cap socket with socket_id:1
@@ -2365,11 +2365,11 @@
 11-25 05:48:41.378   892  1246 D ObexServerSockets1: AcceptThread ended for: ServerSocket: Type: TYPE_RFCOMM Channel: 5
 11-25 05:48:41.379   527   830 D PackageManager: Instant App installer not found with android.intent.action.INSTALL_INSTANT_APP_PACKAGE
 11-25 05:48:41.379   527   830 D PackageManager: Clear ephemeral installer activity
-11-25 05:48:41.380   892  1156 I bt_btif_sock: packages/modules/Bluetooth/system/btif/src/btif_sock.cc:161 btif_sock_connection_logger: address=00:00:00:00:00:00, role=5, state=1
+11-25 05:48:41.380   892  1156 I bt_btif_sock: packages/modules/Bluetooth/system/btif/src/btif_sock.cc:161 btif_sock_connection_logger: address=<MAC>, role=5, state=1
 11-25 05:48:41.380   892  1017 I bt_stack: [INFO:port_api.cc(334)] RFCOMM_RemoveServer: handle=15
 11-25 05:48:41.380   892  1238 D ObexServerSockets1: shutdown called from another thread - interrupt().
 11-25 05:48:41.380   892  1238 D BluetoothSocket: close() this: XX:XX:XX:XX:00:00, channel: 4099, mSocketIS: android.net.LocalSocketImpl$SocketInputStream@65b6d63, mSocketOS: android.net.LocalSocketImpl$SocketOutputStream@dd3ed60, mSocket: android.net.LocalSocket@dcf8219 impl:android.net.LocalSocketImpl@35432de fd:java.io.FileDescriptor@80d7cbf, mSocketState: LISTENING
-11-25 05:48:41.383   892  1156 I bt_btif_sock: packages/modules/Bluetooth/system/btif/src/btif_sock.cc:161 btif_sock_connection_logger: address=00:00:00:00:00:00, role=5, state=1
+11-25 05:48:41.383   892  1156 I bt_btif_sock: packages/modules/Bluetooth/system/btif/src/btif_sock.cc:161 btif_sock_connection_logger: address=<MAC>, role=5, state=1
 11-25 05:48:41.383   892  1156 I bluetooth: packages/modules/Bluetooth/system/btif/src/btif_sock_l2cap.cc:235 btsock_l2cap_free_l: Application has already closed l2cap socket socket_id:2
 11-25 05:48:41.383   892  1017 I bluetooth: packages/modules/Bluetooth/system/btif/src/btif_sock_l2cap.cc:579 on_l2cap_close: Unable to find probably already closed l2cap socket with socket_id:2
 11-25 05:48:41.383   892  1238 D ObexServerSockets1: shutdown called from another thread - interrupt().
@@ -6511,8 +6511,8 @@
 11-25 05:49:23.325   527   527 W Looper  : Slow dispatch took 764ms main h=android.app.ActivityThread$H c=android.app.LoadedApk$ReceiverDispatcher$Args$$ExternalSyntheticLambda0@5678089 m=0
 11-25 05:49:23.326   527   527 D BluetoothAdapter: isLeEnabled(): OFF
 11-25 05:49:23.326   527   527 W Looper  : Slow delivery took 1112ms main h=android.app.ActivityThread$H c=android.app.LoadedApk$ReceiverDispatcher$Args$$ExternalSyntheticLambda0@931a88e m=0
-11-25 05:49:23.327   527   527 D BluetoothManagerService: Bluetooth Adapter address changed to 02:00:00:BB:BB:BB
-11-25 05:49:23.374   527   527 D BluetoothManagerService: Stored Bluetoothaddress: 02:00:00:BB:BB:BB
+11-25 05:49:23.327   527   527 D BluetoothManagerService: Bluetooth Adapter address changed to <MAC>
+11-25 05:49:23.374   527   527 D BluetoothManagerService: Stored Bluetoothaddress: <MAC>
 11-25 05:49:23.380  1041  1742 E FrameEvents: updateAcquireFence: Did not find frame.
 11-25 05:49:23.382   527   662 D ConnectivityService: releasing NetworkRequest [ REQUEST id=40, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 1001 RequestorUid: 1001 RequestorPkg: com.android.phone UnderlyingNetworks: Null] ] (release request)
 11-25 05:49:23.396  1041  1041 I Choreographer: Skipped 194 frames!  The application may be doing too much work on its main thread.
