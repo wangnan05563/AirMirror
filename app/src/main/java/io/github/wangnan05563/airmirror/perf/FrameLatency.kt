@@ -125,6 +125,13 @@ class FrameLatency(private val bucketMs: Int = DEFAULT_BUCKET_MS, private val bu
     /** 真正被扣过的帧数：入队时等待为 0 的帧不进扣帧桶，所以这个数就是「同步策略动了多少帧」。 */
     fun heldFrameCount(): Long = hold.samples
 
+    /**
+     * 已出窗序号（T06869）：每次 [snapshot] 递增，[reset] 不回卷。
+     * 换解码流水线时桶要清零，但日志行的编号必须继续往前——否则同一个 logcat 文件里
+     * 会出现两个 `win=1`，跨重连的取证行就无法配对。
+     */
+    private var windowSeq = 0L
+
     fun averageMs(): Long = pipeline.averageMs()
 
     fun maxMs(): Long = pipeline.maxMs()
@@ -133,12 +140,14 @@ class FrameLatency(private val bucketMs: Int = DEFAULT_BUCKET_MS, private val bu
     fun snapshot(): LatencyWindow = LatencyWindow(
         frames = pipeline.samples,
         p50Ms = pipeline.percentile(50),
+        p80Ms = pipeline.percentile(80),
         p90Ms = pipeline.percentile(90),
         averageMs = pipeline.averageMs(),
         maxMs = pipeline.maxMs(),
         overWindow = pipeline.overCount,
         clockSkew = pipeline.clockSkewCount,
         p50WithHoldMs = withHold.percentile(50),
+        p80WithHoldMs = withHold.percentile(80),
         p90WithHoldMs = withHold.percentile(90),
         maxWithHoldMs = withHold.maxMs(),
         holdFrames = hold.samples,
@@ -146,6 +155,7 @@ class FrameLatency(private val bucketMs: Int = DEFAULT_BUCKET_MS, private val bu
         holdP90Ms = hold.percentile(90),
         holdAvgMs = hold.averageMs(),
         holdMaxMs = hold.maxMs(),
+        seq = ++windowSeq,
     )
 
     fun reset() {
@@ -177,6 +187,8 @@ class FrameLatency(private val bucketMs: Int = DEFAULT_BUCKET_MS, private val bu
                 .append(" 延迟(含扣帧)max=").append(withHold.maxMs()).append("ms")
                 .append(" 扣帧p50=").append(hold.percentile(50)).append("ms")
                 .append(" 扣帧p90=").append(hold.percentile(90)).append("ms")
+                .append(" 延迟(含扣帧)p80=").append(withHold.percentile(80)).append("ms")
+                .append(" 管线p80=").append(pipeline.percentile(80)).append("ms")
         }
         return builder.toString()
     }

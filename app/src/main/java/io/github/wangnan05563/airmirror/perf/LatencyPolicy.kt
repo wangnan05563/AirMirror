@@ -29,6 +29,9 @@ data class LatencyWindow(
     val holdP90Ms: Long = 0L,
     val holdAvgMs: Long = 0L,
     val holdMaxMs: Long = 0L,
+    val p80Ms: Long = 0L,
+    val p80WithHoldMs: Long = 0L,
+    val seq: Long = 0L,
 ) {
     /** 打点本身不可信（负样本占多数）时不能据此降档 */
     val isTrustworthy: Boolean get() = frames > 0 && clockSkew <= frames / 2
@@ -39,11 +42,16 @@ data class LatencyWindow(
     /**
      * 前缀 `n= p50= p90= max=` 的键名与顺序是既有取证脚本的解析锚点，不能改；
      * 含扣帧口径以 `hold*` 追加在后，没有扣帧的会话保持与旧日志逐字节一致。
+     *
+     * `win=` 是本窗序号（T06869）：同一次关窗的 `latency` 行与 `av-drift` 行必须同号，
+     * 否则「管线 p90 与含扣帧 p90 是否同一批帧」根本无从核对——既有报表 53%/63%
+     * 的字段一致率就是这么来的（两条线各自取快照，取到的是相邻两窗）。
      */
     fun text(): String {
         val base = "n=$frames p50=${p50Ms}ms p90=${p90Ms}ms max=${maxMs}ms"
         if (holdFrames <= 0L) return base
-        return "$base 延迟(含扣帧)p90=${p90WithHoldMs}ms 扣帧p50=${holdP50Ms}ms 扣帧p90=${holdP90Ms}ms 扣帧帧数=$holdFrames"
+        return "$base 延迟(含扣帧)p90=${p90WithHoldMs}ms 扣帧p50=${holdP50Ms}ms 扣帧p90=${holdP90Ms}ms 扣帧帧数=$holdFrames" +
+            " 延迟(含扣帧)p50=${p50WithHoldMs}ms 延迟(含扣帧)p80=${p80WithHoldMs}ms 管线p80=${p80Ms}ms win=$seq"
     }
 }
 
