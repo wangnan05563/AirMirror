@@ -63,6 +63,28 @@ class VideoHoldTest {
     }
 
     @Test
+    fun `the cap is a wall-clock budget converted at the current tier fps`() {
+        // 200ms 的积压预算：15fps 折 3 帧、30fps 折 6 帧、60fps 折 12 帧，墙钟时长对每一档都一样
+        assertEquals(3, VideoHold.heldCapFor(15))
+        assertEquals(6, VideoHold.heldCapFor(30))
+        assertEquals(12, VideoHold.heldCapFor(60))
+        assertEquals(1, VideoHold.heldCapFor(0))
+    }
+
+    @Test
+    fun `raising the tier fps widens the backlog without changing its duration`() {
+        val hold = VideoHold<String>()
+        // 默认按 30fps 的预算＝6 帧：第 7 帧还没到点就先放行最旧那帧
+        for (name in listOf("a", "b", "c", "d", "e", "f", "g")) hold.add(name, 9_000L)
+        assertEquals(listOf("a"), hold.takeDue(100L))
+        assertEquals(1L, hold.forced)
+        // 升到 60fps：同样 200ms 变成 12 帧，队列回到「等到点才放」
+        hold.capFps(60)
+        assertTrue(hold.takeDue(100L).isEmpty())
+        assertEquals(1L, hold.forced)
+    }
+
+    @Test
     fun `draining for a new baseline keeps the original order`() {
         val hold = VideoHold<String>()
         hold.add("x", 500L)

@@ -9,7 +9,7 @@ import java.util.ArrayDeque
  * 不扣住就等于让画面恒定领先声音一整条音频链路的延迟，音画偏差永远压不进验收口径。
  * 队列只做「延后」，不做丢弃——抽掉中间帧会断参考链、画面发花，那是 [AvSync.VideoAction.DROP] 的活。
  */
-class VideoHold<T>(private val maxHeld: Int = DEFAULT_HELD) {
+class VideoHold<T>(private var maxHeld: Int = heldCapFor(DEFAULT_FPS)) {
 
     private val queue = ArrayDeque<Pair<T, Long>>()
 
@@ -24,6 +24,15 @@ class VideoHold<T>(private val maxHeld: Int = DEFAULT_HELD) {
     fun size(): Int = queue.size
 
     fun isEmpty(): Boolean = queue.isEmpty()
+
+    /**
+     * 按当前档位帧率重算积压上限。
+     * 队列的账是墙钟时长：同样扣 12 帧，30fps 是 400ms、60fps 只有 200ms，
+     * 按帧数封顶等于在低帧率档自己多造一倍的等待延迟（T06821 的 AC-03 命中率就这么掉的）。
+     */
+    fun capFps(fps: Int) {
+        maxHeld = heldCapFor(fps)
+    }
 
     /** 扣住一帧，[dueAtMs] 到点放行。 */
     fun add(item: T, dueAtMs: Long) {
@@ -53,7 +62,17 @@ class VideoHold<T>(private val maxHeld: Int = DEFAULT_HELD) {
     fun drain(): List<T> = queue.map { it.first }.also { queue.clear() }
 
     companion object {
-        /** 30fps 下约 400ms 的在途帧数：再深就不是同步，是自己造延迟了 */
-        const val DEFAULT_HELD = 12
+        /**
+         * 队列最多积压多久的墙钟时长。
+         * 200ms 在 30fps 档等于 6 帧（原来固定 12 帧＝400ms，等待本身把画面推到容忍区外），
+         * 在 60fps 档等于 12 帧，与 T06820 已验证过的高帧率行为同一个数。
+         */
+        const val MAX_HELD_MS = 200
+
+        /** 还没拿到档位帧率时按 30fps 计，与真机稳态档一致 */
+        const val DEFAULT_FPS = 30
+
+        /** 墙钟时长换算成当前帧率下的帧数上限（向上取整），至少留 1 帧的等待。 */
+        fun heldCapFor(fps: Int): Int = ((MAX_HELD_MS * fps + 999) / 1000).coerceAtLeast(1)
     }
 }
