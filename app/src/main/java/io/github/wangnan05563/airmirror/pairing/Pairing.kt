@@ -40,6 +40,9 @@ class Pairing(
     /** P2A 被控总开关；握手能力位与运行期请求门禁共用同一个落盘值。 */
     fun controlEnabled(): Boolean = store.controlEnabled()
 
+    /** 明文兼容（不交换公钥的老发送端）是否放行，默认关（T06828）。 */
+    fun plainLegacyEnabled(): Boolean = store.plainLegacyEnabled()
+
     /** 改名并同步落盘；未知设备、空名字或超长名字返回 false，不产生半截状态。 */
     fun renameTrusted(fingerprint: String, name: String): Boolean {
         val trimmed = name.trim()

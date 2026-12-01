@@ -172,6 +172,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     /** T06620 P2A 权限向导：总开关、无障碍状态与每次会话授权说明。 */
     private lateinit var p2aStatusLine: TextView
     private lateinit var p2aControlRow: TextView
+    private lateinit var plainLegacyRow: TextView
     private lateinit var p2aAccessibilityRow: TextView
     private lateinit var p2aCaptureRow: TextView
     /** T06114 PIN 模式：主等待页显示 4 位 PIN 与锁定倒计时；仅信任模式复用同一块给出说明。 */
@@ -1083,6 +1084,29 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             LinearLayout.LayoutParams.MATCH_PARENT,
             Theme.dp(this@ReceiverActivity, 1),
         ))
+        // T06828：明文兼容是「整段会话不加密」的总闸，默认关。开启必须由用户在大屏点，
+        // 命中时的告警由 ReceiverSession 记一行，别让它悄悄降级。
+        settingsPanel.addView(sectionLabel("兼容性"))
+        plainLegacyRow = TextView(this).apply {
+            textSize = FocusPolicy.bodySp(isTv)
+            setTextColor(Theme.TEXT_PRIMARY)
+            setPadding(0, Theme.dp(this@ReceiverActivity, 10), 0, Theme.dp(this@ReceiverActivity, 10))
+            UiKit.touchTarget(this)
+            setOnClickListener {
+                store.savePlainLegacyEnabled(!store.plainLegacyEnabled())
+                refreshSettings()
+                Log.w(TAG, "plain legacy compat -> ${store.plainLegacyEnabled()}")
+                showCornerHint(
+                    if (store.plainLegacyEnabled()) "明文兼容已开启：老发送端的画面与投屏码不加密"
+                    else "明文兼容已关闭：仅接受加密会话",
+                )
+            }
+        }
+        settingsPanel.addView(plainLegacyRow, matchWidth())
+        settingsPanel.addView(divider(), LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            Theme.dp(this@ReceiverActivity, 1),
+        ))
         // T06620：P2A 权限向导。先总开关，再无障碍，最后说明屏幕授权按会话进行。
         settingsPanel.addView(sectionLabel("P2A 远程控制"))
         p2aStatusLine = TextView(this).apply {
@@ -1236,6 +1260,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         refreshPinRow()
         refreshTrustRows()
         refreshP2aRows()
+        refreshPlainLegacyRow()
         refreshMaintenanceRows()
         // 画质档位行是探完能力后动态 addView 的，刷新时再扫一次树；不抢当前焦点
         TvFocus.applyTree(settingsPanel, requestInitialFocus = false)
@@ -1275,6 +1300,20 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         refreshWaitingPage()
         Log.i(TAG, "access mode -> ${mode.name}")
         showCornerHint("访问模式已切换为${mode.label}")
+    }
+
+    /** T06828：开启态要把代价写在脸上——这条链路一旦放开，画面和投屏码都不再加密。 */
+    private fun refreshPlainLegacyRow() {
+        if (!::plainLegacyRow.isInitialized) return
+        val on = store.plainLegacyEnabled()
+        plainLegacyRow.text = if (on) {
+            "兼容老发送端（不加密）：已开启\n该模式下画面与投屏码都是明文，建议只在临时排障时开着"
+        } else {
+            "兼容老发送端（不加密）：已关闭（默认）\n未交换加密公钥的旧版本发送端会被拒绝，升级后即可投屏"
+        }
+        plainLegacyRow.setTextColor(if (on) Theme.ACCENT else Theme.TEXT_SECONDARY)
+        A11y.describe(plainLegacyRow, plainLegacyRow.text.toString())
+        A11y.switchRow(plainLegacyRow, on)
     }
 
     private fun currentP2APermissionState() = P2APermissionWizard.state(this, store.controlEnabled())

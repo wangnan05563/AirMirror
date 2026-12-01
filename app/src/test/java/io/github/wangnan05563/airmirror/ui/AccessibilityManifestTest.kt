@@ -55,12 +55,14 @@ class AccessibilityManifestTest {
      * 2026-11-30 计数口径改为 [clickSites]：只数真实接线，扣除 `return@` 标签，因此不再被重构标签扰动。
      * 同口径下 Receiver 的两次功能增量为：T06421 画质 HUD 行 +1（31→32）、
      * T06620 P2A 权限向导 +2（控制总开关行、无障碍行，32→34），三处均经 A11y.describe 配名。
+     * T06828 明文兼容行 +1（34→35）：这条是「整段会话不加密」的总闸，必须可由读屏用户亲手开合，
+     * 因此除 A11y.describe 外还经 A11y.switchRow 标开关态，代价（画面与投屏码明文）随文本一并读出。
      */
     @Test
     fun `点击接线点数量与无障碍决策表一致`() {
         assertEquals(4, clickSites(source("MainActivity.kt")))
         assertEquals(14, clickSites(source("SenderActivity.kt")))
-        assertEquals(34, clickSites(source("ReceiverActivity.kt")))
+        assertEquals(35, clickSites(source("ReceiverActivity.kt")))
         assertEquals(3, clickSites(source("AboutActivity.kt")))
         assertEquals(1, countOf(source("ReceiverActivity.kt"), "setOnLongClickListener"))
         assertEquals(1, clickSites(source("ErrorStateCard.kt")))
@@ -72,7 +74,7 @@ class AccessibilityManifestTest {
         mapOf(
             "MainActivity.kt" to 4,
             "SenderActivity.kt" to 14,
-            "ReceiverActivity.kt" to 34,
+            "ReceiverActivity.kt" to 35,
             "AboutActivity.kt" to 3,
             "ErrorStateCard.kt" to 1,
             "LoadingStateCard.kt" to 1,

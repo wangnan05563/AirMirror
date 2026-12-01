@@ -459,8 +459,19 @@ class ReceiverSession(
             perfSessionId,
             mapOf("encrypted" to conn.secure, "resume" to false),
         )
-        // PRD 8.9：两端都递了公钥才加密；对面是没升级的老发送端时如实记一行，别让它悄悄裸奔
-        Log.i(TAG, "media ${if (conn.secure) "encrypted (ECDH-P256/AES-GCM)" else "in clear, legacy peer"}")
+        // PRD 8.9 + T06828：没交换公钥就是整段明文，投屏码也裸奔在 AUTH 里，默认拒掉。
+        // 要接没升级的老发送端，得由用户在大屏显式打开「明文兼容」；打开后每次命中都留一行告警。
+        if (!conn.secure && !pairing.plainLegacyEnabled()) {
+            Log.w(TAG, "plain session refused: $peer (no keyShare, legacy 兼容已关闭)")
+            refuse(conn, "该大屏已关闭明文兼容，请把发送端升级到支持加密的版本")
+            pairing.throttle.refuse(peer)
+            return null
+        }
+        if (conn.secure) {
+            Log.i(TAG, "media encrypted (ECDH-P256/AES-GCM)")
+        } else {
+            Log.w(TAG, "media in clear, legacy peer（明文兼容已开启：画面与投屏码未加密）")
+        }
         resetSessionGauges()
         val request = readAuth(conn) ?: run {
             refuse(conn, "缺少授权")

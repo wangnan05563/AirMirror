@@ -115,6 +115,17 @@ class DeviceStore(context: Context) {
         prefs.edit().putBoolean(KEY_CONTROL_ENABLED, enabled).apply()
     }
 
+    /**
+     * 明文兼容开关（T06828），默认关闭：老发送端不交换临时公钥，整段会话既不加密、AUTH 里的投屏码
+     * 也走明文——同网段抓一次包就能同时拿到码和画面。要接老版本时由用户在大屏显式打开，
+     * 每一次命中都会留一行告警，不静默降级。
+     */
+    fun plainLegacyEnabled(): Boolean = prefs.getBoolean(KEY_PLAIN_LEGACY, false)
+
+    fun savePlainLegacyEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_PLAIN_LEGACY, enabled).apply()
+    }
+
     /** 访问控制模式（T06113）：默认「每次确认」，T06114 读取同一份值接入 PIN。 */
     fun accessMode(): AccessMode =
         AccessMode.parse(prefs.getString(KEY_ACCESS_MODE, null))
@@ -235,6 +246,7 @@ class DeviceStore(context: Context) {
         const val KEY_DISPLAY_MODE = "display_mode"
         const val KEY_ACCESS_MODE = "access_mode"
         const val KEY_CONTROL_ENABLED = "control_enabled"
+        const val KEY_PLAIN_LEGACY = "plain_legacy"
         const val KEY_PIN_STATE = "pin_state_v1"
         const val KEY_FOLLOW_ROTATION = "follow_rotation"
         const val KEY_PORTRAIT_LABEL = "portrait_label"
