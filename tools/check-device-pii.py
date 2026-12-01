@@ -13,6 +13,10 @@
 """
 import argparse, os, re, subprocess, sys
 
+# ACCOUNT 规则里的通用管理员账号写法；单独成行是为了让守卫自检能把自己的规则字面量
+# 与真实泄漏区分开（标记见 FIXTURE_MARK）。
+_ADMIN_USER = r"\\administrator"  # PII-GUARD-FIXTURE 规则字面量，非真实账号
+
 RULES = [
     ("ADB_SERIAL",
      re.compile(r"\b[A-Z0-9]{9,16}\b"),
@@ -31,7 +35,7 @@ RULES = [
      None),
     ("ACCOUNT",
      re.compile(r"(?:C:\\+Users\\+(?!\.)(?!Public)(?!Default)(?!<)[A-Za-z0-9._-]{3,}"
-                r"|[A-Za-z0-9._-]*\\administrator\b"
+                r"|[A-Za-z0-9._-]*" + _ADMIN_USER + r"\b"
                 r"|\bwhoami\s*=\s*[A-Za-z0-9._-]+\\[A-Za-z0-9._-]{3,})", re.I),
      None),
 ]
@@ -44,6 +48,9 @@ SCOPE = ("docs/", "tools/", "release/", "scripts/", "README.md", "pc-client/READ
 # 硬件标识类规则全仓生效（源码里本就不该出现）；网络/账号类只管证据与文档，
 # 避免把 app/src/test 里的合成夹具判成泄漏。
 ALWAYS = {"ADB_SERIAL", "MODEL", "PRODUCT_BOARD"}
+# 守卫自己的检测用例（SELF）与规则字面量天然含有「像真机标识」的合成串，
+# 带这个标记的行按设计跳过；正文/证据文件不该出现该标记，出现即说明是被抄过去的。
+FIXTURE_MARK = "PII-GUARD-FIXTURE"
 
 
 def benign(kind, tok, line):
@@ -103,23 +110,23 @@ def scan(root, allow):
                     continue
                 for m in pat.finditer(line):
                     tok = m.group(0)
-                    if benign(kind, tok, line) or any(a.search(line) for a in allow):
+                    if benign(kind, tok, line) or FIXTURE_MARK in line or any(a.search(line) for a in allow):
                         continue
                     findings.append((rel, i, kind, tok))
     return findings
 
 
 SELF = [
-    ("adb -s A1-sha256-8ec2ba71 install -r app.apk", "ADB_SERIAL"),
-    ("-Serial A1-sha256-8ec2ba71", "ADB_SERIAL"),
-    ("model:A2-sha256-31a63415 A3-sha256-6abf7aad transport_id:4", "MODEL"),
-    ("ro.product.model=A2-sha256-3bdc2fc2", "MODEL"),
-    ("A3-sha256-ee2208e3", "PRODUCT_BOARD"),
-    ("peer IP-sha256-4ec9ddb1 accepted", "LAN_IPV4"),
-    ("route IP-sha256-d6173554 dynamic", "LAN_IPV4"),
-    ("adapter MAC-sha256-5c80253a", "MAC"),
-    ("shortcut ACCT-sha256-eafa0dce\\x.lnk", "ACCOUNT"),
-    ("ACCT-sha256-71d43189 OS=x", "ACCOUNT"),
+    ("adb -s A1-sha256-8ec2ba71 install -r app.apk", "ADB_SERIAL"),  # PII-GUARD-FIXTURE 合成序列号
+    ("-Serial A1-sha256-8ec2ba71", "ADB_SERIAL"),  # PII-GUARD-FIXTURE 合成序列号
+    ("model:A2-sha256-31a63415 A3-sha256-6abf7aad transport_id:4", "MODEL"),  # PII-GUARD-FIXTURE 合成机型/板名
+    ("ro.product.model=A2-sha256-3bdc2fc2", "MODEL"),  # PII-GUARD-FIXTURE 合成机型
+    ("A3-sha256-ee2208e3", "PRODUCT_BOARD"),  # PII-GUARD-FIXTURE 合成产品代号
+    ("peer IP-sha256-4ec9ddb1 accepted", "LAN_IPV4"),  # PII-GUARD-FIXTURE 合成内网地址
+    ("route IP-sha256-d6173554 dynamic", "LAN_IPV4"),  # PII-GUARD-FIXTURE 合成容器网段
+    ("adapter MAC-sha256-5c80253a", "MAC"),  # PII-GUARD-FIXTURE 合成网卡地址
+    ("shortcut ACCT-sha256-eafa0dce\\x.lnk", "ACCOUNT"),  # PII-GUARD-FIXTURE 合成账号路径
+    ("ACCT-sha256-71d43189 OS=x", "ACCOUNT"),  # PII-GUARD-FIXTURE 合成 whoami
 ]
 NEG = [
     "emulator-5554 device product:sdk_gphone64_x86_64 model:sdk_gphone64_x86_64",
