@@ -3,6 +3,7 @@ package io.github.wangnan05563.airmirror.pairing
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
+import android.util.Log
 import io.github.wangnan05563.airmirror.device.DisplayMode
 import io.github.wangnan05563.airmirror.device.QualityTier
 import io.github.wangnan05563.airmirror.protocol.DeviceIdentity
@@ -17,53 +18,111 @@ class DeviceStore(
     context: Context,
     /** T06832：PIN 快照的落盘加解密。默认走 AndroidKeyStore 不可导出密钥，测试可注入固定密钥。 */
     private val pinVault: PinVault = PinVault.androidKeystore(),
+    /** T06923：其余身份字段按用途分密钥；测试可注入固定密钥。 */
+    private val fieldVault: (String) -> PinVault = { alias -> PinVault.androidKeystore(alias) },
 ) {
     private val prefs: SharedPreferences = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
+    /** 密钥不可用时只在进程内保持稳定，绝不回退成明文写盘。 */
+    private var cachedDeviceId: String? = null
+    private var cachedIdentity: DeviceIdentity.Key? = null
+
     /** 接收端与发送端各自的长期身份，装好后第一次生成，之后重装才变。 */
     fun deviceId(): String {
-        val stored = prefs.getString(KEY_ID, null)
-        if (!stored.isNullOrEmpty()) return stored
+        cachedDeviceId?.let { return it }
+        val stored = readSecret(ALIAS_DEVICE_ID, KEY_ID_V2, KEY_ID)
+        if (!stored.isNullOrEmpty()) {
+            cachedDeviceId = stored
+            return stored
+        }
         val fresh = "am-" + UUID.randomUUID().toString().replace("-", "").take(16)
-        prefs.edit().putString(KEY_ID, fresh).apply()
+        cachedDeviceId = fresh
+        saveSecret(ALIAS_DEVICE_ID, KEY_ID_V2, KEY_ID, fresh)
         return fresh
     }
 
     /**
      * 发送端长期身份密钥（T06827）：第一次用到时生成，之后重装才变，与 [deviceId] 同生命周期。
-     * 接收端只见过公钥；私钥留在本机应用私有目录里。它保护的是「这台设备是谁」而不是画面内容，
-     * 拿到它的进程本来也已能读到可信列表与 deviceId，因此不额外上 Keystore——
-     * 上 Keystore 会让备份恢复后 deviceId 还在、密钥却换了，等于把所有已信任设备打回未锚定。
+     * 接收端只见过公钥；私钥留在本机应用私有目录里。它保护的是「这台设备是谁」而不是画面内容。
+     *
+     * T06923：私钥是整份 prefs 里泄露代价最高的一项，改为 AndroidKeyStore 密文落盘。
+     * 密钥不可用（API < 23 / 密钥被清）时不写明文，只在进程内保留一份新身份；重启后身份会变，
+     * 原可信设备需要重新确认——这是安全优先的降级口径。
      */
     fun deviceIdentity(): DeviceIdentity.Key {
-        val stored = prefs.getString(KEY_DEV_KEY, null)
+        cachedIdentity?.let { return it }
+        val stored = readSecret(ALIAS_DEVICE_IDENTITY, KEY_DEV_KEY_V2, KEY_DEV_KEY)
         if (!stored.isNullOrEmpty()) {
             val parts = stored.split(':')
             val priv = parts.getOrNull(0)?.let { DeviceIdentity.fromHex(it) }
             val pub = parts.getOrNull(1)?.let { DeviceIdentity.fromHex(it) }
-            if (priv != null && pub != null) return DeviceIdentity.Key(priv, pub)
+            if (priv != null && pub != null) {
+                val parsed = DeviceIdentity.Key(priv, pub)
+                cachedIdentity = parsed
+                return parsed
+            }
         }
         val fresh = DeviceIdentity.generate()
-        prefs.edit()
-            .putString(KEY_DEV_KEY, DeviceIdentity.toHex(fresh.privatePkcs8) + ":" + DeviceIdentity.toHex(fresh.publicSpki))
-            .commit()
+        cachedIdentity = fresh
+        saveSecret(
+            ALIAS_DEVICE_IDENTITY,
+            KEY_DEV_KEY_V2,
+            KEY_DEV_KEY,
+            DeviceIdentity.toHex(fresh.privatePkcs8) + ":" + DeviceIdentity.toHex(fresh.publicSpki),
+        )
         return fresh
     }
 
     /** 接收端与发送端共用这一份身份：大屏把公钥记进可信列表时也用它认自己。 */
     fun devicePublicKeyHex(): String = DeviceIdentity.toHex(deviceIdentity().publicSpki)
 
-    fun trustedSnapshot(): String = prefs.getString(KEY_TRUSTED, "").orEmpty()
+    fun trustedSnapshot(): String =
+        readSecret(ALIAS_TRUSTED, KEY_TRUSTED_V2, KEY_TRUSTED).orEmpty()
 
     fun saveTrustedSnapshot(snapshot: String) {
-        prefs.edit().putString(KEY_TRUSTED, snapshot).apply()
+        saveSecret(ALIAS_TRUSTED, KEY_TRUSTED_V2, KEY_TRUSTED, snapshot)
     }
 
     /** 最近连过的接收端（设备名 + 局域网地址 + 端口），供 FS-07 缓存展示与直连降级探测使用。 */
-    fun recentTargets(): String = prefs.getString(KEY_RECENT, "").orEmpty()
+    fun recentTargets(): String =
+        readSecret(ALIAS_RECENT, KEY_RECENT_V2, KEY_RECENT).orEmpty()
 
     fun saveRecentTargets(snapshot: String) {
-        prefs.edit().putString(KEY_RECENT, snapshot).apply()
+        saveSecret(ALIAS_RECENT, KEY_RECENT_V2, KEY_RECENT, snapshot)
+    }
+
+    /**
+     * 读一条按用途加密的字段：先读 v2 密文，再迁移 v1 明文。
+     * 迁移时若密钥不可用，只返回本次明文并清掉明文键——宁可在下次重启后失效，也不继续留明文。
+     */
+    private fun readSecret(alias: String, sealedKey: String, legacyKey: String): String? {
+        val sealed = prefs.getString(sealedKey, null)
+        if (!sealed.isNullOrEmpty()) {
+            fieldVault(alias).open(sealed)?.let { return it }
+        }
+        val legacy = prefs.getString(legacyKey, null)
+        if (legacy.isNullOrEmpty()) return null
+        val migrated = fieldVault(alias).seal(legacy)
+        if (migrated.isNotEmpty()) {
+            prefs.edit().putString(sealedKey, migrated).remove(legacyKey).apply()
+        } else {
+            prefs.edit().remove(legacyKey).apply()
+        }
+        return legacy
+    }
+
+    /** 写一条按用途加密的字段；空串表示清空。密钥不可用时只放弃落盘，绝不写明文。 */
+    private fun saveSecret(alias: String, sealedKey: String, legacyKey: String, plain: String) {
+        if (plain.isEmpty()) {
+            prefs.edit().remove(sealedKey).remove(legacyKey).apply()
+            return
+        }
+        val sealed = fieldVault(alias).seal(plain)
+        if (sealed.isEmpty()) {
+            Log.w(TAG, "secret not persisted: keystore unavailable alias=$alias")
+            return
+        }
+        prefs.edit().putString(sealedKey, sealed).remove(legacyKey).apply()
     }
 
     /** T06105：上次真正出过首帧的电视；自动选中只认这一份记录，不把失败尝试当成功。 */
@@ -258,13 +317,22 @@ class DeviceStore(
     }
 
     private companion object {
+        const val TAG = "AirMirrorDeviceStore"
         const val FILE = "airmirror-pairing"
         const val KEY_ID = "device_id"
+        const val KEY_ID_V2 = "device_id_v2"
         const val KEY_TRUSTED = "trusted"
+        const val KEY_TRUSTED_V2 = "trusted_v2"
         const val KEY_RECENT = "recent_targets"
+        const val KEY_RECENT_V2 = "recent_targets_v2"
         const val KEY_LAST_CAST = "last_cast_target"
         const val KEY_NAME = "device_name"
         const val KEY_DEV_KEY = "device_identity_key"
+        const val KEY_DEV_KEY_V2 = "device_identity_key_v2"
+        const val ALIAS_DEVICE_ID = "airmirror-device-id-key"
+        const val ALIAS_TRUSTED = "airmirror-trusted-key"
+        const val ALIAS_RECENT = "airmirror-recent-targets-key"
+        const val ALIAS_DEVICE_IDENTITY = "airmirror-device-identity-key"
         const val KEY_FIRST_LAUNCH = "first_launch"
         const val KEY_AUTO_ALLOW = "auto_allow"
         const val KEY_DISPLAY_MODE = "display_mode"

@@ -10,6 +10,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
 
 /**
  * T06112：TrustRegistry 的版本化落盘要在 Pairing 启动时真正生效，
@@ -22,10 +24,18 @@ class PairingMigrationTest {
 
     private var clock = 1_000_000L
     private val keyA = "a1".repeat(33)
+    private val secret: SecretKey = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+
+    /** Robolectric 不支持 KeyGenParameterSpec；注入固定密钥，生产仍走 AndroidKeyStore。 */
+    private fun store(): DeviceStore = DeviceStore(
+        ApplicationProvider.getApplicationContext(),
+        PinVault { secret },
+        { PinVault { secret } },
+    )
 
     @Test
     fun legacySnapshotIsMigratedAndPersistedAsV3WithoutAnAnchor() {
-        val store = DeviceStore(ApplicationProvider.getApplicationContext())
+        val store = store()
         store.saveTrustedSnapshot("phone-a\t小明的手机\t$clock")
         val pairing = Pairing(store, now = { clock })
         assertTrue(store.trustedSnapshot().startsWith("# AirMirror TrustRegistry v3\n"))
@@ -45,7 +55,7 @@ class PairingMigrationTest {
 
     @Test
     fun unknownSchemaFallsBackToAskAndDoesNotKeepRetryingTheBadFile() {
-        val store = DeviceStore(ApplicationProvider.getApplicationContext())
+        val store = store()
         store.saveTrustedSnapshot("# AirMirror TrustRegistry v9\nphone-a\t小明的手机\t$clock")
         val pairing = Pairing(store, now = { clock })
         assertTrue(pairing.trust.trusted().isEmpty())
@@ -55,7 +65,7 @@ class PairingMigrationTest {
 
     @Test
     fun clearTrustedWritesAnEmptyV3Snapshot() {
-        val store = DeviceStore(ApplicationProvider.getApplicationContext())
+        val store = store()
         store.saveTrustedSnapshot("phone-a\t小明的手机\t$clock")
         val pairing = Pairing(store, now = { clock })
         assertTrue(pairing.trust.trusted().isNotEmpty())
@@ -66,7 +76,7 @@ class PairingMigrationTest {
 
     @Test
     fun renameAndRevokeArePersistedImmediately() {
-        val store = DeviceStore(ApplicationProvider.getApplicationContext())
+        val store = store()
         val pairing = Pairing(store, now = { clock })
         pairing.trust.allow("phone-a", "小明的手机", permanent = true, deviceKey = keyA)
         pairing.persistTrusted()
@@ -85,7 +95,7 @@ class PairingMigrationTest {
 
     @Test
     fun revokeReportsAnActiveTrustedSession() {
-        val store = DeviceStore(ApplicationProvider.getApplicationContext())
+        val store = store()
         val pairing = Pairing(store, now = { clock })
         pairing.trust.allow("phone-a", "小明的手机", permanent = true, deviceKey = keyA)
         assertTrue(pairing.trust.acquireSession("phone-a"))
@@ -96,10 +106,10 @@ class PairingMigrationTest {
     /** T06827：发送端的长期私钥要能跨进程重启复用，且公钥十六进制与登记给大屏的那份一致。 */
     @Test
     fun deviceIdentityKeySurvivesARestart() {
-        val store = DeviceStore(ApplicationProvider.getApplicationContext())
+        val store = store()
         val first = store.deviceIdentity()
         assertTrue("SPKI 要能进 AUTH 载荷：${first.publicSpki.size}B", first.publicSpki.size <= DeviceIdentity.MAX_KEY_BYTES)
-        val again = DeviceStore(ApplicationProvider.getApplicationContext()).deviceIdentity()
+        val again = store().deviceIdentity()
         assertEquals(first.publicSpki.toList(), again.publicSpki.toList())
         assertEquals(first.privatePkcs8.toList(), again.privatePkcs8.toList())
         assertEquals(DeviceIdentity.toHex(first.publicSpki), store.devicePublicKeyHex())

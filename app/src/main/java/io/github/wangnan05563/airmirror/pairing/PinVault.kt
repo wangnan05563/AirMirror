@@ -50,8 +50,9 @@ class PinVault(private val key: () -> SecretKey?) {
     }
 
     companion object {
-        /** 生产用的默认实现：密钥只存在于 AndroidKeyStore。 */
-        fun androidKeystore(): PinVault = PinVault(PinMasterKey::get)
+        /** 生产用的默认实现：密钥只存在于 AndroidKeyStore；不同用途用不同别名，互不影响。 */
+        fun androidKeystore(alias: String = PinMasterKey.DEFAULT_ALIAS): PinVault =
+            PinVault { PinMasterKey.get(alias) }
 
         private const val IV_LENGTH = 12
         private const val TAG_BITS = 128
@@ -80,23 +81,23 @@ class PinVault(private val key: () -> SecretKey?) {
 
 /** AndroidKeyStore 里的 PIN 主密钥：首次用到时生成，之后只从密钥库里取，永不导出。 */
 object PinMasterKey {
-    private const val ALIAS = "airmirror-pin-master-key"
+    internal const val DEFAULT_ALIAS = "airmirror-pin-master-key"
     private const val ANDROID_KEYSTORE = "AndroidKeyStore"
 
-    fun get(): SecretKey? {
+    fun get(alias: String = DEFAULT_ALIAS): SecretKey? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return null
         return runCatching {
             val store = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
-            (store.getKey(ALIAS, null) as? SecretKey) ?: generate()
+            (store.getKey(alias, null) as? SecretKey) ?: generate(alias)
         }.getOrNull()
     }
 
     @RequiresApi(Build.VERSION_CODES.M)
-    private fun generate(): SecretKey? = runCatching {
+    private fun generate(alias: String): SecretKey? = runCatching {
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
         generator.init(
             KeyGenParameterSpec.Builder(
-                ALIAS,
+                alias,
                 KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
             )
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
