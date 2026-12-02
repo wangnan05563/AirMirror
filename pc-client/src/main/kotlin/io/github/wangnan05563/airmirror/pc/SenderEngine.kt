@@ -54,6 +54,17 @@ class SenderEngine(
         val fps: Double = 0.0,
     )
 
+    companion object {
+        /** 重连节奏：常态 3 秒；被接收端静默窗连续挡下时按 3/6/12/15 退避，封顶 15 秒。 */
+        const val RECONNECT_BASE_MS = 3_000L
+        const val RECONNECT_MAX_MS = 15_000L
+
+        /** 被静默窗连续挡下第 [shedStreak] 次应当等多久；0 表示本轮不是限流形态。 */
+        fun reconnectDelayMs(shedStreak: Int): Long =
+            if (shedStreak <= 0) RECONNECT_BASE_MS
+            else minOf(RECONNECT_BASE_MS shl (shedStreak - 1).coerceAtMost(3), RECONNECT_MAX_MS)
+    }
+
     private val running = AtomicBoolean(false)
     private val paused = AtomicBoolean(false)
     private val sessionFailed = AtomicBoolean(false)
@@ -78,6 +89,9 @@ class SenderEngine(
     private val limitGeneration = AtomicLong()
     /** 同一会话的视频/音频时间戳基准；建连授权后固定，重连时重置。 */
     private var mediaEpochNanos = 0L
+    /** 本轮是否已拿到握手回执：没拿到就失败，说明对方接受 TCP 却不回握手（静默窗形态）。 */
+    @Volatile
+    private var handshakeAcked = false
     private val frameCount = AtomicLong()
     private val byteCount = AtomicLong()
     private val firstFrameNotified = AtomicBoolean(false)
@@ -111,13 +125,23 @@ class SenderEngine(
     }
 
     private fun runSender() {
+        var abortedHandshakes = 0
         while (running.get()) {
             try {
                 connectAndRun()
+                abortedHandshakes = 0
             } catch (e: Exception) {
                 if (!running.get()) break
-                onStatus("连接中断：${e.message ?: e.javaClass.simpleName}；3 秒后重连")
-                Thread.sleep(3000)
+                // 限流形态只能靠结构判据识别：TCP 连上了、却始终拿不到握手回执（对方不看码直接关链）。
+                // 按异常文案匹配是脆的——对端在 HELLO 写出前就关链时抛的是 Connection reset。
+                // 连不上/连超时属网络不通，不该被当成限流而退避。
+                val connectPhase = e is java.net.ConnectException || e is java.net.SocketTimeoutException
+                val shed = !handshakeAcked && !connectPhase
+                abortedHandshakes = if (shed) abortedHandshakes + 1 else 0
+                val delayMs = reconnectDelayMs(abortedHandshakes)
+                val hint = if (shed && abortedHandshakes >= 3) "；疑似被接收端限流，已退避到 ${delayMs / 1000}s" else ""
+                onStatus("连接中断：${e.message ?: e.javaClass.simpleName}；${delayMs / 1000} 秒后重连$hint")
+                Thread.sleep(delayMs)
             }
         }
     }
@@ -126,6 +150,7 @@ class SenderEngine(
         val cfg = config
         val gen = generation.incrementAndGet()
         sessionFailed.set(false)
+        handshakeAcked = false
         onStatus("连接 ${cfg.host}:${cfg.port} …")
         val socket = Socket()
         try {
@@ -140,6 +165,7 @@ class SenderEngine(
                 capabilities = Handshake.Capability.VIDEO_H264 or
                     (if (audioCapable) Handshake.Capability.AUDIO_AAC else 0),
             )
+            handshakeAcked = true
             onStatus("握手成功 v${ack.chosenVersion}，对方=${ack.deviceName}，${if (conn.secure) "已加密" else "明文"}")
 
             val auth = conn.authorize(PcIdentity.deviceId(), cfg.code, identity = PcIdentity.deviceIdentity())
