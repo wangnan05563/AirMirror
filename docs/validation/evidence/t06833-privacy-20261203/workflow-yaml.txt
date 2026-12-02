@@ -1,0 +1,3 @@
+PyYAML safe_load on .github/workflows/privacy-guard.yml:
+on = {'push': {'branches': ['main']}, 'pull_request': {'branches': ['main']}, 'workflow_dispatch': None}
+Note: parsed locally only; GitHub Actions has not executed this workflow.

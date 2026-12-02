@@ -1,0 +1,9 @@
+Command: .\gradlew.bat :app:testDebugUnitTest --tests "*LogHygieneTest" --tests "*DiagnosticPolicyTest" --tests "*RedactorTest" --tests "*PerfSinkTest" --tests "*PeerMaskTest" --no-daemon --offline
+Result: BUILD SUCCESSFUL in 5m 1s
+Suites:
+- PeerMaskTest 6 tests, 0 failures, 0 errors
+- PerfSinkTest 3 tests, 0 failures, 0 errors
+- DiagnosticPolicyTest 6 tests, 0 failures, 0 errors
+- LogHygieneTest 5 tests, 0 failures, 0 errors
+- RedactorTest 7 tests, 0 failures, 0 errors
+Total: 27 tests, 0 failures.
