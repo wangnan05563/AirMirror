@@ -1,0 +1,9 @@
+[status] 请求档 1280x720@15 采集档 GDIGRAB（实际出帧率见 [stats] 的 fps=/req= 对照）
+[status] 已授权，开始采集 1280x720@15
+[status] FFmpeg 原生采集：D:\code\Data_ffmpeg\bin\ffmpeg.exe
+[stats] frames=1 fps=0.2 req=15 backend=ffmpeg gen=1 encode=n/a
+[stats] frames=27 fps=25.5 req=15 backend=ffmpeg gen=1 encode=n/a
+[stats] frames=42 fps=14.7 req=15 backend=ffmpeg gen=1 encode=n/a
+[stats] frames=58 fps=15.7 req=15 backend=ffmpeg gen=1 encode=n/a
+[stats] frames=71 fps=12.5 req=15 backend=ffmpeg gen=1 encode=n/a
+[stats] frames=88 fps=16.9 req=15 backend=ffmpeg gen=1 encode=n/a

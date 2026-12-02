@@ -1,12 +1,12 @@
 # t06922-pin-a11y-20261203 证据清单（T06830 规范：docs/validation/AirMirror-规范-验收证据落盘.md）
 # 归属：t06922-pin-a11y-20261203　生成日期：2026-12-03　文本类入库前已脱敏
 
-build.txt  3995  sha256=16568a90f56eee934e47414e47c04338a6d6455d0721435278c9dba1f28be99b  来源=t06922-pin-a11y-20261203/build.txt  证明=T06922 PIN 无障碍树移除、朗读入口、锁屏/设置页与定向测试证据
-install.txt  38  sha256=c4aa470acafcf8576c15b0f0b5ae7e852d1ec5413372d0e6a9272e788e1306d3  来源=t06922-pin-a11y-20261203/install.txt  证明=T06922 PIN 无障碍树移除、朗读入口、锁屏/设置页与定向测试证据
-pin-locked-canvas.png  58336  sha256=7f2ad87edfd2e95f6b4b07b78cca4f8e4a3025e22a4ecab3c388ed18aaba5a3e  来源=t06922-pin-a11y-20261203/pin-locked-canvas.png  证明=T06922 PIN 无障碍树移除、朗读入口、锁屏/设置页与定向测试证据
-pin-normal-20261203.png  70535  sha256=e867d4300f98e1c779b0f49841dde7611f59e5fc0b1af478c6a5745196655307  来源=t06922-pin-a11y-20261203/pin-normal-20261203.png  证明=T06922 PIN 无障碍树移除、朗读入口、锁屏/设置页与定向测试证据
-pin-page-dump.xml  6174  sha256=5b44cf1048e2c7a7f28308cc3fad4f1cffd45aea28c3065a584e652e9b4f5358  来源=t06922-pin-a11y-20261203/pin-page-dump.xml  证明=T06922 PIN 无障碍树移除、朗读入口、锁屏/设置页与定向测试证据
-pin-page-summary.txt  1296  sha256=891d71eb9f7c6694eaa66f9193535604800588c2f233a8a2c763628ae9cb9347  来源=t06922-pin-a11y-20261203/pin-page-summary.txt  证明=T06922 PIN 无障碍树移除、朗读入口、锁屏/设置页与定向测试证据
-README.md  3068  sha256=791130bf683cbd045925d68a155c972049c7a5fcbe16a81ae29479ee650ca567  来源=t06922-pin-a11y-20261203/README.md  证明=T06922 PIN 无障碍树移除、朗读入口、锁屏/设置页与定向测试证据
-settings-page-dump.xml  16090  sha256=27b8376475643ef1f725503b8f7999b828cf81d1ff1263ca1475b136ac85636b  来源=t06922-pin-a11y-20261203/settings-page-dump.xml  证明=T06922 PIN 无障碍树移除、朗读入口、锁屏/设置页与定向测试证据
-targeted-tests.txt  3490  sha256=7708905cbcde2db8e2504e45cef42804b0f0a710572caf94376cc98d2e9f07b1  来源=t06922-pin-a11y-20261203/targeted-tests.txt  证明=T06922 PIN 无障碍树移除、朗读入口、锁屏/设置页与定向测试证据
+build.txt  4045  sha256=65c0db0fb0be93b2f45f85e23d36e4a01d37d740552ef17a767c605c7124e938  来源=t06922-pin-a11y-20261203/build.txt  证明=T06922 PIN 无障碍树移除、朗读入口、锁屏/设置页与定向测试证据（设备标识已替换为 T06913 稳定代号）
+install.txt  38  sha256=c4aa470acafcf8576c15b0f0b5ae7e852d1ec5413372d0e6a9272e788e1306d3  来源=t06922-pin-a11y-20261203/install.txt  证明=T06922 PIN 无障碍树移除、朗读入口、锁屏/设置页与定向测试证据（设备标识已替换为 T06913 稳定代号）
+pin-locked-canvas.png  58336  sha256=7f2ad87edfd2e95f6b4b07b78cca4f8e4a3025e22a4ecab3c388ed18aaba5a3e  来源=t06922-pin-a11y-20261203/pin-locked-canvas.png  证明=T06922 PIN 无障碍树移除、朗读入口、锁屏/设置页与定向测试证据（设备标识已替换为 T06913 稳定代号）
+pin-normal-20261203.png  70535  sha256=e867d4300f98e1c779b0f49841dde7611f59e5fc0b1af478c6a5745196655307  来源=t06922-pin-a11y-20261203/pin-normal-20261203.png  证明=T06922 PIN 无障碍树移除、朗读入口、锁屏/设置页与定向测试证据（设备标识已替换为 T06913 稳定代号）
+pin-page-dump.xml  6174  sha256=5b44cf1048e2c7a7f28308cc3fad4f1cffd45aea28c3065a584e652e9b4f5358  来源=t06922-pin-a11y-20261203/pin-page-dump.xml  证明=T06922 PIN 无障碍树移除、朗读入口、锁屏/设置页与定向测试证据（设备标识已替换为 T06913 稳定代号）
+pin-page-summary.txt  1296  sha256=891d71eb9f7c6694eaa66f9193535604800588c2f233a8a2c763628ae9cb9347  来源=t06922-pin-a11y-20261203/pin-page-summary.txt  证明=T06922 PIN 无障碍树移除、朗读入口、锁屏/设置页与定向测试证据（设备标识已替换为 T06913 稳定代号）
+README.md  3068  sha256=791130bf683cbd045925d68a155c972049c7a5fcbe16a81ae29479ee650ca567  来源=t06922-pin-a11y-20261203/README.md  证明=T06922 PIN 无障碍树移除、朗读入口、锁屏/设置页与定向测试证据（设备标识已替换为 T06913 稳定代号）
+settings-page-dump.xml  16090  sha256=27b8376475643ef1f725503b8f7999b828cf81d1ff1263ca1475b136ac85636b  来源=t06922-pin-a11y-20261203/settings-page-dump.xml  证明=T06922 PIN 无障碍树移除、朗读入口、锁屏/设置页与定向测试证据（设备标识已替换为 T06913 稳定代号）
+targeted-tests.txt  3540  sha256=d00ca9772607138e409731398419a002f5aa4f670dff9f99541fe39ffa305e9d  来源=t06922-pin-a11y-20261203/targeted-tests.txt  证明=T06922 PIN 无障碍树移除、朗读入口、锁屏/设置页与定向测试证据（设备标识已替换为 T06913 稳定代号）

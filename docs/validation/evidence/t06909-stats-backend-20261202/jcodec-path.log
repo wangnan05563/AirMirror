@@ -1,0 +1,10 @@
+[status] 请求档 1280x720@15 采集档 GDIGRAB（实际出帧率见 [stats] 的 fps=/req= 对照）
+[status] 已授权，开始采集 1280x720@15
+[status] 回退 JCodec（低帧率，原因=no-ffmpeg）：1280x720@15
+[stats] frames=1 fps=0.8 req=15 backend=jcodec gen=1 encode=740ms
+[stats] frames=3 fps=1.2 req=15 backend=jcodec gen=1 encode=658ms
+[stats] frames=5 fps=1.6 req=15 backend=jcodec gen=1 encode=567ms
+[stats] frames=7 fps=1.6 req=15 backend=jcodec gen=1 encode=530ms
+[stats] frames=9 fps=1.5 req=15 backend=jcodec gen=1 encode=525ms
+[stats] frames=12 fps=1.8 req=15 backend=jcodec gen=1 encode=495ms
+[stats] frames=14 fps=1.7 req=15 backend=jcodec gen=1 encode=485ms
