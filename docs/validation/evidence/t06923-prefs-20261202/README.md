@@ -39,7 +39,8 @@ adb -s <serial> shell "run-as io.github.wangnan05563.airmirror cat shared_prefs/
 ```
 
 探针 APK SHA256：`207C161F3A681E45E8FB1A5DA5CE6FD0122EDB53A9E82A95013D59177F453338`。
-探针仅在 `src/debug` 中存在，不进入 release 包；取证后已从工作树移除。
+探针仅在 `src/debug` 中存在，不进入 release 包；取证后已从工作树移除。最终 debug APK（无探针）
+SHA256：`FBC03A4444FDD46BC41F4ED2C660F172B77F917D0A6467C625EE6F7FE9AAF648`。
 
 ## 未闭环残项
 
