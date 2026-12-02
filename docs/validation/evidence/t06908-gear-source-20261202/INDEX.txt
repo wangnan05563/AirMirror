@@ -1,0 +1,5 @@
+# t06908-gear-source-20261202 证据清单（T06830 规范：docs/validation/AirMirror-规范-验收证据落盘.md）
+# 归属：t06908-gear-source-20261202　生成日期：2026-12-03　文本类入库前已脱敏
+
+README.md  2627  sha256=b9dd79e8f95c9604bdad531bda653b92ae3aa9c59fe0938b9faa0b2ed95ca68d  来源=t06908-gear-source-20261202/README.md  证明=T06908 齿轮/来源相关验收证据（历史桶，未逐张回溯）
+sender-gear.log  1853  sha256=c4d137ce82480b6d9e94403337b26aefd60e1f3b875b947692378d88840c9487  来源=t06908-gear-source-20261202/sender-gear.log  证明=T06908 齿轮/来源相关验收证据（历史桶，未逐张回溯）

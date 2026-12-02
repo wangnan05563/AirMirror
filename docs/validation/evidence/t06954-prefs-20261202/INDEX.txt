@@ -1,0 +1,7 @@
+# t06954-prefs-20261202 证据清单（T06830 规范：docs/validation/AirMirror-规范-验收证据落盘.md）
+# 归属：t06954-prefs-20261202　生成日期：2026-12-03　文本类入库前已脱敏
+
+apk-sha256.txt  66  sha256=cb3fbcadfa8562810d0ca5523ba0b0a99b3a035ea8191b8d46b972ef5ce41cbf  来源=t06954-prefs-20261202/apk-sha256.txt  证明=T06954 偏好迁移复验证据
+dlna-after.xml  239  sha256=4f203d8971a024558ae741c4b52a8223ed93d79294a1d6b4b9109055c1b185dd  来源=t06954-prefs-20261202/dlna-after.xml  证明=T06954 偏好迁移复验证据
+pairing-after.xml  679  sha256=049697a9298bce7051f3320ce87ec70f97e8b1fb9843850bc47044f5dd04cad6  来源=t06954-prefs-20261202/pairing-after.xml  证明=T06954 偏好迁移复验证据
+README.md  3933  sha256=e3cde56e4a54affc44140d0a8ad83201121cc84e985b145413bbd1e59022dce4  来源=t06954-prefs-20261202/README.md  证明=T06954 偏好迁移复验证据

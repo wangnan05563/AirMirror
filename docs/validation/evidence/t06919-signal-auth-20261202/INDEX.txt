@@ -1,0 +1,6 @@
+# t06919-signal-auth-20261202 证据清单（T06830 规范：docs/validation/AirMirror-规范-验收证据落盘.md）
+# 归属：t06919-signal-auth-20261202　生成日期：2026-12-03　文本类入库前已脱敏
+
+README.md  1656  sha256=681d1d76f79f2b3e1dcc0618223a7060e08c6a07516d4400991c5baebfd53639  来源=t06919-signal-auth-20261202/README.md  证明=T06919 信令鉴权证据
+server.log  496  sha256=a7fe887ca1dbf9a66106cc89ee587d8ba77854364dd02a73ac41ffdde6abd99f  来源=t06919-signal-auth-20261202/server.log  证明=T06919 信令鉴权证据
+test-signal-auth.py  5019  sha256=01cd53f9b1a210191810da5257b953cd129b076863209018c6d968cdf29951ef  来源=t06919-signal-auth-20261202/test-signal-auth.py  证明=T06919 信令鉴权证据

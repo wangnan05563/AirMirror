@@ -1,0 +1,7 @@
+# t06971-narrow-20261203 证据清单（T06830 规范：docs/validation/AirMirror-规范-验收证据落盘.md）
+# 归属：t06971-narrow-20261203　生成日期：2026-12-03　文本类入库前已脱敏
+
+apk-sha256.txt  129  sha256=cf526063cb2d3155c02ba801a11561e7fec9ce084c5d0b927e2b591d3fd75b99  来源=t06971-narrow-20261203/apk-sha256.txt  证明=T06971 窄屏渲染证据
+display.txt  198  sha256=efcfe16e3c101736296639359f8ecd9410f52fb8f0d96adc4580c3133521bcd4  来源=t06971-narrow-20261203/display.txt  证明=T06971 窄屏渲染证据
+narrow-ui.txt  794  sha256=13319703d045914b3cd5c77415dae9d4b2dd4df3c51f26456f597835df374224  来源=t06971-narrow-20261203/narrow-ui.txt  证明=T06971 窄屏渲染证据
+README.md  1580  sha256=382e5e44b9d47ae189634937481524c979d2e0e0f9753631068a00e45182d7d3  来源=t06971-narrow-20261203/README.md  证明=T06971 窄屏渲染证据

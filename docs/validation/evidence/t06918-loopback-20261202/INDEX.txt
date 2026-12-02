@@ -1,0 +1,11 @@
+# t06918-loopback-20261202 证据清单（T06830 规范：docs/validation/AirMirror-规范-验收证据落盘.md）
+# 归属：t06918-loopback-20261202　生成日期：2026-12-03　文本类入库前已脱敏
+
+accessibility-test.txt  201  sha256=dc6361a08d873dd45b67ec177efdc02f8a450ab4bf3271181d488247e4515ddd  来源=t06918-loopback-20261202/accessibility-test.txt  证明=T06918 仅本机 loopback 访问控制证据
+apk-sha256.txt  73  sha256=775ba3b956718063780df6fff2c9c4862df8d6ce56c1c718f35eb1d55c9584c2  来源=t06918-loopback-20261202/apk-sha256.txt  证明=T06918 仅本机 loopback 访问控制证据
+http-loopback.txt  10  sha256=5d288c45130120f7c028dcc7dc484eda6228b6cc96b61e713b1cac11fd2786e0  来源=t06918-loopback-20261202/http-loopback.txt  证明=T06918 仅本机 loopback 访问控制证据
+lan-refused.txt  33  sha256=066e131ba9c270f6495bab93204b646fac089430d86d446735736c15b401560f  来源=t06918-loopback-20261202/lan-refused.txt  证明=T06918 仅本机 loopback 访问控制证据
+logcat-port.txt  76  sha256=0cdba76d3cf317c510e2fb2a7825c414ade318348eb2e5101b2fb2477d3b77cc  来源=t06918-loopback-20261202/logcat-port.txt  证明=T06918 仅本机 loopback 访问控制证据
+netstat.txt  246  sha256=46b2279fc307a4d07b4d383a2b1d59be69316804a25587869b8844dab6098157  来源=t06918-loopback-20261202/netstat.txt  证明=T06918 仅本机 loopback 访问控制证据
+README.md  3061  sha256=aa25414708411f1382a75e7b13540fd540a2b8a09d8150d255ceb0b64d58369b  来源=t06918-loopback-20261202/README.md  证明=T06918 仅本机 loopback 访问控制证据
+unit-test.txt  327  sha256=adf3f29a34455e69bbb5e291596d7f8d37f08f84369711e7e94555e0d9d1f084  来源=t06918-loopback-20261202/unit-test.txt  证明=T06918 仅本机 loopback 访问控制证据

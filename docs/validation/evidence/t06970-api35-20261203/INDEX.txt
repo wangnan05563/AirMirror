@@ -1,0 +1,10 @@
+# t06970-api35-20261203 证据清单（T06830 规范：docs/validation/AirMirror-规范-验收证据落盘.md）
+# 归属：t06970-api35-20261203　生成日期：2026-12-03　文本类入库前已脱敏
+
+apk-sha256.txt  105  sha256=71fd68b0232e21735807ee07919f01152bdc0c548eea6d72b341602701953b3d  来源=t06970-api35-20261203/apk-sha256.txt  证明=T06970 早期 API35 复验证据（SSDP 修复前）
+cold-restart.txt  234  sha256=36aa4079e8242fdcd019d9eb2945771fe09c785e53da9b38562238a4c3df0000  来源=t06970-api35-20261203/cold-restart.txt  证明=T06970 早期 API35 复验证据（SSDP 修复前）
+install-notes.txt  694  sha256=14f16b5824dc99bd1732fee9e0bc4540557242ec14708d7115d98c3612a1e138  来源=t06970-api35-20261203/install-notes.txt  证明=T06970 早期 API35 复验证据（SSDP 修复前）
+prefs-after-keys.txt  188  sha256=e245c184891fe92cd4b31a98e2c02d45f167bddffd8658c863a3d8d87424fe6a  来源=t06970-api35-20261203/prefs-after-keys.txt  证明=T06970 早期 API35 复验证据（SSDP 修复前）
+prefs-before-keys.txt  117  sha256=97b2350be5320b073e113a4c0ed1f8a06515a17c6b48435bcaa5fd1008fa7c6a  来源=t06970-api35-20261203/prefs-before-keys.txt  证明=T06970 早期 API35 复验证据（SSDP 修复前）
+README.md  2585  sha256=aee8fc999a30f98daee7900d34e2088e59729d475a8d1ed03f047fcb4d1e33ff  来源=t06970-api35-20261203/README.md  证明=T06970 早期 API35 复验证据（SSDP 修复前）
+ssdp-1900-conflict.txt  348  sha256=12bca223c4579d9a2d12b3b3205b74bc8d46ba444b3f2ea673aefda5a188acde  来源=t06970-api35-20261203/ssdp-1900-conflict.txt  证明=T06970 早期 API35 复验证据（SSDP 修复前）

@@ -1,0 +1,12 @@
+# t06925-silent-window-20261202 证据清单（T06830 规范：docs/validation/AirMirror-规范-验收证据落盘.md）
+# 归属：t06925-silent-window-20261202　生成日期：2026-12-03　文本类入库前已脱敏
+
+neighbor-sender.txt  1273  sha256=281efc317b59175a28c5eb5cb5bcdf3a7e48ce6fd881873684febecd4ebe1b5c  来源=t06925-silent-window-20261202/neighbor-sender.txt  证明=T06925 静默窗口证据
+README.md  5021  sha256=0c4891abe6082a8bd749abec697d4bbb5f8a02b6c93cfb43b04d3fa1f48e6ec2  来源=t06925-silent-window-20261202/README.md  证明=T06925 静默窗口证据
+receiver-after-recovery.txt  2245  sha256=fb1ffacc3c00471c4d24a3e348ad54ca35dd184e5be7d6d22da29b5e7fa4fc1e  来源=t06925-silent-window-20261202/receiver-after-recovery.txt  证明=T06925 静默窗口证据
+receiver-main.txt  1231  sha256=d89d067027b436a8604321e39af7268f3100103c66981e85b8ebc4fb1369c16a  来源=t06925-silent-window-20261202/receiver-main.txt  证明=T06925 静默窗口证据
+receiver-neighbor.txt  624  sha256=e8cc2345509f4551e6d32c2a6e2207e6489e88260c1bd572ba6c69174149f6e9  来源=t06925-silent-window-20261202/receiver-neighbor.txt  证明=T06925 静默窗口证据
+recovery-sender.txt  2043  sha256=b0997283cd4cc1a1f6306b69789a6b6e194c8be82c11c8b2e51701acad4768e8  来源=t06925-silent-window-20261202/recovery-sender.txt  证明=T06925 静默窗口证据
+run-output.txt  699  sha256=fb6951fe4a0ea9824fbd3ccdbf63e7a1b5028086afcc5491a2c5202467294a76  来源=t06925-silent-window-20261202/run-output.txt  证明=T06925 静默窗口证据
+run-t06925.sh  7258  sha256=11e1bc959fd6ec618f53e19d9d6caebe96a21f818cf00f3421551402015e51f7  来源=t06925-silent-window-20261202/run-t06925.sh  证明=T06925 静默窗口证据
+wrong-sender.txt  1823  sha256=b45bf3347a76907c213b89812168a85109a4fe58cfb5607f212ae7af2b55630c  来源=t06925-silent-window-20261202/wrong-sender.txt  证明=T06925 静默窗口证据

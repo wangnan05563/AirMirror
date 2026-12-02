@@ -1,0 +1,13 @@
+# t06923-prefs-20261202 证据清单（T06830 规范：docs/validation/AirMirror-规范-验收证据落盘.md）
+# 归属：t06923-prefs-20261202　生成日期：2026-12-03　文本类入库前已脱敏
+
+api24-prefs-after.xml  1691  sha256=0477637f68964bc012c80206db7a7201f9dad9cb82dd1cd880b01e27aa399ecc  来源=t06923-prefs-20261202/api24-prefs-after.xml  证明=T06923 偏好存储迁移证据
+api24-sdk.txt  4  sha256=f6bca0e7f46a94bd3349fdb86511cbec4a9091e409b62dd2d6b8c1fdb9a3ce00  来源=t06923-prefs-20261202/api24-sdk.txt  证明=T06923 偏好存储迁移证据
+api24-vault-probe.txt  481  sha256=1c4f5b8ba1aeb222a8fa7e2c87e764237cc67550185ab7fff80c7384c95d2f2a  来源=t06923-prefs-20261202/api24-vault-probe.txt  证明=T06923 偏好存储迁移证据
+api34-prefs-after.xml  1485  sha256=2e127f9f0c68af086c8a817ba3e02b3444c80453129f3fca993ea317d8f494f8  来源=t06923-prefs-20261202/api34-prefs-after.xml  证明=T06923 偏好存储迁移证据
+api34-sdk.txt  4  sha256=a7022f0d180485abd34c3f24d8e49cc248054679e3554ebe524bafa6c34a8afe  来源=t06923-prefs-20261202/api34-sdk.txt  证明=T06923 偏好存储迁移证据
+api34-vault-probe.txt  481  sha256=83f32dad03196716fe1439a321ee55128e8a1acd926b033f0c2876d093b4dfc5  来源=t06923-prefs-20261202/api34-vault-probe.txt  证明=T06923 偏好存储迁移证据
+phone-prefs-after.xml  2210  sha256=13f2a3c1f28eef2d326511664f95fc906ca987c83e076823fb576d71ea0f5efd  来源=t06923-prefs-20261202/phone-prefs-after.xml  证明=T06923 偏好存储迁移证据
+phone-sdk.txt  4  sha256=f82cf59144a96566304c85bba4a1109856f78313add828a8e8629714ea2653ea  来源=t06923-prefs-20261202/phone-sdk.txt  证明=T06923 偏好存储迁移证据
+phone-vault-probe.txt  582  sha256=45b2e058aacdb298aea6341cf33c1d8467d5951fb1c95a42fd69ad304ff42eaa  来源=t06923-prefs-20261202/phone-vault-probe.txt  证明=T06923 偏好存储迁移证据
+README.md  2956  sha256=2a81dee47399939c7ff0d13de39836ab9b45860c3fbf51cc4c5f88b0744235a8  来源=t06923-prefs-20261202/README.md  证明=T06923 偏好存储迁移证据

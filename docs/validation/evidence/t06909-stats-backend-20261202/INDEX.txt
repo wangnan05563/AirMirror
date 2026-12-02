@@ -1,0 +1,6 @@
+# t06909-stats-backend-20261202 证据清单（T06830 规范：docs/validation/AirMirror-规范-验收证据落盘.md）
+# 归属：t06909-stats-backend-20261202　生成日期：2026-12-03　文本类入库前已脱敏
+
+ffmpeg-path.log  617  sha256=0dcb42c731c820e402f3ed2a3ee77adb1a26ddbd4b222025e59548718b4eeb1a  来源=t06909-stats-backend-20261202/ffmpeg-path.log  证明=T06909 统计后端 FFmpeg/JCodec 路径证据
+jcodec-path.log  693  sha256=c249ef632ac7578e12508698f233abd0df7cf3bda015ef1a9aaa162b7a8f42ff  来源=t06909-stats-backend-20261202/jcodec-path.log  证明=T06909 统计后端 FFmpeg/JCodec 路径证据
+README.md  1935  sha256=fbc113891a0d345f424317f7adbeec4778af2ca61ac146d2c275b066581e0ebc  来源=t06909-stats-backend-20261202/README.md  证明=T06909 统计后端 FFmpeg/JCodec 路径证据
