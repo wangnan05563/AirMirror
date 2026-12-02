@@ -16,12 +16,24 @@ import java.net.URI
  * 长连接会引入心跳、重连、代理超时一整类问题，而收益只有几百毫秒。
  */
 interface SignalingTransport {
-    data class Response(val code: Int, val body: ByteArray)
+    data class Response(
+        val code: Int,
+        val body: ByteArray,
+        /** 配对回执下发的会话 capability token；旧服务端不返回时为 null */
+        val sessionToken: String? = null,
+    )
 
     /** 网络失败或非 2xx 以外的传输异常一律抛出 [IOException]，由上层计入「信令不可用」。 */
     fun post(path: String, body: ByteArray, timeoutMs: Int): Response
 
+    /** 带鉴权头的重载；默认实现兼容只实现三参的测试替身。 */
+    fun post(path: String, body: ByteArray, timeoutMs: Int, headers: Map<String, String>): Response =
+        post(path, body, timeoutMs)
+
     fun get(path: String, timeoutMs: Int): Response
+
+    fun get(path: String, timeoutMs: Int, headers: Map<String, String>): Response =
+        get(path, timeoutMs)
 }
 
 /** 真实 HTTP 实现。超时同时约束连接与读，避免轮询把 15 秒的匹配预算耗在一次挂起的请求上。 */
@@ -34,7 +46,15 @@ class HttpSignalingTransport(
     }
 
     override fun post(path: String, body: ByteArray, timeoutMs: Int): SignalingTransport.Response =
-        exchange(path, timeoutMs) { connection ->
+        post(path, body, timeoutMs, emptyMap())
+
+    override fun post(
+        path: String,
+        body: ByteArray,
+        timeoutMs: Int,
+        headers: Map<String, String>,
+    ): SignalingTransport.Response =
+        exchange(path, timeoutMs, headers) { connection ->
             connection.requestMethod = "POST"
             connection.doOutput = true
             connection.setRequestProperty("Content-Type", CONTENT_TYPE)
@@ -43,11 +63,19 @@ class HttpSignalingTransport(
         }
 
     override fun get(path: String, timeoutMs: Int): SignalingTransport.Response =
-        exchange(path, timeoutMs) { connection -> connection.requestMethod = "GET" }
+        get(path, timeoutMs, emptyMap())
+
+    override fun get(
+        path: String,
+        timeoutMs: Int,
+        headers: Map<String, String>,
+    ): SignalingTransport.Response =
+        exchange(path, timeoutMs, headers) { connection -> connection.requestMethod = "GET" }
 
     private fun exchange(
         path: String,
         timeoutMs: Int,
+        headers: Map<String, String>,
         configure: (HttpURLConnection) -> Unit,
     ): SignalingTransport.Response {
         val connection = (URI(baseUrl.trimEnd('/') + path).toURL().openConnection() as HttpURLConnection)
@@ -57,6 +85,7 @@ class HttpSignalingTransport(
             connection.instanceFollowRedirects = false
             connection.useCaches = false
             connection.setRequestProperty("Accept", CONTENT_TYPE)
+            headers.forEach { (name, value) -> connection.setRequestProperty(name, value) }
             configure(connection)
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
@@ -67,7 +96,11 @@ class HttpSignalingTransport(
                 // 5xx/4xx 也算信令不可用：让上层按「连续失败」收口，而不是把 500 当成「还没匹配上」
                 throw IOException("signaling http $code")
             }
-            return SignalingTransport.Response(code, body)
+            return SignalingTransport.Response(
+                code,
+                body,
+                connection.getHeaderField(TOKEN_HEADER)?.takeIf { it.isNotBlank() },
+            )
         } finally {
             runCatching { connection.disconnect() }
         }
@@ -75,6 +108,7 @@ class HttpSignalingTransport(
 
     companion object {
         private const val CONTENT_TYPE = "application/octet-stream"
+        const val TOKEN_HEADER = "X-AirMirror-Session-Token"
 
         /** 单条信令响应的上限：候选列表也才几百字节，64KB 已经非常宽松 */
         private const val MAX_RESPONSE_BYTES = 64 * 1024
@@ -111,6 +145,15 @@ class SignalingClient(
     private val pollIntervalMs: Long = 400,
     private val failureLimit: Int = 3,
 ) {
+    /** 服务端配对回执下发的会话 capability token，按 sessionId 缓存。 */
+    private val sessionTokens = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    private fun authHeaders(sessionId: String): Map<String, String> =
+        sessionTokens[sessionId]?.let { mapOf(HttpSignalingTransport.TOKEN_HEADER to it) } ?: emptyMap()
+
+    private fun rememberToken(sessionId: String, response: SignalingTransport.Response) {
+        response.sessionToken?.takeIf { it.isNotBlank() }?.let { sessionTokens[sessionId] = it }
+    }
     /**
      * 发送端：反复提交直到有一台接收端认领这个码。
      * 服务端返回 202 表示「还没人认领」，属于正常等待；网络异常/5xx 才计入失败。
@@ -146,6 +189,7 @@ class SignalingClient(
             if (response.code == 200 && response.body.isNotEmpty()) {
                 val matched = decodeOrThrow(response.body)
                 if (matched.type == CrossNetProtocol.Type.MATCHED && matched.sessionId.isNotEmpty()) {
+                    rememberToken(matched.sessionId, response)
                     return matched.sessionId
                 }
             }
@@ -174,7 +218,10 @@ class SignalingClient(
         }
         if (response.code == 200 && response.body.isNotEmpty()) {
             val matched = decodeOrThrow(response.body)
-            if (matched.sessionId.isNotEmpty()) return matched.sessionId
+            if (matched.sessionId.isNotEmpty()) {
+                rememberToken(matched.sessionId, response)
+                return matched.sessionId
+            }
         }
         throw SignalingException(FailureReason.SIGNALING_UNREACHABLE, "signaling open refused")
     }
@@ -190,7 +237,7 @@ class SignalingClient(
             ),
         )
         try {
-            transport.post(PATH_CANDIDATES, request, REQUEST_TIMEOUT_MS)
+            transport.post(PATH_CANDIDATES, request, REQUEST_TIMEOUT_MS, authHeaders(sessionId))
         } catch (e: IOException) {
             throw SignalingException(FailureReason.SIGNALING_UNREACHABLE, "publish candidates failed", e)
         }
@@ -216,6 +263,7 @@ class SignalingClient(
                 transport.get(
                     "$PATH_CANDIDATES?session=$sessionId&role=${peerRole.code}",
                     minOf(REQUEST_TIMEOUT_MS.toLong(), timeoutMs).toInt(),
+                    authHeaders(sessionId),
                 )
             } catch (e: IOException) {
                 failures++
@@ -245,7 +293,7 @@ class SignalingClient(
                 reason = reason,
             ),
         )
-        runCatching { transport.post(PATH_ABORT, request, REQUEST_TIMEOUT_MS) }
+        runCatching { transport.post(PATH_ABORT, request, REQUEST_TIMEOUT_MS, authHeaders(sessionId)) }
     }
 
     private fun decodeOrThrow(body: ByteArray): CrossNetProtocol.Message = try {

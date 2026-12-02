@@ -87,6 +87,57 @@ class SignalingTest {
     }
 
     @Test
+    fun `配对回执的会话 token 会带在候选上报与查询上`() {
+        val token = "0123456789abcdef0123456789abcdef"
+        val session = CrossNetProtocol.newSessionId()
+        val seen = java.util.concurrent.CopyOnWriteArrayList<String>()
+        val server = FakeHttpServer { request ->
+            when {
+                request.path == SignalingClient.PATH_MATCH -> FakeHttpServer.Reply(
+                    200,
+                    CrossNetProtocol.encode(
+                        CrossNetProtocol.Message(
+                            CrossNetProtocol.Type.MATCHED,
+                            CrossNetProtocol.Role.RECEIVER,
+                            session,
+                        ),
+                    ),
+                    mapOf(HttpSignalingTransport.TOKEN_HEADER to token),
+                )
+                request.path == SignalingClient.PATH_CANDIDATES -> {
+                    seen += request.headers[HttpSignalingTransport.TOKEN_HEADER].orEmpty()
+                    FakeHttpServer.Reply(200, ByteArray(0))
+                }
+                else -> {
+                    seen += request.headers[HttpSignalingTransport.TOKEN_HEADER].orEmpty()
+                    FakeHttpServer.Reply(
+                        200,
+                        CrossNetProtocol.encode(
+                            CrossNetProtocol.Message(
+                                CrossNetProtocol.Type.CANDIDATES,
+                                CrossNetProtocol.Role.SENDER,
+                                session,
+                                candidates = listOf(CrossNetProtocol.Candidate("192.168.1.9", 41524)),
+                            ),
+                        ),
+                    )
+                }
+            }
+        }
+        server.use {
+            val client = SignalingClient(
+                HttpSignalingTransport("http://127.0.0.1:${server.port}"),
+                pollIntervalMs = 10,
+            )
+            val id = client.openSession(CrossNetProtocol.codeHash("123456"), timeoutMs = 1_000)
+            client.publishCandidates(id, CrossNetProtocol.Role.RECEIVER, listOf(CrossNetProtocol.Candidate("10.0.0.2", 41524)))
+            val peers = client.awaitPeerCandidates(id, CrossNetProtocol.Role.RECEIVER, timeoutMs = 1_000)
+            assertEquals(1, peers.size)
+            assertTrue(seen.isNotEmpty() && seen.all { it == token })
+        }
+    }
+
+    @Test
     fun `候选上报与拉取都用同一套二进制消息`() {
         val session = CrossNetProtocol.newSessionId()
         val peerCandidates = listOf(
@@ -183,8 +234,17 @@ class SignalingTest {
 
     /** 极简 HTTP/1.1 服务端：足够覆盖 HttpURLConnection 的 POST/GET 行为。 */
     class FakeHttpServer(private val handler: (Request) -> Reply) : Closeable {
-        data class Request(val method: String, val path: String, val body: ByteArray)
-        data class Reply(val code: Int, val body: ByteArray)
+        data class Request(
+            val method: String,
+            val path: String,
+            val body: ByteArray,
+            val headers: Map<String, String> = emptyMap(),
+        )
+        data class Reply(
+            val code: Int,
+            val body: ByteArray,
+            val headers: Map<String, String> = emptyMap(),
+        )
 
         private val server = ServerSocket(0, 16, InetAddress.getByName("127.0.0.1"))
         private val done = CountDownLatch(1)
@@ -227,10 +287,15 @@ class SignalingTest {
                 if (count < 0) return
                 read += count
             }
-            val reply = handler(Request(method, path, body))
+            val headers = lines.drop(1).mapNotNull { line ->
+                val colon = line.indexOf(':')
+                if (colon <= 0) null else line.substring(0, colon).trim() to line.substring(colon + 1).trim()
+            }.toMap()
+            val reply = handler(Request(method, path, body, headers))
             val out = socket.getOutputStream()
+            val extra = reply.headers.entries.joinToString("") { (name, value) -> "$name: $value\r\n" }
             val head2 = "HTTP/1.1 ${reply.code} X\r\nContent-Length: ${reply.body.size}\r\n" +
-                "Content-Type: application/octet-stream\r\nConnection: close\r\n\r\n"
+                "Content-Type: application/octet-stream\r\n${extra}Connection: close\r\n\r\n"
             out.write(head2.toByteArray(Charsets.US_ASCII))
             out.write(reply.body)
             out.flush()

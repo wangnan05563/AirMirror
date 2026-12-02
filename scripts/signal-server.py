@@ -14,6 +14,7 @@
 """
 import argparse
 import hashlib
+import hmac
 import json
 import os
 import socketserver
@@ -43,6 +44,8 @@ class Store:
         self.waiting = {}      # code_hash(hex) -> (session_id(bytes), created)
         self.sessions = {}     # session_id(hex) -> created
         self.candidates = {}   # (session_id(hex), role) -> raw body
+        self.tokens = {}       # (session_id(hex), role) -> capability token
+        self.auth_denied = 0
 
     def prune(self):
         cutoff = now() - SESSION_TTL_SECONDS
@@ -53,6 +56,31 @@ class Store:
                 self.sessions.pop(key, None)
                 for role in (ROLE_SENDER, ROLE_RECEIVER):
                     self.candidates.pop((key, role), None)
+                    self.tokens.pop((key, role), None)
+
+    def issue_token(self, session, role):
+        token = os.urandom(16).hex()
+        with self.lock:
+            if session not in self.sessions:
+                return None
+            self.tokens[(session, role)] = token
+            return token
+
+    def check_token(self, session, role, token):
+        """候选上报必须持有「本角色」配对回执下发的一次性 token。"""
+        with self.lock:
+            expected = self.tokens.get((session, role))
+        if not expected or not token:
+            return False
+        return hmac.compare_digest(expected, token)
+
+    def check_session_token(self, session, token):
+        """查询对端候选/放弃会话：任一角色 token 都证明是本会话参与者。"""
+        if not token:
+            return False
+        with self.lock:
+            expected = [self.tokens.get((session, role)) for role in (ROLE_SENDER, ROLE_RECEIVER)]
+        return any(item and hmac.compare_digest(item, token) for item in expected)
 
 
 STORE = Store()
@@ -113,14 +141,16 @@ class Handler(BaseHTTPRequestHandler):
         # 只记方法/路径与错误原因，不记请求体；码哈希与候选地址也不进日志。
         # 读请求行就超时的连接没有 command/path，直接取值会抛 AttributeError 把日志本身弄挂。
         command = getattr(self, "command", None) or "-"
-        path = getattr(self, "path", None) or "-"
-        detail = (fmt % args) if args else fmt
-        print("[%s] %s | %s" % (command, path, detail), flush=True)
+        # 只记路由，不记 query/request-line：候选查询 URL 里带 sessionId，反代会长期留存
+        path = (getattr(self, "path", None) or "-").split("?", 1)[0]
+        print("[%s] %s" % (command, path), flush=True)
 
-    def reply(self, code, body=b""):
+    def reply(self, code, body=b"", headers=None):
         self.send_response(code)
         self.send_header("Content-Type", "application/octet-stream")
         self.send_header("Content-Length", str(len(body)))
+        for name, value in (headers or {}).items():
+            self.send_header(name, value)
         self.end_headers()
         if body:
             self.wfile.write(body)
@@ -130,6 +160,12 @@ class Handler(BaseHTTPRequestHandler):
         if length <= 0 or length > 4096:
             return b""
         return self.rfile.read(length)
+
+    def deny(self):
+        with STORE.lock:
+            STORE.auth_denied += 1
+        print("[AUTH] candidates rejected without session capability token", flush=True)
+        return self.reply(403)
 
     def do_POST(self):
         STORE.prune()
@@ -144,6 +180,8 @@ class Handler(BaseHTTPRequestHandler):
             if message is None or message["type"] != TYPE_CANDIDATES:
                 return self.reply(400)
             session = message["session"].hex()
+            if not STORE.check_token(session, message["role"], self.headers.get("X-AirMirror-Session-Token")):
+                return self.deny()
             with STORE.lock:
                 if session not in STORE.sessions:
                     return self.reply(404)
@@ -152,6 +190,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/v1/abort":
             if message is not None:
                 session = message["session"].hex()
+                if not STORE.check_session_token(session, self.headers.get("X-AirMirror-Session-Token")):
+                    return self.deny()
                 with STORE.lock:
                     STORE.sessions.pop(session, None)
                     for role in (ROLE_SENDER, ROLE_RECEIVER):
@@ -169,7 +209,8 @@ class Handler(BaseHTTPRequestHandler):
             with STORE.lock:
                 STORE.waiting[key] = (session, now())
                 STORE.sessions[session.hex()] = now()
-            return self.reply(200, matched_message(session))
+            token = STORE.issue_token(session.hex(), ROLE_RECEIVER)
+            return self.reply(200, matched_message(session), {"X-AirMirror-Session-Token": token})
         if message["role"] == ROLE_SENDER:
             key = code_hash.hex()
             with STORE.lock:
@@ -178,7 +219,9 @@ class Handler(BaseHTTPRequestHandler):
             if not found:
                 # 202 表示「大屏还没登记这个码」，客户端按正常等待继续轮询
                 return self.reply(202)
-            return self.reply(200, matched_message(found[0]))
+            session = found[0].hex()
+            token = STORE.issue_token(session, ROLE_SENDER)
+            return self.reply(200, matched_message(found[0]), {"X-AirMirror-Session-Token": token})
         return self.reply(400)
 
     def do_GET(self):
@@ -192,6 +235,8 @@ class Handler(BaseHTTPRequestHandler):
             role = int((query.get("role") or ["0"])[0])
         except ValueError:
             return self.reply(400)
+        if not STORE.check_session_token(session, self.headers.get("X-AirMirror-Session-Token")):
+            return self.deny()
         with STORE.lock:
             found = STORE.candidates.get((session, role))
         if not found:
