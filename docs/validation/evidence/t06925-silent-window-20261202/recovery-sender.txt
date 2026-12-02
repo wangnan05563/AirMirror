@@ -1,0 +1,25 @@
+[status] 请求档 1280x720@15 采集档 GDIGRAB（实际出帧率见 [stats] 的 fps=/req= 对照）
+[status] 连接 127.0.0.1:41533 …
+[status] 连接中断：connection closed during handshake；3 秒后重连
+[status] 连接 127.0.0.1:41533 …
+[status] 连接中断：connection closed during handshake；6 秒后重连
+[status] 连接 127.0.0.1:41533 …
+[status] 连接中断：connection closed during handshake；12 秒后重连；疑似被接收端限流，已退避到 12s
+[status] 连接 127.0.0.1:41533 …
+[status] 连接中断：connection closed during handshake；15 秒后重连；疑似被接收端限流，已退避到 15s
+[status] 连接 127.0.0.1:41533 …
+[status] 连接中断：connection closed during handshake；15 秒后重连；疑似被接收端限流，已退避到 15s
+[status] 等待新的投屏码…
+[status] 连接 127.0.0.1:41533 …
+[status] 握手成功 v1，对方=Android SDK built for x86_64，已加密
+[status] 已授权，开始采集 1280x720@15
+[status] 未找到 FFmpeg 或 WASAPI 不可用，本次只投画面
+[status] 回退 JCodec（低帧率，原因=no-ffmpeg）：1280x720@15
+[status] 接收端画质上限 1280x720@15 5000kbps（降档来源=接收端上限），重建编码器
+[stats] frames=1 fps=0.7 req=15 backend=jcodec gen=1 encode=1014ms gear=req=1280x720@15 eff=1280x720@15 by=none
+[stats] frames=3 fps=0.9 req=15 backend=jcodec gen=1 encode=930ms gear=req=1280x720@15 eff=1280x720@15 by=none
+[stats] frames=5 fps=1.7 req=15 backend=jcodec gen=1 encode=748ms gear=req=1280x720@15 eff=1280x720@15 by=none
+[stats] frames=8 fps=2.2 req=15 backend=jcodec gen=1 encode=599ms gear=req=1280x720@15 eff=1280x720@15 by=none
+[stats] frames=11 fps=2.1 req=15 backend=jcodec gen=1 encode=538ms gear=req=1280x720@15 eff=1280x720@15 by=none
+[stats] frames=13 fps=1.9 req=15 backend=jcodec gen=1 encode=524ms gear=req=1280x720@15 eff=1280x720@15 by=none
+[stats] frames=15 fps=1.8 req=15 backend=jcodec gen=1 encode=511ms gear=req=1280x720@15 eff=1280x720@15 by=none

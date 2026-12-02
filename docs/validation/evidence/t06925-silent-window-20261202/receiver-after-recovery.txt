@@ -1,0 +1,26 @@
+--------- beginning of main
+--------- beginning of system
+12-02 14:46:46.786 I/AirMirrorReceiver( 4914): media encrypted (ECDH-P256/AES-GCM)
+12-02 14:46:49.947 I/AirMirrorReceiver( 4914): media encrypted (ECDH-P256/AES-GCM)
+12-02 14:46:52.994 I/AirMirrorReceiver( 4914): media encrypted (ECDH-P256/AES-GCM)
+12-02 14:46:56.033 I/AirMirrorReceiver( 4914): media encrypted (ECDH-P256/AES-GCM)
+12-02 14:46:59.085 I/AirMirrorReceiver( 4914): media encrypted (ECDH-P256/AES-GCM)
+12-02 14:47:02.125 I/AirMirrorReceiver( 4914): media encrypted (ECDH-P256/AES-GCM)
+12-02 14:47:02.143 I/AirMirrorReceiver( 4914): abuse guard on: peer=60s device=60s silent
+12-02 14:47:05.149 I/AirMirrorReceiver( 4914): connection shed: peer in silent window 57s left
+12-02 14:47:08.186 I/AirMirrorReceiver( 4914): connection shed: peer in silent window 54s left
+12-02 14:47:14.261 I/AirMirrorReceiver( 4914): connection shed: peer in silent window 48s left
+12-02 14:47:24.639 I/AirMirrorReceiver( 4914): connection shed: peer in silent window 38s left
+12-02 14:47:26.365 I/AirMirrorReceiver( 4914): connection shed: peer in silent window 36s left
+12-02 14:47:28.444 I/AirMirrorReceiver( 4914): connection shed: peer in silent window 34s left
+12-02 14:47:34.561 I/AirMirrorReceiver( 4914): connection shed: peer in silent window 28s left
+12-02 14:47:46.632 I/AirMirrorReceiver( 4914): connection shed: peer in silent window 16s left
+12-02 14:48:01.667 I/AirMirrorReceiver( 4914): connection shed: peer in silent window 1s left
+12-02 14:48:19.801 I/AirMirrorReceiver( 4914): media encrypted (ECDH-P256/AES-GCM)
+12-02 14:48:19.970 I/AirMirrorReceiver( 4914): ceiling 720p30 decode H.264 gates=720p30 lock=auto
+12-02 14:48:19.970 I/AirMirrorReceiver( 4914): latency ladder: 720p30@30 → 720p30@15 → 480p@15 当前第 0 档
+12-02 14:48:21.468 I/AirMirrorReceiver( 4914): config received: 25B codec=H.264 decoder=true
+12-02 14:48:21.527 I/AirMirrorReceiver( 4914): key frame after 0 drops
+12-02 14:48:28.052 I/AirMirrorReceiver( 4914): first frame config+6705ms auth+8085ms
+12-02 14:48:29.881 I/AirMirrorReceiver( 4914): peer closed after received=15 decoded=15
+12-02 14:48:29.883 I/AirMirrorReceiver( 4914): link lost, holding 30000ms for …636b

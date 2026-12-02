@@ -131,6 +131,8 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         contentPane.layout = BorderLayout(10, 10)
         (rootPane as javax.swing.JComponent).border =
             BorderFactory.createEmptyBorder(12, 12, 12, 12)
+        codeField.toolTipText = "运行中改码后按回车：不重启进程，下一轮重连即生效"
+        codeField.addActionListener { engine?.updateCode(codeField.text.trim()) }
 
         val form = JPanel(GridBagLayout())
         var row = 0
@@ -614,10 +616,7 @@ object Main {
         // 每次重连都重新读文件，测试/自动化只需要改文件，不必重启进程。
         val codeProvider: (() -> String)? = codeFile?.let { file ->
             {
-                runCatching { file.readText().trim() }
-                    .getOrNull()
-                    ?.takeIf { it.isNotEmpty() }
-                    ?: code
+                runCatching { file.readText().trim() }.getOrNull() ?: ""
             }
         }
         val width = options["width"]?.toIntOrNull() ?: 1920
@@ -626,6 +625,7 @@ object Main {
         val bitrate = options["bitrate"]?.toIntOrNull() ?: 8000
         val name = options["name"] ?: DEFAULT_DEVICE_NAME
         val deviceIdOverride = options["device-id"]?.trim()?.takeIf { it.isNotEmpty() }
+        val bindAddress = options["bind-address"]?.trim()?.takeIf { it.isNotEmpty() }
         val audio = options["audio"]?.toBooleanStrictOrNull() ?: true
         val volume = options["volume"]?.toIntOrNull() ?: 100
         val profileStore = AudioProfileStore()
@@ -680,6 +680,7 @@ object Main {
                 windowTitle = windowTitle,
                 codeProvider = codeProvider,
                 deviceId = deviceIdOverride,
+                bindAddress = bindAddress,
             ),
             onStatus = { println("[status] $it") },
             onStats = { println("[stats] frames=${it.frames} fps=${"%.1f".format(it.fps)} req=$fps ${it.label()}") },

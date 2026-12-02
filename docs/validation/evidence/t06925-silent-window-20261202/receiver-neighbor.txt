@@ -1,0 +1,8 @@
+--------- beginning of main
+12-02 14:49:08.432 I/AirMirrorReceiver( 4914): media encrypted (ECDH-P256/AES-GCM)
+12-02 14:49:11.606 I/AirMirrorReceiver( 4914): media encrypted (ECDH-P256/AES-GCM)
+12-02 14:49:14.644 I/AirMirrorReceiver( 4914): media encrypted (ECDH-P256/AES-GCM)
+12-02 14:49:17.675 I/AirMirrorReceiver( 4914): media encrypted (ECDH-P256/AES-GCM)
+12-02 14:49:20.719 I/AirMirrorReceiver( 4914): media encrypted (ECDH-P256/AES-GCM)
+12-02 14:49:23.829 I/AirMirrorReceiver( 4914): media encrypted (ECDH-P256/AES-GCM)
+12-02 14:49:23.860 I/AirMirrorReceiver( 4914): abuse guard on: peer=60s device=60s silent

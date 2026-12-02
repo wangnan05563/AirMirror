@@ -1,0 +1,15 @@
+D0 焦点=  mCurrentFocus=Window{cedd193 u0 io.github.wangnan05563.airmirror/io.github.wangnan05563.airmirror.ui.ReceiverActivity}
+D1 起始码=ok t=5s
+D1 wrong-pid=416 错码腿 t=6s
+D2 right-pid=462 起始旧码，轮询 180s t=43s
+D1 发送端 重连=10 限流提示=2
+D1 接收端 breach=1 shed=6
+D2 已清空码文件，同一进程暂停重连 t=86s
+D2 新码已写入 t=100s（不打印码值）
+D2 同实例已授权 t=109s pid-alive=1 换码=1
+D2 重连=5 限流提示=3 最大退避=15 [3, 6, 12, 15, 15]
+D3 neighbor-pid=572 via 127.0.0.2 t=148s
+D3 neighbor 被拒=5 连接中断=5
+D3 neighbor 静默挡=0
+VERDICT breach=1 same=1 rotated=1 neighbor_denied=5
+D 完成 t=169s

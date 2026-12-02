@@ -45,6 +45,12 @@ class SenderEngine(
         val captureMode: FfmpegCaptureEncoder.CaptureMode = FfmpegCaptureEncoder.CaptureMode.AUTO,
         val windowHwnd: Long = 0L,
         val windowTitle: String? = null,
+        /** 运行中取码来源；返回空串表示暂停重连、等待新码。CLI 用它实现 --code-file 热更新。 */
+        val codeProvider: (() -> String)? = null,
+        /** 覆盖发送端身份；仅测试/多实例隔离用，生产留空走 PcIdentity。 */
+        val deviceId: String? = null,
+        /** 仅测试用：绑定本机源地址，构造不同 peer 以验证限流分键。 */
+        val bindAddress: String? = null,
     )
 
     enum class Backend(val wire: String) {
@@ -114,6 +120,9 @@ class SenderEngine(
     private val frameCount = AtomicLong()
     private val byteCount = AtomicLong()
     private val firstFrameNotified = AtomicBoolean(false)
+    /** 运行中换码覆盖值；为空时用 Config.codeProvider / Config.code。 */
+    @Volatile
+    private var codeOverride: String? = null
 
     fun start() {
         if (!running.compareAndSet(false, true)) return
@@ -143,9 +152,36 @@ class SenderEngine(
         audioSender?.setVolume(percent)
     }
 
+    /**
+     * 运行中换码：下一次重连立即使用新码，不重启进程、不重建采集。
+     * 传空串表示恢复使用 Config 里的初始码/Provider。
+     */
+    fun updateCode(code: String) {
+        codeOverride = code.trim().takeIf { it.isNotEmpty() }
+        onStatus("投屏码已更新，下次重连生效")
+    }
+
+    private fun currentCode(): String {
+        codeOverride?.let { return it }
+        config.codeProvider?.let { return it().trim() }
+        return config.code
+    }
+
     private fun runSender() {
         var abortedHandshakes = 0
+        var waitingForCode = false
         while (running.get()) {
+            // T06925：静默窗跨过码有效期时，允许发送端在同一进程里换码。
+            // 码源为空（例如 --code-file 被清空）就暂停重连，等新码写入；不重启进程、不空码撞击。
+            if (currentCode().isBlank()) {
+                if (!waitingForCode) {
+                    onStatus("等待新的投屏码…")
+                    waitingForCode = true
+                }
+                Thread.sleep(500)
+                continue
+            }
+            waitingForCode = false
             try {
                 connectAndRun()
                 abortedHandshakes = 0
@@ -173,6 +209,7 @@ class SenderEngine(
         onStatus("连接 ${cfg.host}:${cfg.port} …")
         val socket = Socket()
         try {
+            cfg.bindAddress?.let { socket.bind(InetSocketAddress(it, 0)) }
             socket.connect(InetSocketAddress(cfg.host, cfg.port), 5000)
             val conn = PcConnection(socket)
             connection = conn
@@ -187,7 +224,11 @@ class SenderEngine(
             handshakeAcked = true
             onStatus("握手成功 v${ack.chosenVersion}，对方=${ack.deviceName}，${if (conn.secure) "已加密" else "明文"}")
 
-            val auth = conn.authorize(PcIdentity.deviceId(), cfg.code, identity = PcIdentity.deviceIdentity())
+            val auth = conn.authorize(
+                config.deviceId ?: PcIdentity.deviceId(),
+                currentCode(),
+                identity = PcIdentity.deviceIdentity(),
+            )
             if (!auth.accepted) throw IOException("投屏码被拒：${auth.reason}")
             onAuthorized(Session(ack.deviceName, cfg.host, cfg.port))
             onStatus("已授权，开始采集 ${cfg.width}x${cfg.height}@${cfg.fps}")
