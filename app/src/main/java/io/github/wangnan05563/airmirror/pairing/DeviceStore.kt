@@ -126,10 +126,11 @@ class DeviceStore(
     }
 
     /** T06105：上次真正出过首帧的电视；自动选中只认这一份记录，不把失败尝试当成功。 */
-    fun lastCastTarget(): LastCastTarget.Record? = LastCastTarget.decode(prefs.getString(KEY_LAST_CAST, "").orEmpty())
+    fun lastCastTarget(): LastCastTarget.Record? =
+        LastCastTarget.decode(readSecret(ALIAS_LAST_CAST, KEY_LAST_CAST_V2, KEY_LAST_CAST).orEmpty())
 
     fun saveLastCastTarget(record: LastCastTarget.Record) {
-        prefs.edit().putString(KEY_LAST_CAST, LastCastTarget.encode(record)).apply()
+        saveSecret(ALIAS_LAST_CAST, KEY_LAST_CAST_V2, KEY_LAST_CAST, LastCastTarget.encode(record))
     }
 
     fun deviceName(fallback: String): String = prefs.getString(KEY_NAME, null) ?: fallback
@@ -326,6 +327,7 @@ class DeviceStore(
         const val KEY_RECENT = "recent_targets"
         const val KEY_RECENT_V2 = "recent_targets_v2"
         const val KEY_LAST_CAST = "last_cast_target"
+        const val KEY_LAST_CAST_V2 = "last_cast_target_v2"
         const val KEY_NAME = "device_name"
         const val KEY_DEV_KEY = "device_identity_key"
         const val KEY_DEV_KEY_V2 = "device_identity_key_v2"
@@ -333,6 +335,7 @@ class DeviceStore(
         const val ALIAS_TRUSTED = "airmirror-trusted-key"
         const val ALIAS_RECENT = "airmirror-recent-targets-key"
         const val ALIAS_DEVICE_IDENTITY = "airmirror-device-identity-key"
+        const val ALIAS_LAST_CAST = "airmirror-last-cast-key"
         const val KEY_FIRST_LAUNCH = "first_launch"
         const val KEY_AUTO_ALLOW = "auto_allow"
         const val KEY_DISPLAY_MODE = "display_mode"

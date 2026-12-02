@@ -132,6 +132,19 @@ class PrefsVaultTest {
         assertNull(prefs().getString("trusted_v2", null))
     }
 
+    @Test
+    fun `last cast target is encrypted and migrated`() {
+        val record = LastCastTarget.Record("fp-device-1", "客厅电视", 1_750_000_000_000L)
+        prefs().edit().putString("last_cast_target", LastCastTarget.encode(record)).commit()
+
+        val first = store().lastCastTarget()
+        assertEquals(record, first)
+        assertOnlyCiphertext("last_cast_target_v2")
+        assertNull("迁移后不应再留 last_cast_target 明文", prefs().getString("last_cast_target", null))
+
+        assertEquals(record, store().lastCastTarget())
+    }
+
     private fun assertOnlyCiphertext(keyName: String) {
         val sealed = prefs().getString(keyName, "").orEmpty()
         assertTrue("$keyName 落盘应是纯十六进制密文：$sealed", sealed.isNotEmpty() && sealed.all { it in HEX })

@@ -14,6 +14,7 @@ import io.github.wangnan05563.airmirror.error.ErrorNotice
 import io.github.wangnan05563.airmirror.media.DlnaPlayer
 import io.github.wangnan05563.airmirror.media.ImageFetcher
 import io.github.wangnan05563.airmirror.privacy.Redactor
+import io.github.wangnan05563.airmirror.pairing.PinVault
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
@@ -788,13 +789,29 @@ class DlnaServer(
         const val MAX_CLIENTS = 16
         const val PREFS = "airmirror-dlna"
         const val PREF_UUID = "uuid"
-
-        fun persistedUuid(context: Context): String =
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).let { prefs ->
-                prefs.getString(PREF_UUID, null) ?: UUID.randomUUID().toString().also {
-                    prefs.edit().putString(PREF_UUID, it).apply()
-                }
+        const val PREF_UUID_V2 = "uuid_v2"
+        /**
+         * T06954：SSDP uuid 也是可关联到本机长期身份的标识，不再明文落盘。
+         * 旧 `uuid` 首次读取时迁到 AndroidKeyStore 密文并删除；密钥不可用时只返回本次进程内的随机值，
+         * 宁可重启换 uuid，也不把明文写回。
+         */
+        fun persistedUuid(context: Context): String {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val vault = PinVault.androidKeystore("airmirror-dlna-uuid-key")
+            val sealed = prefs.getString(PREF_UUID_V2, null)
+            if (!sealed.isNullOrEmpty()) {
+                vault.open(sealed)?.let { return it }
             }
+            val legacy = prefs.getString(PREF_UUID, null)?.takeIf { it.isNotBlank() }
+            val value = legacy ?: UUID.randomUUID().toString()
+            val migrated = vault.seal(value)
+            if (migrated.isNotEmpty()) {
+                prefs.edit().putString(PREF_UUID_V2, migrated).remove(PREF_UUID).apply()
+            } else {
+                prefs.edit().remove(PREF_UUID).apply()
+            }
+            return value
+        }
     }
 }
 
