@@ -46,6 +46,8 @@ listener.bind(InetSocketAddress(Ssdp.PORT))
 
 见 `prefs-keys.txt`。
 
+发送端上次设备读取路径：启动 `SenderActivity` 后，`DeviceStore.lastCastTarget()` 从 `last_cast_target_v2` 解密并参与自动选中逻辑；页面正常渲染上次设备卡片（离线、刚刚连过），没有解密异常或回退到旧键。页面文本见 `sender-page.txt`，设备名已脱敏为 `<last-device>`。
+
 UUID 跨冷启动稳定：首次应答、冷启动后应答、覆盖安装后应答的 `USN` 均为同一 UUID；UUID SHA256 前 16 位 `DFA9AEE1E3C1D012`，见 `uuid-stability.txt`。
 
 ## 3. SSDP 发现验收
