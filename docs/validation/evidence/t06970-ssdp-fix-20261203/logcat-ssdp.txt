@@ -1,0 +1,21 @@
+12-03 06:19:41.981 32167 32317 I AirMirrorSsdp: sent ssdp:alive for 6 targets
+12-03 06:20:01.989 32167 32317 I AirMirrorSsdp: sent ssdp:alive for 6 targets
+12-03 06:20:10.701  1367  1367 I AirMirrorDlna: DMR up on port 45691
+12-03 06:20:10.724  1367  1900 I AirMirrorSsdp: sent ssdp:alive for 6 targets
+12-03 06:20:10.944  1367  1900 I AirMirrorSsdp: sent ssdp:alive for 6 targets
+12-03 06:20:11.062  1367  1367 I AirMirrorDlnaPlayer: render surface attached
+12-03 06:20:11.095  1367  1367 I AirMirrorDlnaPlayer: render surface attached
+12-03 06:20:11.181  1367  1900 I AirMirrorSsdp: sent ssdp:alive for 6 targets
+12-03 06:20:15.562  1367  1900 I AirMirrorSsdp: answered M-SEARCH ST=urn:schemas-upnp-org:device:MediaRenderer:1 replies=1
+12-03 06:20:15.768  1367  1900 I AirMirrorSsdp: answered M-SEARCH ST=ssdp:all replies=6
+12-03 06:20:30.708  1367  1901 I AirMirrorSsdp: sent ssdp:alive for 6 targets
+12-03 06:20:50.716  1367  1901 I AirMirrorSsdp: sent ssdp:alive for 6 targets
+12-03 06:21:10.724  1367  1901 I AirMirrorSsdp: sent ssdp:alive for 6 targets
+12-03 06:21:31.559  2803  2803 I AirMirrorDlna: DMR up on port 33219
+12-03 06:21:31.578  2803  2884 I AirMirrorSsdp: sent ssdp:alive for 6 targets
+12-03 06:21:31.682  2803  2803 I AirMirrorDlnaPlayer: render surface attached
+12-03 06:21:31.799  2803  2884 I AirMirrorSsdp: sent ssdp:alive for 6 targets
+12-03 06:21:31.846  2803  2803 I AirMirrorDlnaPlayer: render surface attached
+12-03 06:21:32.007  2803  2884 I AirMirrorSsdp: sent ssdp:alive for 6 targets
+12-03 06:21:36.358  2803  2884 I AirMirrorSsdp: answered M-SEARCH ST=urn:schemas-upnp-org:device:MediaRenderer:1 replies=1
+

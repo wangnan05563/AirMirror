@@ -1,0 +1,2 @@
+Cannot open netlink socket: Permission denied
+UNCONN      0      0            *:1900                     *:*                  

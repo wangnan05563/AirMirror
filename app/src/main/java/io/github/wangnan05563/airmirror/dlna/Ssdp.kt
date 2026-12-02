@@ -9,6 +9,7 @@ import java.net.InetSocketAddress
 import java.net.MulticastSocket
 import java.net.NetworkInterface
 import java.net.DatagramPacket
+import java.net.SocketAddress
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -209,7 +210,9 @@ class SsdpResponder(
      */
     private fun openListener(): MulticastSocket {
         val group = InetAddress.getByName(Ssdp.GROUP)
-        val listener = MulticastSocket()
+        // `MulticastSocket()` 已隐式绑定到临时端口，再 bind(1900) 会直接抛 "already bound"。
+        // 传 null SocketAddress 建未绑定 socket，才能先设 SO_REUSEADDR 再 bind 到固定端口。
+        val listener = MulticastSocket(null as SocketAddress?)
         listener.reuseAddress = true
         listener.timeToLive = 4
         listener.bind(InetSocketAddress(Ssdp.PORT))

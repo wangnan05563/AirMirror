@@ -1,0 +1,9 @@
+FROM ('<receiver-ip>', 1900)
+HTTP/1.1 200 OK
+LOCATION: http://<receiver-ip>:45691/description.xml
+SERVER: AirMirror/1.0 UPnP/1.0 DLNADOC/1.50
+ST: urn:schemas-upnp-org:device:MediaRenderer:1
+USN: uuid:<uuid>::urn:schemas-upnp-org:device:MediaRenderer:1
+---
+RESPONSES 1
+
