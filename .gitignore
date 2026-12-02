@@ -108,6 +108,8 @@ docs/quality/before-issues-*.json
 *.keystore
 *.jks
 *.p12
+# T06913：PII sidecar 含原值，绝不入库；生成路径仍应优先放 .scratch/pii/
+*.mapping.json
 *.pfx
 signing.properties
 keystore.properties
@@ -132,6 +134,10 @@ service-account*.json
 /report/
 /performance/
 /perf_output/
+# 压测原始样本与服务端访问日志体量大（单轮可达数百 MB），只保留可复现的脚本与配置；
+# 汇总报告进 docs/validation，原始数据留在本机供追溯
+/perf/results/
+/perf/logs/
 
 # ---- 文档证据例外（必须放在通配规则之后） ----
 # 根 build/ 曾用于存放单测截图（需 !/build/** 放行）。2026-11-30 起 Robolectric 证据

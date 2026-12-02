@@ -12,7 +12,7 @@
   python tools/check-device-pii.py --allow tools/device-pii-allow.txt
 退出码：0 通过 / 1 命中 / 2 用法或环境错误
 """
-import argparse, os, re, subprocess, sys
+import argparse, hashlib, json, os, re, subprocess, sys, tempfile, time
 
 # ACCOUNT 规则里的通用管理员账号写法；单独成行是为了让守卫自检能把自己的规则字面量
 # 与真实泄漏区分开（标记见 FIXTURE_MARK）。
@@ -54,6 +54,17 @@ ALWAYS = {"ADB_SERIAL", "MODEL", "PRODUCT_BOARD"}
 # 守卫自己的检测用例（SELF）与规则字面量天然含有「像真机标识」的合成串，
 # 带这个标记的行按设计跳过；正文/证据文件不该出现该标记，出现即说明是被抄过去的。
 FIXTURE_MARK = "PII-GUARD-FIXTURE"
+# T06913：sidecar 占位代号前缀；后缀固定取 SHA-256(原值) 前 8 位，
+# 正文只出现代号，原值只进不入库的 .mapping.json。
+PLACEHOLDER_PREFIX = {
+    "ADB_SERIAL": "A1",
+    "MODEL": "A2",
+    "PRODUCT_BOARD": "A3",
+    "LAN_IPV4": "IP",
+    "MAC": "MAC",
+    "ACCOUNT": "ACCT",
+}
+MAPPING_SCHEMA = "airmirror-pii-map/v1"
 
 
 def is_binary(raw):
@@ -88,6 +99,67 @@ def benign(kind, tok, line):
     if kind == "LAN_IPV4" and re.search(r"\b192\.0\.2\.\d+", line):
         return True
     return False
+
+
+def placeholder(kind, tok):
+    """稳定占位代号：正文只用它，原值只进 sidecar。"""
+    h = hashlib.sha256(tok.encode("utf-8")).hexdigest()
+    return "%s-sha256-%s" % (PLACEHOLDER_PREFIX.get(kind, "PII"), h[:8]), h[:8]
+
+
+def build_mapping(findings):
+    """findings -> {占位代号: {kind, sha8, original}}；同一代号只保留一次。"""
+    out = {}
+    for _rel, _i, kind, tok in findings:
+        if kind == "FIXTURE_MARK":
+            continue
+        code, sha8 = placeholder(kind, tok)
+        out[code] = {"kind": kind, "sha8": sha8, "original": tok}
+    return out
+
+
+def write_mapping(path, mapping):
+    """原子写 sidecar；已存在时合并，避免重复脱敏把旧条目冲掉。"""
+    target = os.path.abspath(path)
+    d = os.path.dirname(target)
+    os.makedirs(d, exist_ok=True)
+    entries = {}
+    if os.path.isfile(target):
+        try:
+            old = json.load(open(target, encoding="utf-8"))
+            entries = old.get("entries", {})
+        except (ValueError, OSError) as exc:
+            raise ValueError("已有 sidecar 不是合法 JSON：%s" % exc)
+    entries.update(mapping)
+    doc = {"schema": MAPPING_SCHEMA,
+           "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+           "entries": entries}
+    fd, tmp = tempfile.mkstemp(prefix=".pii-map-", dir=d, text=True)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(doc, fh, ensure_ascii=False, indent=2, sort_keys=True)
+            fh.write("\n")
+        if os.name != "nt":
+            os.chmod(tmp, 0o600)
+        os.replace(tmp, target)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+    return len(entries)
+
+
+def ensure_untracked(root, path):
+    """sidecar 含原值，禁止落在未被 gitignore 的仓库路径里。"""
+    target = os.path.abspath(path)
+    try:
+        rel = os.path.relpath(target, root)
+    except ValueError:
+        return
+    if rel.startswith(".."):
+        return
+    r = subprocess.run(["git", "-C", root, "check-ignore", "-q", rel], capture_output=True)
+    if r.returncode != 0:
+        raise ValueError("sidecar 必须落在 gitignore 路径（如 .scratch/pii/）：%s" % rel)
 
 
 def load_allow(path):
@@ -206,7 +278,21 @@ def self_test():
         "docs/evidence.txt", "x # PII-GUARD-FIXTURE")
     print("  %s FIXTURE_SCOPE    标记只在守卫自身夹具生效" % ("PASS" if marker_ok else "FAIL"))
     bad += 0 if marker_ok else 1
-    print("self-test: %d 条断言, 失败 %d" % (len(SELF) + len(NEG) + 2, bad))
+    sample = [("docs/evidence.txt", 1, "ADB_SERIAL", "A1-sha256-8ec2ba71")]  # PII-GUARD-FIXTURE 合成序列号
+    m = build_mapping(sample)
+    code = next(iter(m))
+    sha8 = hashlib.sha256(b"A1-sha256-8ec2ba71").hexdigest()[:8]  # PII-GUARD-FIXTURE 合成序列号
+    source = "adb -s A1-sha256-8ec2ba71 install -r app.apk"  # PII-GUARD-FIXTURE 合成序列号
+    redacted = source.replace("A1-sha256-8ec2ba71", code)
+    restored = redacted.replace(code, m[code]["original"])
+    mapping_ok = (code.startswith("A1-sha256-") and code.endswith(sha8)
+                  and m[code]["original"] == "A1-sha256-8ec2ba71"
+                  and m[code]["sha8"] == sha8
+                  and "A1-sha256-8ec2ba71" not in redacted
+                  and restored == source)
+    print("  %s MAPPING_ROUNDTRIP 脱敏后只剩代号，sidecar 可还原原值" % ("PASS" if mapping_ok else "FAIL"))
+    bad += 0 if mapping_ok else 1
+    print("self-test: %d 条断言, 失败 %d" % (len(SELF) + len(NEG) + 3, bad))
     return 1 if bad else 0
 
 
@@ -217,6 +303,8 @@ def main():
     ap.add_argument("--staged", action="store_true", help="只扫 git diff --cached 的文本文件（pre-commit 用）")
     ap.add_argument("--allow", default=os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                                     "device-pii-allow.txt"))
+    ap.add_argument("--emit-mapping", metavar="PATH",
+                    help="把本次命中写成不入库的 sidecar（占位代号→sha8+原值）；路径必须在 gitignore 内")
     ap.add_argument("--quiet", action="store_true")
     a = ap.parse_args()
     if a.self_test:
@@ -226,6 +314,16 @@ def main():
     f = scan(os.path.abspath(a.root), allow, files)
     if f is None:
         return 2
+    if a.emit_mapping:
+        root = os.path.abspath(a.root)
+        mapping = build_mapping(f)
+        try:
+            ensure_untracked(root, a.emit_mapping)
+            n = write_mapping(a.emit_mapping, mapping)
+        except (ValueError, OSError) as exc:
+            print("sidecar 写入失败：%s" % exc)
+            return 2
+        print("sidecar: %d 条（本次新增 %d，含已有）-> %s" % (n, len(mapping), os.path.abspath(a.emit_mapping)))
     if not f:
         print("device-pii 守卫：通过（%d 条命中，allow=%d 条规则）" % (0, len(allow)))
         return 0

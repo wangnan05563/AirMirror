@@ -112,6 +112,7 @@
 - 时间用 `elapsedRealtimeNanos`，跨设备只比较同一会话内相对时间。
 - 事件写入失败不影响投屏；本地最多保留 7 天/10MB，滚动删除。
 - 诊断页只读展示最近 20 条；导出时脱敏。
+- **证据脱敏 sidecar（T06913）**：正文设备标识只用 `<前缀>-sha256-<sha8>` 代号；原值只写入不入库的 `.mapping.json`（默认 `.scratch/pii/`，`*.mapping.json` 已被 gitignore），生成用 `python tools/check-device-pii.py . --emit-mapping <gitignore 内路径>`。操作口径见《证据脱敏 sidecar 规范（T06913）》§2～§4。
 
 ## 05 测试矩阵
 
@@ -135,7 +136,7 @@
 - **G1 合并门禁**：SLO 事件 schema 单测、字段脱敏测试、P95 算法测试、APK 体积守卫、
   **设备标识防回归守卫**（`tools/check-device-pii.py`，T06906）：证据/文档内命中真机序列号样式、机型串、
   `192.168/172.16-31` 局域网地址、网卡 MAC、Windows 账号路径即 rc=1；硬件标识类规则全仓生效。
-  `scripts/release.ps1` 的「前置检查」先跑守卫自测（21 条断言）再跑全仓扫描，任一失败即中止发布。
+  `scripts/release.ps1` 的「前置检查」先跑守卫自测（22 条断言）再跑全仓扫描，任一失败即中止发布。
   T06912 起另有两道自动入口：① `gradlew checkDevicePii`（app:preBuild 前置依赖，自测 + 全仓扫描，失败中断构建）；
   ② 仓库内 `.githooks/pre-commit`（只扫 `git diff --cached` 文本文件，命中即拒提交）。启用钩子由仓库维护者执行
   `git config core.hooksPath .githooks`，守卫不静默改用户 git 配置。门禁日志只打印 `file:line [KIND] 掩码`，

@@ -1,0 +1,7 @@
+schema=airmirror-pii-map/v1
+entries=4
+sha_ok=True present_in_doc=True
+placeholder=A-DEVICE kind=MODEL sha8=6883854f
+placeholder=A1-sha256-395146c8 kind=ADB_SERIAL sha8=395146c8
+placeholder=a-board kind=PRODUCT_BOARD sha8=9794e3ea
+placeholder=a-prod kind=PRODUCT_BOARD sha8=ef2921ef
