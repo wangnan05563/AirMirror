@@ -21,6 +21,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# 打包用 .NET 的 ZipFile.CreateFromDirectory，不用 Compress-Archive：后者在 PS 5.1 下
+# 无视 $ProgressPreference，单次刷 5 万字符进度条把汇总信息冲掉，且明显更慢。
 $root = Split-Path -Parent $PSScriptRoot
 $configPath = Join-Path $PSScriptRoot 'android-tools.config.json'
 $buildRoot = Join-Path $root 'release\build\pc-package'
@@ -220,8 +222,18 @@ if (-not (Test-Path -LiteralPath $outDir)) { New-Item -ItemType Directory -Path 
 $zipName = "AirMirror-PC-$version-win-x64.zip"
 $zipPath = Join-Path $outDir $zipName
 if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
-Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zipPath -CompressionLevel Optimal
-if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $zipPath)) { Fail 'Compress-Archive failed.' }
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+try {
+    [System.IO.Compression.ZipFile]::CreateFromDirectory(
+        $stage,
+        $zipPath,
+        [System.IO.Compression.CompressionLevel]::Optimal,
+        $false
+    )
+} catch {
+    Fail "ZIP creation failed: $($_.Exception.Message)"
+}
+if (-not (Test-Path -LiteralPath $zipPath)) { Fail 'ZIP not created.' }
 
 $installerItem = $null
 $installerHash = ''
@@ -266,3 +278,7 @@ Write-Host "  stage: $stage"
     installerSha256 = if ($installerItem) { $installerHash } else { $null }
     stage        = $stage
 } | ConvertTo-Json -Depth 4
+
+# 显式退出码：调用方用 $LASTEXITCODE 判断成败；
+# 若本脚本正常结束却不 exit，$LASTEXITCODE 会残留上一条原生命令的返回值，造成误判。
+exit 0

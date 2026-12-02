@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 <#
 .SYNOPSIS
     AirMirror 一键发布：构建 → 校验产物 → 打 tag → 发 GitHub Release。

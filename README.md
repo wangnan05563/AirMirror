@@ -75,14 +75,27 @@ App 内「检查更新」会查询内置仓库的 GitHub Release；安装新版�
 ```powershell
 .\scripts\package-pc.ps1 -VersionPatch 20261122-003
 # 产出 release\release\AirMirror-PC-0.1.0-m0.20261122-003-win-x64.zip
+#   与 release\release\AirMirror-PC-0.1.0-m0.20261122-003-win-x64-setup.exe（未签名）
 # 解压后可直接运行 AirMirror-PC.bat；安装到当前用户：
 powershell -ExecutionPolicy Bypass -File .\install.ps1 -Silent
 # 包内 scripts\fix-firewall.ps1 / uninstall.ps1 分别修复防火墙与卸载
 ```
 
-PC 包自带精简 JRE 17，不需要系统 Java；安装/卸载/防火墙规则与首启向导见 [`docs/pc/AirMirror-规范-PC安装与卸载-v2.0.md`](docs/pc/AirMirror-规范-PC安装与卸载-v2.0.md)。`scripts\test-pc-package.ps1` 可在本机复跑 ZIP 布局、静默安装、自检、防火墙 dry-run 与卸载。
+`setup.exe` 是 NSIS 编译的当前用户安装器（`RequestExecutionLevel user`），装到 `%LOCALAPPDATA%\Programs\AirMirror-PC`，写开始菜单与「应用和功能」卸载项，卸载走包内 `Uninstall.exe`。没有代码签名证书，所以 EXE 恒为未签名，SmartScreen 会提示；脚本不伪造签名、不改系统安全策略。缺少 NSIS 时用 `-SkipInstaller` 只出便携 ZIP。
+
+PC 包自带精简 JRE 17，不需要系统 Java；安装/卸载/防火墙规则与首启向导见 [`docs/pc/AirMirror-规范-PC安装与卸载-v2.0.md`](docs/pc/AirMirror-规范-PC安装与卸载-v2.0.md)。`scripts\test-pc-package.ps1` 可在本机复跑 ZIP 布局、静默安装、自检、防火墙 dry-run 与卸载；加 `-TestInstaller` 还会对同一版本的 setup EXE 做「静默安装 → 校验注册表/快捷方式/自带 JRE → 静默卸载 → 校验清干净」的全流程验证（本机已装 AirMirror PC 时脚本直接拒绝，避免覆盖真实安装）。
 
 版本号约定：`versionName` 是对外展示的可读版本；`versionCode` 由 `versionPatch`（`YYYYMMDD-NNN`）派生为「日期后 6 位 × 1000 + 序号」，例如 `20261116-009 -> 261116009`，保证单调递增。在线更新覆盖安装必须提升 `versionCode`，只改 `versionName` 会被系统当成不可安装；debug 包保留 `-debug` 标记，不为了“正式感”去掉它。
+
+本地一键打包（只出包，不碰远端）：
+
+```powershell
+.\scripts\build-package.ps1              # APK + PC 便携 ZIP + 未签名 setup EXE
+.\scripts\build-package.ps1 -SkipTests   # 刚跑过单测，只重打包
+.\scripts\build-package.ps1 -SkipPc      # 只打 APK
+```
+
+也可双击 `scripts\build-package.bat`。脚本按 `scripts\android-tools.config.json` 自动挑 JDK，末尾校验三件产物齐全并打印大小与 SHA-256，任一缺失即以非零码退出。JDK 候选与版本区间同构建脚本共用一份配置，不在这里另存路径。
 
 一键发布（两条凭据通道，任选其一，都只从环境变量读取）：
 
@@ -92,12 +105,12 @@ PC 包自带精简 JRE 17，不需要系统 Java；安装/卸载/防火墙规则
 ```powershell
 $env:GITHUB_TOKEN = '<your token>'   # 仅无 gh 时需要；不要写进仓库
 .\scripts\release.ps1 -DryRun     # 只校验流程与产物，不写任何远端
-.\scripts\release.ps1             # 构建 → 打 tag → 建 Release → 上传 APK + PC ZIP
+.\scripts\release.ps1             # 构建 → 打 tag → 建 Release → 上传 APK + PC ZIP + setup EXE
 ```
 
 脚本在前置检查全部通过后才写远端：缺凭据、工作区有未提交改动、产物不全或 tag 已存在时当场失败，不会留下「本地有 tag、远端没 Release」的半成品。REST 通道先建草稿 Release、传完资产再转正，任何一步失败都会回滚本次创建的远端 tag 与草稿。工作区检查是为了让 Release 里的包能从 tag 原样重建——`-DryRun` 只读，允许脏工作区。现有产物若带 `-unsigned` 会显式警告（未签名包安装会被系统拒绝）。
 
-发布与构建已联动：显式 `-Tag v0.1.0-m0.20261118-003` 时，构建会使用 tag 尾部的 `20261118-003` 作为 `versionPatch`，保证 APK 的 `versionName` 与 tag 一致；脚本在发布前用 `aapt dump badging` 复核，不一致直接失败。`-SkipBuild` 复用已有产物时会同时校验版本号，并要求 APK 修改时间不早于 `HEAD`（否则不是当前提交构建的包，拒绝发布）；`-SkipTests` 可把跳过单测的意图传给构建。`release.ps1` 默认还会执行 `package-pc.ps1` 并把 PC ZIP 一起上传；`-SkipPc` 可跳过。构建脚本的 `-VersionPatch` 成功后会把该 patch 同步回 `.build-state/`，避免下一次自动构建又生成一个已发布号。
+发布与构建已联动：显式 `-Tag v0.1.0-m0.20261118-003` 时，构建会使用 tag 尾部的 `20261118-003` 作为 `versionPatch`，保证 APK 的 `versionName` 与 tag 一致；脚本在发布前用 `aapt dump badging` 复核，不一致直接失败。`-SkipBuild` 复用已有产物时会同时校验版本号，并要求 APK 修改时间不早于 `HEAD`（否则不是当前提交构建的包，拒绝发布）；`-SkipTests` 可把跳过单测的意图传给构建。`release.ps1` 默认还会执行 `package-pc.ps1` 并把 PC ZIP 与未签名 setup EXE 一起上传，两者都会在 `-SkipBuild` 复用产物时检查修改时间不早于 `HEAD`；`-SkipPc` 可跳过整块 PC 产物。构建脚本的 `-VersionPatch` 成功后会把该 patch 同步回 `.build-state/`，避免下一次自动构建又生成一个已发布号。
 
 所有可重复构建文件都收敛在 `release/`：Gradle 的中间产物在 `release/build/<module>/`，项目缓存与 Kotlin 持久化目录在 `release/.gradle`、`release/kotlin`，WGC 原生助手的 cargo target 在 `release/build/wgc-helper/`，Robolectric 证据截图在 `release/evidence/`（由单测生成，不进版本库；删掉 `release/` 后重跑 `:app:testDebugUnitTest` 即重建），SonarScanner 工作目录在 `release/scannerwork`，可直接安装的包汇总在 `release/debug/`（`AirMirror-<版本>-universal-debug.apk` 为全 ABI 包，如 `AirMirror-0.1.0-m0-universal-debug.apk`，版本号取 `versionName`、debug 标记保留；构建脚本从 `release/build/app/outputs/apk/debug` 复制过来）和 `release/release/`（签名后的 `-universal-release.apk`）。删掉整个 `release/` 即可彻底清理，下一次构建自动重建；版本号序列状态单独放在 `.build-state/`，不随清理重置。
 
