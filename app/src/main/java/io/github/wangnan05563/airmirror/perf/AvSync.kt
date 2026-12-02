@@ -7,10 +7,22 @@ package io.github.wangnan05563.airmirror.perf
  * 播放侧（[io.github.wangnan05563.airmirror.media.AudioOut]）只执行它给出的动作。
  */
 object AvSync {
-    /** 音频缓冲目标区间下限（PRD 同步参数「音频缓冲区间 40–80ms」） */
-    const val MIN_BUFFER_MS = 40
+    /**
+     * 总缓冲防欠载下限（毫秒）：低于它就不再追帧，避免把声卡抽空。
+     *
+     * **不是目标水位**。`AudioOut.levelMs()` 算的是「解码队列 + 已写进声卡但还没播出去」，
+     * 后者是 AudioTrack 的固定 sink 缓冲（三轮实测总缓冲 p50 107/158/166ms）。
+     * 40ms 只是“再抽就抽穿”的刹车线，不能当成 40–80ms 目标区间来对标。
+     */
+    const val UNDERRUN_GUARD_MS = 40
 
-    const val MAX_BUFFER_MS = 80
+    /**
+     * 总缓冲防加延迟上限（毫秒）：高于它就不再垫静音。
+     *
+     * 同样**不是目标水位**：总缓冲只要超过 80ms 就禁止继续垫，否则延迟只增不减。
+     * 视频侧的扣帧队列走帧口径（[VideoHold] 的 size/peak），与这里的毫秒总缓冲不是同一坐标系。
+     */
+    const val LATENCY_GUARD_MS = 80
 
     /** 单次调整幅度上限：再大就会听出变速（PRD「避免产生可听出的变速或顿挫」） */
     const val MAX_ADJUST_MS = 10
@@ -38,7 +50,7 @@ object AvSync {
     const val HARD_ALIGN_COOLDOWN_MS = RESYNC_WINDOW_MS
 
     enum class BufferMove {
-        /** 水位在区间内，不动 */
+        /** 总缓冲在两条刹车线之间，不动 */
         HOLD,
 
         /** 高于上限：追帧，把声音往前赶 */
@@ -51,20 +63,20 @@ object AvSync {
     data class Buffer(val move: BufferMove, val adjustMs: Int)
 
     /**
-     * 每 100ms 采一次缓冲水位后问一句：这一拍该怎么动。
+     * 每 100ms 采一次总缓冲后问一句：这一拍该怎么动。
      *
      * 方向看**音画偏差的符号**，不看水位：水位只用来刹车。
      * 声音比画面晚就抽帧追（CATCH_UP），声音比画面早就垫静音往后压（STRETCH），
-     * 但抽不能把缓冲抽到区间下限以下、垫不能垫过上限——否则一次调整就把延迟做上去，
-     * 偏差反而越修越大。单次幅度仍然锁在 [MAX_ADJUST_MS] 以内。
+     * 但抽不能把总缓冲抽到 [UNDERRUN_GUARD_MS] 以下、垫不能垫过 [LATENCY_GUARD_MS]——
+     * 前者会抽穿声卡，后者会把延迟做上去。单次幅度仍锁在 [MAX_ADJUST_MS] 以内。
      */
-    fun correction(driftMs: Int, levelMs: Int): Buffer = when {
+    fun correction(driftMs: Int, totalBufferMs: Int): Buffer = when {
         driftMs > TOLERANCE_MS ->
-            if (levelMs > MIN_BUFFER_MS) Buffer(BufferMove.CATCH_UP, (driftMs - TOLERANCE_MS).coerceAtMost(MAX_ADJUST_MS))
+            if (totalBufferMs > UNDERRUN_GUARD_MS) Buffer(BufferMove.CATCH_UP, (driftMs - TOLERANCE_MS).coerceAtMost(MAX_ADJUST_MS))
             else Buffer(BufferMove.HOLD, 0)
 
         driftMs < -TOLERANCE_MS ->
-            if (levelMs < MAX_BUFFER_MS) Buffer(BufferMove.STRETCH, (-driftMs - TOLERANCE_MS).coerceAtMost(MAX_ADJUST_MS))
+            if (totalBufferMs < LATENCY_GUARD_MS) Buffer(BufferMove.STRETCH, (-driftMs - TOLERANCE_MS).coerceAtMost(MAX_ADJUST_MS))
             else Buffer(BufferMove.HOLD, 0)
 
         else -> Buffer(BufferMove.HOLD, 0)

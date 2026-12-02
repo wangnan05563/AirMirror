@@ -14,37 +14,37 @@ class AvSyncTest {
 
     @Test
     fun `a late sound track catches up within the single-step cap`() {
-        val buffer = AvSync.correction(driftMs = 260, levelMs = 60)
+        val buffer = AvSync.correction(driftMs = 260, totalBufferMs = 60)
         assertEquals(AvSync.BufferMove.CATCH_UP, buffer.move)
         // 偏差 260ms 超容忍区 180ms，但单次最多只动 10ms，否则一听就是变速
         assertEquals(AvSync.MAX_ADJUST_MS, buffer.adjustMs)
     }
 
     @Test
-    fun `catching up stops at the buffer floor`() {
-        // 水位已经压到区间下限，再抽帧就把缓冲抽穿，声音出现空洞
-        assertEquals(AvSync.BufferMove.HOLD, AvSync.correction(driftMs = 400, levelMs = AvSync.MIN_BUFFER_MS).move)
+    fun `catching up stops at the underrun guard`() {
+        // 总缓冲已经压到防欠载刹车线，再抽帧就把声卡抽穿，声音出现空洞
+        assertEquals(AvSync.BufferMove.HOLD, AvSync.correction(driftMs = 400, totalBufferMs = AvSync.UNDERRUN_GUARD_MS).move)
     }
 
     @Test
     fun `an early sound track is stretched only while the buffer has room`() {
-        val stretch = AvSync.correction(driftMs = -120, levelMs = 50)
+        val stretch = AvSync.correction(driftMs = -120, totalBufferMs = 50)
         assertEquals(AvSync.BufferMove.STRETCH, stretch.move)
         assertEquals(AvSync.MAX_ADJUST_MS, stretch.adjustMs)
-        // 垫到区间上限就不再垫：垫静音本身就是在加延迟
-        assertEquals(AvSync.BufferMove.HOLD, AvSync.correction(driftMs = -120, levelMs = AvSync.MAX_BUFFER_MS).move)
+        // 总缓冲已到防加延迟刹车线就不再垫：垫静音本身就是在加延迟
+        assertEquals(AvSync.BufferMove.HOLD, AvSync.correction(driftMs = -120, totalBufferMs = AvSync.LATENCY_GUARD_MS).move)
     }
 
     @Test
     fun `inside the tolerance band nothing moves`() {
-        assertEquals(AvSync.BufferMove.HOLD, AvSync.correction(driftMs = 80, levelMs = 60).move)
-        assertEquals(AvSync.BufferMove.HOLD, AvSync.correction(driftMs = -80, levelMs = 60).move)
+        assertEquals(AvSync.BufferMove.HOLD, AvSync.correction(driftMs = 80, totalBufferMs = 60).move)
+        assertEquals(AvSync.BufferMove.HOLD, AvSync.correction(driftMs = -80, totalBufferMs = 60).move)
     }
 
     @Test
     fun `sub-frame trims are banked until a whole frame is owed`() {
         val pacer = AvSync.Pacer()
-        val buffer = AvSync.correction(driftMs = 90, levelMs = 60)
+        val buffer = AvSync.correction(driftMs = 90, totalBufferMs = 60)
         // 单次只让动 10ms，而一帧约 21ms：连着两拍都不该真丢帧
         assertEquals(AvSync.Pacer.Action.NONE, pacer.onBuffer(buffer).action)
         assertEquals(AvSync.Pacer.Action.NONE, pacer.onBuffer(buffer).action)
@@ -57,11 +57,11 @@ class AvSyncTest {
     @Test
     fun `a hold clears the banked debt`() {
         val pacer = AvSync.Pacer()
-        pacer.onBuffer(AvSync.correction(driftMs = 90, levelMs = 60))
-        pacer.onBuffer(AvSync.correction(driftMs = 90, levelMs = 60))
+        pacer.onBuffer(AvSync.correction(driftMs = 90, totalBufferMs = 60))
+        pacer.onBuffer(AvSync.correction(driftMs = 90, totalBufferMs = 60))
         pacer.onBuffer(AvSync.Buffer(AvSync.BufferMove.HOLD, 0))
         // 已经回到容忍区，之前欠的不能在下一次超区时立刻兑现
-        assertEquals(AvSync.Pacer.Action.NONE, pacer.onBuffer(AvSync.correction(driftMs = 90, levelMs = 60)).action)
+        assertEquals(AvSync.Pacer.Action.NONE, pacer.onBuffer(AvSync.correction(driftMs = 90, totalBufferMs = 60)).action)
     }
 
     @Test

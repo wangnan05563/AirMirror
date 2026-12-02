@@ -22,7 +22,9 @@ import io.github.wangnan05563.airmirror.privacy.Redactor
  * 时钟口径：写进 AudioTrack 的样本按流时间戳换算，播出去多少就是「听众正听到哪一刻」；
  * 画面拿这个值和自己的 pts 比，才知道自己是早到该等还是晚到该丢。
  *
- * 缓冲水位维持在 [AvSync] 的 40–80ms：高于上限追帧（丢整帧），低于下限轻微拉长（垫静音），
+ * 缓冲水位用 [AvSync] 的两条刹车线控制：总缓冲低于 40ms 不再追帧（防抽穿声卡），
+ * 高于 80ms 不再垫静音（防把延迟做上去）。40–80ms 不是目标水位，实际总缓冲含 AudioTrack
+ * 固定 sink 缓冲，三轮实测 p50 107/158/166ms（T06826）。
  * 单次动作不超过 10ms——按拍直接丢帧会把声音抽成一串洞。
  */
 class AudioOut(private val spec: AudioFormat.Spec) {

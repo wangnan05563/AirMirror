@@ -1,0 +1,8 @@
+# t06826-buffer-20261203 证据清单（T06830 规范：docs/validation/AirMirror-规范-验收证据落盘.md）
+# 归属：T06826　生成日期：2026-12-03　文本类入库前已脱敏
+
+avsync-tests.txt  424  sha256=157e0efaa5d8966fac1c2b287929947871fa5cde7570f13920bc13ca317dab81  来源=t06826-buffer-20261203/avsync-tests.txt  证明=T06826 缓冲水位口径与 AvSync 定向测试证据
+buffer-data.txt  588  sha256=ee0ea687f71a5f8dc40185a7f174628e161a9e951f803dcc2faaade7ddea1f27  来源=t06826-buffer-20261203/buffer-data.txt  证明=T06826 缓冲水位口径与 AvSync 定向测试证据
+guards.txt  202  sha256=ef8ff4dbc5dc6f8e496f0c3b029813475e91da228f55ef1f2d72bb74c484c334  来源=t06826-buffer-20261203/guards.txt  证明=T06826 缓冲水位口径与 AvSync 定向测试证据
+README.md  1048  sha256=94d65a072edaf01e2d21c39c13a985bd7d8e4a418d38344163217cdcef6592fb  来源=t06826-buffer-20261203/README.md  证明=T06826 缓冲水位口径与 AvSync 定向测试证据
+source-audit.txt  682  sha256=029002ee2fd4be0b1cb37394a87b64e53978077acd5afdccfa09823bc7063afd  来源=t06826-buffer-20261203/source-audit.txt  证明=T06826 缓冲水位口径与 AvSync 定向测试证据

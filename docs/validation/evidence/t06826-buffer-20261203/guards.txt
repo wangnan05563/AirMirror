@@ -1,0 +1,5 @@
+T06826 发布守卫
+device-pii:
+  python tools/check-device-pii.py .  -> 通过（0 条命中，allow=0 条规则）
+evidence:
+  python scripts/verify-evidence.py    -> buckets=19 files=145 failures=0

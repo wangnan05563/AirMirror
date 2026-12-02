@@ -1,0 +1,13 @@
+T06826 源码口径审计
+旧常量名清零：
+  rg -n "MIN_BUFFER_MS|MAX_BUFFER_MS" D:\code\otherProjects\AirMirror  -> 0 命中
+新常量：
+  app/src/main/java/io/github/wangnan05563/airmirror/perf/AvSync.kt
+    UNDERRUN_GUARD_MS = 40   // 防欠载刹车线，不是目标水位
+    LATENCY_GUARD_MS = 80    // 防加延迟刹车线，不是目标水位
+调用：
+  ReceiverSession.kt: pacer.onBuffer(AvSync.correction(driftMs, out.levelMs()))
+  correction 参数已改名 totalBufferMs，明确为“解码队列 + 已写未播”
+文档：
+  docs/validation/AirMirror-规范-性能SLO-v2.0.md §3.3.1
+  docs/validation/AirMirror-分析-缓冲水位口径-T06826-20261203.md

@@ -1,0 +1,9 @@
+T06826 AvSync 定向测试
+命令：
+  gradlew -p D:\code\otherProjects\AirMirror :app:testDebugUnitTest --tests io.github.wangnan05563.airmirror.perf.AvSyncTest
+结果：
+  BUILD SUCCESSFUL in 3m 40s
+  tests=17 skipped=0 failures=0 errors=0
+报告：
+  release/build/app/test-results/testDebugUnitTest/TEST-io.github.wangnan05563.airmirror.perf.AvSyncTest.xml
+  timestamp=2026-12-02T22:41:39Z（本地 2026-12-03 06:41）
