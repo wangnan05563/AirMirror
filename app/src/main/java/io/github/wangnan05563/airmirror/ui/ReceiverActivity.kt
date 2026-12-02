@@ -242,6 +242,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ThemeRuntime.applySystem(this)
+        SecureWindow.protect(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         host = ReceiverHost.get(this)
         store = host.store

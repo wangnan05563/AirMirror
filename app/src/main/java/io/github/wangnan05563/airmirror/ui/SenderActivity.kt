@@ -259,6 +259,7 @@ class SenderActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ThemeRuntime.applySystem(this)
+        SecureWindow.protect(this)
         store = DeviceStore(this)
         cameraAvailable = QrPhotoScan.canCapture(this)
         entryMode = TwoStepCastPolicy.defaultMode(cameraAvailable)
