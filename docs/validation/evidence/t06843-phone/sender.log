@@ -1,0 +1,58 @@
+[status] 请求档 1280x720@15 采集档 GDIGRAB（实际出帧率见 [stats] 的 fps=/req= 对照）
+[status] 连接 127.0.0.1:41533 …
+[status] 握手成功 v1，对方=〈机型已脱敏〉，已加密
+[status] 已授权，开始采集 1280x720@15
+[status] 未找到 FFmpeg 或 WASAPI 不可用，本次只投画面
+[status] 回退 JCodec（低帧率，原因=no-ffmpeg）：1280x720@15
+[status] 接收端画质上限 1280x720@15 12000kbps，重建编码器
+[stats] frames=1 fps=0.5 req=15 encode=975ms
+[stats] frames=2 fps=1.0 req=15 encode=890ms
+[stats] frames=4 fps=1.6 req=15 encode=683ms
+[stats] frames=7 fps=2.3 req=15 encode=530ms
+[stats] frames=10 fps=2.5 req=15 encode=461ms
+[stats] frames=13 fps=2.5 req=15 encode=421ms
+[stats] frames=16 fps=2.6 req=15 encode=394ms
+[stats] frames=19 fps=2.4 req=15 encode=379ms
+[stats] frames=22 fps=2.6 req=15 encode=364ms
+[stats] frames=25 fps=2.8 req=15 encode=352ms
+[stats] frames=28 fps=2.6 req=15 encode=344ms
+[stats] frames=31 fps=2.2 req=15 encode=341ms
+[stats] frames=34 fps=2.6 req=15 encode=335ms
+[stats] frames=37 fps=2.0 req=15 encode=338ms
+[stats] frames=39 fps=2.0 req=15 encode=340ms
+[stats] frames=42 fps=2.3 req=15 encode=338ms
+[stats] frames=45 fps=2.7 req=15 encode=334ms
+[stats] frames=48 fps=2.2 req=15 encode=333ms
+[stats] frames=51 fps=2.9 req=15 encode=328ms
+[stats] frames=54 fps=2.2 req=15 encode=327ms
+[stats] frames=57 fps=2.3 req=15 encode=327ms
+[stats] frames=60 fps=2.7 req=15 encode=323ms
+[stats] frames=63 fps=3.0 req=15 encode=319ms
+[stats] frames=66 fps=2.7 req=15 encode=317ms
+[stats] frames=69 fps=2.8 req=15 encode=314ms
+[stats] frames=72 fps=2.2 req=15 encode=315ms
+[stats] frames=75 fps=2.1 req=15 encode=317ms
+[stats] frames=78 fps=2.6 req=15 encode=316ms
+[stats] frames=82 fps=3.0 req=15 encode=312ms
+[stats] frames=85 fps=2.8 req=15 encode=310ms
+[stats] frames=88 fps=2.7 req=15 encode=309ms
+[stats] frames=91 fps=2.9 req=15 encode=307ms
+[stats] frames=94 fps=2.8 req=15 encode=305ms
+[stats] frames=97 fps=2.6 req=15 encode=305ms
+[stats] frames=100 fps=2.4 req=15 encode=305ms
+[stats] frames=103 fps=2.7 req=15 encode=304ms
+[stats] frames=106 fps=3.0 req=15 encode=302ms
+[stats] frames=109 fps=2.7 req=15 encode=301ms
+[stats] frames=112 fps=2.2 req=15 encode=302ms
+[stats] frames=115 fps=2.6 req=15 encode=302ms
+[stats] frames=118 fps=2.6 req=15 encode=301ms
+[stats] frames=122 fps=2.9 req=15 encode=299ms
+[stats] frames=125 fps=2.9 req=15 encode=297ms
+[stats] frames=128 fps=2.7 req=15 encode=297ms
+[stats] frames=131 fps=2.3 req=15 encode=297ms
+[stats] frames=134 fps=2.5 req=15 encode=297ms
+[stats] frames=137 fps=2.5 req=15 encode=297ms
+[stats] frames=140 fps=2.9 req=15 encode=296ms
+[stats] frames=143 fps=2.8 req=15 encode=295ms
+[stats] frames=146 fps=2.8 req=15 encode=295ms
+[stats] frames=149 fps=2.6 req=15 encode=294ms

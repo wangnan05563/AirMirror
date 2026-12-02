@@ -1,0 +1,3 @@
+type=displayCutout frame=[0,0][100,1440]
+type=navigationBars frame=[3032,0][3200,1440]
+type=statusBars frame=[0,0][3200,84]

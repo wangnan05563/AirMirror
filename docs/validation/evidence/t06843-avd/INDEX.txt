@@ -1,0 +1,9 @@
+# t06843-avd 证据清单（T06830 规范：docs/validation/AirMirror-规范-验收证据落盘.md）
+# 归属：T06843 AVD 轮　迁移日期：2026-12-02　文本类入库前已脱敏
+
+t06843-avd-1-home.xml  5335  sha256=7d7c6630466a3bc57ca47255589d8bce983f50782820d260e38d04844b0a2e89  来源=t06843-avd-1-home.xml  证明=AVD 系统栏让位四处 dump 与判据表
+t06843-avd-2-about.xml  7848  sha256=9a0a1afc2a6f2a25c307b4cb42dae59d9816d38342a12d92446b6ba396037512  来源=t06843-avd-2-about.xml  证明=AVD 系统栏让位四处 dump 与判据表
+t06843-avd-3-panel.xml  15310  sha256=9bd47259868aafa6b2d4f21b1d64b99be4d3fc0087b98fe99dba8e978bca945c  来源=t06843-avd-3-panel.xml  证明=AVD 系统栏让位四处 dump 与判据表
+t06843-avd-4-panel-end.xml  16616  sha256=fb901734e25e55c71ef522284bb2943bc513bd51e05823ff3573d197df6f5cdf  来源=t06843-avd-4-panel-end.xml  证明=AVD 系统栏让位四处 dump 与判据表
+t06843-avd-5-recv-waiting.xml  7195  sha256=4616d103a1d45ffeb3f3c4d0b64c02a86a15014decbf95a2b83ace9d9d1a6938  来源=t06843-avd-5-recv-waiting.xml  证明=AVD 系统栏让位四处 dump 与判据表
+t06843-avd-checks.txt  3997  sha256=128b29c633f0e79fb60e4ab2ff2ed029127ca7b0114e0808db8aaab1d24bd1d4  来源=t06843-avd-checks.txt  证明=AVD 系统栏让位四处 dump 与判据表

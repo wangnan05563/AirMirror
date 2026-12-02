@@ -1,0 +1,13 @@
+# baseline-20261122 证据清单（T06830 规范：docs/validation/AirMirror-规范-验收证据落盘.md）
+# 归属：T06827/T06839 待回溯　迁移日期：2026-12-02　文本类入库前已脱敏
+
+pin-locked-20261123.png  58746  sha256=739efbc2f84e704129b97e12e18d58f5c1d36010dd6ead47f33a0e9c14416900  来源=pin-locked-20261123.png  证明=PIN 锁定、信任列表、TV 1080p 布局基线图；位图为原始截图，画面可能含一次性投屏码（60 秒轮换），发布前需视觉复核
+trust-settings-20261122.png  180868  sha256=fd5233be7aed0f0a36b0a55501193578ecb2951ab9ed393a500694690941babd  来源=trust-settings-20261122.png  证明=PIN 锁定、信任列表、TV 1080p 布局基线图；位图为原始截图，画面可能含一次性投屏码（60 秒轮换），发布前需视觉复核
+tv-layout-1080p-entry-20261123.png  100562  sha256=6c112ed101563cfcddda47d89b755660ba82c4516c145fe244d7d5bb34fafba5  来源=tv-layout-1080p-entry-20261123.png  证明=PIN 锁定、信任列表、TV 1080p 布局基线图；位图为原始截图，画面可能含一次性投屏码（60 秒轮换），发布前需视觉复核
+tv-layout-1080p-long-name-20261123.png  121417  sha256=f8140b0e45b511f4f3d8ed63b647f94f0e2aae56523924c59e22575b9c616faa  来源=tv-layout-1080p-long-name-20261123.png  证明=PIN 锁定、信任列表、TV 1080p 布局基线图；位图为原始截图，画面可能含一次性投屏码（60 秒轮换），发布前需视觉复核
+tv-layout-1080p-pairing-20261123.png  103354  sha256=be92abaaa59647366e6a8c89c68ff6570a29dac9d747ff9ac4fd32fc855aa140  来源=tv-layout-1080p-pairing-20261123.png  证明=PIN 锁定、信任列表、TV 1080p 布局基线图；位图为原始截图，画面可能含一次性投屏码（60 秒轮换），发布前需视觉复核
+tv-layout-1080p-settings-20261123.png  97986  sha256=5a0793848f04864ba254298226ac5f4d6a4848e7f16f68cbea11255e0115cd63  来源=tv-layout-1080p-settings-20261123.png  证明=PIN 锁定、信任列表、TV 1080p 布局基线图；位图为原始截图，画面可能含一次性投屏码（60 秒轮换），发布前需视觉复核
+tv-layout-1080p-waiting-20261123.png  80080  sha256=290b5c6d3e5d9c77567a9a519d2cefe264d4c05b96df9cd928e44c76cca9ef19  来源=tv-layout-1080p-waiting-20261123.png  证明=PIN 锁定、信任列表、TV 1080p 布局基线图；位图为原始截图，画面可能含一次性投屏码（60 秒轮换），发布前需视觉复核
+tv-layout-21x9-waiting-20261123.png  82479  sha256=1ac7caaab4f31d39024c55627b6e20df86c0c5bc42dc10d777430696453c7970  来源=tv-layout-21x9-waiting-20261123.png  证明=PIN 锁定、信任列表、TV 1080p 布局基线图；位图为原始截图，画面可能含一次性投屏码（60 秒轮换），发布前需视觉复核
+tv-layout-4x3-waiting-20261123.png  62987  sha256=20f2e7ccbb7b2bc41fe4f996cd408b923e2f579d4a77d171ccdb4380be888c2c  来源=tv-layout-4x3-waiting-20261123.png  证明=PIN 锁定、信任列表、TV 1080p 布局基线图；位图为原始截图，画面可能含一次性投屏码（60 秒轮换），发布前需视觉复核
+tv-layout-720p-waiting-20261123.png  48475  sha256=30eb293c6d40b5591d0433c02d6d6102ce5c1da31c63f41f4b0bb1af61bf0151  来源=tv-layout-720p-waiting-20261123.png  证明=PIN 锁定、信任列表、TV 1080p 布局基线图；位图为原始截图，画面可能含一次性投屏码（60 秒轮换），发布前需视觉复核

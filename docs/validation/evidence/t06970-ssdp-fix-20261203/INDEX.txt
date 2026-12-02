@@ -1,0 +1,16 @@
+# t06970-ssdp-fix-20261203 证据清单（T06830 规范：docs/validation/AirMirror-规范-验收证据落盘.md）
+# 归属：t06970-ssdp-fix-20261203　生成日期：2026-12-03　文本类入库前已脱敏
+
+build.txt  5957  sha256=1de7cdea0769f0cc97eab729bef9f9b9d5bec94b2b72d88fe9eef91218bb6da6  来源=t06970-ssdp-fix-20261203/build.txt  证明=T06970 API35 真机 DLNA uuid/last_cast_target v2 迁移与 SSDP 1900 修复证据
+install.txt  38  sha256=c4aa470acafcf8576c15b0f0b5ae7e852d1ec5413372d0e6a9272e788e1306d3  来源=t06970-ssdp-fix-20261203/install.txt  证明=T06970 API35 真机 DLNA uuid/last_cast_target v2 迁移与 SSDP 1900 修复证据
+logcat-ssdp.txt  1664  sha256=1e8c3c4092be9495c5e6ec564a32b1d7b13bd28a5f638ae300301c98e6fa6f6b  来源=t06970-ssdp-fix-20261203/logcat-ssdp.txt  证明=T06970 API35 真机 DLNA uuid/last_cast_target v2 迁移与 SSDP 1900 修复证据
+ms-search-after-cold-restart.log  278  sha256=99cfeb803bb35138cced4b1a7c8c4ec040d2a35be707de960d6c87be9ad3f7a3  来源=t06970-ssdp-fix-20261203/ms-search-after-cold-restart.log  证明=T06970 API35 真机 DLNA uuid/last_cast_target v2 迁移与 SSDP 1900 修复证据
+ms-search-after-reinstall.log  278  sha256=deee8f0c2d256307d1d527da39e972c6d64924787ff07f303eb1655539709e10  来源=t06970-ssdp-fix-20261203/ms-search-after-reinstall.log  证明=T06970 API35 真机 DLNA uuid/last_cast_target v2 迁移与 SSDP 1900 修复证据
+ms-search-initial.log  350  sha256=62463930f4c7a5d42d729812472464748570bfbb3669821b25819c87c2df19c8  来源=t06970-ssdp-fix-20261203/ms-search-initial.log  证明=T06970 API35 真机 DLNA uuid/last_cast_target v2 迁移与 SSDP 1900 修复证据
+prefs-keys.txt  509  sha256=f077aa3b5f5de4affa5d73189408f87ae6a03dca82fd97b818482f17e5feea0e  来源=t06970-ssdp-fix-20261203/prefs-keys.txt  证明=T06970 API35 真机 DLNA uuid/last_cast_target v2 迁移与 SSDP 1900 修复证据
+prefs-tests.log  3490  sha256=1ed06f4a2382b658f410111f23265652be5d64567198cc4ee3ee629a48ec1d67  来源=t06970-ssdp-fix-20261203/prefs-tests.log  证明=T06970 API35 真机 DLNA uuid/last_cast_target v2 迁移与 SSDP 1900 修复证据
+README.md  3471  sha256=42f6c4d783880757eb47c555143eff520b236589c87fd5a8dd12d4288350cb6f  来源=t06970-ssdp-fix-20261203/README.md  证明=T06970 API35 真机 DLNA uuid/last_cast_target v2 迁移与 SSDP 1900 修复证据
+sender-page.txt  511  sha256=17c5645f85e7a393df27d5a26be2ee6dd55a904b05655688133db95308066554  来源=t06970-ssdp-fix-20261203/sender-page.txt  证明=T06970 API35 真机 DLNA uuid/last_cast_target v2 迁移与 SSDP 1900 修复证据
+ssdp-listen.txt  129  sha256=5640adc2c47d47d464c6b1859845c45b2e383c83d5e9ab411d8bcd79905f7849  来源=t06970-ssdp-fix-20261203/ssdp-listen.txt  证明=T06970 API35 真机 DLNA uuid/last_cast_target v2 迁移与 SSDP 1900 修复证据
+targeted-tests.log  6930  sha256=7e63a0aacec8d8ff6b379677d32bb29f85bbc4845243f8432e725efe51eee720  来源=t06970-ssdp-fix-20261203/targeted-tests.log  证明=T06970 API35 真机 DLNA uuid/last_cast_target v2 迁移与 SSDP 1900 修复证据
+uuid-stability.txt  56  sha256=b1e87051d7b54bfe63bba4f774387eea981f120a65439583fec70aaf5c232e41  来源=t06970-ssdp-fix-20261203/uuid-stability.txt  证明=T06970 API35 真机 DLNA uuid/last_cast_target v2 迁移与 SSDP 1900 修复证据

@@ -1,0 +1,5 @@
+        InsetsSource id=b8960001 type=navigationBars frame=[0,3032][1440,3200] visible=true flags= sideHint=BOTTOM boundingRects=null
+        InsetsSource id=d6060000 type=statusBars frame=[0,0][1440,102] visible=true flags= sideHint=TOP boundingRects=null
+        InsetsSource id=27 type=displayCutout frame=[0,0][1440,100] visible=true flags= sideHint=TOP boundingRects=null
+        mSource=InsetsSource id=d6060000 type=statusBars frame=[0,0][1440,102] visible=true flags= sideHint=TOP boundingRects=null
+        mSource=InsetsSource id=b8960001 type=navigationBars frame=[0,3032][1440,3200] visible=true flags= sideHint=BOTTOM boundingRects=null

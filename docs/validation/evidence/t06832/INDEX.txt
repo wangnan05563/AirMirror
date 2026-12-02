@@ -1,0 +1,6 @@
+# t06832 证据清单（T06830 规范：docs/validation/AirMirror-规范-验收证据落盘.md）
+# 归属：T06832　迁移日期：2026-12-02　文本类入库前已脱敏
+
+t06832-control-home.png  1360697  sha256=544f44861f93732100953c98c3cf2ac81648d3355cea04cf772406a804dcee8f  来源=t06832-control-home.png  证明=FLAG_SECURE 黑屏与悬浮工具条隐私取证；位图为原始截图，画面可能含一次性投屏码（60 秒轮换），发布前需视觉复核
+t06832-secure-main.png  21973  sha256=aeb91a03dabefbaa907dc3d612db38926fd341f0deb0d5ed97498f9f82e78588  来源=t06832-secure-main.png  证明=FLAG_SECURE 黑屏与悬浮工具条隐私取证；位图为原始截图，画面可能含一次性投屏码（60 秒轮换），发布前需视觉复核
+t06832-secure-receiver.png  22085  sha256=73429a64ee6f41937f698caa602b3400555fd379642e22400714fce6d765491f  来源=t06832-secure-receiver.png  证明=FLAG_SECURE 黑屏与悬浮工具条隐私取证；位图为原始截图，画面可能含一次性投屏码（60 秒轮换），发布前需视觉复核
