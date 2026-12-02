@@ -38,11 +38,13 @@ class UdpPuncher(
         require(peers.isNotEmpty()) { "no punch candidates" }
         require(timeoutMs > 0) { "punch timeout must be positive" }
         require(intervalMs > 0) { "punch interval must be positive" }
+        // 密钥一次慢派生（~10 万轮 PBKDF2），探针与 ACK 复用：既不让打洞包变成 CPU 放大器，
+        // 也让「码 + 本次 sessionId」的判别式无法跨会话预计算（T06828）。
+        // 派生必须在计时之前：否则调用方给的窗口会被 PBKDF2 吃掉，
+        // 机器一忙就出现「探针明明到了却没能在超时前读到」（T06832 门禁实测）。
+        val key = PunchWire.newKey(credential, sessionId)
         val start = now()
         val deadline = start + timeoutMs
-        // 密钥一次慢派生（~10 万轮 PBKDF2），探针与 ACK 复用：既不让打洞包变成 CPU 放大器，
-        // 也让「码 + 本次 sessionId」的判别式无法跨会话预计算（T06828）
-        val key = PunchWire.newKey(credential, sessionId)
         var lastRound: Long? = null
         var sent = 0
 
