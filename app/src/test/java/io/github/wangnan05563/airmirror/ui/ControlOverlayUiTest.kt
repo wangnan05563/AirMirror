@@ -104,10 +104,30 @@ class ControlOverlayUiTest {
         assertEquals(View.GONE, overlay.visibility)
     }
 
+    @Test
+    fun `repeated active render keeps exactly one stop and exit control`() {
+        val overlay = ControlOverlayView(context)
+        repeat(3) { overlay.render(ControlUiState(ControlUiPhase.ACTIVE, "书房台式机")) }
+        measure(overlay, context)
+
+        assertEquals(View.VISIBLE, overlay.visibility)
+        assertEquals(1, countText(overlay, "停止控制"))
+        assertEquals(1, countText(overlay, "退出控制"))
+        assertEquals(1, countText(overlay, "手势提示"))
+    }
+
     private fun layout(state: ControlUiState): ControlOverlayView {
         val overlay = ControlOverlayView(context).apply { render(state) }
         measure(overlay, context)
         return overlay
+    }
+
+    private fun countText(view: View, text: String): Int {
+        if (view is android.widget.TextView && view.text.toString() == text) return 1
+        if (view !is android.view.ViewGroup) return 0
+        var count = 0
+        for (index in 0 until view.childCount) count += countText(view.getChildAt(index), text)
+        return count
     }
 
     private fun measure(view: View, ctx: Context) {

@@ -39,6 +39,17 @@ object P2AControlInbox {
     @Volatile
     var sender: ((ByteArray) -> Unit)? = null
 
+    /** 页面「停止控制」的本地入口：由服务收口 router、回 control_stop 并隐藏授权浮层。 */
+    @Volatile
+    var stopper: (() -> Unit)? = null
+
+    /** 返回是否已交给无障碍服务；未连接时由调用方按本地终态兜底。 */
+    fun stop(): Boolean {
+        val action = stopper ?: return false
+        action()
+        return true
+    }
+
     /** 无障碍服务注册的载荷入口；未连接时返回 accessibility_revoked。 */
     @Volatile
     var controller: ((ByteArray) -> String)? = null
@@ -79,6 +90,7 @@ class P2AAccessibilityService : AccessibilityService(), P2AInputSink {
         val metrics = resources.displayMetrics
         translator = P2AGestureTranslator(metrics.widthPixels, metrics.heightPixels)
         P2AControlInbox.controller = { payload -> onControlPayload(payload) }
+        P2AControlInbox.stopper = { localStop() }
         overlay = P2AControlOverlayController(this).apply {
             onAllow = { allowPending() }
             onDeny = { denyPending("denied") }
@@ -274,6 +286,7 @@ class P2AAccessibilityService : AccessibilityService(), P2AInputSink {
 
     private fun teardown() {
         P2AControlInbox.controller = null
+        P2AControlInbox.stopper = null
         P2AControlInbox.activeRequestId = ""
         pendingRequest = null
         activeRequest = null

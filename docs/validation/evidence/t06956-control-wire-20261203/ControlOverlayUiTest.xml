@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.wangnan05563.airmirror.ui.ControlOverlayUiTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-02T20:59:57" hostname="DESKTOP-G10O4NL" time="8.199">
+  <properties/>
+  <testcase name="two hundred percent font keeps full status text" classname="io.github.wangnan05563.airmirror.ui.ControlOverlayUiTest" time="7.055"/>
+  <testcase name="exit hides overlay and reports once" classname="io.github.wangnan05563.airmirror.ui.ControlOverlayUiTest" time="0.225"/>
+  <testcase name="requested offers cancel while granted and active offer stop" classname="io.github.wangnan05563.airmirror.ui.ControlOverlayUiTest" time="0.291"/>
+  <testcase name="idle state hides overlay" classname="io.github.wangnan05563.airmirror.ui.ControlOverlayUiTest" time="0.142"/>
+  <testcase name="active state shows persistent banner direction and 48dp stop" classname="io.github.wangnan05563.airmirror.ui.ControlOverlayUiTest" time="0.139"/>
+  <testcase name="repeated active render keeps exactly one stop and exit control" classname="io.github.wangnan05563.airmirror.ui.ControlOverlayUiTest" time="0.116"/>
+  <testcase name="stop click reports once and switches to stopped immediately" classname="io.github.wangnan05563.airmirror.ui.ControlOverlayUiTest" time="0.121"/>
+  <testcase name="toolbar only keeps exit and gesture hint" classname="io.github.wangnan05563.airmirror.ui.ControlOverlayUiTest" time="0.099"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

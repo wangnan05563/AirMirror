@@ -1,0 +1,5 @@
+12-03 04:56:18.046  9038  9038 I AirMirrorP2ADebug: debug p2a payload len=160 routed error=none
+12-03 04:56:18.046  9038  9038 I AirMirrorUI: control request received id=debug-control-active-0005
+12-03 04:56:19.962  9038  9038 I AirMirrorUI: control active id=debug-control-active-0005
+12-03 04:56:27.968  9038  9038 I AirMirrorP2ADebug: debug p2a payload len=77 routed error=none
+12-03 04:56:27.968  9038  9038 I AirMirrorUI: control stopped reason=user

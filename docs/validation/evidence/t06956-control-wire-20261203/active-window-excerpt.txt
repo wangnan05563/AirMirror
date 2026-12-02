@@ -1,0 +1,23 @@
+  mCurrentFocus=Window{fe350db u0 io.github.wangnan05563.airmirror}
+        InsetsSource id=b8960001 type=navigationBars frame=[0,3032][1440,3200] visible=true flags= sideHint=BOTTOM boundingRects=null
+        InsetsSource id=b8960004 type=systemGestures frame=[0,0][0,0] visible=true flags= sideHint=NONE boundingRects=null
+        InsetsSource id=b8960005 type=mandatorySystemGestures frame=[0,3032][1440,3200] visible=true flags= sideHint=BOTTOM boundingRects=null
+        InsetsSource id=b8960006 type=tappableElement frame=[0,3032][1440,3200] visible=true flags= sideHint=BOTTOM boundingRects=null
+        InsetsSource id=b8960024 type=systemGestures frame=[0,0][0,0] visible=true flags= sideHint=NONE boundingRects=null
+        InsetsSource id=d6060000 type=statusBars frame=[0,0][1440,102] visible=true flags= sideHint=TOP boundingRects=null
+        InsetsSource id=d6060005 type=mandatorySystemGestures frame=[0,0][1440,142] visible=true flags= sideHint=TOP boundingRects=null
+        InsetsSource id=d6060006 type=tappableElement frame=[0,0][1440,102] visible=true flags= sideHint=TOP boundingRects=null
+        InsetsSource id=3 type=ime frame=[0,0][0,0] visible=false flags= sideHint=NONE boundingRects=null
+        InsetsSource id=27 type=displayCutout frame=[0,0][1440,100] visible=true flags= sideHint=TOP boundingRects=null
+        InsetsSourceControl: {3 mType=ime mSurfacePosition=Point(0, 102) mInsetsHint=Insets{left=0, top=0, right=0, bottom=1168}}
+        InsetsSourceControl: {b8960001 mType=navigationBars initiallyVisible mSurfacePosition=Point(0, 3032) mInsetsHint=Insets{left=0, top=0, right=0, bottom=168}}
+        InsetsSourceControl: {d6060000 mType=statusBars initiallyVisible mSurfacePosition=Point(0, 0) mInsetsHint=Insets{left=0, top=102, right=0, bottom=0}}
+        mSource=InsetsSource id=3 type=ime frame=[0,0][0,0] visible=false flags= sideHint=NONE boundingRects=null
+        mSource=InsetsSource id=d6060006 type=tappableElement frame=[0,0][1440,102] visible=true flags= sideHint=TOP boundingRects=null
+        mSource=InsetsSource id=d6060005 type=mandatorySystemGestures frame=[0,0][1440,142] visible=true flags= sideHint=TOP boundingRects=null
+        mSource=InsetsSource id=d6060000 type=statusBars frame=[0,0][1440,102] visible=true flags= sideHint=TOP boundingRects=null
+        mSource=InsetsSource id=b8960024 type=systemGestures frame=[0,0][0,0] visible=true flags= sideHint=NONE boundingRects=null
+        mSource=InsetsSource id=b8960006 type=tappableElement frame=[0,3032][1440,3200] visible=true flags= sideHint=BOTTOM boundingRects=null
+        mSource=InsetsSource id=b8960005 type=mandatorySystemGestures frame=[0,3032][1440,3200] visible=true flags= sideHint=BOTTOM boundingRects=null
+        mSource=InsetsSource id=b8960004 type=systemGestures frame=[0,0][0,0] visible=true flags= sideHint=NONE boundingRects=null
+        mSource=InsetsSource id=b8960001 type=navigationBars frame=[0,3032][1440,3200] visible=true flags= sideHint=BOTTOM boundingRects=null

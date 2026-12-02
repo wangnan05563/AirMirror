@@ -43,8 +43,10 @@ import io.github.wangnan05563.airmirror.pairing.CastCode
 import io.github.wangnan05563.airmirror.pairing.DeviceStore
 import io.github.wangnan05563.airmirror.pairing.Pairing
 import io.github.wangnan05563.airmirror.pairing.PinCode
+import io.github.wangnan05563.airmirror.p2a.P2AControlInbox
 import io.github.wangnan05563.airmirror.p2a.P2APermissionMode
 import io.github.wangnan05563.airmirror.p2a.P2APermissionWizard
+import io.github.wangnan05563.airmirror.p2a.P2ARouteEvent
 import io.github.wangnan05563.airmirror.privacy.Diagnostics
 import io.github.wangnan05563.airmirror.perf.DiagnosticReport
 import io.github.wangnan05563.airmirror.perf.PerfHudSnapshot
@@ -53,6 +55,7 @@ import io.github.wangnan05563.airmirror.perf.PerfLog
 import io.github.wangnan05563.airmirror.perf.PerfSummary
 import io.github.wangnan05563.airmirror.perf.PerfSummaryReader
 import io.github.wangnan05563.airmirror.perf.PerfTrace
+import io.github.wangnan05563.airmirror.protocol.ControlPacketCodec
 import io.github.wangnan05563.airmirror.protocol.ProtocolBoundary
 import io.github.wangnan05563.airmirror.receiver.ReceiverHost
 import io.github.wangnan05563.airmirror.util.Onboarding
@@ -98,6 +101,14 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private lateinit var waiting: LinearLayout
     /** 远程控制浮层：默认 GONE，收到控制状态后由 [renderControlState] 驱动。 */
     private lateinit var controlOverlay: ControlOverlayView
+    /** 当前 P2A 控制请求 id；停止按钮回 control_stop 时必须带同一个 id。 */
+    @Volatile
+    private var controlRequestId = ""
+    /** 控制端展示名：结果回包不带 from，后续状态沿用请求里的名字。 */
+    @Volatile
+    private var controlDeviceName = "电脑"
+    /** 注册到 P2AControlInbox 的监听器；退出页面时只摘掉自己这一份。 */
+    private var controlListener: P2AControlInbox.Listener? = null
 
     /** 控制器点「停止/取消请求」或「退出控制」时回调；输入会话接线前先由页面托管。 */
     var onControlStop: (() -> Unit)? = null
@@ -365,13 +376,14 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         root.addView(buildSettingsOverlay(), fullScreen())
         controlOverlay = ControlOverlayView(this).apply {
             onStop = {
-                onControlStop?.invoke()
+                stopControlFromOverlay()
             }
             onExit = {
-                onControlExit?.invoke()
+                hideControlOverlay()
             }
         }
         root.addView(controlOverlay, fullScreen())
+        registerControlListener()
         // 首启三步引导覆盖在最上层（FrameLayout 后 add 的盖在先 add 的之上）
         root.addView(buildOnboarding(), fullScreen())
         root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> refitVideo() }
@@ -750,6 +762,76 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
 
     fun hideControlOverlay() {
         runOnUiThread { controlOverlay.hide() }
+    }
+
+    /**
+     * T06956：把 A2P 控制会话接到浮层。P2AAccessibilityService 收到 control_request /
+     * control_result / control_stop 后经 P2AControlInbox 回调，页面只负责展示状态；
+     * 停止动作回 control_stop，避免只收起 UI 而远端仍持有控制权。
+     */
+    private fun registerControlListener() {
+        val listener = object : P2AControlInbox.Listener {
+            override fun onRequest(event: P2ARouteEvent.Request) {
+                // 请求阶段的允许/拒绝由无障碍服务的模态浮层负责，页面只记住会话身份，避免双浮层。
+                controlRequestId = event.requestId
+                controlDeviceName = event.from.ifBlank { "电脑" }
+                Log.i(TAG, "control request received id=${event.requestId}")
+            }
+
+            override fun onResult(event: P2ARouteEvent.Result) {
+                if (!event.allow) {
+                    Log.i(TAG, "control request denied id=${event.requestId} reason=${event.reason}")
+                    runOnUiThread {
+                        controlRequestId = ""
+                        controlOverlay.hide()
+                    }
+                    return
+                }
+                Log.i(TAG, "control active id=${event.requestId}")
+                runOnUiThread {
+                    renderControlState(
+                        ControlUiState(
+                            phase = ControlUiPhase.ACTIVE,
+                            deviceName = controlDeviceName,
+                            direction = ControlDirection.PC_TO_PHONE,
+                        ),
+                    )
+                }
+            }
+
+            override fun onStop(reason: String) {
+                Log.i(TAG, "control stopped reason=$reason")
+                runOnUiThread {
+                    controlRequestId = ""
+                    controlOverlay.hide()
+                }
+            }
+
+            override fun onRevoked(reason: String) = onStop(reason)
+
+            override fun onLock(reason: String) = onStop(reason)
+        }
+        controlListener = listener
+        P2AControlInbox.listener = listener
+    }
+
+    /** 浮层「停止控制」：优先交回无障碍服务收口（清 router、回 control_stop），服务未连接时只收本地 UI。 */
+    private fun stopControlFromOverlay() {
+        val handledByService = P2AControlInbox.stop()
+        val requestId = controlRequestId.ifEmpty { P2AControlInbox.activeRequestId }
+        if (!handledByService && requestId.length >= ControlPacketCodec.MIN_REQUEST_ID_BYTES) {
+            runCatching {
+                ControlPacketCodec.Packet(
+                    op = ControlPacketCodec.OP_STOP,
+                    direction = ControlPacketCodec.Direction.P2A,
+                    requestId = requestId,
+                    reason = "user",
+                ).encode()
+            }.onSuccess { P2AControlInbox.send(it) }
+                .onFailure { Log.w(TAG, "control stop encode failed: ${it.javaClass.simpleName}") }
+        }
+        controlRequestId = ""
+        controlOverlay.hide()
     }
 
     private fun showCornerHint(text: String) {
@@ -2679,6 +2761,10 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         main.removeCallbacks(hideOverlay)
         main.removeCallbacks(hideNotice)
         main.removeCallbacks(hideCornerHint)
+        if (controlListener != null && P2AControlInbox.listener === controlListener) {
+            P2AControlInbox.listener = null
+        }
+        controlListener = null
         // 界面退出不结束监听：前台服务与宿主继续等待投屏（PRD FS-13）
         host.detachUi(hostUi)
         Log.i(TAG, "activity destroyed, host keeps listening")

@@ -1,0 +1,1 @@
+  mCurrentFocus=Window{fe350db u0 io.github.wangnan05563.airmirror}

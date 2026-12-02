@@ -29,6 +29,7 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="io.github.wangnan05563.airmirror.DEBUG_P2A_ROUTE" />
+                <action android:name="io.github.wangnan05563.airmirror.DEBUG_CONTROL_UI" />
             </intent-filter>
         </receiver>
     </application>
