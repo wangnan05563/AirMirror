@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import io.github.wangnan05563.airmirror.privacy.Redactor
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -63,7 +64,7 @@ class ServiceAdvertiser(
         // 注册失败只是少一条 mDNS 广播，UDP 探测仍能发现本机。
         runCatching {
             nsdManager.registerService(info, NsdManager.PROTOCOL_DNS_SD, registration)
-        }.onFailure { Log.w(Nsd.TAG, "registerService failed", it) }
+        }.onFailure { Log.w(Nsd.TAG, "registerService failed: ${Redactor.throwable(it)}") }
     }
 
     fun stop() {
@@ -135,7 +136,7 @@ class ServiceBrowser(
         // 发现失败不应拖垮整个发送页，交给 UDP 探测那条路继续兜底。
         runCatching {
             nsdManager.discoverServices(Nsd.SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener)
-        }.onFailure { Log.w(Nsd.TAG, "discoverServices failed", it) }
+        }.onFailure { Log.w(Nsd.TAG, "discoverServices failed: ${Redactor.throwable(it)}") }
     }
 
     fun stop() {

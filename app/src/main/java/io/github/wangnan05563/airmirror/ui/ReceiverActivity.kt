@@ -48,6 +48,7 @@ import io.github.wangnan05563.airmirror.p2a.P2APermissionMode
 import io.github.wangnan05563.airmirror.p2a.P2APermissionWizard
 import io.github.wangnan05563.airmirror.p2a.P2ARouteEvent
 import io.github.wangnan05563.airmirror.privacy.Diagnostics
+import io.github.wangnan05563.airmirror.privacy.Redactor
 import io.github.wangnan05563.airmirror.perf.DiagnosticReport
 import io.github.wangnan05563.airmirror.perf.PerfHudSnapshot
 import io.github.wangnan05563.airmirror.perf.PerfHudText
@@ -1926,7 +1927,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         runCatching {
             startActivity(Intent.createChooser(send, "导出诊断摘要（已脱敏）"))
         }.onFailure {
-            Log.w(TAG, "diagnostics export unavailable", it)
+            Log.w(TAG, "diagnostics export unavailable: ${Redactor.throwable(it)}")
             showCornerHint("没有可用的导出应用")
         }
     }

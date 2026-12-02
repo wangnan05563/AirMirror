@@ -60,13 +60,22 @@ object PerfTrace {
         append(",\"e\":\"").append(escape(event)).append('"')
         append(",\"v\":{")
         var first = true
+        var redactedDone = false
         for ((key, value) in fields.entries.sortedBy { it.key }) {
             val safeKey = safeKey(key)
             if (safeKey.isEmpty()) continue
+            if (safeKey == "redacted" && redactedDone) continue
             if (!first) append(',')
             first = false
             append('"').append(safeKey).append("\":\"")
-            append(escape(value?.toString().orEmpty())).append('"')
+            if (safeKey == "redacted") {
+                // 敏感字段只保留一个占位，值本身绝不进 trace
+                redactedDone = true
+                append("redacted")
+            } else {
+                append(escape(value?.toString().orEmpty()))
+            }
+            append('"')
         }
         append("}}")
     }
@@ -107,6 +116,6 @@ object PerfTrace {
         SimpleDateFormat("yyyyMMdd", Locale.US).format(Date(nowMs))
 
     private val FORBIDDEN_KEYS = setOf(
-        "ip", "peer", "code", "credential", "device", "device_name", "filename", "path", "url",
+        "ip", "peer", "code", "credential", "device", "device_name", "deviceid", "filename", "path", "url",
     )
 }

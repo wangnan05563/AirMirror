@@ -1,0 +1,4 @@
+Source commit: 4ca2932
+Restored path: docs/AirMirror-T06666-API兼容矩阵-20261128.md
+SHA256: 83611051f9f6c03527445e4f42b502882465e7e73595d2083e6aee00d4de373c
+Note: 2026-12-03 restored from 4ca2932; T06830 evidence convention still pending Owner decision.

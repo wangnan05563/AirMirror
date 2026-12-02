@@ -23,7 +23,7 @@ class PerfTraceTest {
     @Test
     fun `forbidden field names are redacted`() {
         val line = PerfTrace.line(1_000L, "s1", "x", mapOf("ip" to "10.0.0.1", "ok" to 1))
-        assertTrue(line.contains("\"redacted\":\"10.0.0.1\""))
+        assertTrue(line.contains("\"redacted\":\"redacted\""))
         assertTrue(line.contains("\"ok\":\"1\""))
     }
 

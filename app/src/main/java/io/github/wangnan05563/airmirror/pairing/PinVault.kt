@@ -5,6 +5,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Log
 import androidx.annotation.RequiresApi
+import io.github.wangnan05563.airmirror.privacy.Redactor
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -91,7 +92,7 @@ object PinMasterKey {
         return runCatching {
             val store = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
             (store.getKey(alias, null) as? SecretKey) ?: generate(alias)
-        }.onFailure { Log.w(TAG, "keystore key unavailable alias=$alias", it) }.getOrNull()
+        }.onFailure { Log.w(TAG, "keystore key unavailable alias=$alias: ${Redactor.throwable(it)}") }.getOrNull()
     }
 
     @RequiresApi(Build.VERSION_CODES.M)
@@ -111,7 +112,7 @@ object PinMasterKey {
                         .build(),
                 )
                 generator.generateKey()
-            }.onFailure { Log.w(TAG, "keystore generate failed alias=$alias size=$size", it) }.getOrNull()
+            }.onFailure { Log.w(TAG, "keystore generate failed alias=$alias size=$size: ${Redactor.throwable(it)}") }.getOrNull()
             if (key != null) return key
         }
         return null

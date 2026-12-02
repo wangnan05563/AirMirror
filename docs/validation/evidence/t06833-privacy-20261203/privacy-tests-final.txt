@@ -1,0 +1,20 @@
+T06833 final targeted suites (privacy + perf + compat), 2026-12-03
+
+io.github.wangnan05563.airmirror.compat.ApiCompatContractTest: tests=3 failures=0 errors=0
+io.github.wangnan05563.airmirror.perf.AvSyncTest: tests=17 failures=0 errors=0
+io.github.wangnan05563.airmirror.perf.BandwidthGaugeTest: tests=12 failures=0 errors=0
+io.github.wangnan05563.airmirror.perf.FrameLatencyTest: tests=18 failures=0 errors=0
+io.github.wangnan05563.airmirror.perf.LatencyLadderTest: tests=6 failures=0 errors=0
+io.github.wangnan05563.airmirror.perf.LatencyPolicyTest: tests=22 failures=0 errors=0
+io.github.wangnan05563.airmirror.perf.PerfHudTest: tests=4 failures=0 errors=0
+io.github.wangnan05563.airmirror.perf.PerfSinkTest: tests=4 failures=0 errors=0
+io.github.wangnan05563.airmirror.perf.PerfSummaryTest: tests=6 failures=0 errors=0
+io.github.wangnan05563.airmirror.perf.PerfTraceTest: tests=7 failures=0 errors=0
+io.github.wangnan05563.airmirror.perf.VideoHoldTest: tests=9 failures=0 errors=0
+io.github.wangnan05563.airmirror.privacy.DiagnosticPolicyTest: tests=6 failures=0 errors=0
+io.github.wangnan05563.airmirror.privacy.LogHygieneTest: tests=6 failures=0 errors=0
+io.github.wangnan05563.airmirror.privacy.RedactorTest: tests=7 failures=0 errors=0
+io.github.wangnan05563.airmirror.privacy.TransportMachineClearTest: tests=2 failures=0 errors=0
+
+TOTAL tests=129 failures=0 errors=0
+SUITES=15

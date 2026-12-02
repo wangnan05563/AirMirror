@@ -3,6 +3,7 @@ package io.github.wangnan05563.airmirror.perf
 import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -57,5 +58,27 @@ class PerfSinkTest {
         val sink = PerfSink(dir, maxFiles = 1)
         sink.write(PerfTrace.line(1L, "s", "e"))
         assertTrue(File(keep, "crash-1.txt").isFile)
+    }
+
+    @Test
+    fun `perf fields redact identity and path keys, keep numeric fields`() {
+        val line = PerfTrace.line(
+            1L,
+            "s",
+            PerfTrace.Event.METRICS,
+            mapOf(
+                "device_name" to "TEST-MODEL",
+                "deviceId" to "raw-device-id",
+                "path" to "/sdcard/Download/a.mp4",
+                "ip" to "203.0.113.9",
+                "p95_ms" to 42,
+            ),
+        )
+        assertFalse(line.contains("TEST-MODEL"))
+        assertFalse(line.contains("raw-device-id"))
+        assertFalse(line.contains("/sdcard/Download/a.mp4"))
+        assertFalse(line.contains("203.0.113.9"))
+        assertTrue(line.contains("\"p95_ms\":\"42\""))
+        assertTrue(line.contains("\"redacted\""))
     }
 }

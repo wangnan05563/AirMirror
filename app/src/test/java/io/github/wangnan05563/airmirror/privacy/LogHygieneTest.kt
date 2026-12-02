@@ -48,14 +48,52 @@ class LogHygieneTest {
     }
 
     @Test
-    fun `脱敏接线确实存在，不是只加了个没用的类`() {
+    fun `关键错误链路必须经 Redactor 脱敏，不再用出现次数代替接线`() {
+        val required = listOf(
+            "ReceiverSession.kt",
+            "CaptureService.kt",
+            "Discovery.kt",
+            "PinVault.kt",
+            "DlnaServer.kt",
+            "DlnaPlayer.kt",
+            "ReceiverActivity.kt",
+        )
+        val byName = sources().associateBy { it.name }
+        for (name in required) {
+            val file = byName[name] ?: error("找不到关键源文件 $name")
+            assertTrue("$name 的错误日志未接入 Redactor.throwable", file.readText().contains("Redactor.throwable("))
+        }
         val all = sources().joinToString("\n") { it.readText() }
-        val throwableUses = all.split("Redactor.throwable(").size - 1
-        assertTrue("异常脱敏要覆盖全站（守卫实测 25 处），实际 $throwableUses", throwableUses >= 25)
         assertTrue("服务停止时要清掉会话内存", all.contains("machine.clear()"))
         val installs = all.split(".install()").size - 1
         assertTrue("诊断接管要覆盖主入口与开机自启路径，实际 $installs", installs >= 2)
-        println("[接线] Redactor.throwable=$throwableUses 处，machine.clear=1 处，install=$installs 处")
+        println("[接线] ${required.size} 个关键错误链路均已接入 Redactor.throwable，machine.clear=1 处，install=$installs 处")
+    }
+
+    @Test
+    fun `异常只允许经 Redactor 脱敏后进日志，裸 throwable 一律算红`() {
+        val rawThrowableLog = Regex(
+            """Log\.[vdiew]\s*\([^\n]*,\s*(it|e|ex|error|cause|throwable|t|th|tr)\s*\)\s*$""",
+        )
+        val offenders = mutableListOf<String>()
+        for (file in sources()) {
+            file.readLines().forEachIndexed { index, line ->
+                if (!line.contains("Log.")) return@forEachIndexed
+                if (rawThrowableLog.containsMatchIn(line) && !line.contains("Redactor.throwable(")) {
+                    offenders += "${file.name} L${index + 1}: ${line.trim()}"
+                }
+            }
+        }
+        assertTrue(
+            "以下日志把 Throwable 原样交给系统，堆栈里的地址/文件名会绕过脱敏：\n" +
+                offenders.joinToString("\n"),
+            offenders.isEmpty(),
+        )
+        assertTrue(
+            "守卫本身失效：裸 throwable 示例没被抓住",
+            rawThrowableLog.containsMatchIn("""Log.w(TAG, "registerService failed", it)"""),
+        )
+        println("[异常日志] 裸 throwable 0 处")
     }
 
     @Test

@@ -1,0 +1,6 @@
+T06833 final build + device PII guard, 2026-12-03
+Worktree: ACCT-sha256-79e8b1ee\AppData\Local\Temp\airmirror-t06971
+Command: gradlew.bat :checkDevicePii :app:assembleDebug --offline --console=plain
+Result: BUILD SUCCESSFUL in 22s
+PII guard: device-pii 检查通过，0 命中，allow=0 例外
+APK: release/build/app/outputs/apk/debug/AirMirror-0.1.0-m0-universal-debug.apk

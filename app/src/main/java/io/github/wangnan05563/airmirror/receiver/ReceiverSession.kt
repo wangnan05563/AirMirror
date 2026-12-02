@@ -725,7 +725,7 @@ class ReceiverSession(
      */
     private fun onDecodeFailure(codec: VideoDecoder, error: Throwable, stats: FlowStats) {
         stats.decodeFailures = if (error is IllegalStateException) DECODE_FAILURE_LIMIT else stats.decodeFailures + 1
-        Log.w(TAG, "decode failed (${stats.decodeFailures}/$DECODE_FAILURE_LIMIT)", error)
+        Log.w(TAG, "decode failed (${stats.decodeFailures}/$DECODE_FAILURE_LIMIT): ${Redactor.throwable(error)}")
         if (stats.decodeFailures < DECODE_FAILURE_LIMIT) return
         stats.decodeFailures = 0
         // 先摘掉 H.265 声明（PRD 8.7 异常表「改用 H.264 并降档」）：

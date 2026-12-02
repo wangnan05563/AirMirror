@@ -51,12 +51,13 @@ class DiagnosticPolicyTest {
     }
 
     @Test
-    fun `清缓存不碰设备身份与已授权设备`() {
+    fun `清缓存不碰设备身份，生产 cacheDir 子项可删`() {
         for (name in listOf("airmirror-pairing", "airmirror-dlna", "airmirror-diagnostics", "shared_prefs")) {
             assertFalse("清缓存删到了 $name", DiagnosticPolicy.mayDelete(name))
         }
-        assertTrue(DiagnosticPolicy.mayDelete("dlna-thumbnails"))
-        assertTrue(DiagnosticPolicy.mayDelete("http-cache"))
+        for (name in listOf("browser-cast", "qr-capture", "updates")) {
+            assertTrue("生产 cacheDir 子项 $name 不可删", DiagnosticPolicy.mayDelete(name))
+        }
     }
 
     @Test
