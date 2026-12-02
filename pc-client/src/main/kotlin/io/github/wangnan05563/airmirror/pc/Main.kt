@@ -423,7 +423,7 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
             onStats = { stats ->
                 SwingUtilities.invokeLater {
                     statsLabel.text = "帧=${stats.frames}  ${"%.1f".format(stats.fps)}fps  " +
-                        (if (stats.encodeMs > 0) "编码=${stats.encodeMs}ms  " else "编码=原生  ") +
+                        "${stats.label()}  " +
                         "${"%.1f".format(stats.bytes / 1024.0 / 1024.0)}MB"
                 }
             },
@@ -606,7 +606,7 @@ object Main {
                 windowTitle = windowTitle,
             ),
             onStatus = { println("[status] $it") },
-            onStats = { println("[stats] frames=${it.frames} fps=${"%.1f".format(it.fps)} req=$fps encode=${it.encodeMs}ms") },
+            onStats = { println("[stats] frames=${it.frames} fps=${"%.1f".format(it.fps)} req=$fps ${it.label()}") },
         )
         println("[status] 请求档 ${width}x$height@$fps 采集档 $captureMode（实际出帧率见 [stats] 的 fps=/req= 对照）")
         sender.start()

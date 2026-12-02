@@ -158,9 +158,11 @@
 | release 单测 | **147 类 / 1050 用例 / 0 失败 / 0 错误 / 0 跳过**（`ebff2c9`，`:app:testReleaseUnitTest`，BUILD SUCCESSFUL 4m1s，JUnit XML 逐类聚合） | **PASS**；同提交 `:app:testDebugUnitTest` = 148 类 / 1053 例 / 0 失败，差异恰为 `io.github.wangnan05563.airmirror.ui.ThemeRenderEvidenceTest`（3 例，仅 debug 变体执行），非用例丢失 |
 | 首帧 | A 档 5G 仅 2 个有效样本：`auth起=2175ms`（config+194ms）、`auth起=2279ms`（config+203ms） | **n=2/20**，P95 无统计意义，SLO-01 判「样本不足」（补齐属真机腿） |
 | P95 延迟 | 30 分钟轮 p90 读数 min=107 / 中位=193 / max=320ms，>150ms 的行 719/921；15 分钟修复验证轮中位=13ms、max=14ms | **判定挂起**：上报口径自 4f827c0 起剔除主动扣帧等待，两数不可互换（见 T06823） |
-| 1080p60 丢帧 | 等关键帧丢 0 / 晚到丢 0；30 分钟轮 Δ=27,600 帧、15 分钟轮 Δ=27,750 帧 → **0.00%** | 丢帧率本身 PASS，**但 SLO-08 的 1080p60 前提未成立**：30 分钟轮进流 15.12 帧/s、15 分钟轮 30.03 帧/s。**归因更正（T06870 六腿真机实测）**：把稳态档压到 720p30 的是接收端能力门限随 Wi-Fi 频段重配（2.4GHz `ceiling 720p30 gates=720p30 lock=auto`，断 Wi-Fi 后同一 APK 变 `ceiling 1080p60 gates=1080p60`），**不是发送端采集能力**——`--capture auto` 在 `1920x1080@60 12000k` 档 600s 全程稳持（`frames=37561 fps=58.0 req=60 encode=0ms`，末段稳值 60.0，零降档行）。旧记录「发送端夹到 `1280x720@30→15`、`854x480@15/30`」是只读一行 `[status]`、缺请求档对照造成的误判，缺陷已随 T06870 修复 |
+| 1080p60 丢帧 | 等关键帧丢 0 / 晚到丢 0；30 分钟轮 Δ=27,600 帧、15 分钟轮 Δ=27,750 帧 → **0.00%** | 丢帧率本身 PASS，**但 SLO-08 的 1080p60 前提未成立**：30 分钟轮进流 15.12 帧/s、15 分钟轮 30.03 帧/s。**归因更正（T06870 六腿真机实测）**：把稳态档压到 720p30 的是接收端能力门限随 Wi-Fi 频段重配（2.4GHz `ceiling 720p30 gates=720p30 lock=auto`，断 Wi-Fi 后同一 APK 变 `ceiling 1080p60 gates=1080p60`），**不是发送端采集能力**——`--capture auto` 在 `1920x1080@60 12000k` 档 600s 全程稳持（`frames=37561 fps=58.0 req=60 backend=ffmpeg gen=<N> encode=n/a`，末段稳值 60.0，零降档行；FFmpeg 子进程不暴露逐帧编码耗时，`encode=n/a` 即「未测」，不再以 `0ms` 冒充）。旧记录「发送端夹到 `1280x720@30→15`、`854x480@15/30`」是只读一行 `[status]`、缺请求档对照造成的误判，缺陷已随 T06870 修复 |
 | 30 分钟 soak | `FATAL EXCEPTION` 0、`Fatal signal` 0、`ANR in` 0、`tombstone` 0、`has died` 0、接收端 `Start proc` 0 次（整轮未重启进程）；统计连续 921 行、断点 0 | **PASS（仅 A 档）**；B/C 档无物理设备，G2 不成立 |
 | 内存 | PSS 141.3 → 146.4 MiB（末样 149,958 kB，**+5.1MB**）；电池温度 34.3 → 35.0 °C；CPU 见 §03.7 诊断项 | **PASS（仅 A 档）**：≤+80MB 且无单调增长 |
+
+> **`[stats]` 编码口径（T06909）**：`backend=ffmpeg` 时 `encode=n/a`，表示 FFmpeg 子进程未暴露逐帧编码耗时，不能判「编码慢」；`backend=jcodec` 时 `encode=<ms>` 是 JCodec 实测均值。`gen=` 是接收端下发的画质上限代次，回退/降档现场必须连同 `backend=`、`gen=` 一起复算，单看 `encode=` 会把两条路径混为一谈。
 
 ### 07.1 体积口径（SLO-12 增量为何暂不判）
 

@@ -47,12 +47,26 @@ class SenderEngine(
         val windowTitle: String? = null,
     )
 
+    enum class Backend(val wire: String) {
+        FFMPEG("ffmpeg"),
+        JCODEC("jcodec"),
+        UNKNOWN("unknown"),
+    }
+
     data class Stats(
         val frames: Long = 0,
         val bytes: Long = 0,
-        val encodeMs: Long = 0,
+        /** >=0 为实测编码耗时；-1 表示该后端不暴露逐帧耗时，不能拿 0 冒充。 */
+        val encodeMs: Long = -1,
         val fps: Double = 0.0,
-    )
+        val backend: Backend = Backend.UNKNOWN,
+        /** 接收端下发的画质上限代次；0 表示未启用上限。 */
+        val limitGeneration: Int = 0,
+    ) {
+        /** 机器可读的统计尾串：backend/gen 与 encode 一起出现，避免 encode=n/a 被误读成 0。 */
+        fun label(): String = "backend=${backend.wire} gen=$limitGeneration encode=" +
+            if (encodeMs >= 0) "${encodeMs}ms" else "n/a"
+    }
 
     companion object {
         /** 重连节奏：常态 3 秒；被接收端静默窗连续挡下时按 3/6/12/15 退避，封顶 15 秒。 */
@@ -261,7 +275,18 @@ class SenderEngine(
                     val now = System.nanoTime()
                     if (now - statWindow >= 1_000_000_000L) {
                         val currentFps = statFrames * 1e9 / (now - statWindow)
-                        onStats(Stats(frameCount.get(), byteCount.get(), 0, currentFps))
+                        onStats(
+                            Stats(
+                                frames = frameCount.get(),
+                                bytes = byteCount.get(),
+                                // FFmpeg 子进程只回 H.264 码流，不暴露逐帧编码耗时；这里保持 -1，
+                                // 由 stats 标签显示 encode=n/a，避免把「没测」写成「0ms」。
+                                encodeMs = -1,
+                                fps = currentFps,
+                                backend = Backend.FFMPEG,
+                                limitGeneration = generation.toInt(),
+                            ),
+                        )
                         statWindow = now
                         statFrames = 0
                     }
@@ -386,7 +411,16 @@ class SenderEngine(
             val now = System.nanoTime()
             if (now - statWindow >= 1_000_000_000L) {
                 val fps = statFrames * 1e9 / (now - statWindow)
-                onStats(Stats(frameCount.get(), bytes, encodeTotal / frameCount.get().coerceAtLeast(1) / 1_000_000, fps))
+                onStats(
+                    Stats(
+                        frames = frameCount.get(),
+                        bytes = bytes,
+                        encodeMs = encodeTotal / frameCount.get().coerceAtLeast(1) / 1_000_000,
+                        fps = fps,
+                        backend = Backend.JCODEC,
+                        limitGeneration = limitGeneration.get().toInt(),
+                    ),
+                )
                 statWindow = now
                 statFrames = 0
             }
