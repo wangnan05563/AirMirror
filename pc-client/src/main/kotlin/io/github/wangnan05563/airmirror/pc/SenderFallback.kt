@@ -28,6 +28,7 @@ internal object SenderFallback {
         fps: Int,
         bitrateKbps: Int,
         generation: Long,
+        source: String = "未知",
     ): String {
         val req = "$reqWidth" + "x$reqHeight@$reqFps ${reqBitrateKbps}kbps"
         val now = "$width" + "x$height@$fps ${bitrateKbps}kbps"
@@ -37,6 +38,27 @@ internal object SenderFallback {
             width <= reqWidth && height <= reqHeight && fps <= reqFps && bitrateKbps <= reqBitrateKbps -> "已夹住"
             else -> "被上调"
         }
-        return "档位对照 请求 $req → 生效 $now（$state，上限代次 $generation）"
+        val by = if (state == "已夹住") source else "无"
+        return "档位对照 请求 $req → 生效 $now（$state，压制方=$by，上限代次 $generation）"
+    }
+
+    /** 机器可读的档位来源（T06908）：GUI/CLI 的 [stats] 与端到端断言共用，不另造第二套口径。 */
+    fun gearSignal(
+        reqWidth: Int,
+        reqHeight: Int,
+        reqFps: Int,
+        reqBitrateKbps: Int,
+        width: Int,
+        height: Int,
+        fps: Int,
+        bitrateKbps: Int,
+        source: String = "unknown",
+    ): String {
+        val req = "$reqWidth" + "x$reqHeight@$reqFps"
+        val now = "$width" + "x$height@$fps"
+        val same = width == reqWidth && height == reqHeight && fps == reqFps && bitrateKbps == reqBitrateKbps
+        val capped = width <= reqWidth && height <= reqHeight && fps <= reqFps && bitrateKbps <= reqBitrateKbps
+        val by = if (same) "none" else if (capped) source else "raised"
+        return "req=$req eff=$now by=$by"
     }
 }

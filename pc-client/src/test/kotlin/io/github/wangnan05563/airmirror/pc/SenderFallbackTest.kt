@@ -47,14 +47,28 @@ class SenderFallbackTest {
         val capped = SenderFallback.gearText(
             reqWidth = 1920, reqHeight = 1080, reqFps = 60, reqBitrateKbps = 12000,
             width = 1280, height = 720, fps = 30, bitrateKbps = 6000, generation = 2L,
+            source = "接收端上限",
         )
         assertTrue(capped, capped.contains("请求 1920x1080@60 12000kbps"))
         assertTrue(capped, capped.contains("生效 1280x720@30 6000kbps"))
         assertTrue(capped, capped.contains("已夹住"))
         assertTrue(capped, capped.contains("上限代次 2"))
+        assertTrue("T06908：必须说清被谁压下来", capped.contains("压制方=接收端上限"))
 
         val uncapped = SenderFallback.gearText(1280, 720, 30, 6000, 1280, 720, 30, 6000, 0L)
         assertTrue(uncapped, uncapped.contains("未夹住"))
+        assertTrue(uncapped, uncapped.contains("压制方=无"))
+    }
+
+    @Test
+    fun `机器可读档位信号带压制方且无压制时为none`() {
+        val capped = SenderFallback.gearSignal(1920, 1080, 60, 12000, 1280, 720, 30, 6000, "receiver")
+        assertTrue(capped, capped.contains("req=1920x1080@60"))
+        assertTrue(capped, capped.contains("eff=1280x720@30"))
+        assertTrue(capped, capped.contains("by=receiver"))
+
+        val uncapped = SenderFallback.gearSignal(1280, 720, 30, 6000, 1280, 720, 30, 6000, "none")
+        assertTrue(uncapped, uncapped.contains("by=none"))
     }
 
     @Test

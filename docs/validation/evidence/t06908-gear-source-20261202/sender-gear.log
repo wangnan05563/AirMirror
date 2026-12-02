@@ -1,0 +1,19 @@
+[status] 请求档 1920x1080@60 采集档 AUTO（实际出帧率见 [stats] 的 fps=/req= 对照）
+[status] 连接 127.0.0.1:41523 …
+[status] 握手成功 v1，对方=Android SDK built for x86_64，已加密
+[status] 已授权，开始采集 1920x1080@60
+[status] 系统声音：WASAPI 回环 + AAC 48000 Hz · 双声道 · 128 kbps
+[status] 接收端画质上限 1280x720@30 5000kbps（降档来源=接收端上限），重建编码器
+[status] FFmpeg 原生采集：D:\code\Data_ffmpeg\bin\ffmpeg.exe
+[status] FFmpeg 采集 1280x720@30 5000kbps（上限代次 1）
+[status] 档位对照 请求 1920x1080@60 12000kbps → 生效 1280x720@30 5000kbps（已夹住，压制方=接收端上限，上限代次 1）
+[stats] frames=1 fps=0.3 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1280x720@30 by=receiver
+[stats] frames=58 fps=52.6 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1280x720@30 by=receiver
+[stats] frames=92 fps=33.5 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1280x720@30 by=receiver
+[stats] frames=120 fps=26.7 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1280x720@30 by=receiver
+[stats] frames=154 fps=33.3 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1280x720@30 by=receiver
+[status] 接收端画质上限 854x480@15 2000kbps（降档来源=接收端上限），重建编码器
+[status] FFmpeg 采集 854x480@15 2000kbps（上限代次 2）
+[status] 档位对照 请求 1920x1080@60 12000kbps → 生效 854x480@15 2000kbps（已夹住，压制方=接收端上限，上限代次 2）
+[stats] frames=168 fps=0.2 req=60 backend=ffmpeg gen=2 encode=n/a gear=req=1920x1080@60 eff=854x480@15 by=receiver
+[stats] frames=184 fps=15.4 req=60 backend=ffmpeg gen=2 encode=n/a gear=req=1920x1080@60 eff=854x480@15 by=receiver

@@ -62,10 +62,15 @@ class SenderEngine(
         val backend: Backend = Backend.UNKNOWN,
         /** 接收端下发的画质上限代次；0 表示未启用上限。 */
         val limitGeneration: Int = 0,
+        /** T06908：`req=... eff=... by=receiver|none|raised`，把「被谁压下来」带进每行统计。 */
+        val gear: String = "",
     ) {
         /** 机器可读的统计尾串：backend/gen 与 encode 一起出现，避免 encode=n/a 被误读成 0。 */
-        fun label(): String = "backend=${backend.wire} gen=$limitGeneration encode=" +
-            if (encodeMs >= 0) "${encodeMs}ms" else "n/a"
+        fun label(): String {
+            val enc = if (encodeMs >= 0) "${encodeMs}ms" else "n/a"
+            val gearPart = if (gear.isNotBlank()) " gear=$gear" else ""
+            return "backend=${backend.wire} gen=$limitGeneration encode=$enc$gearPart"
+        }
     }
 
     companion object {
@@ -257,8 +262,20 @@ class SenderEngine(
             val height = limitHeight.takeIf { it > 0 } ?: cfg.height
             val fps = limitFps.takeIf { it > 0 } ?: cfg.fps
             val bitrate = limitBitrate.takeIf { it > 0 } ?: cfg.bitrateKbps
+            // T06908：压制方必须是显式状态，不能靠「生效档比请求小」反推。
+            val gearSource = if (generation > 0L) "receiver" else "none"
+            val gear = SenderFallback.gearSignal(
+                cfg.width, cfg.height, cfg.fps, cfg.bitrateKbps,
+                width, height, fps, bitrate, gearSource,
+            )
             onStatus("FFmpeg 采集 ${width}x$height@$fps ${bitrate}kbps（上限代次 $generation）")
-            onStatus(SenderFallback.gearText(cfg.width, cfg.height, cfg.fps, cfg.bitrateKbps, width, height, fps, bitrate, generation))
+            onStatus(
+                SenderFallback.gearText(
+                    cfg.width, cfg.height, cfg.fps, cfg.bitrateKbps,
+                    width, height, fps, bitrate, generation,
+                    source = if (gearSource == "receiver") "接收端上限" else "无",
+                ),
+            )
             statWindow = System.nanoTime()
             statFrames = 0
             val encoder = FfmpegCaptureEncoder(
@@ -285,6 +302,7 @@ class SenderEngine(
                                 fps = currentFps,
                                 backend = Backend.FFMPEG,
                                 limitGeneration = generation.toInt(),
+                                gear = gear,
                             ),
                         )
                         statWindow = now
@@ -379,6 +397,10 @@ class SenderEngine(
         this.encoder = encoder
 
         val frameNanos = 1_000_000_000L / cfg.fps.coerceAtLeast(1)
+        val legacyGear = SenderFallback.gearSignal(
+            cfg.width, cfg.height, cfg.fps, cfg.bitrateKbps,
+            cfg.width, cfg.height, cfg.fps, cfg.bitrateKbps, "none",
+        )
         val start = mediaEpochNanos.takeIf { it > 0L } ?: System.nanoTime()
         var next = start
         var bytes = 0L
@@ -419,6 +441,7 @@ class SenderEngine(
                         fps = fps,
                         backend = Backend.JCODEC,
                         limitGeneration = limitGeneration.get().toInt(),
+                        gear = legacyGear,
                     ),
                 )
                 statWindow = now
@@ -501,7 +524,7 @@ class SenderEngine(
         limitFps = fps
         limitBitrate = bitrate
         limitGeneration.incrementAndGet()
-        onStatus("接收端画质上限 ${cappedWidth}x${cappedHeight}@$fps ${bitrate}kbps，重建编码器")
+        onStatus("接收端画质上限 ${cappedWidth}x${cappedHeight}@$fps ${bitrate}kbps（降档来源=接收端上限），重建编码器")
         ffmpegEncoder?.stop()
     }
 }
