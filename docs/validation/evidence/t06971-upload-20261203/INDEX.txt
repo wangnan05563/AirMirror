@@ -2,6 +2,6 @@
 # 归属：t06971-upload-20261203　生成日期：2026-12-03　文本类入库前已脱敏
 
 after-upload.xml  802  sha256=8237c1500896467af534cabeb60d447c6fdbf623395ee459fcf04717defcb234  来源=t06971-upload-20261203/after-upload.xml  证明=T06971 上传投屏证据
-guest-entry.xml  4806  sha256=d96ab5f0a03fc496c8f25ec278f3b45a1dab6b3f93c25d76edcff64c9151b6bd  来源=t06971-upload-20261203/guest-entry.xml  证明=T06971 上传投屏证据
+guest-entry.xml  4793  sha256=3677961ccf4367dab4910e09dc21a0237d8f0d1fd83a48215c8b5c089dc5cb20  来源=t06971-upload-20261203/guest-entry.xml  证明=T06971 上传投屏证据
 README.md  2622  sha256=0786b1a357092c383677deff7480bc12f1118f04401170c3a3f20f87fabddc48  来源=t06971-upload-20261203/README.md  证明=T06971 上传投屏证据
 upload-sample.png  3847  sha256=5387b58c2240d186945f1ca3f075f9ae963ee307288f64a15505ec79e68a11b9  来源=t06971-upload-20261203/upload-sample.png  证明=T06971 上传投屏证据

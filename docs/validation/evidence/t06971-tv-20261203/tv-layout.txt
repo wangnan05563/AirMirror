@@ -1,0 +1,10 @@
+T06971 TV layout evidence (uiautomator dump of ReceiverActivity, not OCR/synthetic)
+- display override 1920x1080 / 240dpi, root hierarchy bounds [0,0][1920,1080], rotation=0
+- TvFocus.isTvMode -> TvLayoutSpec.isTvLayout(uiModeTv=false, width=1920, height=1080)=true
+  (TvLayoutSpec.LARGE_SCREEN_MIN_WIDTH_PX=1024, width>=1024 && width>height)
+- access mode CONFIRM; "更多信息" expanded; PAGE_DOWN to bottom; page shows TV-width layout
+- 浏览器投屏（仅本机）：http://127.0.0.1:33961/w/<TOKEN>/ | bounds [96,413][1824,481]
+- 仅本机可访问，明文 HTTP 未加密；跨设备请走加密私有通道。 | bounds [96,481][1824,540]
+- 浏览器投屏二维码，扫码打开上传页 | bounds [870,552][1050,732]
+- 14 秒后更换投屏码 | bounds [96,342][1824,413]
+Note: screencap is black because ReceiverActivity uses FLAG_SECURE; this XML hierarchy is the usable UI evidence, matching the prior narrow/upload T06971 method.

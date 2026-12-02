@@ -1,0 +1,4 @@
+device=<DEVICE_NAME>
+wm size=1920x1080 (override; physical 1440x3200, record retained out of repo)
+wm density=240 (override; physical 450)
+UI=ReceiverActivity waiting page, CONFIRM mode, more info expanded, PAGE_DOWN

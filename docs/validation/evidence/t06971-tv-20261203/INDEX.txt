@@ -1,0 +1,7 @@
+# t06971-tv-20261203 证据清单（T06830 规范：docs/validation/AirMirror-规范-验收证据落盘.md）
+# 归属：t06971-tv-20261203　生成日期：2026-12-03　文本类入库前已脱敏
+
+README.md  1749  sha256=66e73f6da59d202a7535d012280094c0da17ab2121e8d939d37ad74f1d5919e7  来源=t06971-tv-20261203/README.md  证明=T06971 TV 布局渲染补证说明
+display.txt  217  sha256=b713966c09cee889aa6c657843573284c4df9b3b63d258cab29dac6a2de8f2d4  来源=t06971-tv-20261203/display.txt  证明=T06971 TV 布局 1920x1080/240dpi 现场记录
+tv-layout.txt  945  sha256=fd1a1f18361f5ec13bb90ab9de8aed298eed198ec523c2bcc204fb0e3db52a4b  来源=t06971-tv-20261203/tv-layout.txt  证明=T06971 浏览器入口行与明文告警可见
+tv-ui.xml  7182  sha256=be33f3b062d45c2e41acb2021568136c3b681a30668434f371e6d4445d1d674b  来源=t06971-tv-20261203/tv-ui.xml  证明=T06971 TV 布局 uiautomator 原始层级（已脱敏）
