@@ -1,0 +1,14 @@
+AirMirror signaling on http://127.0.0.1:58082 (reference only)
+[AUTH] candidates rejected without session capability token
+[GET] /v1/candidates
+[POST] /v1/match
+[POST] /v1/match
+[POST] /v1/candidates
+[GET] /v1/candidates
+[AUTH] candidates rejected without session capability token
+[GET] /v1/candidates
+[AUTH] candidates rejected without session capability token
+[GET] /v1/candidates
+[AUTH] candidates rejected without session capability token
+[POST] /v1/candidates
+[POST] /v1/abort

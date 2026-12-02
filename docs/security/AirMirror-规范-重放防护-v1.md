@@ -1,6 +1,6 @@
 # AirMirror 安全规范 · 重放防护口径（T06829，v1）
 
-> 状态：客户端侧本轮落地；信令服务侧只定口径，实现走派生单 **T06919**。
+> 状态：客户端侧已落地；信令服务侧已由 **T06919** 落地（会话 token 鉴权 + 日志脱敏，2026-12-02）。
 > 范围 = T05764 安全走查「其他发现」三处未强制项：①加密媒体/控制帧、②跨网打洞探针、③信令候选转发。
 > 上游口径：`AirMirror-规范-低熵码暴露面-v1.md`（T06828，探针密钥按会话慢派生）、`AirMirror-规范-设备身份锚-v3.md`（T04493/T06827）。
 
@@ -22,7 +22,7 @@
 | --- | --- | --- | --- |
 | ① 加密帧原样重放 | `protocol-core/.../MediaCipher.kt`（`isReplay`）、`app/.../net/StreamConnection.kt`（`receive`）、`pc-client/.../PcConnection.kt`（`receive`） | 接收侧**密文身份滑动窗口**去重：先过 AEAD，再取密文 SHA-256 前 8 字节登记（`REPLAY_WINDOW=4096` 帧）；窗口内第二次出现只丢这一帧，**不断会话**。两端同口径 | 越过窗口的旧帧会被当成新帧再解一次（见 §03）；窗口是帧数不是时间，超低码率长会话覆盖不到全程 |
 | ② 打洞探针重放 | `app/.../crossnet/CrossNetProtocol.kt`（`PunchWire`）、`UdpPuncher.kt` | 令牌绑**时效档位**：`SLOT_SECONDS=30`，收端接受 ±`SLOT_TOLERANCE=2` 档；探针每轮按当前档位重算，包长与线格式不变 | 重放窗口从「整个会话」缩到约 150 秒，缩不到零；两端墙上时间偏差 >60 秒时跨网打洞会失败 |
-| ③ 候选转发无鉴权、内网地址回传 | `scripts/signal-server.py` | **本单不改服务端代码**（该文件有并行会话未提交改动），口径写进 §05，实现建派生单 T06919 | 参考实现仍只认 sessionId；客户端已按 §05.1 自证兜底 |
+| ③ 候选转发无鉴权、内网地址回传 | `scripts/signal-server.py` | **T06919 已落地**：配对回执下发 128 位一次性会话 token；候选上报必须持本角色 token、查询/放弃持任一角色 token，否则 403；访问日志只记路由，sessionId 与候选地址不落盘 | 参考实现已不能仅凭 sessionId 读写候选；旧版客户端不兼容（服务端回 403，需同步升级） |
 
 ## 03 ①：为什么是「密文身份」而不是显式序号（必须记清，别当成偷懒）
 
@@ -46,12 +46,13 @@
 `scripts/signal-server.py` 自述「参考实现，不内置鉴权」——这句话**不能当免责条款用**。口径：
 
 1. **客户端兜底（已落地，本单交付）**：候选地址只当路标，能不能算「打通」一律由打洞令牌自证（密钥 = 投屏码 + 本会话 sessionId 慢派生，且绑时效档位）。所以信令服务被污染、被拖库、或干脆是恶意方搭的，最坏后果是「打不通」与「看见谁在配对」，不是「画面被接管」。这条是本单真正的防线，服务端改不改都不影响它成立。
-2. **服务端必须做（T06919）**：会话所有权——首个用该 sessionId 完成配对的连接才持有它，之后的候选上报/查询必须来自同一连接或携带一次性回执 token；否则 403 并计数。
-3. **sessionId 不得进日志（T06919）**：候选查询现在是 `GET /v1/candidates?session=<hex>&role=N`，而服务端 `log_message` 把 `self.path` 原样写进 INFO 日志，Nginx/Caddy 默认访问日志也会记整条 URL。sessionId 是 16 随机字节、猜不中，但一旦进日志就成了长期可用的候选注入凭据（服务端会话 TTL 只有 90 秒，日志留存期远超它）。要么把 session 挪进请求体，要么只记 route。
+2. **服务端已做（T06919，2026-12-02）**：配对成功的 200 回执通过 `X-AirMirror-Session-Token` 下发 128 位一次性 token；候选上报必须持「本角色」token，查询/放弃持任一角色 token，缺失或不匹配一律 403 并计数。客户端 `SignalingClient` 按 sessionId 缓存 token 并随请求发送；旧客户端不兼容，服务端与客户端需同批升级。
+3. **sessionId 不得进日志（T06919 已落地）**：候选查询仍是 `GET /v1/candidates?session=<hex>&role=N`，但服务端 `log_message` 只记「方法 + 路由」，不记 query、不记 `fmt/args`（后者含完整 request-line）。样例日志见 `docs/validation/evidence/t06919-signal-auth-20261202/server.log`：无 32 位 sessionId、无候选地址。
 4. **内网地址回传的定性**：候选是明文内网 IP:端口，信令服务与它的日志、库表都能看到。定性为**网络拓扑泄露**（可用于内网测绘与定向打洞），不等同于凭据泄露；因此约束是「不落盘、不进审计日志、只在 TTL 内存活」，而不是「必须端到端加密候选」。部署在 TLS 反代之后仍是硬要求。
 
 ## 06 验证与残余
 
 - 单测：`MediaCipherTest`（重放判定、窗口淘汰、方向独立）、`EncryptedFrameReplayTest`（`app`，按线上原始字节回放已捕获的加密视频/控制帧：只生效一次、后续帧照收、会话不断；发送端重传不误杀；加密会话里的明文帧仍按协议异常断开）、`PcConnectionTest.replayedEncryptedFrameIsDroppedOnTheSenderSide`（发送端侧同口径）、`CrossNetProtocolTest`（档位容差与越窗作废）、`UdpPuncherTest.窗口内的探针能打通_越窗的同一条探针打不通`（正向对照，排除「包没送到」）。
+- T06919 信令鉴权：`scripts/test-signal-auth.py` 线协议冒烟（无 token/伪造 token → 403，持 token 上报/查询 → 200，日志无 sessionId/候选地址）；客户端 `SignalingTest` 断言 token 随候选上报与查询发送。证据 `docs/validation/evidence/t06919-signal-auth-20261202/`。
 - 未做（诚实标注）：真机镜像口上抓包重放的端到端取证。原因与 T06828 相同——已装机老接收端不可重装，且本单改动都在连接层，端到端复跑要等签名通道 T06916。
 - 残余：跨网配对仍是低熵码 + 128 位 sessionId 的组合，抬到高熵配对待决（T06917）；访客网页仍是 HTTP（T06918）。
