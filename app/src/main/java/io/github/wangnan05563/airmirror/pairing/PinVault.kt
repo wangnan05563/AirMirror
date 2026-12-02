@@ -3,9 +3,9 @@ package io.github.wangnan05563.airmirror.pairing
 import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import android.util.Log
 import androidx.annotation.RequiresApi
 import java.security.KeyStore
-import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -28,9 +28,11 @@ class PinVault(private val key: () -> SecretKey?) {
         if (plain.isEmpty()) return ""
         val secret = key() ?: return ""
         return runCatching {
-            val iv = ByteArray(IV_LENGTH).also { SECURE_RANDOM.nextBytes(it) }
             val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(Cipher.ENCRYPT_MODE, secret, GCMParameterSpec(TAG_BITS, iv))
+            // AndroidKeyStore 默认要求随机 IV：加密时不能自带 IV，否则 init 直接抛
+            // InvalidAlgorithmParameterException。让 KeyStore 生成，再把 cipher.iv 存进密文头。
+            cipher.init(Cipher.ENCRYPT_MODE, secret)
+            val iv = cipher.iv
             toHex(iv + cipher.doFinal(plain.toByteArray(Charsets.UTF_8)))
         }.getOrDefault("")
     }
@@ -57,7 +59,6 @@ class PinVault(private val key: () -> SecretKey?) {
         private const val IV_LENGTH = 12
         private const val TAG_BITS = 128
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
-        private val SECURE_RANDOM = SecureRandom()
         private const val HEX = "0123456789abcdef"
 
         internal fun toHex(bytes: ByteArray): String = buildString(bytes.size * 2) {
@@ -81,6 +82,7 @@ class PinVault(private val key: () -> SecretKey?) {
 
 /** AndroidKeyStore 里的 PIN 主密钥：首次用到时生成，之后只从密钥库里取，永不导出。 */
 object PinMasterKey {
+    private const val TAG = "AirMirrorPinVault"
     internal const val DEFAULT_ALIAS = "airmirror-pin-master-key"
     private const val ANDROID_KEYSTORE = "AndroidKeyStore"
 
@@ -89,22 +91,29 @@ object PinMasterKey {
         return runCatching {
             val store = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
             (store.getKey(alias, null) as? SecretKey) ?: generate(alias)
-        }.getOrNull()
+        }.onFailure { Log.w(TAG, "keystore key unavailable alias=$alias", it) }.getOrNull()
     }
 
     @RequiresApi(Build.VERSION_CODES.M)
-    private fun generate(alias: String): SecretKey? = runCatching {
-        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
-        generator.init(
-            KeyGenParameterSpec.Builder(
-                alias,
-                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
-            )
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(256)
-                .build(),
-        )
-        generator.generateKey()
-    }.getOrNull()
+    private fun generate(alias: String): SecretKey? {
+        // 部分厂商 KeyStore 只接受 128 位 AES；256 失败时降一档，仍由系统密钥库托管。
+        for (size in intArrayOf(256, 128)) {
+            val key = runCatching {
+                val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
+                generator.init(
+                    KeyGenParameterSpec.Builder(
+                        alias,
+                        KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+                    )
+                        .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                        .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                        .setKeySize(size)
+                        .build(),
+                )
+                generator.generateKey()
+            }.onFailure { Log.w(TAG, "keystore generate failed alias=$alias size=$size", it) }.getOrNull()
+            if (key != null) return key
+        }
+        return null
+    }
 }

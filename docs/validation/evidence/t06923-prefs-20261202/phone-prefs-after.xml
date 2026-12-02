@@ -1,0 +1,17 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="trusted_v2">15068eaacd72877020f0ae8937dcd0e5e3493c743f65841a0fea5224873d1ed7f4c3ee27ab4d5fe75080d2c61e1e389afe56e63cd370816b9317a128122c7e59163b8af67fc5c2f6194df1</string>
+    <string name="display_mode">FIT</string>
+    <boolean name="mirror_audio" value="true" />
+    <string name="access_mode">TRUSTED_ONLY</string>
+    <string name="device_id_v2">fa313eaa8480faf02af72a4e9fb090b2eeba8d0bbfc4fe41f31e9ebcaf7fb8be1152687ae1cdc60166bfcff19fd0d0</string>
+    <boolean name="portrait_label" value="true" />
+    <string name="device_name">SMG9980-16</string>
+    <string name="quality_lock">auto</string>
+    <boolean name="first_launch" value="false" />
+    <boolean name="permission_asked_android.permission.RECORD_AUDIO" value="true" />
+    <string name="last_cast_target">am-b6baa74870f64603|62707A30312D3634|1796208714493</string>
+    <string name="device_identity_key_v2">a01a9c7102379be45049b32067ce8ae3b32f4df669bc2b6669059749f93c03299d3092d91e9c5a407379758aa4af41728d35f3a82784a0011d22cfecda452ef07824acc248a88cca0369a5cb74240b099332b161dddb5c8ec2704b4e662c8fab9281cb85e9c80aa94505955d9fc1690e87e5dd4a145faa4e3f6c86ccbc8e5abc6877d81249d203d346d3c762ce3dd3eeb707897e9c717456a1e11bc41393bc114e157014b6bc44adc86a9aa6bf6986a86f40d951ce40eca58e66a49716c9c8592be187ed448ddd5be130c9d99dce09594ed4fadf595dfe1ae8c80fc0dbdc865a4ac5db900b10e149858e707069503c5a163fb7f1e10303d1de4875026f2c7429db8bfd75fffa06d79e0924bcb31a08ed1126e8f659e79c813c0b2c4cfa1d16365032c69b4fca881aff79963d27394b01cfceafd482e6cab3b57df73b220f00bda048a4d08b70a84afa03fe260603a289b96e88962200f1e3fa41f94e779c69e75658e695a8a5b743c3c9d1791e26e5bbd256c6e1e4f712e03382d58ffdf1d11e7f961c9deaa06e1bac9eec2dcabbebcd3d76ab1099bf13ea175ce5eb22ca42287c53e4a33e4c8d6bc3bf859eab207b8e74bed505f3284087fb795d801bea8a0281067e0f3033cac503773eae6cec23fcedcb2e32fdbb500c4a02f2dbe93aabaf5aef2305118b89</string>
+    <boolean name="permission_asked_android.permission.POST_NOTIFICATIONS" value="true" />
+    <string name="pin_state_v2">a52ff09962c07e699beb8b1f22582ed2ff9494eb92b8db98cea322ec136096cbf0c7a011d01d0796771e26c2bf4eabe3d6f898368bce2895</string>
+</map>

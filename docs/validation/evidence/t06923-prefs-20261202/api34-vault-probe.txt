@@ -1,0 +1,10 @@
+sdk=34
+aliases=[airmirror-device-id-key, airmirror-pin-master-key]
+directGenerate=true
+master=true
+sealed=e38695cb94dd321cf635e9baae177bf7d4b1b75d852062f0dc74543c2c3c017b7f
+deviceId=am-c8c04358e3fa46aa
+identityPubBytes=91
+trusted=# AirMirror TrustRegistry v3
+probe-a	探针	1	-
+publicHex=3059301306072a8648ce3d020106082a8648ce3d030107034200048986b8a85101e2f940c541ddba790e8abd6e2c0d81694d864e8cf89e9a3520bac53fe5a3c910ab968f809ce31daf8ec458245708eb6f146e625877f9ac933ba3
