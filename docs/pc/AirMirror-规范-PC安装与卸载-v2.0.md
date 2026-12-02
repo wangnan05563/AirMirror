@@ -113,15 +113,19 @@ AirMirror-PC/
 - `package-pc.ps1` 选 JDK 时按 `android-tools.config.json` 的 17–22 区间筛选，不再盲用环境 `JAVA_HOME`。
 - 发布记录里的 `Artifacts` 同时含 `.apk` 与 `AirMirror-PC-*.zip`。
 
-## 06A 应用内在线更新（2026-12-02 补充，T06955）
+## 06A 应用内在线更新（2026-12-02 补充，T06955 / T06953）
 
-PC 端此前没有任何更新入口：用户只能自己回 GitHub 翻 Release。现补「帮助 → 检查更新…」（`Ctrl+U`）。
+PC 端此前没有任何更新入口：用户只能自己回 GitHub 翻 Release。现补两条路径：**启动静默检测 + 顶部更新条**（不点菜单也能看到新版本），以及「帮助 → 检查更新…」（`Ctrl+U`）。
 
 - **版本来源**：包根 `VERSION`（安装版与便携 ZIP 根目录都有，打包脚本写入）。定位方式是「从 jar 位置向上找第一个含 `VERSION` 的目录」，因此 `app\lib\pc-client.jar` 与解压即用的形态都成立；`-Dairmirror.version=` 可覆盖。开发运行没有该文件，菜单会直接说明「开发运行，跳过检查」，不拿假版本号去比。
 - **数据源**：内置 `https://api.github.com/repos/wangnan05563/AirMirror/releases/latest`（Q-6：只发 GitHub Release），不开放手填地址。
 - **资产挑选**：只认 `win-x64`，`-setup.exe` 优先，没有才退到 `-win-x64.zip`；`.apk` 与名字含 `unsigned` 的资产一律跳过——同一次 Release 里挂着安卓包，挑错等于把 APK 装到 Windows 上。
 - **版本判定**：先比 tag 尾部 `YYYYMMDD-NNN` 换算的 versionCode（`v0.1.0-m0.20261202-003 → 261202003`），再按段比 versionName。只看名字会让「本地包版本码更高」的情形误提示降级安装。
-- **下载**：落到 `%TEMP%\AirMirror-PC-update\`，先写 `.part` 再改名；声明的 `Content-Length` 与实际字节数不符即失败，不留半个安装包。地址限定 `github.com` / `api.github.com` / `objects.githubusercontent.com`，API 响应里出现别的域名直接拒绝。
+- **触发时机**：主窗口起来后静默查一次（后台线程），**只有发现新版本**才在表单上方显示更新条；已最新、断网、解析失败都不弹任何东西。手动「检查更新…」是用户主动问结论，才会出现「已是最新」或错误提示。
+- **更新条（T06953）**：常驻显示「发现新版本 vX（当前 vY），安装包 36.6 MB」，右侧三个动作——`立即更新` / `更新说明` / `忽略此版本`。忽略只在本次运行生效，菜单仍可随时手动检查。更新条默认不可见，不占首屏高度。
+- **下载**：落到 `%TEMP%\AirMirror-PC-update\`，先写 `.part` 再改名。**失败绝不把 `.part` 改名成目标文件**，半截安装包不会出现在用户面前。
+- **断点续传**：`.part` 存在时发 `Range: bytes=N-`；只有 `206` 才追加写，服务器回 `200`（忽略 Range）则截断重写，避免文件从中间错位。`416` 视为续传点失效，丢掉 `.part` 重下一次。资产名里带版本，版本一变文件名就变，不会把旧版本的半截包拼到新版本上。
+- **暂停/继续**：下载对话框的「暂停」只置取消标志，写盘循环在下一个 64 KB 块前停下并抛 `PcDownloadCancelled`；`.part` 保留，更新条切成「已下载 12.0 MB / 36.6 MB，继续后从断点接着传」，按钮变「继续下载」。失败同样保留 `.part`，按钮变「重试」。
 - **安装**：安装版下载完可「立即安装」——先 `ping` 等 2 秒再 `start` 安装器，然后 `System.exit(0)`。NSIS 脚本没有「关闭正在运行的程序」逻辑，jar 被占用时 `SetOverwrite on` 会直接失败，所以顺序不能反过来。便携版拿到 ZIP 后只打开所在文件夹，由用户覆盖。
 - **无界面冒烟**：`java -cp "app\lib\*" ...pc.Main --check-update` 输出 `AIRMIRROR_PC_UPDATE_AVAILABLE|UP_TO_DATE|FAIL|SKIP`（纯 ASCII，避免 Windows 控制台按 GBK 解码 JDK 的 UTF-8 输出变成乱码），发版后可直接拿它验证内置地址与解析口径。
 
@@ -131,7 +135,7 @@ PC 端此前没有任何更新入口：用户只能自己回 GitHub 翻 Release�
 
 | 验证 | 结果 | 证据 |
 | --- | --- | --- |
-| PC JVM 单测 | **19 / 19 通过** | `release/build/pc-client/test-results/test`；新增 `OnboardingStateTest` 3 项 |
+| PC JVM 单测 | **151 / 151 通过** | `release/build/pc-client/test-results/test`；其中更新链路 `PcUpdateTest` 29 + `PcUpdateBannerTest` 7 + `PcUpdateMenuTest` 4 |
 | 向导状态往返 | 通过 | 中文/引号/反斜杠 JSON 往返、损坏文件回退、skip/complete 判定 |
 | ZIP 布局 | 通过 | 11 个必需条目全部存在：入口、安装脚本、lib、runtime java/javaw、三份脚本、README/VERSION/BUILD-INFO |
 | 静默安装 | **40,593 ms** | 解压后 `install.ps1 -Silent -NoShortcuts -NoRegistry`，含包内运行时 self-check；另一次 53,938 ms |
@@ -145,6 +149,9 @@ PC 端此前没有任何更新入口：用户只能自己回 GitHub 翻 Release�
 | 同网发现 ≤3s | 未实测 | 当前无接收端广播；T06128 现场项 |
 | Win11 | 未实测 | 脚本只用 Win10/11 共有 `NetSecurity`、`robocopy`、HKCU；T06115 需补 Win11 实机 |
 | 首帧/首次投屏 | 未实测 | 无在线接收端；T06115 |
+| 启动静默检测（真实网络） | 通过 | 包根 `VERSION=0.1.0-m0.20261101-001` 启动后**未点菜单**，更新条自动出现：`v0.1.0-m0.20261126-001`、36.6 MB、按钮「立即更新」；同机改成线上版本号后重启，更新条保持隐藏 |
+| 断点续传协议 | 通过 | GitHub 资产对 `Range: bytes=5242880-` 返回 `206` + `Content-Range: bytes 5242880-5243000/38392795`；本地 HTTP 服另覆盖「206 追加 / 200 忽略 Range 时截断重写 / 416 重下 / 取消保留 `.part`」四条 |
+| 更新条布局 | 通过 | 构造 `PcSenderFrame`：`BANNERS=1`，隐藏态不占高；显示后 `y=0`、`562x45`，`reset()` 后归隐 |
 
 ### 7.1 两个实测失败与修复
 
@@ -162,7 +169,7 @@ PC 端此前没有任何更新入口：用户只能自己回 GitHub 翻 Release�
 | AP 隔离 | 当前无可控路由器 | T06129 |
 | FFmpeg 实际打包 | 本轮未提供 FFmpeg 目录，`ffmpeg/` 为空；JCodec 兜底可用 | 后续传 `-FfmpegDir` 再打包 |
 | 「立即安装」的完整覆盖链 | 只验到「选中资产 + 下载 + 启动安装器」；真正覆盖运行中的 `app\lib` 需在一台装了旧版的机器上跑一遍 | 下次发版后实机验 |
-| 更新包下载完整性 | 单测用本地 HTTP 服覆盖了正常/截断，未跑 38 MB 真实资产 | 发版后 `--check-update` 顺手核一次 |
+| 更新包整包真实下载 | 38 MB 资产本轮只跑通本地 HTTP 服（正常/续传/截断/取消）与真实 `206` 协议探测；整包下载受当前网络（约 22 KB/s）限制未跑完 | 发版后 `--check-update` 或更新条顺手核一次 |
 
 ## 09 文件清单
 
@@ -178,8 +185,11 @@ PC 端此前没有任何更新入口：用户只能自己回 GitHub 翻 Release�
 - `pc-client/src/test/kotlin/.../OnboardingStateTest.kt`：3 项状态测试。
 - `pc-client/src/main/kotlin/.../update/PcUpdate.kt`：版本比较、Release 解析（挑 win-x64 资产）、检查器与 HTTP GET。
 - `pc-client/src/main/kotlin/.../update/PcVersionFile.kt`：包根 `VERSION` 定位与归一化。
-- `pc-client/src/main/kotlin/.../update/PcDownload.kt`：白名单校验、`.part` 落盘、长度校验、进度回调。
-- `pc-client/src/main/kotlin/.../update/PcUpdateMenu.kt`：帮助菜单、更新/下载/安装对话框。
-- `pc-client/src/test/kotlin/.../update/PcUpdateTest.kt`：26 项（含本地 HTTP 服的下载与截断用例）。
+- `pc-client/src/main/kotlin/.../update/PcDownload.kt`：白名单校验、`.part` 落盘、`Range` 续传、取消保留、长度校验、进度回调。
+- `pc-client/src/main/kotlin/.../update/PcUpdateBanner.kt`：主界面顶部更新条（发现新版本/下载中/已暂停/失败四态）。
+- `pc-client/src/main/kotlin/.../update/PcUpdateMenu.kt`：帮助菜单、启动静默检测、更新/下载/安装对话框。
+- `pc-client/src/test/kotlin/.../update/PcUpdateTest.kt`：29 项（含本地 HTTP 服的下载、续传、忽略 Range、取消、截断用例）。
+- `pc-client/src/test/kotlin/.../update/PcUpdateBannerTest.kt`：7 项状态机用例（含 HTML 转义与进度钳制）。
+- `pc-client/src/test/kotlin/.../update/PcUpdateMenuTest.kt`：4 项（菜单结构 + 启动检测的亮/不亮/断网三种走向）。
 - `protocol-core/src/main/kotlin/.../util/Json.kt`、`LimitedRead.kt`：从 app 模块下沉，两端共用同一份极简 JSON 与限长读。
 - `scripts/release.ps1`：PC ZIP 纳入发布资产（`-SkipPc` 可跳过）。

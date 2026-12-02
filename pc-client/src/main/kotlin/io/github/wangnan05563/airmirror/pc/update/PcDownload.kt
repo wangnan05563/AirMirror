@@ -6,21 +6,38 @@ import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import java.nio.file.StandardOpenOption
+
+/**
+ * 用户主动暂停下载。
+ *
+ * 继承 [IOException] 是为了让调用方可以一条 `catch` 兜住所有失败；但语义上它**不是失败**：
+ * `.part` 原样留着，下次点「继续下载」直接从断点续传，不用把几十兆重下一遍。
+ */
+class PcDownloadCancelled(
+    val downloaded: Long,
+    val total: Long,
+) : IOException("下载已暂停（$downloaded/$total）")
 
 /**
  * 更新包下载。
  *
- * 两个不能省的地方：
+ * 三个不能省的地方：
  * 1. **只许下 GitHub 的地址**。URL 来自 API 响应，虽然整条链路是 HTTPS，但把「响应里写了
  *    什么就下什么」当成默认，等于把最后的防线交给了上游；资产域名是固定的三个。
- * 2. **先落临时文件再改名**。半截的 setup.exe 一旦被用户双击，报的是「安装包损坏」，
+ * 2. **先落 `.part` 再改名**。半截的 setup.exe 一旦被用户双击，报的是「安装包损坏」，
  *    比明确失败更难排查。
+ * 3. **支持断点续传**。38 MB 的包在弱网下断一次就重下，用户很容易放弃更新；用
+ *    `Range: bytes=N-` 从 `.part` 末尾接着要，服务器不认（回 200）才退回全量重下。
  */
 object PcDownload {
     /** 允许下载的宿主：API 与网页在 github.com，资产实际从 objects.githubusercontent.com 出。 */
     private val ALLOWED_HOSTS = listOf("github.com", "api.github.com", "objects.githubusercontent.com")
 
     private const val PROGRESS_STEP_BYTES = 256L * 1024
+
+    /** 416：`Range` 的起点已经越过文件末尾，说明 `.part` 与远端对不上，只能从头来。 */
+    private const val HTTP_RANGE_NOT_SATISFIABLE = 416
 
     /** 资产名只取 basename，并清掉 Windows 文件名非法字符：`../x.exe` 不能落到临时目录之外。 */
     fun safeFileName(name: String): String {
@@ -37,22 +54,77 @@ object PcDownload {
         return ALLOWED_HOSTS.any { host == it || host.endsWith(".$it") }
     }
 
+    /** 下载中的临时文件。与目标同目录，保证最后一步 `move` 是同一个卷上的原子改名。 */
+    fun partialOf(target: Path): Path = target.resolveSibling("${target.fileName}.part")
+
     /**
-     * 下载到 [target]，返回实际字节数。总量未知（total<=0）时也会回调，调用方按不确定进度处理。
-     * [onProgress] 在调用线程上执行——Swing 侧要自己切回 EDT。
-     * [allowHost] 只为单测注入：真实调用一律用 [hostAllowed]，本地测试服不可能进白名单。
+     * 已下载的字节数。只有 `.part` 存在时才可能大于 0。
+     *
+     * 续传靠文件名区分资产：打包产物名里带版本（`...-0.1.0-m0.20261202-003-win-x64-setup.exe`），
+     * 版本一变文件名就变，不会把上个版本的半截包拼到新版本上。
+     */
+    fun partialBytes(target: Path): Long =
+        runCatching { if (Files.isRegularFile(partialOf(target))) Files.size(partialOf(target)) else 0L }
+            .getOrDefault(0L)
+
+    /**
+     * 下载到 [target]，返回实际字节数（含续传前已有的部分）。
+     *
+     * - 总量未知（total<=0）时也会回调，调用方按不确定进度处理。
+     * - [cancel] 在写盘循环里轮询，返回 true 即抛 [PcDownloadCancelled]，`.part` 保留。
+     * - [onProgress] 在调用线程上执行——Swing 侧要自己切回 EDT。
+     * - [allowHost] 只为单测注入：真实调用一律用 [hostAllowed]，本地测试服不可能进白名单。
      */
     fun download(
         url: String,
         target: Path,
         timeoutMs: Int = 30_000,
         allowHost: (String) -> Boolean = { hostAllowed(it) },
+        cancel: () -> Boolean = { false },
         onProgress: (read: Long, total: Long) -> Unit = { _, _ -> },
     ): Long {
         val host = runCatching { URI(url).host?.lowercase() }.getOrNull()
         if (host == null || !allowHost(host)) throw IOException("更新包地址不在允许的域名内")
         Files.createDirectories(target.parent)
-        val partial = target.resolveSibling("${target.fileName}.part")
+        val partial = partialOf(target)
+
+        var start = partialBytes(target)
+        var resume = start > 0
+        var restarted = false
+        while (true) {
+            when (val outcome = transfer(url, partial, start, resume, timeoutMs, cancel, onProgress)) {
+                is Transfer.Done -> {
+                    Files.move(partial, target, StandardCopyOption.REPLACE_EXISTING)
+                    onProgress(outcome.bytes, outcome.bytes)
+                    return outcome.bytes
+                }
+                // 服务器说续传点越界：丢掉 `.part` 重来一次。只重试一次，避免对端行为异常时死循环
+                Transfer.Restart -> {
+                    if (restarted) throw IOException("续传失败：服务器不接受断点，请重新下载")
+                    restarted = true
+                    start = 0
+                    resume = false
+                    runCatching { Files.deleteIfExists(partial) }
+                }
+            }
+        }
+    }
+
+    private sealed interface Transfer {
+        data class Done(val bytes: Long) : Transfer
+
+        data object Restart : Transfer
+    }
+
+    private fun transfer(
+        url: String,
+        partial: Path,
+        start: Long,
+        resume: Boolean,
+        timeoutMs: Int,
+        cancel: () -> Boolean,
+        onProgress: (read: Long, total: Long) -> Unit,
+    ): Transfer {
         val connection = (URI(url).toURL().openConnection() as HttpURLConnection)
         try {
             connection.connectTimeout = timeoutMs
@@ -60,15 +132,34 @@ object PcDownload {
             connection.instanceFollowRedirects = true
             connection.useCaches = false
             connection.setRequestProperty("User-Agent", "AirMirror-PC")
+            if (resume && start > 0) connection.setRequestProperty("Range", "bytes=$start-")
             val code = connection.responseCode
+            if (code == HTTP_RANGE_NOT_SATISFIABLE && start > 0) return Transfer.Restart
             if (code !in 200..299) throw IOException("http $code")
-            val total = connection.contentLengthLong
-            var read = 0L
-            var lastReported = 0L
+            // 只有 206 才是服务器真的接受了续传。回 200 意味着它忽略了 Range，
+            // 这时若还往 `.part` 后面追加，文件就从中间开始错位了——必须截断重写。
+            val appending = code == HttpURLConnection.HTTP_PARTIAL && start > 0
+            val offset = if (appending) start else 0L
+            val remaining = connection.contentLengthLong
+            // 206 的 Content-Length 只是剩余段，界面上要显示的话得把已下载的加上
+            val total = if (offset > 0 && remaining > 0) offset + remaining else remaining
+            var read = offset
+            var lastReported = offset
+            if (offset > 0) onProgress(read, total)
+            val options = if (appending) {
+                arrayOf(StandardOpenOption.CREATE, StandardOpenOption.APPEND, StandardOpenOption.WRITE)
+            } else {
+                arrayOf(
+                    StandardOpenOption.CREATE,
+                    StandardOpenOption.TRUNCATE_EXISTING,
+                    StandardOpenOption.WRITE,
+                )
+            }
             connection.inputStream.use { input ->
-                Files.newOutputStream(partial).use { output ->
+                Files.newOutputStream(partial, *options).use { output ->
                     val buffer = ByteArray(64 * 1024)
                     while (true) {
+                        if (cancel()) throw PcDownloadCancelled(read, total)
                         val n = input.read(buffer)
                         if (n < 0) break
                         output.write(buffer, 0, n)
@@ -80,14 +171,14 @@ object PcDownload {
                     }
                 }
             }
-            // 长度对不上就是被截断了：宁可报错，也不要把半个安装包交给用户
-            if (total > 0 && read != total) throw IOException("下载不完整：$read/$total")
-            Files.move(partial, target, StandardCopyOption.REPLACE_EXISTING)
+            // 声明了长度就必须收满：少了是断流（`.part` 留着下次续），多了说明下错东西了
+            if (remaining > 0 && read - offset != remaining) {
+                throw IOException("下载不完整：${read - offset}/$remaining")
+            }
             onProgress(read, if (total > 0) total else read)
-            return read
+            return Transfer.Done(read)
         } finally {
             runCatching { connection.disconnect() }
-            runCatching { Files.deleteIfExists(partial) }
         }
     }
 }

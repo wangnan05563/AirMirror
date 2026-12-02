@@ -3,6 +3,7 @@ package io.github.wangnan05563.airmirror.pc.update
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -239,8 +240,97 @@ class PcUpdateTest {
     }
 
     @Test
-    fun `truncated body is rejected and leaves nothing behind`() {
-        // 声明 1000 字节、只发 10 字节：必须报错，不能让半个安装包留在临时目录
+    fun `resume continues from the partial file`() {
+        val body = ByteArray(300_000) { (it % 241).toByte() }
+        var sawRange: String? = null
+        val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress(0), 0)
+        server.createContext("/resume.zip") { exchange ->
+            sawRange = exchange.requestHeaders.getFirst("Range")
+            val start = sawRange?.removePrefix("bytes=")?.removeSuffix("-")?.toIntOrNull() ?: 0
+            val remaining = body.size - start
+            exchange.responseHeaders.add("Content-Range", "bytes $start-${body.size - 1}/${body.size}")
+            exchange.sendResponseHeaders(206, remaining.toLong())
+            exchange.responseBody.use { it.write(body, start, remaining) }
+        }
+        server.start()
+        try {
+            val dir = temp.newFolder("resume").toPath()
+            val target = dir.resolve("resume.zip")
+            // 上次已经下到 120000：续传只能要剩下的 180000
+            Files.write(PcDownload.partialOf(target), body.copyOfRange(0, 120_000))
+            val written = PcDownload.download(
+                url = "http://127.0.0.1:${server.address.port}/resume.zip",
+                target = target,
+                allowHost = { true },
+            )
+            assertEquals("bytes=120000-", sawRange)
+            assertEquals(body.size.toLong(), written)
+            assertArrayEquals(body, Files.readAllBytes(target))
+            assertFalse("续传成功后不该留下 .part", Files.exists(PcDownload.partialOf(target)))
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun `server ignoring range restarts from zero instead of appending garbage`() {
+        val body = ByteArray(200_000) { (it % 97).toByte() }
+        var requests = 0
+        val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress(0), 0)
+        server.createContext("/plain.zip") { exchange ->
+            requests++
+            // 忽略 Range 一律回 200 全量：这是最容易被写错的分支，
+            // 若还往旧 .part 后面追加，文件就会从中间错位
+            exchange.sendResponseHeaders(200, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        server.start()
+        try {
+            val dir = temp.newFolder("plain").toPath()
+            val target = dir.resolve("plain.zip")
+            Files.write(PcDownload.partialOf(target), ByteArray(1_000) { 7 })
+            val written = PcDownload.download(
+                url = "http://127.0.0.1:${server.address.port}/plain.zip",
+                target = target,
+                allowHost = { true },
+            )
+            assertEquals(1, requests)
+            assertEquals(body.size.toLong(), written)
+            assertArrayEquals(body, Files.readAllBytes(target))
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun `cancel keeps the partial file so download can resume`() {
+        val body = ByteArray(400_000) { (it % 199).toByte() }
+        withServer("/cancel.zip", body) { base ->
+            val dir = temp.newFolder("cancel").toPath()
+            val target = dir.resolve("cancel.zip")
+            var stop = false
+            var reported = 0L
+            val error = runCatching {
+                PcDownload.download(
+                    url = "$base/cancel.zip",
+                    target = target,
+                    allowHost = { true },
+                    cancel = { stop },
+                    onProgress = { read, _ ->
+                        reported = read
+                        stop = true
+                    },
+                )
+            }.exceptionOrNull()
+            assertTrue("取消应当是 PcDownloadCancelled，而不是普通失败", error is PcDownloadCancelled)
+            assertFalse("取消不该产出完整文件", Files.exists(target))
+            assertEquals("已下载的部分必须留着供续传", reported, Files.size(PcDownload.partialOf(target)))
+        }
+    }
+
+    @Test
+    fun `truncated body is rejected but leaves the partial for resume`() {
+        // 声明 1000 字节、只发 10 字节：必须报错，不能让半个安装包被当成完整文件
         val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress(0), 0)
         server.createContext("/torn.zip") { exchange ->
             exchange.sendResponseHeaders(200, 1_000L)
@@ -259,7 +349,8 @@ class PcUpdateTest {
             }.exceptionOrNull()
             assertNotNull(error)
             assertFalse(Files.exists(target))
-            assertFalse(Files.exists(dir.resolve("torn.zip.part")))
+            // 断流留下的 10 字节是续传的起点：下次从 byte 10 接着要，比整包重下更省事
+            assertEquals(10L, Files.size(PcDownload.partialOf(target)))
         } finally {
             server.stop(0)
         }

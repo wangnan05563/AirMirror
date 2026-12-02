@@ -2,6 +2,7 @@ package io.github.wangnan05563.airmirror.pc
 
 import io.github.wangnan05563.airmirror.pc.audio.AudioProfile
 import io.github.wangnan05563.airmirror.pc.audio.AudioProfileStore
+import io.github.wangnan05563.airmirror.pc.update.PcUpdateBanner
 import io.github.wangnan05563.airmirror.pc.update.PcUpdateChecker
 import io.github.wangnan05563.airmirror.pc.update.PcUpdateMenu
 import io.github.wangnan05563.airmirror.pc.update.PcUpdateResult
@@ -90,6 +91,9 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
     private val bitRateBox = JComboBox(audioBitRates.map { "${it} kbps" }.toTypedArray())
     private val statusLabel = JLabel("未连接")
     private val statsLabel = JLabel(" ")
+    /** 发现新版本时冒出来的顶部更新条：一键下载安装，不点菜单也能看到。 */
+    private val updateBanner = PcUpdateBanner()
+    private val updateMenu = PcUpdateMenu(this, PcVersionFile.current(), updateBanner)
     private val logArea = JTextArea(8, 48).apply {
         isEditable = false
         font = Font(Font.MONOSPACED, Font.PLAIN, 12)
@@ -121,8 +125,9 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
 
     init {
         defaultCloseOperation = WindowConstants.DISPOSE_ON_CLOSE
-        // PRD 通用需求「菜单新增在线更新」：仓库地址内置，入口在「帮助」菜单里
-        jMenuBar = PcUpdateMenu(this, PcVersionFile.current()).build()
+        // PRD 通用需求「菜单新增在线更新」：仓库地址内置，入口在「帮助」菜单里；
+        // 启动后还会静默查一次，发现新版本时顶部更新条自己冒出来（见 init 末尾）
+        jMenuBar = updateMenu.build()
         contentPane.layout = BorderLayout(10, 10)
         (rootPane as javax.swing.JComponent).border =
             BorderFactory.createEmptyBorder(12, 12, 12, 12)
@@ -177,7 +182,12 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         bottom.add(statusLabel, BorderLayout.WEST)
         bottom.add(statsLabel, BorderLayout.EAST)
 
-        contentPane.add(top, BorderLayout.NORTH)
+        // 更新条压在表单上方；不可见时不占高度，所以首屏与之前一致
+        val header = JPanel(BorderLayout(0, 8))
+        header.add(updateBanner, BorderLayout.NORTH)
+        header.add(top, BorderLayout.CENTER)
+
+        contentPane.add(header, BorderLayout.NORTH)
         contentPane.add(JScrollPane(logArea), BorderLayout.CENTER)
         contentPane.add(bottom, BorderLayout.SOUTH)
 
@@ -239,6 +249,9 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         setLocationRelativeTo(null)
         discovery.start()
         desktopLockWatch.start()
+        // 界面先站起来再查：检查走后台线程，但结果要落到已经存在的组件上。
+        // 静默模式下只有「发现新版本」才会显示更新条，断网/已最新都不打扰。
+        SwingUtilities.invokeLater { updateMenu.autoCheck() }
     }
 
     private fun appendLog(line: String) {

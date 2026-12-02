@@ -4,15 +4,12 @@ import io.github.wangnan05563.airmirror.util.Json
 import java.awt.BorderLayout
 import java.awt.Dimension
 import java.awt.FlowLayout
-import java.awt.GridBagConstraints
-import java.awt.GridBagLayout
-import java.awt.Insets
-import java.awt.event.KeyEvent
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
 import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.swing.BorderFactory
 import javax.swing.JButton
 import javax.swing.JDialog
@@ -28,21 +25,41 @@ import javax.swing.JScrollPane
 import javax.swing.JTextArea
 import javax.swing.KeyStroke
 import javax.swing.SwingWorker
+import java.awt.event.KeyEvent
 
 /**
- * 「帮助 → 检查更新」的 Swing 接线。
+ * 「帮助 → 检查更新」与顶部更新条共用的接线层。
  *
- * 这一层只做三件事：把 [PcUpdateChecker] 的结果变成对话框、把下载进度画出来、
- * 把安装器拉起来后退出自己。所有判定逻辑都在 [PcUpdate] 里，UI 改动不该让它失去单测。
+ * 这一层只做三件事：把 [PcUpdateChecker] 的结果变成界面状态、把下载进度画出来、
+ * 把安装器拉起来后退出自己。所有判定逻辑都在 [PcUpdate] / [PcDownload] 里，
+ * 这样界面改动不会让版本比较与续传失去单测。
  */
 class PcUpdateMenu(
     private val frame: JFrame,
     private val currentVersion: String?,
+    private val banner: PcUpdateBanner? = null,
     private val checker: PcUpdateChecker = PcUpdateChecker(UrlHttpText(), currentVersion.orEmpty()),
 ) {
     private val updateItem = JMenuItem("检查更新…").apply {
         accelerator = KeyStroke.getKeyStroke(KeyEvent.VK_U, KeyEvent.CTRL_DOWN_MASK)
         addActionListener { checkAsync() }
+    }
+
+    /** 最近一次检查到的新版本；更新条的三个按钮都靠它决定下一步。 */
+    private var pending: PcRelease? = null
+
+    /** 已存在 `.part` 的下载目标：非 null 表示「继续下载」而不是重新确认。 */
+    private var resumedTarget: Path? = null
+
+    /** 用户点过「忽略此版本」的 tag：本次运行内不再冒更新条，菜单手动检查仍然有效。 */
+    private var dismissedTag: String? = null
+
+    private var checking = false
+
+    init {
+        banner?.onUpdate = { onBannerAction() }
+        banner?.onNotes = { pending?.let { showNotes(it) } }
+        banner?.onDismiss = { dismissedTag = pending?.tag }
     }
 
     fun build(): JMenuBar = JMenuBar().apply {
@@ -54,6 +71,17 @@ class PcUpdateMenu(
                 add(JMenuItem("关于 AirMirror PC").apply { addActionListener { showAbout() } })
             },
         )
+    }
+
+    /**
+     * 启动静默检测：只在发现新版本时把更新条亮出来，已最新/断网都不打扰。
+     *
+     * 开发态（没有 VERSION 文件）直接跳过——拿假版本号去比，结论必然是「有新版」。
+     */
+    fun autoCheck() {
+        val version = currentVersion
+        if (version.isNullOrBlank()) return
+        runCheck(version, silent = true)
     }
 
     private fun checkAsync() {
@@ -69,30 +97,69 @@ class PcUpdateMenu(
             )
             return
         }
-        updateItem.isEnabled = false
-        updateItem.text = "正在检查…"
+        runCheck(version, silent = false)
+    }
+
+    private fun runCheck(version: String, silent: Boolean) {
+        if (checking) return
+        checking = true
+        if (!silent) {
+            updateItem.isEnabled = false
+            updateItem.text = "正在检查…"
+        }
         object : SwingWorker<PcUpdateResult, Unit>() {
             override fun doInBackground(): PcUpdateResult = checker.check()
 
             override fun done() {
+                checking = false
                 updateItem.isEnabled = true
                 updateItem.text = "检查更新…"
                 val result = runCatching { get() }.getOrElse {
-                    showError("检查更新失败：${it.message ?: it.javaClass.simpleName}")
+                    // 静默检测失败不弹窗：开机就弹「连不上更新服务」只会让人烦
+                    if (!silent) showError("检查更新失败：${it.message ?: it.javaClass.simpleName}")
                     return
                 }
                 when (result) {
-                    is PcUpdateResult.UpToDate -> JOptionPane.showMessageDialog(
-                        frame,
-                        "当前已是最新版本（v$version）。",
-                        "在线更新",
-                        JOptionPane.INFORMATION_MESSAGE,
-                    )
-                    is PcUpdateResult.Failed -> showError(result.reason)
-                    is PcUpdateResult.Available -> confirmDownload(version, result.release)
+                    is PcUpdateResult.UpToDate -> {
+                        if (silent) return
+                        JOptionPane.showMessageDialog(
+                            frame,
+                            "当前已是最新版本（v$version）。",
+                            "在线更新",
+                            JOptionPane.INFORMATION_MESSAGE,
+                        )
+                    }
+                    is PcUpdateResult.Failed -> {
+                        if (silent) return
+                        showError(result.reason)
+                    }
+                    is PcUpdateResult.Available -> {
+                        pending = result.release
+                        resumedTarget = null
+                        if (dismissedTag != result.release.tag) {
+                            banner?.showAvailable(
+                                tag = result.release.tag,
+                                currentVersion = version,
+                                sizeBytes = result.release.asset.sizeBytes,
+                            )
+                        }
+                        // 手动检查是用户主动问的结果，直接弹确认框；静默检测只挂更新条
+                        if (!silent) confirmDownload(version, result.release)
+                    }
                 }
             }
         }.execute()
+    }
+
+    /** 更新条的按钮：暂停/失败态直接续传，发现新版本态先给确认框看更新说明。 */
+    private fun onBannerAction() {
+        val release = pending ?: return
+        val target = resumedTarget
+        if (target != null && PcDownload.partialBytes(target) > 0) {
+            downloadAsync(release, target)
+        } else {
+            confirmDownload(currentVersion.orEmpty(), release)
+        }
     }
 
     private fun confirmDownload(version: String, release: PcRelease) {
@@ -102,7 +169,7 @@ class PcUpdateMenu(
             add(
                 JLabel(
                     "<html>发现新版本 <b>${release.tag}</b>（当前 v$version）<br>" +
-                        "下载 ${asset.name}，大小约 ${formatSize(asset.sizeBytes)}</html>",
+                        "下载 ${asset.name}，大小约 ${formatBytes(asset.sizeBytes)}</html>",
                 ),
                 BorderLayout.NORTH,
             )
@@ -131,16 +198,27 @@ class PcUpdateMenu(
             options,
             options[0],
         )
-        if (choice == 0) downloadAsync(release)
-    }
-
-    private fun downloadAsync(release: PcRelease) {
-        val target = downloadTarget(release.asset.name) ?: run {
+        if (choice != 0) return
+        val target = downloadTarget(asset.name) ?: run {
             showError("无法创建下载目录，请检查临时目录权限。")
             return
         }
-        val progress = JProgressBar(0, 100).apply { isStringPainted = true; string = "准备下载…" }
-        val cancelButton = JButton("取消")
+        downloadAsync(release, target)
+    }
+
+    /**
+     * 下载 → 校验 → 交给安装器。
+     *
+     * 目标文件固定是 `%TEMP%\AirMirror-PC-update\<资产名>`，`.part` 在同目录：
+     * 中途暂停或断网后，下次点「继续下载」由 [PcDownload] 发 `Range` 续传，不再重下 38 MB。
+     */
+    private fun downloadAsync(release: PcRelease, target: Path) {
+        val already = PcDownload.partialBytes(target)
+        val progress = JProgressBar(0, 100).apply {
+            isStringPainted = true
+            string = if (already > 0) "从 ${formatBytes(already)} 处继续…" else "准备下载…"
+        }
+        val cancelButton = JButton("暂停")
         val dialog = JDialog(frame, "正在下载 ${release.asset.name}", false).apply {
             layout = BorderLayout(0, 8)
             add(progress, BorderLayout.CENTER)
@@ -149,43 +227,94 @@ class PcUpdateMenu(
             setSize(520, 110)
             setLocationRelativeTo(frame)
         }
-        val worker = object : SwingWorker<Long, Int>() {
+        val cancelled = AtomicBoolean(false)
+        val worker = object : SwingWorker<Long, Pair<Long, Long>>() {
             override fun doInBackground(): Long =
-                PcDownload.download(release.asset.url, target, onProgress = { read, total ->
-                    val pct = if (total > 0) ((read * 100) / total).toInt() else -1
-                    publish(pct)
-                })
+                PcDownload.download(
+                    url = release.asset.url,
+                    target = target,
+                    cancel = { cancelled.get() },
+                    onProgress = { read, total -> publish(read to total) },
+                )
 
-            override fun process(chunks: List<Int>) {
-                val pct = chunks.last()
+            override fun process(chunks: List<Pair<Long, Long>>) {
+                val (read, total) = chunks.last()
+                val pct = if (total > 0) ((read * 100) / total).toInt().coerceIn(0, 100) else -1
                 progress.isIndeterminate = pct < 0
                 if (pct >= 0) progress.value = pct
-                progress.string = if (pct >= 0) "已下载 $pct%" else "正在下载…"
+                progress.string = if (pct >= 0) {
+                    "${formatBytes(read)} / ${formatBytes(total)}（$pct%）"
+                } else {
+                    formatBytes(read)
+                }
+                banner?.updateProgress(read, total)
             }
 
             override fun done() {
                 dialog.dispose()
-                if (isCancelled) {
-                    JOptionPane.showMessageDialog(frame, "已取消下载。", "在线更新", JOptionPane.INFORMATION_MESSAGE)
-                    return
+                val error = runCatching { get() }.exceptionOrNull()?.let { unwrap(it) }
+                when {
+                    error is PcDownloadCancelled -> {
+                        resumedTarget = target
+                        banner?.showPaused(error.downloaded, error.total)
+                        JOptionPane.showMessageDialog(
+                            frame,
+                            "已暂停下载：${formatBytes(error.downloaded)} 已在本地。\n" +
+                                "点更新条上的「继续下载」会从断点接着传，不用重新开始。",
+                            "在线更新",
+                            JOptionPane.INFORMATION_MESSAGE,
+                        )
+                    }
+                    error != null -> {
+                        val reason = error.message ?: error.javaClass.simpleName
+                        resumedTarget = if (PcDownload.partialBytes(target) > 0) target else null
+                        banner?.showFailed(reason)
+                        showError("下载失败：$reason")
+                    }
+                    else -> {
+                        resumedTarget = null
+                        banner?.reset()
+                        promptInstall(release, target, runCatching { get() }.getOrDefault(0L))
+                    }
                 }
-                val bytes = runCatching { get() }.getOrElse {
-                    showError("下载失败：${it.message ?: it.javaClass.simpleName}")
-                    return
-                }
-                promptInstall(release, target, bytes)
             }
         }
-        cancelButton.addActionListener { worker.cancel(true) }
+        cancelButton.addActionListener {
+            cancelled.set(true)
+            cancelButton.isEnabled = false
+            cancelButton.text = "正在暂停…"
+        }
+        banner?.showDownloading(already, release.asset.sizeBytes)
         worker.execute()
         dialog.isVisible = true
+    }
+
+    /** `get()` 抛的是 `ExecutionException`，真正的原因裹在里面；界面文案要拿原因。 */
+    private fun unwrap(error: Throwable): Throwable =
+        if (error is java.util.concurrent.ExecutionException && error.cause != null) error.cause!! else error
+
+    private fun showNotes(release: PcRelease) {
+        val notes = release.notes.take(8_000).ifBlank { "该版本没有填写更新说明。" }
+        val area = JTextArea(notes).apply {
+            isEditable = false
+            lineWrap = true
+            wrapStyleWord = true
+            font = JLabel().font
+            caretPosition = 0
+        }
+        JOptionPane.showMessageDialog(
+            frame,
+            JScrollPane(area).apply { preferredSize = Dimension(560, 240) },
+            "更新说明 ${release.tag}",
+            JOptionPane.INFORMATION_MESSAGE,
+        )
     }
 
     private fun promptInstall(release: PcRelease, file: Path, bytes: Long) {
         if (!release.asset.isInstaller) {
             JOptionPane.showMessageDialog(
                 frame,
-                "已下载便携包 ${file.fileName}（${formatSize(bytes)}）。\n" +
+                "已下载便携包 ${file.fileName}（${formatBytes(bytes)}）。\n" +
                     "关闭 AirMirror PC 后解压覆盖原目录即可完成更新。",
                 "在线更新",
                 JOptionPane.INFORMATION_MESSAGE,
@@ -195,7 +324,7 @@ class PcUpdateMenu(
         }
         val choice = JOptionPane.showOptionDialog(
             frame,
-            "已下载 ${release.tag} 安装包（${formatSize(bytes)}）。\n" +
+            "已下载 ${release.tag} 安装包（${formatBytes(bytes)}）。\n" +
                 "点「立即安装」会退出当前程序并启动安装器，装完请重新打开。",
             "在线更新",
             JOptionPane.DEFAULT_OPTION,
@@ -283,11 +412,5 @@ class PcUpdateMenu(
             }.getOrNull()
         }
         return BuildInfo(commit, builtAt)
-    }
-
-    private fun formatSize(bytes: Long): String = when {
-        bytes <= 0 -> "未知大小"
-        bytes >= 1024L * 1024 -> String.format("%.1f MB", bytes / 1024.0 / 1024.0)
-        else -> String.format("%.0f KB", bytes / 1024.0)
     }
 }
