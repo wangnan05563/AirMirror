@@ -319,6 +319,14 @@ class BrowserCastServerTest {
         assertTrue("停止后不应留下半截文件：${remaining.joinToString { it.name }}", remaining.isEmpty())
     }
 
+    @Test
+    fun `默认只监听 loopback`() {
+        startServer()
+        val address = server!!.address
+        assertTrue("默认绑定必须是 loopback：$address", address != null && address.isLoopbackAddress)
+        assertEquals("127.0.0.1", address!!.hostAddress)
+    }
+
     private fun startServer(
         maxBytes: Long = BrowserCastServer.DEFAULT_MAX_BYTES,
         deviceName: String = BrowserCastServer.DEFAULT_DEVICE_NAME,

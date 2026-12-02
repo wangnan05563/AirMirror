@@ -332,13 +332,11 @@ class ReceiverHost private constructor(context: Context) {
         Log.i(TAG, "browser cast on port ${server.port}")
     }
 
-    /** 待连接页展示的访客入口；未监听时返回 null，界面不显示这一行。 */
+    /** 待连接页展示的访客入口；未监听时返回 null。T06918：只给本机 loopback 地址，不再暴露 LAN IP。 */
     fun browserCastUrl(): String? {
         if (store.accessMode() != AccessMode.CONFIRM) return null
         val server = browserCast ?: return null
-        val address = runCatching { io.github.wangnan05563.airmirror.dlna.localIpv4() }.getOrNull()
-            ?: return null
-        return server.url(address)
+        return server.url(LOOPBACK_HOST)
     }
 
     /**
@@ -486,5 +484,7 @@ class ReceiverHost private constructor(context: Context) {
             io.github.wangnan05563.airmirror.util.Onboarding.defaultDeviceName(Build.MODEL)
 
         private const val TAG = "AirMirrorHost"
+        /** T06918：访客页只本机可达，地址固定 loopback。 */
+        private const val LOOPBACK_HOST = "127.0.0.1"
     }
 }

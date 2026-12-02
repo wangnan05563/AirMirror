@@ -3,6 +3,7 @@ package io.github.wangnan05563.airmirror.web
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.URLDecoder
@@ -22,6 +23,9 @@ import kotlin.concurrent.thread
  * 网页会明确提示「当前浏览器不支持时请上传文件」，与 PRD 543 的降级口径一致。
  *
  * 上传文件只落临时缓存，服务停止即删除；不解析内容、不外发。大小上限由接收端等级决定，默认 200MB。
+ *
+ * T06918：未拿到 HTTPS/证书通道前，本服务默认只绑 loopback，地址固定 127.0.0.1；
+ * 不再把 token 明文地址暴露给同网段。跨设备访客入口要走加密私有通道，不能靠这里的明文 HTTP。
  */
 class BrowserCastServer(
     private val dir: File,
@@ -43,6 +47,14 @@ class BrowserCastServer(
      */
     private val headTimeoutMs: Int = DEFAULT_HEAD_TIMEOUT_MS,
     private val bodyTimeoutMs: Int = DEFAULT_BODY_TIMEOUT_MS,
+    /**
+     * T06918：未拿到证书通道前，访客页只监听 IPv4 loopback（127.0.0.1:0）。
+     * 明文 HTTP + token 走局域网等于把上传入口交给同网段观察者；跨设备入口应走加密私有通道，
+     * 而不是把 token 明文挂到 LAN 地址上。必须显式用 127.0.0.1，不能用 getLoopbackAddress()：
+     * Android 上该方法优先返回 ::1，而页面地址固定写 127.0.0.1，会造成「监听在 v6、连接走 v4」。
+     * 需要单测显式注入其它地址时才传此参数。
+     */
+    private val bindAddress: InetAddress = InetAddress.getByName("127.0.0.1"),
 ) {
     data class UploadedFile(val file: File, val name: String, val mime: String, val size: Long)
 
@@ -56,6 +68,9 @@ class BrowserCastServer(
 
     val port: Int get() = server?.localPort ?: 0
 
+    /** 实际监听地址；单测用它断言默认只绑 loopback。 */
+    val address: InetAddress? get() = server?.inetAddress
+
     fun url(hostAddress: String): String = "http://$hostAddress:$port/w/${currentToken()}/"
 
     @Synchronized
@@ -66,7 +81,7 @@ class BrowserCastServer(
         dir.mkdirs()
         // 进程重启后旧文件没有会话可归属，先清掉；上传中点停止同样走这里
         dir.listFiles()?.forEach { runCatching { it.delete() } }
-        val socket = ServerSocket(0)
+        val socket = ServerSocket(0, 50, bindAddress)
         server = socket
         acceptThread = thread(name = "airmirror-web-accept", isDaemon = true) {
             while (!socket.isClosed) {
