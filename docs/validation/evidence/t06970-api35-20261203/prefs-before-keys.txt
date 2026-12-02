@@ -1,0 +1,3 @@
+airmirror-dlna.xml keys: uuid
+airmirror-pairing.xml keys: last_cast_target
+values not recorded in this evidence file

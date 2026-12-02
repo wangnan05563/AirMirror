@@ -1,0 +1,13 @@
+# 第一次尝试：保留数据升级安装
+adb install -r AirMirror-0.1.0-m0-universal-debug.apk
+Failure [INSTALL_FAILED_VERSION_DOWNGRADE: Downgrade detected: Update version code 261126001 is older than current 261202003]
+
+# 第二次尝试：允许降级但仍保留数据
+adb install -r -d AirMirror-0.1.0-m0-universal-debug.apk
+Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package io.github.wangnan05563.airmirror signatures do not match newer version; ignoring!]
+
+# 实际执行：先备份旧 prefs，卸载旧包，安装干净 APK，再注入同一份旧 prefs
+adb uninstall io.github.wangnan05563.airmirror
+Success
+adb install AirMirror-0.1.0-m0-universal-debug.apk
+Success

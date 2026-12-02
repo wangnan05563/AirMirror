@@ -1,0 +1,4 @@
+airmirror-dlna.xml keys: uuid_v2
+airmirror-pairing.xml keys: last_cast_target_v2
+plain keys uuid / last_cast_target: absent
+ciphertext lengths: uuid_v2=128 hex, last_cast_target_v2=96 hex

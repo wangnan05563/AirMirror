@@ -1,0 +1,8 @@
+tag=AirMirrorSsdp
+message=ssdp listener unavailable, retrying: already bound
+repeats=multiple after ReceiverActivity cold start on API35
+
+M-SEARCH from same-LAN PC:
+target phone: no response
+other AirMirror receiver on LAN: 3 responses (peer address redacted)
+conclusion=API35 真机上 SSDP 1900 绑定失败，DLNA 控制点未发现目标手机

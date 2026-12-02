@@ -1,0 +1,5 @@
+run1 uuid_v2 sha256[0:16]=9F41D39A41334B23 len=128
+run2 uuid_v2 sha256[0:16]=9F41D39A41334B23 len=128
+stable=True
+method=force-stop + am start ReceiverActivity, 8s settle, read shared_prefs via run-as
+plain uuid after restart: absent
