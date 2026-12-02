@@ -1,0 +1,7 @@
+API35 physical device, display override 720x1280 / 320dpi
+The following strings are from uiautomator dump of ReceiverActivity (not OCR/synthetic):
+- 浏览器投屏（仅本机）：http://127.0.0.1:45909/w/<TOKEN>/ | bounds [64,498][656,592]
+- 仅本机可访问，明文 HTTP 未加密；跨设备请走加密私有通道。 | bounds [64,592][656,680]
+- 浏览器投屏二维码，扫码打开上传页 | bounds [240,696][480,936]
+- DLNA 发现端口 1900 被系统投屏占用，手机可能搜不到设备；请关闭电视盒的「多屏互动/极光投屏」后重试。 | bounds [64,936][656,1096]
+Note: screenshots are black because the receiver window uses FLAG_SECURE; a 19,439-byte PNG was captured but contains only the system bars, so the XML hierarchy is the usable UI evidence.
