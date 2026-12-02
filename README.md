@@ -6,13 +6,16 @@
 [![GitHub](https://img.shields.io/badge/GitHub-wangnan05563%2FAirMirror-blue?logo=github)](https://github.com/wangnan05563/AirMirror)
 [![Release](https://img.shields.io/github/v/release/wangnan05563/AirMirror?label=Release)](https://github.com/wangnan05563/AirMirror/releases)
 
-多协议无线投屏 / 镜像接收端（Android TV 与盒子）。仓库已有可运行的 Android 工程：`minSdk 19`、JVM 单测全绿、M0/M1 已完成，M2 的 P0 承诺（发现、镜像、推送、投屏码、4K、音画同步、断线恢复、隐私边界、老设备降级、安装自启等）均已实现并通过单测与模拟器验收。
+![AirMirror：局域网投屏接收端 —— Android 5.1+ · 免费 · 开源 · 无需账号](branding/social-preview-1280x640.png)
+
+多协议无线投屏 / 镜像接收端（Android TV 与盒子），配一个 Windows PC 发送端。仓库是完整可运行的工程：Android 端 `minSdk 22`、PC 端自带 JRE、JVM 单测全绿、M0/M1 已完成，M2 的 P0 承诺（发现、镜像、推送、投屏码、音画同步、断线恢复、隐私边界、老设备降级、安装自启等）已实现并通过单测与模拟器验收。**4K 画质与老设备 C 级长稳目前只有单测覆盖**，真机取证仍在进行，能力口径见下文「实现状态」。
 
 ## 现状
 
 - 主文档：[AirMirror 产品需求文档 v1.6](docs/AirMirror-PRD-v1.1.md) —— 注意文件名仍是 `v1.1`，内部版本号已到 v1.6，改名会在 §15 与评审文档里留下断链，故保留。
 - 文档布局：现行 PRD、设计规范、协议、调研、验证与质量文档按主题放在 [`docs/`](docs/README.md)，仓库根只保留本文件与构建入口。
 - 里程碑路线：M0 协议验证 → M1 最小可用 → M2 P0 完整 → M3 P1 → M4 P2（见 PRD §15）。
+- 版本线：对外版本 v2.0（候选，尚未通过发布回归门），构建号形如 `0.1.0-m0.<versionPatch>`；交付物、已知问题与门禁状态见[发布说明](docs/product/AirMirror-发布说明-v2.0-20261126.md)。
 - 目标设备：接收端为 Android 5.1（API 22）及以上的电视与盒子。Q-5 原裁 Android 4.4（API 19），2026-11-12 经 T04908 裁决 1 重签为 API 22，以启用无障碍遍历顺序 API；Android 4.4–5.0 设备不再受支持。
 
 ## GitHub 仓库与发布
@@ -71,6 +74,8 @@ $env:JAVA_HOME = '<你的 JDK 17 目录>'
 App 内「检查更新」会查询内置仓库的 GitHub Release；安装新版本时由系统弹「未知来源」授权，App 不自批。
 
 ### Windows PC 发送端
+
+面向 Windows 10/11 x64。
 
 ```powershell
 .\scripts\package-pc.ps1 -VersionPatch 20261122-003
@@ -131,8 +136,8 @@ scripts\push-apk.cmd emulator-5554 clean   :: 清 App 数据，复验首启引�
 
 ## 技术栈
 
-- Kotlin 2.0 + AGP 8.7，`minSdk 22`（Q-5 重签） / `targetSdk 35`；无 AndroidX，界面用平台 View 代码绘制（包体 ≈1.05MB）。
-- 协议与判定拆成不引用 `android.*` 的纯逻辑，JVM JUnit4 覆盖；设备侧（MediaProjection、MediaPlayer、SSDP/HTTP）保留在 android 层。
+- Kotlin 2.0.21 + AGP 8.7.3 + Gradle 8.9，`minSdk 22`（Q-5 重签） / `targetSdk 35`；界面用平台 View 代码绘制，仅引入 zxing core（二维码）、AppCompat 与 Material Components（统一按钮造型），全 ABI release 包 ≈2.3MB。
+- 协议与判定拆成不引用 `android.*` 的纯逻辑（`:protocol-core` 与各模块 `*Policy`），JVM JUnit4 与 Robolectric 覆盖；设备侧（MediaProjection、MediaPlayer、SSDP/HTTP）保留在 android 层。
 - 私有通道（AMRC 帧格式 + HKDF 密钥派生 + AES 端到端加密）、DLNA 接收端（SSDP/描述/SOAP/媒体播放）、局域网发现（NSD + 广播 + 定向探测）。
 - 安全与隐私：投屏内容不落盘、诊断默认关闭、连接限流、中继侧不可解密（帧头明文，内容加密）。
 
@@ -144,6 +149,7 @@ scripts\push-apk.cmd emulator-5554 clean   :: 清 App 数据，复验首启引�
 | --- | --- |
 | [`docs/AirMirror-PRD-v1.1.md`](docs/AirMirror-PRD-v1.1.md) | 产品需求文档（当前 v1.6，稳定文件名） |
 | [`docs/product/AirMirror-PRD-v1.2-跨终端远程控制-20261126.md`](docs/product/AirMirror-PRD-v1.2-跨终端远程控制-20261126.md) | 跨终端远程控制现行 PRD |
+| [`docs/product/AirMirror-发布说明-v2.0-20261126.md`](docs/product/AirMirror-发布说明-v2.0-20261126.md) | v2.0 候选版交付物、已知问题与发布门状态 |
 | [`docs/validation/AirMirror-方案-代表设备选型.md`](docs/validation/AirMirror-方案-代表设备选型.md) | A/B/C 三级代表设备与重新选型记录 |
 | [`docs/validation/AirMirror-验证状态-20261129.md`](docs/validation/AirMirror-验证状态-20261129.md) | 当前验证结论、已知风险与待补环境 |
 | [`docs/quality/AirMirror-质量-SonarQube-20261126.md`](docs/quality/AirMirror-质量-SonarQube-20261126.md) | 最终 SonarQube 指标与质量门禁结论 |

@@ -97,11 +97,17 @@ def social_preview() -> Image.Image:
     draw.text((544, 304), "局域网投屏接收端", font=ImageFont.truetype(FONT_BOLD, 52), fill=ACCENT)
     draw.text(
         (546, 400),
-        "Android 4.4+ · 免费 · 开源 · 无需账号",
+        "Android 5.1+ · 免费 · 开源 · 无需账号",
         font=ImageFont.truetype(FONT_REGULAR, 34),
         fill=(230, 240, 255),
     )
     draw.line([(546, 486), (1180, 486)], fill=ACCENT, width=3)
+    draw.text(
+        (546, 506),
+        "DLNA 推送 · 投屏码配对 · 浏览器上传 · 端到端加密",
+        font=ImageFont.truetype(FONT_REGULAR, 26),
+        fill=(150, 205, 220),
+    )
     return image
 
 

@@ -24,7 +24,8 @@
 ## 使用规范
 
 - 图标优先引用 `@mipmap/ic_launcher`；系统会优先使用 API 26+ 的 adaptive icon，旧系统回退到位图 PNG。`android:roundIcon` 指向同一套 `ic_launcher_round`。
-- 社交预览图上传到 GitHub 仓库 Settings → Social preview。
+- 社交预览图上传到 GitHub 仓库 Settings → Social preview；只改仓库里的 PNG 不会更新已生成的分享卡片，需手工重传一次。
+- 预览图上的版本口径（当前「Android 5.1+」）由 `minSdk` 决定：**改 `minSdk` 必须同时改 `scripts/gen-branding.py` 并重跑**，否则分享卡片会落后于安装包现实（2026-12-02 修过一次：旧图仍写 Android 4.4+）。
 - 禁止：拉伸变形、改配色、叠加文字、加阴影/外发光、把两个屏幕拆开单独使用。
 
 ## 重新生成

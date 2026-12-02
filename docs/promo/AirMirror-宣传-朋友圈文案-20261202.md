@@ -123,9 +123,11 @@ Android 5.1 以上的电视和盒子都能跑，家里淘汰的旧盒子正好�
 
 ---
 
-## 一个需要修的东西
+## 社交预览图（已修）
 
-`branding/social-preview-1280x640.png`（仓库社交预览图）上写的是「Android 4.4+」，与现在的 `minSdk 22`（Android 5.1）矛盾——那是 Q-5 改判前的旧图。它正好会被 GitHub 当作分享卡片展示，转发到群里时看到的就是这张错图。建议重出一版（把 4.4+ 改成 5.1+），文案可直接沿用本目录 `poster-4x5.html` 的排版。
+`branding/social-preview-1280x640.png` 曾印「Android 4.4+」，与 `minSdk 22`（Android 5.1）矛盾——那是 Q-5 改判前的旧图，而它正好会被 GitHub 当作分享卡片展示。2026-12-02（T06941）已由 `scripts/gen-branding.py` 重出：版本口径改为「Android 5.1+」，并在分隔线下补一行能力清单「DLNA 推送 · 投屏码配对 · 浏览器上传 · 端到端加密」（均为已验证能力，不含 4K / 跨网 / AirPlay）。
+
+重出后需手工同步到远端一次：GitHub 仓库 Settings → Social preview → 上传该图。只改仓库里的文件不会自动更新分享卡片。
 
 ---
 
