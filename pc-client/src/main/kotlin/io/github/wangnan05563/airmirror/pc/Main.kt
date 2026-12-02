@@ -2,6 +2,11 @@ package io.github.wangnan05563.airmirror.pc
 
 import io.github.wangnan05563.airmirror.pc.audio.AudioProfile
 import io.github.wangnan05563.airmirror.pc.audio.AudioProfileStore
+import io.github.wangnan05563.airmirror.pc.update.PcUpdateChecker
+import io.github.wangnan05563.airmirror.pc.update.PcUpdateMenu
+import io.github.wangnan05563.airmirror.pc.update.PcUpdateResult
+import io.github.wangnan05563.airmirror.pc.update.PcVersionFile
+import io.github.wangnan05563.airmirror.pc.update.UrlHttpText
 import java.awt.BorderLayout
 import java.awt.Dimension
 import java.awt.FlowLayout
@@ -116,6 +121,8 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
 
     init {
         defaultCloseOperation = WindowConstants.DISPOSE_ON_CLOSE
+        // PRD 通用需求「菜单新增在线更新」：仓库地址内置，入口在「帮助」菜单里
+        jMenuBar = PcUpdateMenu(this, PcVersionFile.current()).build()
         contentPane.layout = BorderLayout(10, 10)
         (rootPane as javax.swing.JComponent).border =
             BorderFactory.createEmptyBorder(12, 12, 12, 12)
@@ -473,6 +480,11 @@ object Main {
             runSelfCheck()
             return
         }
+        // 无界面跑一次在线更新检查：用于发版后冒烟，也是「菜单能查到东西」的可脚本化证据
+        if (args.firstOrNull() == "--check-update") {
+            runUpdateCheck()
+            return
+        }
         if (args.firstOrNull() == "--discover") {
             runDiscovery(args.drop(1))
             return
@@ -492,9 +504,45 @@ object Main {
         }
     }
 
+    /**
+     * `--check-update`：只查不做，把结论打到 stdout。
+     *
+     * 菜单是 Swing 的，自动化测不到；这条通道让「内置仓库地址可用、解析口径正确」
+     * 能在发版后用一条命令验证，也能被安装后的自检脚本调用。
+     *
+     * 输出一律 ASCII：Windows 控制台按 GBK 解码 JDK 的 UTF-8 输出，中文会变成乱码，
+     * 而这段文本的用途恰好是被脚本 grep。
+     */
+    private fun runUpdateCheck() {
+        val version = PcVersionFile.current()
+        println("airmirror-pc version=${version ?: "(dev)"}")
+        if (version.isNullOrBlank()) {
+            println("AIRMIRROR_PC_UPDATE_SKIP no VERSION file (dev run)")
+            return
+        }
+        when (val result = PcUpdateChecker(UrlHttpText(), version).check()) {
+            is PcUpdateResult.UpToDate ->
+                println("AIRMIRROR_PC_UPDATE_UP_TO_DATE version=$version")
+            is PcUpdateResult.Failed -> {
+                val code = when (result.reason) {
+                    PcUpdateChecker.NETWORK_ERROR -> "network"
+                    PcUpdateChecker.NO_PC_ASSET -> "no-pc-asset"
+                    else -> "other"
+                }
+                println("AIRMIRROR_PC_UPDATE_FAIL reason=$code")
+                kotlin.system.exitProcess(2)
+            }
+            is PcUpdateResult.Available ->
+                println(
+                    "AIRMIRROR_PC_UPDATE_AVAILABLE version=$version tag=${result.release.tag} " +
+                        "asset=${result.release.asset.name} size=${result.release.asset.sizeBytes} " +
+                        "url=${result.release.asset.url}",
+                )
+        }
+    }
+
     /** 安装脚本用的无界面自检：只验证打包进去的运行时与 jar，不启动 UI。 */
-    private fun runSelfCheck() {
-        try {
+    private fun runSelfCheck() {        try {
             listOf(
                 "io.github.wangnan05563.airmirror.protocol.Protocol",
                 "io.github.wangnan05563.airmirror.pairing.PairingLink",
@@ -546,12 +594,25 @@ object Main {
             .associate { it[0].removePrefix("--") to it[1] }
         val host = options["host"] ?: error("--host required")
         val port = options["port"]?.toIntOrNull() ?: 41523
-        val code = options["code"] ?: error("--code required")
+        val code = options["code"] ?: ""
+        val codeFile = options["code-file"]?.let { java.io.File(it) }
+        if (code.isBlank() && codeFile == null) error("--code 或 --code-file required")
+        // T06925：接收端静默窗跨过投屏码有效期时，发送端必须能在同一进程里换码再试。
+        // 每次重连都重新读文件，测试/自动化只需要改文件，不必重启进程。
+        val codeProvider: (() -> String)? = codeFile?.let { file ->
+            {
+                runCatching { file.readText().trim() }
+                    .getOrNull()
+                    ?.takeIf { it.isNotEmpty() }
+                    ?: code
+            }
+        }
         val width = options["width"]?.toIntOrNull() ?: 1920
         val height = options["height"]?.toIntOrNull() ?: 1080
         val fps = options["fps"]?.toIntOrNull() ?: 30
         val bitrate = options["bitrate"]?.toIntOrNull() ?: 8000
         val name = options["name"] ?: DEFAULT_DEVICE_NAME
+        val deviceIdOverride = options["device-id"]?.trim()?.takeIf { it.isNotEmpty() }
         val audio = options["audio"]?.toBooleanStrictOrNull() ?: true
         val volume = options["volume"]?.toIntOrNull() ?: 100
         val profileStore = AudioProfileStore()
@@ -604,6 +665,8 @@ object Main {
                 captureMode = captureMode,
                 windowHwnd = windowHwnd ?: 0L,
                 windowTitle = windowTitle,
+                codeProvider = codeProvider,
+                deviceId = deviceIdOverride,
             ),
             onStatus = { println("[status] $it") },
             onStats = { println("[stats] frames=${it.frames} fps=${"%.1f".format(it.fps)} req=$fps ${it.label()}") },

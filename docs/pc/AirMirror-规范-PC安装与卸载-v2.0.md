@@ -113,6 +113,18 @@ AirMirror-PC/
 - `package-pc.ps1` 选 JDK 时按 `android-tools.config.json` 的 17–22 区间筛选，不再盲用环境 `JAVA_HOME`。
 - 发布记录里的 `Artifacts` 同时含 `.apk` 与 `AirMirror-PC-*.zip`。
 
+## 06A 应用内在线更新（2026-12-02 补充，T06955）
+
+PC 端此前没有任何更新入口：用户只能自己回 GitHub 翻 Release。现补「帮助 → 检查更新…」（`Ctrl+U`）。
+
+- **版本来源**：包根 `VERSION`（安装版与便携 ZIP 根目录都有，打包脚本写入）。定位方式是「从 jar 位置向上找第一个含 `VERSION` 的目录」，因此 `app\lib\pc-client.jar` 与解压即用的形态都成立；`-Dairmirror.version=` 可覆盖。开发运行没有该文件，菜单会直接说明「开发运行，跳过检查」，不拿假版本号去比。
+- **数据源**：内置 `https://api.github.com/repos/wangnan05563/AirMirror/releases/latest`（Q-6：只发 GitHub Release），不开放手填地址。
+- **资产挑选**：只认 `win-x64`，`-setup.exe` 优先，没有才退到 `-win-x64.zip`；`.apk` 与名字含 `unsigned` 的资产一律跳过——同一次 Release 里挂着安卓包，挑错等于把 APK 装到 Windows 上。
+- **版本判定**：先比 tag 尾部 `YYYYMMDD-NNN` 换算的 versionCode（`v0.1.0-m0.20261202-003 → 261202003`），再按段比 versionName。只看名字会让「本地包版本码更高」的情形误提示降级安装。
+- **下载**：落到 `%TEMP%\AirMirror-PC-update\`，先写 `.part` 再改名；声明的 `Content-Length` 与实际字节数不符即失败，不留半个安装包。地址限定 `github.com` / `api.github.com` / `objects.githubusercontent.com`，API 响应里出现别的域名直接拒绝。
+- **安装**：安装版下载完可「立即安装」——先 `ping` 等 2 秒再 `start` 安装器，然后 `System.exit(0)`。NSIS 脚本没有「关闭正在运行的程序」逻辑，jar 被占用时 `SetOverwrite on` 会直接失败，所以顺序不能反过来。便携版拿到 ZIP 后只打开所在文件夹，由用户覆盖。
+- **无界面冒烟**：`java -cp "app\lib\*" ...pc.Main --check-update` 输出 `AIRMIRROR_PC_UPDATE_AVAILABLE|UP_TO_DATE|FAIL|SKIP`（纯 ASCII，避免 Windows 控制台按 GBK 解码 JDK 的 UTF-8 输出变成乱码），发版后可直接拿它验证内置地址与解析口径。
+
 ## 07 验证证据
 
 环境：Microsoft Windows 10 企业版，`10.0.19045`，x64；JDK 17.0.12（包内 jlink runtime 同版本）。
@@ -149,6 +161,8 @@ AirMirror-PC/
 | Win11 实机 | 当前仅 Win10 19045 | T06115 |
 | AP 隔离 | 当前无可控路由器 | T06129 |
 | FFmpeg 实际打包 | 本轮未提供 FFmpeg 目录，`ffmpeg/` 为空；JCodec 兜底可用 | 后续传 `-FfmpegDir` 再打包 |
+| 「立即安装」的完整覆盖链 | 只验到「选中资产 + 下载 + 启动安装器」；真正覆盖运行中的 `app\lib` 需在一台装了旧版的机器上跑一遍 | 下次发版后实机验 |
+| 更新包下载完整性 | 单测用本地 HTTP 服覆盖了正常/截断，未跑 38 MB 真实资产 | 发版后 `--check-update` 顺手核一次 |
 
 ## 09 文件清单
 
@@ -162,4 +176,10 @@ AirMirror-PC/
 - `pc-client/src/main/kotlin/.../Main.kt`：向导入口、扫码入口、`--self-check`、首帧完成回调。
 - `pc-client/src/main/kotlin/.../SenderEngine.kt`：`onFirstFrame` 回调（FFmpeg/JCodec 两条路径共用）。
 - `pc-client/src/test/kotlin/.../OnboardingStateTest.kt`：3 项状态测试。
+- `pc-client/src/main/kotlin/.../update/PcUpdate.kt`：版本比较、Release 解析（挑 win-x64 资产）、检查器与 HTTP GET。
+- `pc-client/src/main/kotlin/.../update/PcVersionFile.kt`：包根 `VERSION` 定位与归一化。
+- `pc-client/src/main/kotlin/.../update/PcDownload.kt`：白名单校验、`.part` 落盘、长度校验、进度回调。
+- `pc-client/src/main/kotlin/.../update/PcUpdateMenu.kt`：帮助菜单、更新/下载/安装对话框。
+- `pc-client/src/test/kotlin/.../update/PcUpdateTest.kt`：26 项（含本地 HTTP 服的下载与截断用例）。
+- `protocol-core/src/main/kotlin/.../util/Json.kt`、`LimitedRead.kt`：从 app 模块下沉，两端共用同一份极简 JSON 与限长读。
 - `scripts/release.ps1`：PC ZIP 纳入发布资产（`-SkipPc` 可跳过）。

@@ -90,6 +90,8 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1 -Silent
 
 PC 包自带精简 JRE 17，不需要系统 Java；安装/卸载/防火墙规则与首启向导见 [`docs/pc/AirMirror-规范-PC安装与卸载-v2.0.md`](docs/pc/AirMirror-规范-PC安装与卸载-v2.0.md)。`scripts\test-pc-package.ps1` 可在本机复跑 ZIP 布局、静默安装、自检、防火墙 dry-run 与卸载；加 `-TestInstaller` 还会对同一版本的 setup EXE 做「静默安装 → 校验注册表/快捷方式/自带 JRE → 静默卸载 → 校验清干净」的全流程验证（本机已装 AirMirror PC 时脚本直接拒绝，避免覆盖真实安装）。
 
+**应用内更新**在菜单「帮助 → 检查更新」（`Ctrl+U`）：读内置仓库的 Latest Release，只认 `win-x64` 的 setup EXE（没有则退到便携 ZIP），下载到 `%TEMP%\AirMirror-PC-update`。安装版下载完可直接「立即安装」——程序先退出、2 秒后再拉起安装器（NSIS 没有关闭运行实例的能力，jar 被占用时覆盖会失败）；便携版拿到 ZIP 后打开所在文件夹手工覆盖。版本号读包根 `VERSION`，开发运行没有该文件时菜单会直接说明并跳过检查。下载地址限定 `github.com` / `api.github.com` / `objects.githubusercontent.com`。`--check-update` 可无界面跑同一条链路，发版后用来冒烟。
+
 版本号约定：`versionName` 是对外展示的可读版本；`versionCode` 由 `versionPatch`（`YYYYMMDD-NNN`）派生为「日期后 6 位 × 1000 + 序号」，例如 `20261116-009 -> 261116009`，保证单调递增。在线更新覆盖安装必须提升 `versionCode`，只改 `versionName` 会被系统当成不可安装；debug 包保留 `-debug` 标记，不为了“正式感”去掉它。
 
 本地一键打包（只出包，不碰远端）：
