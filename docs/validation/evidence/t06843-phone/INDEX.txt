@@ -1,35 +1,35 @@
 # t06843-phone 证据清单（T06830 规范：docs/validation/AirMirror-规范-验收证据落盘.md）
-# 归属：T06843 真机轮　迁移日期：2026-12-02　文本类入库前已脱敏
+# 归属：t06843-phone　生成日期：2026-12-03　文本类入库前已脱敏
 
-about.xml  9650  sha256=4b7a4ac569b3147118289a08a44164fbaf3b9966ec97b26653676ca33720cba9  来源=t06843-phone/about.xml  证明=真机首页/关于/面板/悬浮层/横屏 dump 与发送端日志
-about2.xml  7495  sha256=a02fdb05ad610c8d464487ddc1b1612f879049c380e94b5dc1ad34d4bb0468d7  来源=t06843-phone/about2.xml  证明=真机首页/关于/面板/悬浮层/横屏 dump 与发送端日志
-b1.xml  3217  sha256=4eebbfb5bc3a90929a90461f608ac7d9e7ce89f2bce4e5c635dc8b44f2556e76  来源=t06843-phone/b1.xml  证明=真机首页/关于/面板/悬浮层/横屏 dump 与发送端日志
-back_home.xml  4975  sha256=3c325ae36259c1816410a79fe1072fc5e239d49660228ce6bbfc71578178a6f8  来源=t06843-phone/back_home.xml  证明=真机首页/关于/面板/悬浮层/横屏 dump 与发送端日志
-bar1.xml  2850  sha256=f1d6ff621eaaa2c2bb2bbc772b2d260723cbd9eac8ff9e4ee17a75631ccab4ad  来源=t06843-phone/bar1.xml  证明=真机首页/关于/面板/悬浮层/横屏 dump 与发送端日志
-bar2.xml  2850  sha256=f1d6ff621eaaa2c2bb2bbc772b2d260723cbd9eac8ff9e4ee17a75631ccab4ad  来源=t06843-phone/bar2.xml  证明=真机首页/关于/面板/悬浮层/横屏 dump 与发送端日志
-bars-frames.txt  125  sha256=a328eeceb115ff908d0f31d3709714169a177b495fd6f54a1c6922f6e4e758b9  来源=t06843-phone/bars-frames.txt  证明=真机首页/关于/面板/悬浮层/横屏 dump 与发送端日志
-bars.txt  650  sha256=ee13e894c4d17139fd56dca1b59df86b38eb44d08a7ad7e13d4e0be5a7cceddc  来源=t06843-phone/bars.txt  证明=真机首页/关于/面板/悬浮层/横屏 dump 与发送端日志
-c1.xml  4975  sha256=3c325ae36259c1816410a79fe1072fc5e239d49660228ce6bbfc71578178a6f8  来源=t06843-phone/c1.xml  证明=真机首页/关于/面板/悬浮层/横屏 dump 与发送端日志
-fast_home.xml  6877  sha256=44a685f9b791fe8ba81f9c2cc74105ce5a580f68177ead763f28dd0ce0993b6f  来源=t06843-phone/fast_home.xml  证明=真机首页/关于/面板/悬浮层/横屏 dump 与发送端日志
-home.xml  6877  sha256=44a685f9b791fe8ba81f9c2cc74105ce5a580f68177ead763f28dd0ce0993b6f  来源=t06843-phone/home.xml  证明=真机首页/关于/面板/悬浮层/横屏 dump 与发送端日志
-home2.xml  4975  sha256=3c325ae36259c1816410a79fe1072fc5e239d49660228ce6bbfc71578178a6f8  来源=t06843-phone/home2.xml  证明=真机首页/关于/面板/悬浮层/横屏 dump 与发送端日志
-land-frames.txt  124  sha256=1054a90bd5ce012e1ab8730de294cfc8068eb260d3c81aa4f3786d6302852b87  来源=t06843-phone/land-frames.txt  证明=真机首页/关于/面板/悬浮层/横屏 dump 与发送端日志
-land.xml  6498  sha256=4a212487a2cf266f2fa6fc36491b1be53d22769f9be710499b802f55132e2ab5  来源=t06843-phone/land.xml  证明=真机首页/关于/面板/悬浮层/横屏 dump 与发送端日志
-land_home.xml  6498  sha256=4a212487a2cf266f2fa6fc36491b1be53d22769f9be710499b802f55132e2ab5  来源=t06843-phone/land_home.xml  证明=真机首页/关于/面板/悬浮层/横屏 dump 与发送端日志
-land_home2.xml  5368  sha256=afe4fe1abc2520e1652330b9ab6981c329ee9f4fc82599bb59d2c26b24a8ec23  来源=t06843-phone/land_home2.xml  证明=真机首页/关于/面板/悬浮层/横屏 dump 与发送端日志
-land_recv.xml  6884  sha256=c27ede7e6d9b95a87100e5dc2a60a43607ddc774b0c4b2c17c5cf9d8e95ffe4a  来源=t06843-phone/land_recv.xml  证明=真机首页/关于/面板/悬浮层/横屏 dump 与发送端日志
-landbar.xml  2851  sha256=e92e04e6521164c0e3181255f2beadfddac7c686d6c8d58932e6fede9e1795dc  来源=t06843-phone/landbar.xml  证明=真机首页/关于/面板/悬浮层/横屏 dump 与发送端日志
-lp0.xml  11377  sha256=04b19c8a56ac92dbdf57bb49c95d5cc3658952dae95acba30064e5d624bab16a  来源=t06843-phone/lp0.xml  证明=真机首页/关于/面板/悬浮层/横屏 dump 与发送端日志
-lp1.xml  11377  sha256=04b19c8a56ac92dbdf57bb49c95d5cc3658952dae95acba30064e5d624bab16a  来源=t06843-phone/lp1.xml  证明=真机首页/关于/面板/悬浮层/横屏 dump 与发送端日志
-lp2.xml  11378  sha256=10e2f591d11df7082211f5619305be027d80be030f1295c19df82b7359c65eda  来源=t06843-phone/lp2.xml  证明=真机首页/关于/面板/悬浮层/横屏 dump 与发送端日志
-overlay.xml  2850  sha256=f1d6ff621eaaa2c2bb2bbc772b2d260723cbd9eac8ff9e4ee17a75631ccab4ad  来源=t06843-phone/overlay.xml  证明=真机首页/关于/面板/悬浮层/横屏 dump 与发送端日志
-overlay2.xml  2850  sha256=f1d6ff621eaaa2c2bb2bbc772b2d260723cbd9eac8ff9e4ee17a75631ccab4ad  来源=t06843-phone/overlay2.xml  证明=真机首页/关于/面板/悬浮层/横屏 dump 与发送端日志
-p.xml  6877  sha256=44a685f9b791fe8ba81f9c2cc74105ce5a580f68177ead763f28dd0ce0993b6f  来源=t06843-phone/p.xml  证明=真机首页/关于/面板/悬浮层/横屏 dump 与发送端日志
-pre.xml  6877  sha256=44a685f9b791fe8ba81f9c2cc74105ce5a580f68177ead763f28dd0ce0993b6f  来源=t06843-phone/pre.xml  证明=真机首页/关于/面板/悬浮层/横屏 dump 与发送端日志
-q.xml  6877  sha256=44a685f9b791fe8ba81f9c2cc74105ce5a580f68177ead763f28dd0ce0993b6f  来源=t06843-phone/q.xml  证明=真机首页/关于/面板/悬浮层/横屏 dump 与发送端日志
-receiver.xml  6877  sha256=44a685f9b791fe8ba81f9c2cc74105ce5a580f68177ead763f28dd0ce0993b6f  来源=t06843-phone/receiver.xml  证明=真机首页/关于/面板/悬浮层/横屏 dump 与发送端日志
-sender.log  2795  sha256=0dcdb0e8eb1ed339ed01eff264ead2d85e1b41e58a38c1af04d08336fdf61f4b  来源=t06843-phone/sender.log  证明=真机首页/关于/面板/悬浮层/横屏 dump 与发送端日志
-sender5.log  6393  sha256=4466c4a32c24672d26817a77749f8b377b53e61d48f266634505ff41e97f2d06  来源=t06843-phone/sender5.log  证明=真机首页/关于/面板/悬浮层/横屏 dump 与发送端日志
-sender6.log  6453  sha256=d47f2589dfac484de783d6ab68dcd8fa7764736c7946719df791bccb1dfc9f8c  来源=t06843-phone/sender6.log  证明=真机首页/关于/面板/悬浮层/横屏 dump 与发送端日志
-settings.xml  15404  sha256=7a8faf628bfef6ed992eb6508c07629b05633c48a630096f921251cfa84611e1  来源=t06843-phone/settings.xml  证明=真机首页/关于/面板/悬浮层/横屏 dump 与发送端日志
-tap0.xml  2850  sha256=f1d6ff621eaaa2c2bb2bbc772b2d260723cbd9eac8ff9e4ee17a75631ccab4ad  来源=t06843-phone/tap0.xml  证明=真机首页/关于/面板/悬浮层/横屏 dump 与发送端日志
+about.xml  9660  sha256=826ed5b5631162c593e424e7b7c1f3d385a1b6600b3d36430efbfa8d74389921  来源=t06843-phone/about.xml  证明=T06843 真机投放与截图证据（设备标识已替换为 T06913 稳定代号）
+about2.xml  7495  sha256=a02fdb05ad610c8d464487ddc1b1612f879049c380e94b5dc1ad34d4bb0468d7  来源=t06843-phone/about2.xml  证明=T06843 真机投放与截图证据（设备标识已替换为 T06913 稳定代号）
+b1.xml  3217  sha256=4eebbfb5bc3a90929a90461f608ac7d9e7ce89f2bce4e5c635dc8b44f2556e76  来源=t06843-phone/b1.xml  证明=T06843 真机投放与截图证据（设备标识已替换为 T06913 稳定代号）
+back_home.xml  4975  sha256=3c325ae36259c1816410a79fe1072fc5e239d49660228ce6bbfc71578178a6f8  来源=t06843-phone/back_home.xml  证明=T06843 真机投放与截图证据（设备标识已替换为 T06913 稳定代号）
+bar1.xml  2850  sha256=f1d6ff621eaaa2c2bb2bbc772b2d260723cbd9eac8ff9e4ee17a75631ccab4ad  来源=t06843-phone/bar1.xml  证明=T06843 真机投放与截图证据（设备标识已替换为 T06913 稳定代号）
+bar2.xml  2850  sha256=f1d6ff621eaaa2c2bb2bbc772b2d260723cbd9eac8ff9e4ee17a75631ccab4ad  来源=t06843-phone/bar2.xml  证明=T06843 真机投放与截图证据（设备标识已替换为 T06913 稳定代号）
+bars-frames.txt  125  sha256=a328eeceb115ff908d0f31d3709714169a177b495fd6f54a1c6922f6e4e758b9  来源=t06843-phone/bars-frames.txt  证明=T06843 真机投放与截图证据（设备标识已替换为 T06913 稳定代号）
+bars.txt  650  sha256=ee13e894c4d17139fd56dca1b59df86b38eb44d08a7ad7e13d4e0be5a7cceddc  来源=t06843-phone/bars.txt  证明=T06843 真机投放与截图证据（设备标识已替换为 T06913 稳定代号）
+c1.xml  4975  sha256=3c325ae36259c1816410a79fe1072fc5e239d49660228ce6bbfc71578178a6f8  来源=t06843-phone/c1.xml  证明=T06843 真机投放与截图证据（设备标识已替换为 T06913 稳定代号）
+fast_home.xml  6877  sha256=44a685f9b791fe8ba81f9c2cc74105ce5a580f68177ead763f28dd0ce0993b6f  来源=t06843-phone/fast_home.xml  证明=T06843 真机投放与截图证据（设备标识已替换为 T06913 稳定代号）
+home.xml  6877  sha256=44a685f9b791fe8ba81f9c2cc74105ce5a580f68177ead763f28dd0ce0993b6f  来源=t06843-phone/home.xml  证明=T06843 真机投放与截图证据（设备标识已替换为 T06913 稳定代号）
+home2.xml  4975  sha256=3c325ae36259c1816410a79fe1072fc5e239d49660228ce6bbfc71578178a6f8  来源=t06843-phone/home2.xml  证明=T06843 真机投放与截图证据（设备标识已替换为 T06913 稳定代号）
+land_home.xml  6498  sha256=4a212487a2cf266f2fa6fc36491b1be53d22769f9be710499b802f55132e2ab5  来源=t06843-phone/land_home.xml  证明=T06843 真机投放与截图证据（设备标识已替换为 T06913 稳定代号）
+land_home2.xml  5368  sha256=afe4fe1abc2520e1652330b9ab6981c329ee9f4fc82599bb59d2c26b24a8ec23  来源=t06843-phone/land_home2.xml  证明=T06843 真机投放与截图证据（设备标识已替换为 T06913 稳定代号）
+land_recv.xml  6884  sha256=c27ede7e6d9b95a87100e5dc2a60a43607ddc774b0c4b2c17c5cf9d8e95ffe4a  来源=t06843-phone/land_recv.xml  证明=T06843 真机投放与截图证据（设备标识已替换为 T06913 稳定代号）
+land-frames.txt  124  sha256=1054a90bd5ce012e1ab8730de294cfc8068eb260d3c81aa4f3786d6302852b87  来源=t06843-phone/land-frames.txt  证明=T06843 真机投放与截图证据（设备标识已替换为 T06913 稳定代号）
+land.xml  6498  sha256=4a212487a2cf266f2fa6fc36491b1be53d22769f9be710499b802f55132e2ab5  来源=t06843-phone/land.xml  证明=T06843 真机投放与截图证据（设备标识已替换为 T06913 稳定代号）
+landbar.xml  2851  sha256=e92e04e6521164c0e3181255f2beadfddac7c686d6c8d58932e6fede9e1795dc  来源=t06843-phone/landbar.xml  证明=T06843 真机投放与截图证据（设备标识已替换为 T06913 稳定代号）
+lp0.xml  11377  sha256=04b19c8a56ac92dbdf57bb49c95d5cc3658952dae95acba30064e5d624bab16a  来源=t06843-phone/lp0.xml  证明=T06843 真机投放与截图证据（设备标识已替换为 T06913 稳定代号）
+lp1.xml  11377  sha256=04b19c8a56ac92dbdf57bb49c95d5cc3658952dae95acba30064e5d624bab16a  来源=t06843-phone/lp1.xml  证明=T06843 真机投放与截图证据（设备标识已替换为 T06913 稳定代号）
+lp2.xml  11378  sha256=10e2f591d11df7082211f5619305be027d80be030f1295c19df82b7359c65eda  来源=t06843-phone/lp2.xml  证明=T06843 真机投放与截图证据（设备标识已替换为 T06913 稳定代号）
+overlay.xml  2850  sha256=f1d6ff621eaaa2c2bb2bbc772b2d260723cbd9eac8ff9e4ee17a75631ccab4ad  来源=t06843-phone/overlay.xml  证明=T06843 真机投放与截图证据（设备标识已替换为 T06913 稳定代号）
+overlay2.xml  2850  sha256=f1d6ff621eaaa2c2bb2bbc772b2d260723cbd9eac8ff9e4ee17a75631ccab4ad  来源=t06843-phone/overlay2.xml  证明=T06843 真机投放与截图证据（设备标识已替换为 T06913 稳定代号）
+p.xml  6877  sha256=44a685f9b791fe8ba81f9c2cc74105ce5a580f68177ead763f28dd0ce0993b6f  来源=t06843-phone/p.xml  证明=T06843 真机投放与截图证据（设备标识已替换为 T06913 稳定代号）
+pre.xml  6877  sha256=44a685f9b791fe8ba81f9c2cc74105ce5a580f68177ead763f28dd0ce0993b6f  来源=t06843-phone/pre.xml  证明=T06843 真机投放与截图证据（设备标识已替换为 T06913 稳定代号）
+q.xml  6877  sha256=44a685f9b791fe8ba81f9c2cc74105ce5a580f68177ead763f28dd0ce0993b6f  来源=t06843-phone/q.xml  证明=T06843 真机投放与截图证据（设备标识已替换为 T06913 稳定代号）
+receiver.xml  6877  sha256=44a685f9b791fe8ba81f9c2cc74105ce5a580f68177ead763f28dd0ce0993b6f  来源=t06843-phone/receiver.xml  证明=T06843 真机投放与截图证据（设备标识已替换为 T06913 稳定代号）
+sender.log  2795  sha256=0dcdb0e8eb1ed339ed01eff264ead2d85e1b41e58a38c1af04d08336fdf61f4b  来源=t06843-phone/sender.log  证明=T06843 真机投放与截图证据（设备标识已替换为 T06913 稳定代号）
+sender5.log  6393  sha256=4466c4a32c24672d26817a77749f8b377b53e61d48f266634505ff41e97f2d06  来源=t06843-phone/sender5.log  证明=T06843 真机投放与截图证据（设备标识已替换为 T06913 稳定代号）
+sender6.log  6453  sha256=d47f2589dfac484de783d6ab68dcd8fa7764736c7946719df791bccb1dfc9f8c  来源=t06843-phone/sender6.log  证明=T06843 真机投放与截图证据（设备标识已替换为 T06913 稳定代号）
+settings.xml  15404  sha256=7a8faf628bfef6ed992eb6508c07629b05633c48a630096f921251cfa84611e1  来源=t06843-phone/settings.xml  证明=T06843 真机投放与截图证据（设备标识已替换为 T06913 稳定代号）
+tap0.xml  2850  sha256=f1d6ff621eaaa2c2bb2bbc772b2d260723cbd9eac8ff9e4ee17a75631ccab4ad  来源=t06843-phone/tap0.xml  证明=T06843 真机投放与截图证据（设备标识已替换为 T06913 稳定代号）

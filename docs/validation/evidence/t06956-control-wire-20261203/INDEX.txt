@@ -1,11 +1,11 @@
 # t06956-control-wire-20261203 证据清单（T06830 规范：docs/validation/AirMirror-规范-验收证据落盘.md）
 # 归属：t06956-control-wire-20261203　生成日期：2026-12-03　文本类入库前已脱敏
 
-active-debug.xml  10285  sha256=ed5195c8d918b7d1dcf6d0fd77159f01546644c4d499b31b8fbf078fa3480928  来源=t06956-control-wire-20261203/active-debug.xml  证明=T06956 P2A 控制浮层接线与真机流程证据
-active-window-excerpt.txt  3038  sha256=0e04eebde3462004240053f1c9d75d92dc2cf71794cfb2f3871ac215755415ce  来源=t06956-control-wire-20261203/active-window-excerpt.txt  证明=T06956 P2A 控制浮层接线与真机流程证据
-after-stop-window.txt  69  sha256=b65b0973892cc10f1fd0927052dae311006c47c351abef1f468f870a5af3f103  来源=t06956-control-wire-20261203/after-stop-window.txt  证明=T06956 P2A 控制浮层接线与真机流程证据
-build-and-test.txt  8005  sha256=385d00d26eafecb23b062778e257b6ca629fb52b1159ba77733cb96b50c5cb8b  来源=t06956-control-wire-20261203/build-and-test.txt  证明=T06956 P2A 控制浮层接线与真机流程证据
-ControlOverlayUiTest.xml  1574  sha256=bf15ebe05dc6bffbf4820784d3aa978d38fa93b67586c2e62d77532065485d1d  来源=t06956-control-wire-20261203/ControlOverlayUiTest.xml  证明=T06956 P2A 控制浮层接线与真机流程证据
-exit-debug.xml  6461  sha256=afab2c917ec9cf05373e61545b650d78f019921ee276cad09e2b8eb73df990b9  来源=t06956-control-wire-20261203/exit-debug.xml  证明=T06956 P2A 控制浮层接线与真机流程证据
-README.md  3695  sha256=d76207d5801384ce393be13eda9b8d800d57222a50075738f87a34cc9999cdc6  来源=t06956-control-wire-20261203/README.md  证明=T06956 P2A 控制浮层接线与真机流程证据
-real-flow.txt  460  sha256=4203796551a3562acaf1b5c505e049b60416195922cb9013680e3e0b3f3f10a2  来源=t06956-control-wire-20261203/real-flow.txt  证明=T06956 P2A 控制浮层接线与真机流程证据
+active-debug.xml  10285  sha256=ed5195c8d918b7d1dcf6d0fd77159f01546644c4d499b31b8fbf078fa3480928  来源=t06956-control-wire-20261203/active-debug.xml  证明=T06956 P2A 控制浮层接线与真机流程证据（设备标识已替换为 T06913 稳定代号）
+active-window-excerpt.txt  3038  sha256=0e04eebde3462004240053f1c9d75d92dc2cf71794cfb2f3871ac215755415ce  来源=t06956-control-wire-20261203/active-window-excerpt.txt  证明=T06956 P2A 控制浮层接线与真机流程证据（设备标识已替换为 T06913 稳定代号）
+after-stop-window.txt  69  sha256=b65b0973892cc10f1fd0927052dae311006c47c351abef1f468f870a5af3f103  来源=t06956-control-wire-20261203/after-stop-window.txt  证明=T06956 P2A 控制浮层接线与真机流程证据（设备标识已替换为 T06913 稳定代号）
+build-and-test.txt  8024  sha256=cb46f098d6e8fa8c26ec8bda088c96f499cb3679ac4604135360ea4689af86cc  来源=t06956-control-wire-20261203/build-and-test.txt  证明=T06956 P2A 控制浮层接线与真机流程证据（设备标识已替换为 T06913 稳定代号）
+ControlOverlayUiTest.xml  1574  sha256=bf15ebe05dc6bffbf4820784d3aa978d38fa93b67586c2e62d77532065485d1d  来源=t06956-control-wire-20261203/ControlOverlayUiTest.xml  证明=T06956 P2A 控制浮层接线与真机流程证据（设备标识已替换为 T06913 稳定代号）
+exit-debug.xml  6461  sha256=afab2c917ec9cf05373e61545b650d78f019921ee276cad09e2b8eb73df990b9  来源=t06956-control-wire-20261203/exit-debug.xml  证明=T06956 P2A 控制浮层接线与真机流程证据（设备标识已替换为 T06913 稳定代号）
+README.md  3695  sha256=d76207d5801384ce393be13eda9b8d800d57222a50075738f87a34cc9999cdc6  来源=t06956-control-wire-20261203/README.md  证明=T06956 P2A 控制浮层接线与真机流程证据（设备标识已替换为 T06913 稳定代号）
+real-flow.txt  460  sha256=4203796551a3562acaf1b5c505e049b60416195922cb9013680e3e0b3f3f10a2  来源=t06956-control-wire-20261203/real-flow.txt  证明=T06956 P2A 控制浮层接线与真机流程证据（设备标识已替换为 T06913 稳定代号）

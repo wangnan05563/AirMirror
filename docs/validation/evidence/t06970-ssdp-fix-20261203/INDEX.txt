@@ -1,16 +1,16 @@
 # t06970-ssdp-fix-20261203 证据清单（T06830 规范：docs/validation/AirMirror-规范-验收证据落盘.md）
 # 归属：t06970-ssdp-fix-20261203　生成日期：2026-12-03　文本类入库前已脱敏
 
-build.txt  6007  sha256=48aca8bfb334c27c5989a54bc4789f281e76d63a8642ed400885164f96ec3192  来源=t06970-ssdp-fix-20261203/build.txt  证明=T06970 API35 真机 DLNA v2 迁移与 SSDP 1900 修复证据（设备标识已替换为 T06913 稳定代号）
+build.txt  6026  sha256=b29c6bc8eb3e20518a96d8794f5d5309cd8748c8796b424404ac71f304034e46  来源=t06970-ssdp-fix-20261203/build.txt  证明=T06970 API35 真机 DLNA v2 迁移与 SSDP 1900 修复证据（设备标识已替换为 T06913 稳定代号）
 install.txt  38  sha256=c4aa470acafcf8576c15b0f0b5ae7e852d1ec5413372d0e6a9272e788e1306d3  来源=t06970-ssdp-fix-20261203/install.txt  证明=T06970 API35 真机 DLNA v2 迁移与 SSDP 1900 修复证据（设备标识已替换为 T06913 稳定代号）
 logcat-ssdp.txt  1664  sha256=1e8c3c4092be9495c5e6ec564a32b1d7b13bd28a5f638ae300301c98e6fa6f6b  来源=t06970-ssdp-fix-20261203/logcat-ssdp.txt  证明=T06970 API35 真机 DLNA v2 迁移与 SSDP 1900 修复证据（设备标识已替换为 T06913 稳定代号）
 ms-search-after-cold-restart.log  278  sha256=99cfeb803bb35138cced4b1a7c8c4ec040d2a35be707de960d6c87be9ad3f7a3  来源=t06970-ssdp-fix-20261203/ms-search-after-cold-restart.log  证明=T06970 API35 真机 DLNA v2 迁移与 SSDP 1900 修复证据（设备标识已替换为 T06913 稳定代号）
 ms-search-after-reinstall.log  278  sha256=deee8f0c2d256307d1d527da39e972c6d64924787ff07f303eb1655539709e10  来源=t06970-ssdp-fix-20261203/ms-search-after-reinstall.log  证明=T06970 API35 真机 DLNA v2 迁移与 SSDP 1900 修复证据（设备标识已替换为 T06913 稳定代号）
 ms-search-initial.log  350  sha256=62463930f4c7a5d42d729812472464748570bfbb3669821b25819c87c2df19c8  来源=t06970-ssdp-fix-20261203/ms-search-initial.log  证明=T06970 API35 真机 DLNA v2 迁移与 SSDP 1900 修复证据（设备标识已替换为 T06913 稳定代号）
 prefs-keys.txt  509  sha256=f077aa3b5f5de4affa5d73189408f87ae6a03dca82fd97b818482f17e5feea0e  来源=t06970-ssdp-fix-20261203/prefs-keys.txt  证明=T06970 API35 真机 DLNA v2 迁移与 SSDP 1900 修复证据（设备标识已替换为 T06913 稳定代号）
-prefs-tests.log  3540  sha256=6379ab6a26fbbe39b792650281de01212188e10750b00a2e9dd54cb937eb46cc  来源=t06970-ssdp-fix-20261203/prefs-tests.log  证明=T06970 API35 真机 DLNA v2 迁移与 SSDP 1900 修复证据（设备标识已替换为 T06913 稳定代号）
+prefs-tests.log  3559  sha256=312ac960a587e828ed52d0d19de757806cc16bb2c61533e549a3b176935a3ce1  来源=t06970-ssdp-fix-20261203/prefs-tests.log  证明=T06970 API35 真机 DLNA v2 迁移与 SSDP 1900 修复证据（设备标识已替换为 T06913 稳定代号）
 README.md  3471  sha256=42f6c4d783880757eb47c555143eff520b236589c87fd5a8dd12d4288350cb6f  来源=t06970-ssdp-fix-20261203/README.md  证明=T06970 API35 真机 DLNA v2 迁移与 SSDP 1900 修复证据（设备标识已替换为 T06913 稳定代号）
 sender-page.txt  511  sha256=17c5645f85e7a393df27d5a26be2ee6dd55a904b05655688133db95308066554  来源=t06970-ssdp-fix-20261203/sender-page.txt  证明=T06970 API35 真机 DLNA v2 迁移与 SSDP 1900 修复证据（设备标识已替换为 T06913 稳定代号）
 ssdp-listen.txt  129  sha256=5640adc2c47d47d464c6b1859845c45b2e383c83d5e9ab411d8bcd79905f7849  来源=t06970-ssdp-fix-20261203/ssdp-listen.txt  证明=T06970 API35 真机 DLNA v2 迁移与 SSDP 1900 修复证据（设备标识已替换为 T06913 稳定代号）
-targeted-tests.log  6980  sha256=9c6b7776a6ec8af3a698ed2fbf18f27911a4a6aa83b1cb42d3b89ec26bf0ef5f  来源=t06970-ssdp-fix-20261203/targeted-tests.log  证明=T06970 API35 真机 DLNA v2 迁移与 SSDP 1900 修复证据（设备标识已替换为 T06913 稳定代号）
+targeted-tests.log  6999  sha256=22e3389ff64816a7ff0271f8ebf4293d93a365c376ebb6f133a0afe34d8793de  来源=t06970-ssdp-fix-20261203/targeted-tests.log  证明=T06970 API35 真机 DLNA v2 迁移与 SSDP 1900 修复证据（设备标识已替换为 T06913 稳定代号）
 uuid-stability.txt  56  sha256=b1e87051d7b54bfe63bba4f774387eea981f120a65439583fec70aaf5c232e41  来源=t06970-ssdp-fix-20261203/uuid-stability.txt  证明=T06970 API35 真机 DLNA v2 迁移与 SSDP 1900 修复证据（设备标识已替换为 T06913 稳定代号）

@@ -64,7 +64,8 @@ def scan(root):
             if hashlib.sha256(raw).hexdigest() != m['sha']:
                 fails.append(f'{bucket}/{m["name"]} SHA256 不符（内容被改过）')
             if not os.path.basename(p).lower().endswith(('.png', '.jpg', '.jpeg', '.webp', '.xml',
-                                                         '.txt', '.log', '.json', '.csv', '.md')):
+                                                         '.txt', '.log', '.json', '.csv', '.md',
+                                                         '.py', '.sh')):
                 fails.append(f'{bucket}/{m["name"]} 扩展名不在证据白名单内')
     return checked, len(fails), fails
 

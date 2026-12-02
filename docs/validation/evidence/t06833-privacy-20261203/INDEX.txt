@@ -1,9 +1,9 @@
 # t06833-privacy-20261203 证据清单（T06830 规范：docs/validation/AirMirror-规范-验收证据落盘.md）
 # 归属：t06833-privacy-20261203　生成日期：2026-12-03　文本类入库前已脱敏
 
-api-matrix-restore.txt  262  sha256=e7aa4243c3681f0f7553fb40cba06ed28e9345fc35eb17c4df28b8057791ca88  来源=t06833-privacy-20261203/api-matrix-restore.txt  证明=T06833 隐私守卫与设备标识扫描证据
-build-final.txt  373  sha256=58709cd956df1d4fc6bdea69ce117efb5100974805c562939619b8ddf411ee19  来源=t06833-privacy-20261203/build-final.txt  证明=T06833 隐私守卫与设备标识扫描证据
-privacy-tests-final.txt  1407  sha256=8bb64a7d15728d7814f22b24d97bafe11ce4e567090e95348ee26fa9c3b61a42  来源=t06833-privacy-20261203/privacy-tests-final.txt  证明=T06833 隐私守卫与设备标识扫描证据
-privacy-tests.txt  505  sha256=e88ab54c7e6f61c425916aa0adeb5d4a7c4a58d3cb2782b9862990b382b04bb2  来源=t06833-privacy-20261203/privacy-tests.txt  证明=T06833 隐私守卫与设备标识扫描证据
-README.md  2531  sha256=b84ddac7564124f444d09706a7abdde7372dcefb0f7d983293249467d7e38f49  来源=t06833-privacy-20261203/README.md  证明=T06833 隐私守卫与设备标识扫描证据
-workflow-yaml.txt  237  sha256=fdcfa5e8cf5ed825d0f71df489209cab5e8eb5dc2886fe67de8e923e50eb026c  来源=t06833-privacy-20261203/workflow-yaml.txt  证明=T06833 隐私守卫与设备标识扫描证据
+api-matrix-restore.txt  262  sha256=e7aa4243c3681f0f7553fb40cba06ed28e9345fc35eb17c4df28b8057791ca88  来源=t06833-privacy-20261203/api-matrix-restore.txt  证明=T06833 隐私守卫与设备标识扫描证据（设备标识已替换为 T06913 稳定代号）
+build-final.txt  375  sha256=c3fe16ab47a6ae2cd6cf5d5c32e58f48fc993a7e247bc04e41bb6c50d619951c  来源=t06833-privacy-20261203/build-final.txt  证明=T06833 隐私守卫与设备标识扫描证据（设备标识已替换为 T06913 稳定代号）
+privacy-tests-final.txt  1407  sha256=8bb64a7d15728d7814f22b24d97bafe11ce4e567090e95348ee26fa9c3b61a42  来源=t06833-privacy-20261203/privacy-tests-final.txt  证明=T06833 隐私守卫与设备标识扫描证据（设备标识已替换为 T06913 稳定代号）
+privacy-tests.txt  505  sha256=e88ab54c7e6f61c425916aa0adeb5d4a7c4a58d3cb2782b9862990b382b04bb2  来源=t06833-privacy-20261203/privacy-tests.txt  证明=T06833 隐私守卫与设备标识扫描证据（设备标识已替换为 T06913 稳定代号）
+README.md  2533  sha256=88abfb8aabfd85c359a5f7f2c8c9d334b4af0ec17efdb11c480a20771b8c0bf5  来源=t06833-privacy-20261203/README.md  证明=T06833 隐私守卫与设备标识扫描证据（设备标识已替换为 T06913 稳定代号）
+workflow-yaml.txt  237  sha256=fdcfa5e8cf5ed825d0f71df489209cab5e8eb5dc2886fe67de8e923e50eb026c  来源=t06833-privacy-20261203/workflow-yaml.txt  证明=T06833 隐私守卫与设备标识扫描证据（设备标识已替换为 T06913 稳定代号）
