@@ -7,6 +7,7 @@
 
 用法：
   python tools/check-device-pii.py [仓库目录]            # 扫描 git 跟踪文件
+  python tools/check-device-pii.py --staged            # 只扫 git diff --cached（pre-commit 用）
   python tools/check-device-pii.py --self-test           # 断言守卫本身有效
   python tools/check-device-pii.py --allow tools/device-pii-allow.txt
 退出码：0 通过 / 1 命中 / 2 用法或环境错误
@@ -45,12 +46,31 @@ BENIGN = {
             "02:00:00:00:00:00"},
 }
 SCOPE = ("docs/", "tools/", "release/", "scripts/", "README.md", "pc-client/README.md")
+SELF_REL = "tools/check-device-pii.py"
+PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 # 硬件标识类规则全仓生效（源码里本就不该出现）；网络/账号类只管证据与文档，
 # 避免把 app/src/test 里的合成夹具判成泄漏。
 ALWAYS = {"ADB_SERIAL", "MODEL", "PRODUCT_BOARD"}
 # 守卫自己的检测用例（SELF）与规则字面量天然含有「像真机标识」的合成串，
 # 带这个标记的行按设计跳过；正文/证据文件不该出现该标记，出现即说明是被抄过去的。
 FIXTURE_MARK = "PII-GUARD-FIXTURE"
+
+
+def is_binary(raw):
+    """PNG 在文件头就有 NUL，文本扫描必须显式跳过；不能靠「恰好有 NUL」的隐式行为。"""
+    return raw.startswith(PNG_MAGIC) or b"\0" in raw
+
+
+def mask(tok):
+    """门禁日志只留可定位的掩码，绝不打印硬件标识真值。"""
+    if len(tok) <= 4:
+        return "*" * len(tok)
+    return tok[:2] + "*" * (len(tok) - 4) + tok[-2:]
+
+
+def fixture_allowed(rel, line):
+    """PII-GUARD-FIXTURE 只豁免守卫自身的合成夹具；正文/证据抄用一律不放行。"""
+    return FIXTURE_MARK in line and rel == SELF_REL
 
 
 def benign(kind, tok, line):
@@ -87,8 +107,17 @@ def tracked(root):
     return [x.decode("utf-8", "replace") for x in r.stdout.split(b"\0") if x]
 
 
-def scan(root, allow):
-    files = tracked(root)
+def staged(root):
+    r = subprocess.run(["git", "-C", root, "diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z"],
+                       capture_output=True)
+    if r.returncode != 0:
+        return None
+    return [x.decode("utf-8", "replace") for x in r.stdout.split(b"\0") if x]
+
+
+def scan(root, allow, files=None):
+    if files is None:
+        files = tracked(root)
     if files is None:
         print("错误：不是 git 仓库，无法枚举跟踪文件：%s" % root)
         return None
@@ -99,7 +128,7 @@ def scan(root, allow):
             continue
         in_scope = rel.startswith(SCOPE)
         raw = open(fp, "rb").read()
-        if b"\0" in raw:
+        if is_binary(raw):
             continue
         text = raw.decode("utf-8", "ignore")
         for i, line in enumerate(text.splitlines(), 1):
@@ -110,7 +139,12 @@ def scan(root, allow):
                     continue
                 for m in pat.finditer(line):
                     tok = m.group(0)
-                    if benign(kind, tok, line) or FIXTURE_MARK in line or any(a.search(line) for a in allow):
+                    if benign(kind, tok, line) or any(a.search(line) for a in allow):
+                        continue
+                    if fixture_allowed(rel, line):
+                        continue
+                    if FIXTURE_MARK in line:
+                        findings.append((rel, i, "FIXTURE_MARK", "<标记仅限守卫自身夹具>"))
                         continue
                     findings.append((rel, i, kind, tok))
     return findings
@@ -127,6 +161,7 @@ SELF = [
     ("adapter MAC-sha256-5c80253a", "MAC"),  # PII-GUARD-FIXTURE 合成网卡地址
     ("shortcut ACCT-sha256-eafa0dce\\x.lnk", "ACCOUNT"),  # PII-GUARD-FIXTURE 合成账号路径
     ("ACCT-sha256-71d43189 OS=x", "ACCOUNT"),  # PII-GUARD-FIXTURE 合成 whoami
+    ("adb -s A1-sha256-8ec2ba71 install -r app.apk  # PII-GUARD-FIXTURE 抄进正文", "ADB_SERIAL"),
 ]
 NEG = [
     "emulator-5554 device product:sdk_gphone64_x86_64 model:sdk_gphone64_x86_64",
@@ -163,7 +198,15 @@ def self_test():
         print("  %s NEGATIVE       %s%s" % ("PASS" if not hits else "FAIL", line[:56],
                                             "" if not hits else " -> 误报 %s" % sorted(hits)))
         bad += 0 if not hits else 1
-    print("self-test: %d 条断言, 失败 %d" % (len(SELF) + len(NEG), bad))
+    png = PNG_MAGIC + b"\x00\x00\x00\rIHDR" + b"MAC-sha256-5c80253a"  # PII-GUARD-FIXTURE 合成 MAC
+    binary_ok = is_binary(png)
+    print("  %s BINARY_PNG      PNG 字节序列不参与文本扫描" % ("PASS" if binary_ok else "FAIL"))
+    bad += 0 if binary_ok else 1
+    marker_ok = fixture_allowed(SELF_REL, "x # PII-GUARD-FIXTURE") and not fixture_allowed(
+        "docs/evidence.txt", "x # PII-GUARD-FIXTURE")
+    print("  %s FIXTURE_SCOPE    标记只在守卫自身夹具生效" % ("PASS" if marker_ok else "FAIL"))
+    bad += 0 if marker_ok else 1
+    print("self-test: %d 条断言, 失败 %d" % (len(SELF) + len(NEG) + 2, bad))
     return 1 if bad else 0
 
 
@@ -171,6 +214,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("root", nargs="?", default=".")
     ap.add_argument("--self-test", action="store_true")
+    ap.add_argument("--staged", action="store_true", help="只扫 git diff --cached 的文本文件（pre-commit 用）")
     ap.add_argument("--allow", default=os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                                     "device-pii-allow.txt"))
     ap.add_argument("--quiet", action="store_true")
@@ -178,14 +222,15 @@ def main():
     if a.self_test:
         return self_test()
     allow = load_allow(a.allow)
-    f = scan(os.path.abspath(a.root), allow)
+    files = staged(os.path.abspath(a.root)) if a.staged else None
+    f = scan(os.path.abspath(a.root), allow, files)
     if f is None:
         return 2
     if not f:
         print("device-pii 守卫：通过（%d 条命中，allow=%d 条规则）" % (0, len(allow)))
         return 0
     for rel, i, kind, tok in f:
-        print("%s:%d [%s] %s" % (rel, i, kind, tok))
+        print("%s:%d [%s] %s" % (rel, i, kind, tok if kind == "FIXTURE_MARK" else mask(tok)))
     print("device-pii 守卫：失败，%d 条命中（脱敏口径见 SLO 规范 §04；本单 T06906）" % len(f))
     return 1
 

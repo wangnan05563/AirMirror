@@ -1,4 +1,4 @@
-﻿#requires -Version 5.1
+#requires -Version 5.1
 <#
 .SYNOPSIS
     AirMirror 一键发布：构建 → 校验产物 → 打 tag → 发 GitHub Release。
@@ -126,7 +126,7 @@ if ($LASTEXITCODE -ne 0) { Fail '设备标识守卫自测失败：守卫本身�
 if ($LASTEXITCODE -ne 0) {
     Fail '设备标识守卫未通过：按 SLO 规范 §04 脱敏（序列号→档位代号、IP→192.0.2.x、MAC/账号→占位符）后重试。'
 }
-Ok '设备标识守卫通过（自测 18 条断言 + 全仓硬件标识扫描）'
+Ok '设备标识守卫通过（自测 21 条断言 + 全仓硬件标识扫描）'
 
 if (-not $SkipBuild) {
     # 走 build_launcher.ps1：它会按 android-tools.config.json 自动挑选 17-22 区间的 JDK，
@@ -459,3 +459,4 @@ Step '完成'
 Ok "Release：https://github.com/$repo/releases/tag/$Tag"
 Ok "发布记录：$recordMd"
 Ok "机器可读记录：$recordJson"
+

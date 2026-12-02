@@ -90,7 +90,7 @@ def main():
         session = body[8:24]
         session_hex = session.hex()
 
-        host, host_port = "10.9.8.7", 4567
+        host, host_port = "198.51.100.7", 4567
         status, _, _ = post(
             base + "/v1/candidates",
             message(CANDIDATES, SENDER, session=session, candidates=[(host, host_port)]),
@@ -99,7 +99,7 @@ def main():
         assert status == 200, status
 
         status, body = get(base + "/v1/candidates?session=%s&role=%d" % (session_hex, SENDER), sender_token)
-        assert status == 200 and body and bytes([10, 9, 8, 7]) in body, status
+        assert status == 200 and body and bytes([198, 51, 100, 7]) in body, status
 
         status, _ = get(base + "/v1/candidates?session=%s&role=%d" % (session_hex, SENDER))
         assert status == 403, status

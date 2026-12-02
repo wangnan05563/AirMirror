@@ -135,7 +135,11 @@
 - **G1 合并门禁**：SLO 事件 schema 单测、字段脱敏测试、P95 算法测试、APK 体积守卫、
   **设备标识防回归守卫**（`tools/check-device-pii.py`，T06906）：证据/文档内命中真机序列号样式、机型串、
   `192.168/172.16-31` 局域网地址、网卡 MAC、Windows 账号路径即 rc=1；硬件标识类规则全仓生效。
-  `scripts/release.ps1` 的「前置检查」先跑守卫自测（18 条断言）再跑全仓扫描，任一失败即中止发布。
+  `scripts/release.ps1` 的「前置检查」先跑守卫自测（21 条断言）再跑全仓扫描，任一失败即中止发布。
+  T06912 起另有两道自动入口：① `gradlew checkDevicePii`（app:preBuild 前置依赖，自测 + 全仓扫描，失败中断构建）；
+  ② 仓库内 `.githooks/pre-commit`（只扫 `git diff --cached` 文本文件，命中即拒提交）。启用钩子由仓库维护者执行
+  `git config core.hooksPath .githooks`，守卫不静默改用户 git 配置。门禁日志只打印 `file:line [KIND] 掩码`，
+  不打印硬件标识真值；`PII-GUARD-FIXTURE` 标记只在 `tools/check-device-pii.py` 自身夹具生效，抄进正文按命中处理。
 - **G2 发布门禁**：A/B 各 1 台 + C 1 台完成 SLO-01~11；缺一台则 release 标记“有条件通过”。
 - **G3 记录**：每次 release 附 `docs/assets/slo-<version>/report.json` 与 soak 截图/日志，
   且这些文件必须先通过 G1 的设备标识守卫（§04 口径：设备只用档位代号 + SHA256 前缀，IP 迁 `192.0.2.x`）。

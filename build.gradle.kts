@@ -18,3 +18,18 @@ allprojects {
     val moduleDir = if (path == ":") "root" else path.removePrefix(":").replace(':', '-')
     layout.buildDirectory.set(rootProject.layout.projectDirectory.dir("release/build/$moduleDir").asFile)
 }
+
+// T06912：设备标识守卫的构建门禁入口。pre-commit 用 --staged 只扫暂存区；
+// 这里扫全仓，`gradlew checkDevicePii` 与 release.ps1、app:preBuild 共用同一脚本。
+val pythonExe = if (System.getProperty("os.name").lowercase().contains("win")) "python" else "python3"
+tasks.register<Exec>("checkDevicePiiSelfTest") {
+    group = "verification"
+    description = "设备标识守卫自测（T06912）"
+    commandLine(pythonExe, rootProject.file("tools/check-device-pii.py").absolutePath, "--self-test")
+}
+tasks.register<Exec>("checkDevicePii") {
+    group = "verification"
+    description = "扫描仓库跟踪文件里的设备标识（T06912）"
+    dependsOn("checkDevicePiiSelfTest")
+    commandLine(pythonExe, rootProject.file("tools/check-device-pii.py").absolutePath, rootProject.projectDir.absolutePath)
+}

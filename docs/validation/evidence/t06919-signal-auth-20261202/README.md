@@ -21,7 +21,7 @@ python scripts\test-signal-auth.py
 `PASS signaling auth smoke`（退出码 0）。本次运行服务端日志见 `server.log`，可见：
 
 - 没有任何 32 位十六进制 sessionId；
-- 没有任何候选地址（样例 `10.9.8.7:4567`）；
+- 没有任何候选地址（样例 `198.51.100.7:4567`）；
 - 访问日志只保留 `[方法] 路由`，query 与 request-line 均未落盘；
 - 4 次未授权请求均记录 `[AUTH] candidates rejected without session capability token` 计数告警。
 

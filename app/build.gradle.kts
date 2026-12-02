@@ -225,6 +225,9 @@ afterEvaluate {
     tasks.named("assembleRelease") { doLast { renameAirMirrorApks("release") } }
 }
 
+// T06912：设备标识守卫随构建前置任务运行，命中真机标识即中断构建。
+tasks.named("preBuild") { dependsOn(rootProject.tasks.named("checkDevicePii")) }
+
 dependencies {
     // 跨端协议核心：纯 JVM 的帧/握手/加密/版本协商，Android 与 PC 共用（T05760）
     implementation(project(":protocol-core"))

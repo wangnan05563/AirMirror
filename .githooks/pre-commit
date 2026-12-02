@@ -1,0 +1,30 @@
+#!/bin/sh
+# T06912 设备标识守卫：提交前只扫暂存区，命中真机序列号/机型/内网 IP/MAC/账号即拦下。
+# 启用（由仓库维护者执行，不改用户全局配置）：
+#   git config core.hooksPath .githooks
+set -e
+root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+guard="$root/tools/check-device-pii.py"
+[ -f "$guard" ] || exit 0
+
+py=""
+for candidate in python python3 py; do
+    if command -v "$candidate" >/dev/null 2>&1 && "$candidate" --version >/dev/null 2>&1; then
+        py="$candidate"
+        break
+    fi
+done
+if [ -z "$py" ]; then
+    echo "device-pii: 未找到可用 python，提交前守卫无法运行；安装 python 后重试。" >&2
+    exit 1
+fi
+
+"$py" "$guard" --self-test >/dev/null || {
+    echo "device-pii: 守卫自测失败，禁止提交。" >&2
+    exit 1
+}
+
+"$py" "$guard" --staged "$root" || {
+    echo "device-pii: 暂存区含设备标识，按 SLO 规范 §04 脱敏后重试。" >&2
+    exit 1
+}
