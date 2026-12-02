@@ -6,6 +6,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityManager
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.test.core.app.ApplicationProvider
@@ -26,6 +28,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowLooper
+import org.robolectric.Shadows
 import java.io.File
 
 /** T06114：PIN 模式主等待页、锁定倒计时、来源掩码与遥控器可用的 PIN 修改键盘。 */
@@ -93,12 +96,41 @@ class PinAccessUiTest {
         invoke(a, "refreshWaitingPage")
 
         val pin = pairing.pin.pin()
-        assertEquals(pin.toCharArray().joinToString(" "), (field(a, "pinDisplay") as TextView).text.toString())
+        assertEquals(pin, (field(a, "pinDisplay") as PinDigitsView).pin())
         assertEquals(View.GONE, (field(a, "codeSlot") as View).visibility)
         assertEquals(View.GONE, (field(a, "qrView") as View).visibility)
         assertEquals(View.GONE, (field(a, "countdownText") as View).visibility)
         assertEquals(View.VISIBLE, (field(a, "pinArea") as View).visibility)
         assertTrue((field(a, "pinLockText") as TextView).text.toString().contains("在发送端输入"))
+    }
+
+    @Test
+    fun pinReadEntryAnnouncesPinOnlyWhenClicked() {
+        DeviceStore(ApplicationProvider.getApplicationContext<Context>()).setFirstLaunch(false)
+        val a = setup()
+        val store = field(a, "store") as DeviceStore
+        val pairing = field(a, "pairing") as Pairing
+        val pin = pairing.pin.pin()
+        store.saveAccessMode(AccessMode.PIN)
+        invoke(a, "refreshWaitingPage")
+
+        val manager = ApplicationProvider.getApplicationContext<Context>()
+            .getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
+        val shadow = Shadows.shadowOf(manager)
+        shadow.setEnabled(true)
+        shadow.setTouchExplorationEnabled(true)
+
+        val speak = field(a, "pinSpeak") as TextView
+        speak.performClick()
+        ShadowLooper.idleMainLooper()
+
+        assertTrue(
+            "朗读入口必须在点击后播报 PIN",
+            shadow.sentAccessibilityEvents.any {
+                it.eventType == AccessibilityEvent.TYPE_ANNOUNCEMENT &&
+                    it.text.joinToString(" ").contains(pin)
+            },
+        )
     }
 
     @Test
@@ -121,7 +153,7 @@ class PinAccessUiTest {
             .let { (it.getString("pin_state_v1", "") ?: "") + (it.getString("pin_state_v2", "") ?: "") }
         assertFalse("磁盘态不得再出现原始来源地址", onDisk.contains("192.168.1.42"))
         assertTrue("掩码仍在内存态可查", pairing.pin.peerMask().contains("192.168.1.*"))
-        assertTrue((field(a, "pinDisplay") as TextView).text.toString().contains(pin.toCharArray().joinToString(" ")))
+        assertTrue((field(a, "pinDisplay") as PinDigitsView).pin().contains(pin))
     }
 
     @Test
@@ -134,7 +166,7 @@ class PinAccessUiTest {
 
         assertEquals(View.GONE, (field(a, "codeSlot") as View).visibility)
         assertEquals(View.GONE, (field(a, "qrView") as View).visibility)
-        assertEquals("仅信任设备", (field(a, "pinDisplay") as TextView).text.toString())
+        assertEquals("仅信任设备", (field(a, "pinDisplay") as PinDigitsView).label())
         assertTrue((field(a, "pinLockText") as TextView).text.toString().contains("信任列表"))
     }
 
@@ -173,7 +205,7 @@ class PinAccessUiTest {
             "T06832：PIN 快照不得再以明文落盘，实际磁盘态=$onDisk",
             onDisk.isEmpty() || onDisk.all { c -> c in "0123456789abcdef" },
         )
-        assertEquals("电视 PIN：1234 · 双击修改", (field(a, "pinSettingsRow") as TextView).text.toString())
+        assertEquals("电视 PIN：•••• · 双击修改", (field(a, "pinSettingsRow") as TextView).text.toString())
     }
 
     /** 1920x1080 电视比例下的锁定态证据：PIN、倒计时与来源掩码同屏可见。 */
@@ -200,6 +232,33 @@ class PinAccessUiTest {
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         decor.draw(Canvas(bitmap))
         val file = File(projectRoot(), "release/evidence/pin-locked-20261123.png")
+        file.parentFile?.mkdirs()
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        assertTrue("截图未生成：${file.absolutePath}", file.length() > 1024)
+        println("PIN_SCREENSHOT ${file.absolutePath} ${w}x$h")
+    }
+
+    /** 1920x1080 电视比例下的正常 PIN 态证据：画布数字与「朗读 PIN」入口同屏。 */
+    @Test
+    fun rendersNormalPinPageAtTvSizeForEvidence() {
+        DeviceStore(ApplicationProvider.getApplicationContext<Context>()).apply {
+            savePinState("")
+            saveAccessMode(AccessMode.PIN)
+            setFirstLaunch(false)
+            saveDeviceName("客厅电视")
+        }
+        val a = setup()
+        invoke(a, "refreshWaitingPage")
+        val decor = a.window.decorView
+        val w = a.resources.displayMetrics.widthPixels
+        val h = a.resources.displayMetrics.heightPixels
+        decor.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
+        decor.layout(0, 0, w, h)
+        ShadowLooper.idleMainLooper()
+
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        decor.draw(Canvas(bitmap))
+        val file = File(projectRoot(), "release/evidence/pin-normal-20261203.png")
         file.parentFile?.mkdirs()
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         assertTrue("截图未生成：${file.absolutePath}", file.length() > 1024)

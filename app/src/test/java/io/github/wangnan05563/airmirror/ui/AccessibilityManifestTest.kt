@@ -57,12 +57,13 @@ class AccessibilityManifestTest {
      * T06620 P2A 权限向导 +2（控制总开关行、无障碍行，32→34），三处均经 A11y.describe 配名。
      * T06828 明文兼容行 +1（34→35）：这条是「整段会话不加密」的总闸，必须可由读屏用户亲手开合，
      * 因此除 A11y.describe 外还经 A11y.switchRow 标开关态，代价（画面与投屏码明文）随文本一并读出。
+     * T06922 PIN 从无障碍树移除，新增「朗读 PIN」入口 +1（35→36），该入口只在用户主动触发时播报。
      */
     @Test
     fun `点击接线点数量与无障碍决策表一致`() {
         assertEquals(4, clickSites(source("MainActivity.kt")))
         assertEquals(14, clickSites(source("SenderActivity.kt")))
-        assertEquals(35, clickSites(source("ReceiverActivity.kt")))
+        assertEquals(36, clickSites(source("ReceiverActivity.kt")))
         assertEquals(3, clickSites(source("AboutActivity.kt")))
         assertEquals(1, countOf(source("ReceiverActivity.kt"), "setOnLongClickListener"))
         assertEquals(1, clickSites(source("ErrorStateCard.kt")))
@@ -74,7 +75,7 @@ class AccessibilityManifestTest {
         mapOf(
             "MainActivity.kt" to 4,
             "SenderActivity.kt" to 14,
-            "ReceiverActivity.kt" to 35,
+            "ReceiverActivity.kt" to 36,
             "AboutActivity.kt" to 3,
             "ErrorStateCard.kt" to 1,
             "LoadingStateCard.kt" to 1,

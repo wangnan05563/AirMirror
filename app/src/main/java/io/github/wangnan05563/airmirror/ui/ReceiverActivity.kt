@@ -190,8 +190,9 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private lateinit var p2aCaptureRow: TextView
     /** T06114 PIN 模式：主等待页显示 4 位 PIN 与锁定倒计时；仅信任模式复用同一块给出说明。 */
     private lateinit var pinArea: LinearLayout
-    private lateinit var pinDisplay: TextView
+    private lateinit var pinDisplay: PinDigitsView
     private lateinit var pinLockText: TextView
+    private lateinit var pinSpeak: TextView
     private lateinit var pinSettingsRow: TextView
     /** PIN 展示/锁定翻转才更新读屏描述，每秒倒计时不触发播报。 */
     private var lastPinA11yKey: String? = null
@@ -537,7 +538,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             gravity = Gravity.CENTER_HORIZONTAL
             visibility = View.GONE
         }
-        pinDisplay = TextView(this).apply { codeStyle(this) }
+        pinDisplay = PinDigitsView(this)
         pinArea.addView(pinDisplay, matchWidth())
         pinLockText = TextView(this).apply {
             textSize = FocusPolicy.bodySp(isTv)
@@ -546,6 +547,25 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             setPadding(0, Theme.dp(this@ReceiverActivity, Theme.SPACE_SM_DP), 0, 0)
         }
         pinArea.addView(pinLockText, matchWidth())
+        // T06922：PIN 本体不进入无障碍树；读屏用户主动按这一行才播报四位数字。
+        pinSpeak = TextView(this).apply {
+            text = "朗读 PIN"
+            textSize = FocusPolicy.bodySp(isTv)
+            setTextColor(Theme.TEXT_SECONDARY)
+            gravity = Gravity.CENTER
+            setPadding(0, Theme.dp(this@ReceiverActivity, Theme.SPACE_SM_DP), 0, 0)
+            A11y.describe(this, A11yCopy.pinRead())
+            UiKit.touchTarget(this)
+            setOnClickListener {
+                if (pairing.pin.state() == PinCode.State.LOCKED) {
+                    A11y.announce(this, A11yCopy.pinLocked(pairing.pin.secondsLeft(), pairing.pin.peerMask()), "pin-read-locked")
+                } else {
+                    A11y.announce(this, A11yCopy.pinSpoken(pairing.pin.pin()), "pin-read")
+                }
+            }
+        }
+        pinArea.addView(pinSpeak, matchWidth())
+        A11y.decorative(pinDisplay)
         mainArea.addView(pinArea, matchWidth().apply { topMargin = Theme.dp(this@ReceiverActivity, Theme.SPACE_LG_DP) })
         waiting.addView(mainArea, matchWidth())
 
@@ -615,7 +635,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             textSize = FocusPolicy.bodySp(isTv)
             setTextColor(StatusColors.secondaryText(highContrastUi))
             gravity = Gravity.CENTER
-            setPadding(0, Theme.dp(this@ReceiverActivity, 4), 0, 0)
+            setPadding(0, Theme.dp(this@ReceiverActivity, Theme.SPACE_XS_DP), 0, 0)
             visibility = View.GONE
         }
         moreInfoBody.addView(browserNotice, matchWidth())
@@ -1467,15 +1487,14 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private fun refreshPinRow() {
         val locked = pairing.pin.state() == PinCode.State.LOCKED
         val seconds = pairing.pin.secondsLeft()
-        val pin = pairing.pin.pin()
         pinSettingsRow.text = if (locked) {
             "电视 PIN 已锁定 · ${seconds} 秒后可重试 · 双击修改"
         } else {
-            "电视 PIN：$pin · 双击修改"
+            "电视 PIN：•••• · 双击修改"
         }
         A11y.describe(
             pinSettingsRow,
-            if (locked) A11yCopy.pinLocked(seconds, pairing.pin.peerMask()) else A11yCopy.pinRow(pin),
+            if (locked) A11yCopy.pinLocked(seconds, pairing.pin.peerMask()) else A11yCopy.pinRow(),
         )
         pinSettingsRow.setTextColor(if (locked) Theme.DANGER else Theme.TEXT_PRIMARY)
     }
@@ -2538,35 +2557,39 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private fun renderPinMode(seconds: Int, mask: String) {
         val pin = pairing.pin.pin()
         val locked = pairing.pin.state() == PinCode.State.LOCKED
-        pinDisplay.text = pin.toCharArray().joinToString(" ")
-        pinDisplay.setTextColor(if (locked) Theme.DANGER else Theme.ACCENT)
+        pinDisplay.setPin(pin)
+        pinDisplay.setDigitColor(if (locked) Theme.DANGER else Theme.ACCENT)
         pinLockText.text = if (locked) {
             "已锁定 · ${seconds} 秒后可重试" + if (mask.isBlank()) "" else " · 来源 $mask"
         } else {
-            "在发送端输入这 4 位数字"
+            "在发送端输入这 4 位数字 · 按朗读 PIN 可播报"
         }
+        pinSpeak.visibility = if (locked) View.GONE else View.VISIBLE
         pinLockText.setTextColor(if (locked) Theme.DANGER else StatusColors.secondaryText(highContrastUi))
         val key = "pin:$locked:$pin:$mask"
         if (key == lastPinA11yKey) return
         val first = lastPinA11yKey == null
         lastPinA11yKey = key
-        describePin(locked, pin)
-        if (first) return
+        describePin(locked)
+        if (first) {
+            A11y.announce(pinArea, A11yCopy.pinWaiting(), "pin-ready")
+            return
+        }
         if (locked) {
             A11y.announce(pinArea, A11yCopy.pinLocked(seconds, mask), "pin-locked")
         } else {
-            A11y.announce(pinArea, A11yCopy.pinWaiting(pin), "pin-unlocked")
+            A11y.announce(pinArea, A11yCopy.pinWaiting(), "pin-unlocked")
         }
     }
 
-    private fun describePin(locked: Boolean, pin: String) {
-        A11y.describe(pinDisplay, if (locked) A11yCopy.pinLockedLabel() else A11yCopy.pinWaiting(pin))
-        A11y.describe(pinLockText, if (locked) "PIN 锁定期间不接受输入" else "在发送端输入电视上显示的四位数字")
+    private fun describePin(locked: Boolean) {
+        A11y.describe(pinLockText, if (locked) "PIN 锁定期间不接受输入" else "PIN 已显示在屏幕上，按朗读 PIN 入口播报")
     }
 
     private fun renderTrustedOnlyMode() {
-        pinDisplay.text = "仅信任设备"
-        pinDisplay.setTextColor(Theme.TEXT_PRIMARY)
+        pinDisplay.setLabel("仅信任设备")
+        pinDisplay.setDigitColor(Theme.TEXT_PRIMARY)
+        pinSpeak.visibility = View.GONE
         pinLockText.text = "新设备需先在电视加入信任列表"
         pinLockText.setTextColor(StatusColors.secondaryText(highContrastUi))
         if ("trusted-only" == lastPinA11yKey) return

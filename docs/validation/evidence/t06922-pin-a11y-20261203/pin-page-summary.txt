@@ -1,0 +1,28 @@
+T06922 PIN 无障碍树明文：真机复核（2026-12-03）
+
+设备：Android API35 真机（无线调试），1440×3200
+APK：AirMirror-0.1.0-m0-universal-debug.apk
+SHA256：8edb99f682a17cb3466f2afab945945cc17ce6149af19be4253b215dd2ffc248
+大小：6,884,644 bytes
+
+复核步骤：
+1. adb install -r 该 APK
+2. force-stop 后启动 MainActivity，访问模式为 PIN
+3. adb shell uiautomator dump /sdcard/t06922-final-pin.xml
+4. 拉回 XML，过滤所有 text/content-desc 节点
+
+结果：
+- 等待页文本节点共 5 个：设备名（已脱敏为 Android-phone）、提示行、朗读 PIN、更多信息、显示设置。
+- PIN 数字文本节点数：0。
+- 原实现泄露的 `text="3 7 3 6"` 已不存在。
+- PIN 画布节点为 `android.view.View`，text 与 content-desc 均为空。
+- 「朗读 PIN」节点存在，content-desc 为「朗读电视 PIN，双击播报四位数字」，不含 PIN 值。
+
+设置页复核：
+- `text=电视 PIN：•••• · 双击修改`
+- `content-desc=电视 PIN 设置，双击修改；PIN 不进入无障碍树`
+- 无明文 PIN。
+
+边界：
+- 本目录只证明 uiautomator / 无障碍树不再出现 PIN 明文；不替代 TalkBack 人工听感验收。
+- 画布渲染与点击播报由 JVM/Robolectric 测试锁定，见 README 验证段。

@@ -125,14 +125,15 @@ object A11yCopy {
 
     fun trustClear(count: Int): String = "清除全部信任设备，共 $count 台，双击清除"
 
-    fun pinRow(pin: String): String = "电视 PIN：$pin，双击修改，可用遥控器输入"
+    fun pinRow(): String = "电视 PIN 设置，双击修改；PIN 不进入无障碍树"
+    fun pinRead(): String = "朗读电视 PIN，双击播报四位数字"
+    fun pinWaiting(): String = "电视 PIN 已显示在屏幕上，按朗读 PIN 入口播报"
+    fun pinSpoken(pin: String): String = "电视 PIN：$pin，请在发送端输入"
 
     fun pinKey(label: String): String = "PIN 键盘：${clip(label, 4)}，双击输入"
 
     fun pinEntry(length: Int): String =
         if (length == 0) "新 PIN：尚未输入" else "新 PIN：已输入 $length 位"
-
-    fun pinWaiting(pin: String): String = "电视 PIN：$pin，请在发送端输入"
 
     fun pinLocked(seconds: Int, mask: String): String {
         val source = if (mask.isBlank()) "" else "，来源 ${clip(mask, 16)}"

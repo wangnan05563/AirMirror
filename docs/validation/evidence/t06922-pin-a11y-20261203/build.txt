@@ -1,0 +1,86 @@
+> Task :protocol-core:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :protocol-core:compileKotlin UP-TO-DATE
+> Task :protocol-core:compileJava NO-SOURCE
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :protocol-core:processResources NO-SOURCE
+> Task :protocol-core:classes UP-TO-DATE
+> Task :protocol-core:jar UP-TO-DATE
+
+> Task :checkDevicePiiSelfTest
+  PASS ADB_SERIAL     adb -s A1-sha256-8ec2ba71 install -r app.apk
+  PASS ADB_SERIAL     -Serial A1-sha256-8ec2ba71
+  PASS MODEL          model:A2-sha256-31a63415 A3-sha256-6abf7aad transport_id:4
+  PASS MODEL          ro.product.model=A2-sha256-3bdc2fc2
+  PASS PRODUCT_BOARD  A3-sha256-ee2208e3
+  PASS LAN_IPV4       peer IP-sha256-4ec9ddb1 accepted
+  PASS LAN_IPV4       route IP-sha256-d6173554 dynamic
+  PASS MAC            adapter MAC-sha256-5c80253a
+  PASS ACCOUNT        shortcut ACCT-sha256-eafa0dce\x.lnk
+  PASS ACCOUNT        ACCT-sha256-71d43189 OS=x
+  PASS ADB_SERIAL     adb -s A1-sha256-8ec2ba71 install -r app.apk  # PII-GUARD-FIXT
+  PASS NEGATIVE       emulator-5554 device product:sdk_gphone64_x86_64 model:s
+  PASS NEGATIVE       A1-sha256-395146c8 device:a-board ��λ����
+  PASS NEGATIVE       manual IP: 192.0.2.240 documented sample
+  PASS NEGATIVE       gateway 10.0.2.2 (QEMU emulator)
+  PASS NEGATIVE       adapter <MAC> removed by T06906
+  PASS NEGATIVE       shortcut C:\Users\<DEV-ACCOUNT>\x.lnk
+  PASS NEGATIVE       ff-ff-ff-ff-ff-ff broadcast
+  PASS NEGATIVE       BUILD SUCCESSFUL in 7m 8s
+  PASS BINARY_PNG      PNG �ֽ����в������ı�ɨ��
+  PASS FIXTURE_SCOPE    ���ֻ�����������о���Ч
+  PASS MAPPING_ROUNDTRIP ������ֻʣ���ţ�sidecar �ɻ�ԭԭֵ
+self-test: 22 ������, ʧ�� 0
+
+> Task :checkDevicePii
+device-pii ������ͨ����0 �����У�allow=0 ������
+
+> Task :app:preBuild
+> Task :app:preDebugBuild
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:checkDebugAarMetadata UP-TO-DATE
+> Task :app:generateDebugResValues UP-TO-DATE
+> Task :app:mapDebugSourceSetPaths UP-TO-DATE
+> Task :app:generateDebugResources UP-TO-DATE
+> Task :app:mergeDebugResources UP-TO-DATE
+> Task :app:packageDebugResources UP-TO-DATE
+> Task :app:parseDebugLocalResources UP-TO-DATE
+> Task :app:createDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksDebug UP-TO-DATE
+> Task :app:processDebugMainManifest UP-TO-DATE
+> Task :app:processDebugManifest UP-TO-DATE
+> Task :app:processDebugManifestForPackage UP-TO-DATE
+> Task :app:processDebugResources UP-TO-DATE
+> Task :app:compileDebugKotlin UP-TO-DATE
+> Task :app:javaPreCompileDebug UP-TO-DATE
+> Task :app:compileDebugJavaWithJavac NO-SOURCE
+> Task :app:mergeDebugShaders UP-TO-DATE
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets UP-TO-DATE
+> Task :app:compressDebugAssets UP-TO-DATE
+> Task :app:desugarDebugFileDependencies UP-TO-DATE
+> Task :app:dexBuilderDebug
+> Task :app:mergeDebugGlobalSynthetics UP-TO-DATE
+> Task :app:processDebugJavaRes UP-TO-DATE
+> Task :app:mergeDebugJavaResource UP-TO-DATE
+> Task :app:checkDebugDuplicateClasses UP-TO-DATE
+> Task :app:mergeExtDexDebug UP-TO-DATE
+> Task :app:mergeLibDexDebug UP-TO-DATE
+> Task :app:mergeDebugJniLibFolders UP-TO-DATE
+> Task :app:mergeDebugNativeLibs NO-SOURCE
+> Task :app:stripDebugDebugSymbols NO-SOURCE
+> Task :app:validateSigningDebug UP-TO-DATE
+> Task :app:writeDebugAppMetadata UP-TO-DATE
+> Task :app:writeDebugSigningConfigVersions UP-TO-DATE
+> Task :app:mergeProjectDexDebug
+
+> Task :app:packageDebug
+[T05734] restored packaging base app-debug.apk <- AirMirror-0.1.0-m0-universal-debug.apk
+
+> Task :app:createDebugApkListingFileRedirect UP-TO-DATE
+
+> Task :app:assembleDebug
+[T05734] APK packaged -> AirMirror-0.1.0-m0-universal-debug.apk
+
+BUILD SUCCESSFUL in 15s
+38 actionable tasks: 6 executed, 32 up-to-date
