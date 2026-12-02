@@ -1,0 +1,1 @@
+<testsuite name="io.github.wangnan05563.airmirror.ui.AccessibilityManifestTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2026-12-02T16:20:12" hostname="DESKTOP-G10O4NL" time="0.263">

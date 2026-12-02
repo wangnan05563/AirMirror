@@ -112,6 +112,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private lateinit var codeA: TextView
     private lateinit var codeB: TextView
     private lateinit var browserText: TextView
+    private lateinit var browserNotice: TextView
     private lateinit var browserQr: ImageView
     private var lastBrowserUrl = ""
     private lateinit var countdownText: TextView
@@ -595,6 +596,16 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             A11y.describe(this, A11yCopy.browserUrl(""))
         }
         moreInfoBody.addView(browserText, matchWidth())
+        // T06918：明文 HTTP 没有证书通道，必须在入口旁给出可见告警，不能只藏在 URL 里。
+        browserNotice = TextView(this).apply {
+            text = getString(R.string.browser_cast_notice)
+            textSize = FocusPolicy.bodySp(isTv)
+            setTextColor(StatusColors.secondaryText(highContrastUi))
+            gravity = Gravity.CENTER
+            setPadding(0, Theme.dp(this@ReceiverActivity, 4), 0, 0)
+            visibility = View.GONE
+        }
+        moreInfoBody.addView(browserNotice, matchWidth())
         // PRD §5.9：地址之外再给一张二维码，访客扫一下就能打开，不用手抄 30 多个字符
         browserQr = ImageView(this).apply {
             setBackgroundColor(Theme.QR_BACKGROUND)
@@ -2517,11 +2528,13 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         val browser = host.browserCastUrl()
         if (browser.isNullOrBlank()) {
             browserText.visibility = View.GONE
+            browserNotice.visibility = View.GONE
             browserQr.visibility = View.GONE
             lastBrowserUrl = ""
             return
         }
         browserText.visibility = View.VISIBLE
+        browserNotice.visibility = View.VISIBLE
         browserText.text = getString(R.string.browser_cast_url, browser)
         if (browser != lastBrowserUrl) {
             lastBrowserUrl = browser

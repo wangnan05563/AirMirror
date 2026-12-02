@@ -2,6 +2,7 @@
 <resources>
     <!-- 访客浏览器入口地址；URL 由运行时生成，不含用户内容 -->
     <string name="browser_cast_url">浏览器投屏（仅本机）：%1$s</string>
+    <string name="browser_cast_notice">仅本机可访问，明文 HTTP 未加密；跨设备请走加密私有通道。</string>
     <string name="p2a_accessibility_description">允许 PC 在本机屏幕上点击、拖拽、返回/主页/最近任务；不读取屏幕内容。</string>
 </resources>
 

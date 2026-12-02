@@ -1,2 +1,2 @@
-<testsuite name="io.github.wangnan05563.airmirror.web.BrowserCastServerTest" tests="18" skipped="0" failures="0" errors="0" timestamp="2026-12-02T15:52:11" hostname="DESKTOP-G10O4NL" time="4.54">
-<testcase name="默认只监听 loopback" classname="io.github.wangnan05563.airmirror.web.BrowserCastServerTest" time="0.014"/>
+<testsuite name="io.github.wangnan05563.airmirror.web.BrowserCastServerTest" tests="18" skipped="0" failures="0" errors="0" timestamp="2026-12-02T16:20:12" hostname="DESKTOP-G10O4NL" time="3.318">
+<testcase name="默认只监听 loopback" classname="io.github.wangnan05563.airmirror.web.BrowserCastServerTest" time="0.017"/>
