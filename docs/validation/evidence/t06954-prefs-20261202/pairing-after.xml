@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="device_name">AndroidSDKbu-33</string>
+    <string name="device_id_v2">5b785261ec0e83dc154a728849776e3c77a4a461b5dc81d9e856e6d7b0766ccdb69049c7e7e07f5e94e77479ccfd47</string>
+    <boolean name="first_launch" value="false" />
+    <string name="pin_state_v2">dcc45d8d0db516e16b0bdd053695f6019ef1e75c015ed6da42250b5620e11f267000380f91bbd5631e94e57522da704936d29fb58425f1c4</string>
+    <string name="last_cast_target_v2">5caf24777cd37537369f41c9db112f437bb511a8cb3e4cc31399bed4a2587af7a19bba8c9c007c5e65ffe6784768d22c73a580d3411d9a98f2788e3f54c47821b8b05c3c7454b4ab39ceaa2ddf1d</string>
+</map>
