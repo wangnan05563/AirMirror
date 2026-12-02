@@ -98,4 +98,29 @@ class LogHygieneTest {
         val all = sources().joinToString("\n") { it.readText() }
         assertTrue("AUTH 身份列要由 DeviceIdentity 统一编解码", all.contains("DeviceIdentity.verify("))
     }
+
+    /**
+     * T06832 第 2 项：deviceId 是续会与信任的钥匙，只能以 `idHint()` 的尾 4 位形态进日志。
+     * d6ae8a7（T06827）已把五处原值打印改掉，本条是防回归的守卫，不是重复实现。
+     */
+    @Test
+    fun `设备标识进日志必须过 idHint，原值插值一律算红`() {
+        val rawValue = Regex("""\$\{?[A-Za-z_.]*deviceId""")
+        val offenders = mutableListOf<String>()
+        var masked = 0
+        for (file in sources()) {
+            file.readLines().forEachIndexed { index, line ->
+                if (!line.contains("Log.")) return@forEachIndexed
+                if (line.contains("idHint")) masked += 1
+                else if (rawValue.containsMatchIn(line)) offenders += "${file.name} L${index + 1}: ${line.trim()}"
+            }
+        }
+        assertTrue(
+            "守卫本身失效：示例未掩码写法没被抓住",
+            rawValue.containsMatchIn("Log.i(TAG, \"admit \${request.deviceId}\")"),
+        )
+        assertTrue("以下日志行仍可能带出完整设备标识：\n${offenders.joinToString("\n")}", offenders.isEmpty())
+        assertTrue("idHint 接线要真实存在，实测 $masked 处", masked >= 5)
+        println("[设备标识] 原值插值 0 处、idHint 掩码日志 $masked 行")
+    }
 }
