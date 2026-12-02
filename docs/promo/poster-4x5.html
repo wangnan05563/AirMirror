@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { width:1080px; height:1350px; }
+  body { font-family:"Microsoft YaHei","Noto Sans CJK SC","PingFang SC",sans-serif;
+    background:#0B1F3A; color:#F5F8FB; position:relative; overflow:hidden; }
+  .glow { position:absolute; width:1100px; height:1100px; border-radius:50%;
+    background:radial-gradient(circle, rgba(23,195,178,.20) 0%, rgba(23,195,178,0) 62%);
+    left:-360px; top:-420px; }
+  .glow2 { position:absolute; width:900px; height:900px; border-radius:50%;
+    background:radial-gradient(circle, rgba(23,195,178,.10) 0%, rgba(23,195,178,0) 65%);
+    right:-380px; bottom:-380px; }
+  .grid { position:absolute; inset:0;
+    background-image:linear-gradient(rgba(255,255,255,.028) 1px, transparent 1px),
+                     linear-gradient(90deg, rgba(255,255,255,.028) 1px, transparent 1px);
+    background-size:60px 60px; }
+  .wrap { position:relative; padding:72px 84px 64px; height:100%; display:flex; flex-direction:column; }
+  .brand { display:flex; align-items:center; gap:24px; }
+  .brand img { width:112px; height:112px; border-radius:26px; box-shadow:0 14px 34px rgba(0,0,0,.38); }
+  .name { font-size:60px; font-weight:800; letter-spacing:-1px; line-height:1; }
+  .kicker { font-size:25px; color:#17C3B2; margin-top:10px; letter-spacing:3px; }
+  .pill { margin-left:auto; font-size:23px; color:#9FE7DF; border:1px solid rgba(23,195,178,.55);
+    border-radius:999px; padding:9px 20px; letter-spacing:1px; white-space:nowrap; }
+  .headline { margin-top:46px; font-size:74px; font-weight:800; line-height:1.30; letter-spacing:-2px; }
+  .headline em { font-style:normal; color:#17C3B2; }
+  .sub { margin-top:20px; font-size:29px; line-height:1.62; color:#B9CBDD; }
+  .rule { margin:30px 0 0; height:1px; background:linear-gradient(90deg, rgba(23,195,178,.75), rgba(23,195,178,0)); }
+  .feat { margin-top:24px; display:flex; flex-direction:column; gap:16px; }
+  .row { display:flex; align-items:flex-start; gap:20px; }
+  .dot { width:42px; height:42px; border-radius:12px; flex:none; margin-top:3px;
+    background:rgba(23,195,178,.14); border:1px solid rgba(23,195,178,.45);
+    display:flex; align-items:center; justify-content:center; }
+  .dot svg { width:23px; height:23px; }
+  .row .t { font-size:33px; font-weight:700; line-height:1.4; }
+  .row .d { font-size:24px; color:#93A9BF; margin-top:5px; line-height:1.45; }
+
+  .stage { margin-top:26px; display:flex; align-items:center; justify-content:space-between;
+    padding:0 6px; }
+  .phone { width:132px; height:228px; border-radius:26px; border:3px solid rgba(255,255,255,.55);
+    background:rgba(18,49,79,.85); padding:10px; display:flex; }
+  .phone .scr { flex:1; border-radius:16px; background:linear-gradient(160deg,#1A3D61,#0B1F3A);
+    display:flex; align-items:center; justify-content:center; }
+  .phone .scr span { font-size:16px; text-align:center; line-height:1.5; color:#8FB3CC; letter-spacing:1px; transform:rotate(0deg); }
+  .link { flex:1; display:flex; flex-direction:column; align-items:center; gap:12px; padding:0 22px; }
+  .link .dash { width:100%; height:2px; background:repeating-linear-gradient(90deg, rgba(23,195,178,.85) 0 14px, transparent 14px 26px); }
+  .link .lbl { font-size:22px; color:#17C3B2; letter-spacing:2px; white-space:nowrap; }
+  .tv { width:300px; }
+  .tv .box { height:168px; border-radius:16px; border:3px solid rgba(255,255,255,.55);
+    background:rgba(18,49,79,.9); display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  .tv .box .cap { font-size:19px; color:#7F95AB; letter-spacing:3px; margin-bottom:10px; }
+  .tv .box .code { font-size:46px; font-weight:800; color:#FFFFFF; letter-spacing:6px; font-family:Consolas,"Courier New",monospace; }
+  .tv .stand { width:96px; height:6px; border-radius:3px; background:rgba(255,255,255,.35); margin:12px auto 0; }
+
+  .foot { margin-top:auto; padding-top:26px; border-top:1px solid rgba(255,255,255,.10);
+    display:flex; align-items:flex-end; justify-content:space-between; }
+  .cta { font-size:26px; color:#93A9BF; letter-spacing:1px; }
+  .url { font-size:34px; font-weight:700; color:#FFFFFF; margin-top:10px; letter-spacing:.2px; white-space:nowrap; }
+  .os { font-size:24px; color:#7F95AB; line-height:1.75; text-align:right; white-space:nowrap; }
+  .os b { color:#17C3B2; font-weight:700; }
+</style></head>
+<body>
+  <div class="glow"></div><div class="glow2"></div><div class="grid"></div>
+  <div class="wrap">
+    <div class="brand">
+      <img src="data:image/png;base64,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">
+      <div><div class="name">AirMirror</div><div class="kicker">局域网投屏接收端</div></div>
+      <div class="pill">开源 · 免费</div>
+    </div>
+
+    <div class="headline">让闲置的电视<br>变成<em>无线投屏</em>大屏</div>
+    <div class="sub">电视盒子装上它，手机、平板、电脑的画面<br>一条局域网就能投上去。</div>
+
+    <div class="rule"></div>
+
+    <div class="feat">
+      <div class="row">
+        <div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="#17C3B2" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h10M4 17h13"/></svg></div>
+        <div><div class="t">画面不出门，点对点直连</div><div class="d">不经服务器、不登录、不留存，家里网络内跑完</div></div>
+      </div>
+      <div class="row">
+        <div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="#17C3B2" stroke-width="2.2" stroke-linecap="round"><rect x="3.5" y="4.5" width="17" height="12" rx="2"/><path d="M9 20h6"/></svg></div>
+        <div><div class="t">投屏码 / DLNA / 浏览器上传</div><div class="d">三种投法，老设备、新手机都能用</div></div>
+      </div>
+      <div class="row">
+        <div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="#17C3B2" stroke-width="2.2" stroke-linecap="round"><path d="M12 4v10m0 0l-4-4m4 4l4-4M5 18h14"/></svg></div>
+        <div><div class="t">无广告 · 无账号 · 开源</div><div class="d">Apache-2.0，只从 GitHub Release 分发</div></div>
+      </div>
+    </div>
+
+
+    <div class="stage">
+      <div class="phone"><div class="scr"><span>输入<br>投屏码</span></div></div>
+      <div class="link"><div class="dash"></div><div class="lbl">同一局域网 · 点对点</div></div>
+      <div class="tv">
+        <div class="box"><div class="cap">电视上显示</div><div class="code">482 913</div></div>
+        <div class="stand"></div>
+      </div>
+    </div>
+
+    <div class="foot">
+      <div>
+        <div class="cta">GitHub 搜索下载</div>
+        <div class="url">github.com/wangnan05563/AirMirror</div>
+      </div>
+      <div class="os">运行在 <b>Android 5.1+</b><br>电视 / 机顶盒</div>
+    </div>
+  </div>
+</body></html>
