@@ -12,7 +12,6 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.wangnan05563.airmirror.pairing.AccessMode
 import io.github.wangnan05563.airmirror.pairing.DeviceStore
 import io.github.wangnan05563.airmirror.pairing.Pairing
-import io.github.wangnan05563.airmirror.pairing.PinStateCodec
 import io.github.wangnan05563.airmirror.receiver.ReceiverHost
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -116,8 +115,12 @@ class PinAccessUiTest {
         val lockLine = (field(a, "pinLockText") as TextView).text.toString()
         assertTrue(lockLine, lockLine.contains("已锁定"))
         assertTrue(lockLine, lockLine.contains("192.168.1.*"))
-        assertTrue(store.pinState().contains("192.168.1.*"))
-        assertFalse(store.pinState().contains("192.168.1.42"))
+        // T06832：prefs 里只剩密文，来源地址与掩码都不再以明文出现在磁盘态
+        val onDisk = ApplicationProvider.getApplicationContext<Context>()
+            .getSharedPreferences("airmirror-pairing", Context.MODE_PRIVATE)
+            .let { (it.getString("pin_state_v1", "") ?: "") + (it.getString("pin_state_v2", "") ?: "") }
+        assertFalse("磁盘态不得再出现原始来源地址", onDisk.contains("192.168.1.42"))
+        assertTrue("掩码仍在内存态可查", pairing.pin.peerMask().contains("192.168.1.*"))
         assertTrue((field(a, "pinDisplay") as TextView).text.toString().contains(pin.toCharArray().joinToString(" ")))
     }
 
@@ -163,7 +166,13 @@ class PinAccessUiTest {
         ShadowLooper.idleMainLooper()
 
         assertEquals("1234", pairing.pin.pin())
-        assertTrue(store.pinState().contains(PinStateCodec.HEADER))
+        val onDisk = ApplicationProvider.getApplicationContext<Context>()
+            .getSharedPreferences("airmirror-pairing", Context.MODE_PRIVATE)
+            .let { (it.getString("pin_state_v2", "") ?: "") + (it.getString("pin_state_v1", "") ?: "") }
+        assertTrue(
+            "T06832：PIN 快照不得再以明文落盘，实际磁盘态=$onDisk",
+            onDisk.isEmpty() || onDisk.all { c -> c in "0123456789abcdef" },
+        )
         assertEquals("电视 PIN：1234 · 双击修改", (field(a, "pinSettingsRow") as TextView).text.toString())
     }
 

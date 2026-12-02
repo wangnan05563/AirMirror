@@ -13,7 +13,11 @@ import java.util.UUID
  * 授权状态的落盘：设备标识、可信列表快照与「5 秒无操作自动允许」开关。
  * 只存这三样，画面、文件名与 URL 一律不留（PRD 14.4「不保存画面/文件名/URL」）。
  */
-class DeviceStore(context: Context) {
+class DeviceStore(
+    context: Context,
+    /** T06832：PIN 快照的落盘加解密。默认走 AndroidKeyStore 不可导出密钥，测试可注入固定密钥。 */
+    private val pinVault: PinVault = PinVault.androidKeystore(),
+) {
     private val prefs: SharedPreferences = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
     /** 接收端与发送端各自的长期身份，装好后第一次生成，之后重装才变。 */
@@ -134,11 +138,31 @@ class DeviceStore(context: Context) {
         prefs.edit().putString(KEY_ACCESS_MODE, mode.name).apply()
     }
 
-    /** T06114：4 位 PIN、失败次数、锁定截止与来源掩码的落盘快照；一次读写保证锁定跨重启。 */
-    fun pinState(): String = prefs.getString(KEY_PIN_STATE, "").orEmpty()
+    /**
+     * T06832：PIN 快照落盘后只剩密文。读不到密文时才回退看 v1 明文（老版本升级上来的机器），
+     * 下一次 persist 会自动改写成 v2 密文并把明文键清掉。
+     */
+    fun pinState(): String {
+        val sealed = prefs.getString(KEY_PIN_STATE_V2, "").orEmpty()
+        pinVault.open(sealed)?.let { return it }
+        val legacy = prefs.getString(KEY_PIN_STATE, "").orEmpty()
+        // 迁移：老机器上的明文快照一被读到就改写成密文，并清掉明文键，不等下一次写。
+        if (legacy.isNotEmpty()) savePinState(legacy)
+        return legacy
+    }
 
     fun savePinState(snapshot: String) {
-        prefs.edit().putString(KEY_PIN_STATE, snapshot).apply()
+        if (snapshot.isEmpty()) {
+            // 空快照 = 清空（测试与「换新 PIN 前重置」都走这条），不能只当加密失败。
+            prefs.edit().remove(KEY_PIN_STATE_V2).remove(KEY_PIN_STATE).apply()
+            return
+        }
+        val sealed = pinVault.seal(snapshot)
+        if (sealed.isEmpty()) return
+        prefs.edit()
+            .putString(KEY_PIN_STATE_V2, sealed)
+            .remove(KEY_PIN_STATE)
+            .apply()
     }
 
     /** 显示模式按设备持久化，重启后保持（PRD FS-08 验收「设置持久」）。 */
@@ -248,6 +272,7 @@ class DeviceStore(context: Context) {
         const val KEY_CONTROL_ENABLED = "control_enabled"
         const val KEY_PLAIN_LEGACY = "plain_legacy"
         const val KEY_PIN_STATE = "pin_state_v1"
+        const val KEY_PIN_STATE_V2 = "pin_state_v2"
         const val KEY_FOLLOW_ROTATION = "follow_rotation"
         const val KEY_PORTRAIT_LABEL = "portrait_label"
         const val KEY_AUTO_START = "auto_start"
