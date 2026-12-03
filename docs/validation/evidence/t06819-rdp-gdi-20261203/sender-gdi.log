@@ -1,0 +1,60 @@
+[status] 请求档 1920x1080@60 采集档 WINDOW_GDIGRAB（实际出帧率见 [stats] 的 fps=/req= 对照）
+[status] 连接 100.89.158.109:41524 …
+[status] 握手成功 v1，对方=RDP-TEST，已加密
+[status] 已授权，开始采集 1920x1080@60
+[status] 系统声音：WASAPI 回环 + AAC 48000 Hz · 双声道 · 128 kbps
+[status] 接收端画质上限 1920x1080@30 8000kbps（降档来源=接收端上限），重建编码器
+[status] FFmpeg 原生采集：C:\AirMirror\t07004\ffmpeg.exe
+[status] FFmpeg 采集 1920x1080@30 8000kbps（上限代次 1）
+[status] 档位对照 请求 1920x1080@60 8000kbps → 生效 1920x1080@30 8000kbps（已夹住，压制方=接收端上限，上限代次 1）
+[status] 采集档 WINDOW_GDIGRAB 抓取 1920x1080，实测上限约 15fps，已按 15fps 出帧（请求 30fps；输出缩到 1920x1080 不省采集，继续按请求值只会补重复帧）
+[stats] frames=1 fps=0.6 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=35 fps=33.9 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=50 fps=14.5 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=66 fps=15.1 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=82 fps=15.1 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=98 fps=15.0 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=114 fps=15.1 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=129 fps=15.0 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=144 fps=15.0 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=159 fps=15.0 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=175 fps=15.1 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=191 fps=14.6 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=207 fps=15.0 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=223 fps=15.1 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=238 fps=15.0 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=253 fps=15.0 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=269 fps=15.0 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=285 fps=15.1 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=300 fps=15.0 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=316 fps=15.1 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=331 fps=14.9 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=347 fps=15.1 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=362 fps=15.0 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=378 fps=15.1 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=393 fps=15.0 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=408 fps=14.9 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=424 fps=15.1 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=440 fps=14.6 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=456 fps=15.1 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=471 fps=15.0 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=487 fps=15.1 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=503 fps=15.1 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=518 fps=15.0 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=533 fps=15.0 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=541 fps=6.3 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=567 fps=25.8 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=582 fps=15.0 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=598 fps=15.1 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=613 fps=15.0 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=629 fps=15.1 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=645 fps=15.1 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=660 fps=15.0 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=676 fps=15.1 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=691 fps=15.0 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=707 fps=15.1 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=722 fps=15.0 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=737 fps=14.5 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=753 fps=15.5 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=769 fps=14.6 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=785 fps=15.1 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver

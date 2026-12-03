@@ -1,0 +1,3 @@
+﻿SCREEN=1280x720
+VC=Intel(R) UHD Graphics 620 1366x768
+VC=Microsoft Remote Display Adapter 1920x1080

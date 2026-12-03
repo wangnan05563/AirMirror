@@ -1,0 +1,38 @@
+Command 'Start-Sleep -Seconds 25; $f='\\IP-sha256-987f31ec\C$\AirMirror\t06819\sender.log'; Get-Content $f -Encoding UTF8 -ErrorAction SilentlyContinue | Select-Object -First 30; "--- err ---"; Get-Content '\\IP-sha256-987f31ec\C$\AirMirror\t06819\sender.err' -Encoding UTF8 -ErrorAction SilentlyContinue | Select-Object -Last 10' exited with code 0. stdout: [status] 请求档 1920x1080@60 采集档 AUTO（实际出帧率见 [stats] 的 fps=/req= 对照）
+[status] 连接 100.89.158.109:41524 …
+[status] 握手成功 v1，对方=RDP-TEST，已加密
+[status] 已授权，开始采集 1920x1080@60
+[status] 系统声音：WASAPI 回环 + AAC 48000 Hz · 双声道 · 128 kbps
+[status] 接收端画质上限 1920x1080@30 8000kbps（降档来源=接收端上限），重建编码器
+[status] FFmpeg 原生采集：C:\AirMirror\t07004\ffmpeg.exe
+[status] FFmpeg 采集 1920x1080@30 8000kbps（上限代次 1）
+[status] 档位对照 请求 1920x1080@60 8000kbps → 生效 1920x1080@30 8000kbps（已夹住，压制方=接收端上限，上限代次 1）
+[status] ddagrab 不可用（exit=-1），回退 gdigrab
+[stats] frames=1 fps=0.5 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=66 fps=62.8 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=97 fps=30.2 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=128 fps=29.8 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=159 fps=30.0 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=190 fps=30.2 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=221 fps=30.1 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=251 fps=29.3 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=282 fps=30.3 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=313 fps=30.2 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=344 fps=30.2 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=375 fps=29.9 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=406 fps=30.2 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=436 fps=29.2 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=467 fps=30.2 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=498 fps=30.2 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=529 fps=30.1 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=560 fps=29.9 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=591 fps=30.2 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+[stats] frames=621 fps=29.6 req=60 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@60 eff=1920x1080@30 by=receiver
+--- err ---
+[ffmpeg] [Parsed_ddagrab_0 @ 000002a94b749600] Desktop duplication access denied
+[ffmpeg] [Parsed_ddagrab_0 @ 000002a94b749600] Failed to configure output pad on Parsed_ddagrab_0
+[ffmpeg] [in#0 @ 000002a94b73bc80] Error opening input: Operation not permitted
+[ffmpeg] Error opening input file ddagrab=0:framerate=30:output_fmt=bgra.
+[ffmpeg] Error opening input files: Operation not permitted
+[ffmpeg] [in#0/gdigrab @ 000002491e813100] Stream #0: not enough frames to estimate rate; consider increasing probesize
+

@@ -1,0 +1,47 @@
+[listen] port=41524 name=RDP-TEST cap=068821
+[code] 068821 ttl=59s
+[qr] airmirror://pair?id=pc-49614fef689b9985&t=068821&n=RDP-TEST&h=IP-sha256-1849a759&p=41524
+提示：手机「投屏到电脑」填本机 IPv4 与上面的码；首次连接需在防火墙弹窗点「允许访问」。
+[stats] idle code=068821 locked=false
+[stats] idle code=068821 locked=false
+[stats] idle code=068821 locked=false
+[stats] idle code=068821 locked=false
+[stats] idle code=068821 locked=false
+[stats] idle code=068821 locked=false
+[stats] idle code=068821 locked=false
+[stats] idle code=068821 locked=false
+[stats] idle code=068821 locked=false
+[stats] idle code=068821 locked=false
+[stats] idle code=068821 locked=false
+[stats] idle code=068821 locked=false
+[auth] peer=AirMirror PC device=t06819-rdp ver=1 caps=0x03 secure=true
+[decode] backend=JCodecH264Decoder
+[stats] recv=0 decoded=0 rendered=0 fps=0.0 winFps=0.0 gapMax=0ms gapWin=0ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=- open=true
+[stats] recv=5 decoded=3 rendered=0 fps=0.8 winFps=1.4 gapMax=0ms gapWin=866ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=1920x1080 open=true
+[stats] recv=17 decoded=15 rendered=0 fps=2.7 winFps=6.0 gapMax=0ms gapWin=339ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=1920x1080 open=true
+[stats] recv=34 decoded=32 rendered=0 fps=4.1 winFps=7.8 gapMax=0ms gapWin=218ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=1920x1080 open=true
+[stats] recv=54 decoded=52 rendered=0 fps=5.2 winFps=9.2 gapMax=0ms gapWin=204ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=1920x1080 open=true
+[stats] recv=74 decoded=72 rendered=0 fps=6.0 winFps=9.9 gapMax=0ms gapWin=151ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=1920x1080 open=true
+[stats] recv=97 decoded=95 rendered=0 fps=6.8 winFps=11.4 gapMax=0ms gapWin=131ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=1920x1080 open=true
+[stats] recv=115 decoded=113 rendered=0 fps=7.0 winFps=8.9 gapMax=0ms gapWin=127ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=1920x1080 open=true
+[stats] recv=132 decoded=130 rendered=0 fps=7.2 winFps=8.5 gapMax=0ms gapWin=160ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=1920x1080 open=true
+[stats] recv=148 decoded=146 rendered=0 fps=7.3 winFps=7.9 gapMax=0ms gapWin=158ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=1920x1080 open=true
+[stats] recv=167 decoded=165 rendered=0 fps=7.5 winFps=9.5 gapMax=0ms gapWin=178ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=1920x1080 open=true
+[stats] recv=188 decoded=186 rendered=0 fps=7.7 winFps=10.5 gapMax=0ms gapWin=112ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=1920x1080 open=true
+[stats] recv=211 decoded=209 rendered=0 fps=8.0 winFps=11.5 gapMax=0ms gapWin=116ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=1920x1080 open=true
+[stats] recv=233 decoded=231 rendered=0 fps=8.2 winFps=10.9 gapMax=0ms gapWin=126ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=1920x1080 open=true
+[stats] recv=256 decoded=254 rendered=0 fps=8.4 winFps=11.4 gapMax=114ms gapWin=114ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=1920x1080 open=true
+[stats] recv=276 decoded=274 rendered=0 fps=8.5 winFps=9.8 gapMax=166ms gapWin=166ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=1920x1080 open=true
+[stats] recv=299 decoded=297 rendered=0 fps=8.7 winFps=11.4 gapMax=166ms gapWin=106ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=1920x1080 open=true
+[stats] recv=322 decoded=320 rendered=0 fps=8.8 winFps=11.4 gapMax=166ms gapWin=136ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=1920x1080 open=true
+[stats] recv=344 decoded=342 rendered=0 fps=8.9 winFps=11.0 gapMax=166ms gapWin=120ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=1920x1080 open=true
+[code] 227589 ttl=59s
+[qr] airmirror://pair?id=pc-49614fef689b9985&t=227589&n=RDP-TEST&h=IP-sha256-1849a759&p=41524
+[stats] recv=367 decoded=365 rendered=0 fps=9.1 winFps=11.4 gapMax=166ms gapWin=136ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=1920x1080 open=true
+[stats] recv=389 decoded=387 rendered=0 fps=9.2 winFps=10.9 gapMax=166ms gapWin=121ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=1920x1080 open=true
+[stats] recv=411 decoded=409 rendered=0 fps=9.2 winFps=10.9 gapMax=166ms gapWin=139ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=1920x1080 open=true
+[stats] recv=433 decoded=431 rendered=0 fps=9.3 winFps=11.0 gapMax=166ms gapWin=149ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=1920x1080 open=true
+[stats] recv=457 decoded=455 rendered=0 fps=9.4 winFps=11.9 gapMax=166ms gapWin=149ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=1920x1080 open=true
+[stats] recv=480 decoded=478 rendered=0 fps=9.5 winFps=11.4 gapMax=166ms gapWin=125ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=1920x1080 open=true
+[stats] recv=497 decoded=495 rendered=0 fps=9.5 winFps=8.4 gapMax=185ms gapWin=185ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=1920x1080 open=true
+[stats] recv=519 decoded=517 rendered=0 fps=9.5 winFps=10.9 gapMax=185ms gapWin=130ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=1920x1080 open=true

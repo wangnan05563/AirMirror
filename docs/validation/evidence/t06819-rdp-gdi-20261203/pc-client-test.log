@@ -1,0 +1,20 @@
+> Task :protocol-core:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :pc-client:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :pc-client:processResources NO-SOURCE
+> Task :pc-client:processTestResources NO-SOURCE
+> Task :protocol-core:processResources NO-SOURCE
+> Task :protocol-core:compileKotlin
+> Task :protocol-core:compileJava NO-SOURCE
+> Task :protocol-core:classes UP-TO-DATE
+> Task :protocol-core:jar
+> Task :pc-client:compileKotlin
+> Task :pc-client:compileJava NO-SOURCE
+> Task :pc-client:classes UP-TO-DATE
+> Task :pc-client:jar
+> Task :pc-client:compileTestKotlin
+> Task :pc-client:compileTestJava NO-SOURCE
+> Task :pc-client:testClasses UP-TO-DATE
+> Task :pc-client:test
+
+BUILD SUCCESSFUL in 2m 54s
+6 actionable tasks: 6 executed
