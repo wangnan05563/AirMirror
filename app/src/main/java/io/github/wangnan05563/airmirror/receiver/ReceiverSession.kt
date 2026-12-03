@@ -9,10 +9,12 @@ import io.github.wangnan05563.airmirror.device.DeviceFacts
 import io.github.wangnan05563.airmirror.device.DeviceGrading
 import io.github.wangnan05563.airmirror.device.DeviceProbe
 import io.github.wangnan05563.airmirror.device.FourGates
+import io.github.wangnan05563.airmirror.device.GateInputs
 import io.github.wangnan05563.airmirror.device.GateReport
 import io.github.wangnan05563.airmirror.device.GradePolicy
 import io.github.wangnan05563.airmirror.device.QualityTier
 import io.github.wangnan05563.airmirror.device.QualityTiers
+import io.github.wangnan05563.airmirror.device.TransportMedium
 import io.github.wangnan05563.airmirror.error.ErrorNotice
 import io.github.wangnan05563.airmirror.media.AudioDevices
 import io.github.wangnan05563.airmirror.media.AudioFormat
@@ -157,10 +159,18 @@ class ReceiverSession(
     private val gradePolicy: GradePolicy by lazy { DeviceGrading.policyFor(gradeFacts) }
 
     /**
-     * 4K 四道门的判定结果（PRD FS-05）。建连时还没实测带宽，网络那一道只看频段，
+     * 4K 四道门的输入（PRD FS-05）。建连时还没实测带宽，网络那一道只看频段，
      * 运行中的「带宽骤降」由 [bandwidth] 接管——两者合起来才是需求里那句「稳定可用带宽」。
+     * adb forward 的对端是 loopback，此时 [transportOverride] 把介质改成 USB，避免被
+     * 手机当前连着的 2.4GHz Wi-Fi 误封（T06907）。
      */
-    private val gateReport: GateReport by lazy { FourGates.evaluate(DeviceProbe.gates(context)) }
+    private val gateInputs: GateInputs by lazy { DeviceProbe.gates(context) }
+
+    @Volatile
+    private var transportOverride: TransportMedium? = null
+
+    private fun gateReport(): GateReport =
+        FourGates.evaluate(transportOverride?.let { gateInputs.copy(transport = it) } ?: gateInputs)
 
     /** 会话内实测的媒体入流速率，用于「带宽骤降直接跳到可维持档位」（PRD FS-05 异常表） */
     private val bandwidth = BandwidthGauge()
@@ -399,6 +409,13 @@ class ReceiverSession(
     /** @return 真正被放行并服务的发送端名称；未授权的连接返回 null，不打扰界面上的推流状态。 */
     private fun handle(socket: Socket): String? {
         val peer = peerAddress(socket)
+        // 对端是 127.0.0.1/::1 说明走的是 adb forward（或同机回环），不是 Wi-Fi 空口；
+        // 不覆盖的话，手机恰好连着 2.4GHz 时四道门会把 USB 链路也封到 720p（T06907）。
+        transportOverride = if (runCatching { socket.inetAddress.isLoopbackAddress }.getOrDefault(false)) {
+            TransportMedium.USB_ADB
+        } else {
+            null
+        }
         // 握手也要有读超时：连上却不发 HELLO 是最省事的占线程方式，
         // 不给超时这条线程就永远卡在 Protocol.read 上。鉴权阶段会另设 AUTH_TIMEOUT_MS，
         // 收流阶段由 readAuth 的 finally 恢复成 0（无限），所以这里的超时不会误杀正常投屏。
@@ -1245,12 +1262,13 @@ class ReceiverSession(
      */
     private fun sendCeiling(conn: StreamConnection) {
         val capability = QualityTiers.receiverCeiling(gradePolicy, gradeFacts)
-        val tier = QualityTiers.lockWithin(QualityTiers.lower(capability, gateReport.maxTier), qualityLock)
+        val report = gateReport()
+        val tier = QualityTiers.lockWithin(QualityTiers.lower(capability, report.maxTier), qualityLock)
         ceiling = tier
         hevcDeclared = !hevcBanned && CodecProbe.hardwareDecoder(VideoCodec.HEVC, tier.width, tier.height)
         latencyPolicy.locked = qualityLock != null
         Log.i(TAG, "ceiling ${tier.label} decode ${if (hevcDeclared) "H.264+H.265" else VideoCodec.AVC.display}" +
-            " gates=${gateReport.maxTier.label} lock=${qualityLock?.label ?: "auto"}")
+            " gates=${report.maxTier.label} transport=${transportOverride ?: gateInputs.transport} lock=${qualityLock?.label ?: "auto"}")
         latencyPolicy.reset()
         rebuildLadder(tier)
         runCatching { conn.send(Protocol.Frame(Protocol.Type.CONTROL, payload = Limit.encode(ceilingOf(tier)))) }

@@ -16,6 +16,20 @@ enum class FourGate(val label: String, val requirement: String, val unmet: Strin
 }
 
 /**
+ * 实际承载媒体流的传输介质。Android 的 Wi-Fi 频段只能描述「当前连着哪个 AP」，
+ * 不能描述 adb forward / 有线这类不经过 Wi-Fi 的路由；只看频段会把 USB 链路按
+ * 2.4GHz 封到 720p（T06907）。协商时以连接的真实来源判定，探测不到才回落到频段。
+ */
+enum class TransportMedium {
+    UNKNOWN,
+    WIFI_2_4,
+    WIFI_5,
+    USB_ADB,
+    ETHERNET,
+    CELLULAR,
+}
+
+/**
  * 四道门的输入。[sustainedKbps] 是会话内实测的稳定带宽，0 表示还没量到
  * （建连协商时一定量不到，运行中由 [io.github.wangnan05563.airmirror.perf.BandwidthGauge] 补上）。
  */
@@ -25,6 +39,7 @@ data class GateInputs(
     val interfaceReaches4K: Boolean,
     val band: NetworkBand,
     val sustainedKbps: Int = 0,
+    val transport: TransportMedium = TransportMedium.UNKNOWN,
 )
 
 /** 判定结果：哪些门不通 + 因此本机最高能到哪个档。 */
@@ -46,9 +61,15 @@ object FourGates {
         if (!inputs.screenReaches4K) unmet += FourGate.SCREEN
         if (!inputs.hevc4KHardDecode) unmet += FourGate.DECODER
         // 「量不到」不等于「够」：4K 的适用条件写死了 5GHz，频段都探不到就不承诺 4K，
-        // 但已量到的速率只在真的低于档位下限时才算不通
-        val networkOk = inputs.band == NetworkBand.GHZ_5 &&
-            (inputs.sustainedKbps <= 0 || inputs.sustainedKbps >= UHD_MIN_KBPS)
+        // 但已量到的速率只在真的低于档位下限时才算不通。
+        // USB(adb forward)/有线不经过 Wi-Fi，不能再拿 Wi-Fi 频段当上限（T06907）。
+        val networkOk = when (inputs.transport) {
+            TransportMedium.USB_ADB, TransportMedium.ETHERNET ->
+                inputs.sustainedKbps <= 0 || inputs.sustainedKbps >= UHD_MIN_KBPS
+            TransportMedium.WIFI_2_4 -> false
+            else -> inputs.band == NetworkBand.GHZ_5 &&
+                (inputs.sustainedKbps <= 0 || inputs.sustainedKbps >= UHD_MIN_KBPS)
+        }
         if (!networkOk) unmet += FourGate.NETWORK
         if (!inputs.interfaceReaches4K) unmet += FourGate.INTERFACE
         if (unmet.isEmpty()) return GateReport(emptyList(), QualityTier.UHD60)
@@ -65,13 +86,18 @@ object FourGates {
 
     /**
      * 网络这一道门单独能撑到哪一档（PRD 8.7 适用条件 + 1440p/4K 都要求 5GHz）。
-     * 2.4GHz 明确封顶 720p30；频段探不到时按「1080p 默认档」处理——
-     * 1080p60 的适用条件只有「B 级及以上」，不额外要求网络证据。
+     * 2.4GHz 明确封顶 720p30；USB/有线按实测带宽，不受 Wi-Fi 频段影响；频段探不到时
+     * 按「1080p 默认档」处理——1080p60 的适用条件只有「B 级及以上」，不额外要求网络证据。
      */
-    private fun networkCeiling(inputs: GateInputs): QualityTier = when {
-        inputs.band == NetworkBand.GHZ_2 -> QualityTier.HD30
-        inputs.sustainedKbps > 0 -> QualityTiers.tierWithinBandwidth(inputs.sustainedKbps)
-        else -> QualityTier.FHD60
+    private fun networkCeiling(inputs: GateInputs): QualityTier = when (inputs.transport) {
+        TransportMedium.WIFI_2_4 -> QualityTier.HD30
+        TransportMedium.USB_ADB, TransportMedium.ETHERNET ->
+            if (inputs.sustainedKbps > 0) QualityTiers.tierWithinBandwidth(inputs.sustainedKbps) else QualityTier.UHD60
+        else -> when {
+            inputs.band == NetworkBand.GHZ_2 -> QualityTier.HD30
+            inputs.sustainedKbps > 0 -> QualityTiers.tierWithinBandwidth(inputs.sustainedKbps)
+            else -> QualityTier.FHD60
+        }
     }
 
     /**

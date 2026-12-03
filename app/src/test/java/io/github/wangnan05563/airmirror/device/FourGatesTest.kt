@@ -106,6 +106,46 @@ class FourGatesTest {
     }
 
     @Test
+    fun `usb adb link is judged by its own medium not the phone wifi band`() {
+        // 手机连着 2.4GHz Wi-Fi，但媒体走 adb forward 的 loopback：不能按 2.4GHz 封 720p
+        val report = FourGates.evaluate(
+            allOpen.copy(band = NetworkBand.GHZ_2, transport = TransportMedium.USB_ADB),
+        )
+        assertTrue(report.unmetReason(), report.reaches4K)
+        assertEquals(QualityTier.UHD60, report.maxTier)
+    }
+
+    @Test
+    fun `wired ethernet is also immune to the wifi band`() {
+        val report = FourGates.evaluate(
+            allOpen.copy(band = NetworkBand.GHZ_2, transport = TransportMedium.ETHERNET),
+        )
+        assertTrue(report.unmetReason(), report.reaches4K)
+    }
+
+    @Test
+    fun `usb adb still respects a measured rate below the 4K floor`() {
+        val report = FourGates.evaluate(
+            allOpen.copy(
+                band = NetworkBand.GHZ_2,
+                transport = TransportMedium.USB_ADB,
+                sustainedKbps = 15_000,
+            ),
+        )
+        assertEquals(listOf(FourGate.NETWORK), report.unmet)
+        assertEquals(QualityTier.QHD, report.maxTier)
+    }
+
+    @Test
+    fun `an explicitly measured 2_4GHz wifi medium still caps at 720p`() {
+        val report = FourGates.evaluate(
+            allOpen.copy(transport = TransportMedium.WIFI_2_4),
+        )
+        assertEquals(listOf(FourGate.NETWORK), report.unmet)
+        assertEquals(QualityTier.HD30, report.maxTier)
+    }
+
+    @Test
     fun `a weak link below 720p still floors at 480p`() {
         val report = FourGates.evaluate(allOpen.copy(sustainedKbps = 1_000))
         assertEquals(QualityTier.SD480, report.maxTier)

@@ -6,6 +6,8 @@ import android.content.pm.PackageManager
 import android.hardware.display.DisplayManager
 import android.media.MediaCodecList
 import android.media.MediaFormat
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.StatFs
 import android.util.Log
@@ -53,11 +55,12 @@ object DeviceProbe {
      * 采集 4K 四道门的输入（PRD FS-05）。建连协商时尚无实测带宽，[GateInputs.sustainedKbps] 留 0，
      * 会话中由 BandwidthGauge 的量接管（那时判的是「带宽骤降」，见 ReceiverSession）。
      */
-    fun gates(context: Context): GateInputs = GateInputs(
+    fun gates(context: Context, transport: TransportMedium = transport(context)): GateInputs = GateInputs(
         screenReaches4K = outputSupports4K(context),
         hevc4KHardDecode = CodecProbe.hardwareDecoder(VideoCodec.HEVC, UHD_WIDTH, UHD_HEIGHT),
         interfaceReaches4K = interfaceReaches4K(context),
         band = band(context),
+        transport = transport,
     )
 
     /**
@@ -160,6 +163,33 @@ object DeviceProbe {
 
     private fun hasWifi(context: Context): Boolean =
         context.packageManager.hasSystemFeature(PackageManager.FEATURE_WIFI)
+
+    /**
+     * 媒体流的实际承载介质（T06907）。adb forward 时对端是 127.0.0.1，调用方会显式
+     * 传 [TransportMedium.USB_ADB] 覆盖；这里只负责判断系统当前的活动网络。
+     */
+    fun transport(context: Context): TransportMedium {
+        if (Build.VERSION.SDK_INT < 23) return TransportMedium.UNKNOWN
+        return try {
+            val manager = context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val caps = manager.getNetworkCapabilities(manager.activeNetwork) ?: return TransportMedium.UNKNOWN
+            when {
+                Build.VERSION.SDK_INT >= 31 && caps.hasTransport(NetworkCapabilities.TRANSPORT_USB) ->
+                    TransportMedium.USB_ADB
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> TransportMedium.ETHERNET
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> when (band(context)) {
+                    NetworkBand.GHZ_5 -> TransportMedium.WIFI_5
+                    NetworkBand.GHZ_2 -> TransportMedium.WIFI_2_4
+                    NetworkBand.UNKNOWN -> TransportMedium.UNKNOWN
+                }
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> TransportMedium.CELLULAR
+                else -> TransportMedium.UNKNOWN
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "transport probe failed: ${Redactor.throwable(e)}")
+            TransportMedium.UNKNOWN
+        }
+    }
 
     /**
      * 当前 Wi-Fi 频段（PRD 8.7 的档位适用条件）。系统不暴露频段时回 UNKNOWN，
