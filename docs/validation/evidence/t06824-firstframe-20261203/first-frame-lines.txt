@@ -1,0 +1,22 @@
+12-03 23:40:21.417 I/AirMirrorReceiver(31441): first frame config+84ms auth+2076ms
+12-03 23:41:07.141 I/AirMirrorReceiver(32176): first frame config+103ms auth+2019ms
+12-03 23:41:53.320 I/AirMirrorReceiver(  613): first frame config+94ms auth+2185ms
+12-03 23:44:37.442 I/AirMirrorReceiver( 3668): first frame config+68ms auth+2044ms
+12-03 23:45:22.720 I/AirMirrorReceiver( 4357): first frame config+75ms auth+2064ms
+12-03 23:47:06.645 I/AirMirrorReceiver( 5391): first frame config+77ms auth+2047ms
+12-03 23:47:53.284 I/AirMirrorReceiver( 6243): first frame config+73ms auth+2223ms
+12-03 23:51:20.410 I/AirMirrorReceiver(10181): first frame config+82ms auth+2233ms
+12-03 23:59:07.997 I/AirMirrorReceiver(13067): first frame config+81ms auth+2111ms
+12-03 23:59:31.078 I/AirMirrorReceiver(14661): first frame config+88ms auth+2104ms
+12-03 23:59:54.213 I/AirMirrorReceiver(14885): first frame config+75ms auth+2024ms
+12-04 00:00:17.511 I/AirMirrorReceiver(15721): first frame config+84ms auth+2078ms
+12-04 00:00:40.445 I/AirMirrorReceiver(16080): first frame config+75ms auth+2018ms
+12-04 00:01:04.192 I/AirMirrorReceiver(16307): first frame config+82ms auth+2135ms
+12-04 00:01:27.820 I/AirMirrorReceiver(16474): first frame config+65ms auth+2130ms
+12-04 00:01:50.706 I/AirMirrorReceiver(16641): first frame config+64ms auth+2133ms
+12-04 00:02:13.932 I/AirMirrorReceiver(16820): first frame config+90ms auth+2054ms
+12-04 00:02:36.896 I/AirMirrorReceiver(17034): first frame config+76ms auth+2009ms
+12-04 00:03:00.163 I/AirMirrorReceiver(17203): first frame config+80ms auth+2029ms
+12-04 00:03:23.208 I/AirMirrorReceiver(17719): first frame config+70ms auth+2098ms
+12-04 00:03:45.986 I/AirMirrorReceiver(17878): first frame config+68ms auth+2081ms
+12-04 00:04:09.139 I/AirMirrorReceiver(18092): first frame config+101ms auth+2052ms

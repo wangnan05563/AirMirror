@@ -1,0 +1,112 @@
+[
+  {
+    "n": 1,
+    "auth": 2076,
+    "src": "phase1"
+  },
+  {
+    "n": 2,
+    "auth": 2019,
+    "src": "phase1"
+  },
+  {
+    "n": 3,
+    "auth": 2185,
+    "src": "phase1"
+  },
+  {
+    "n": 4,
+    "auth": 2044,
+    "src": "phase1"
+  },
+  {
+    "n": 5,
+    "auth": 2064,
+    "src": "phase1"
+  },
+  {
+    "n": 6,
+    "auth": 2047,
+    "src": "phase1"
+  },
+  {
+    "n": 7,
+    "auth": 2223,
+    "src": "phase1"
+  },
+  {
+    "n": 8,
+    "auth": 2233,
+    "src": "phase1"
+  },
+  {
+    "n": 9,
+    "auth": 2111,
+    "src": "phase3"
+  },
+  {
+    "n": 10,
+    "auth": 2104,
+    "src": "phase3"
+  },
+  {
+    "n": 11,
+    "auth": 2024,
+    "src": "phase3"
+  },
+  {
+    "n": 12,
+    "auth": 2078,
+    "src": "phase3"
+  },
+  {
+    "n": 13,
+    "auth": 2018,
+    "src": "phase3"
+  },
+  {
+    "n": 14,
+    "auth": 2135,
+    "src": "phase3"
+  },
+  {
+    "n": 15,
+    "auth": 2130,
+    "src": "phase3"
+  },
+  {
+    "n": 16,
+    "auth": 2133,
+    "src": "phase3"
+  },
+  {
+    "n": 17,
+    "auth": 2054,
+    "src": "phase3"
+  },
+  {
+    "n": 18,
+    "auth": 2009,
+    "src": "phase3"
+  },
+  {
+    "n": 19,
+    "auth": 2029,
+    "src": "phase3"
+  },
+  {
+    "n": 20,
+    "auth": 2098,
+    "src": "phase3"
+  },
+  {
+    "n": 21,
+    "auth": 2081,
+    "src": "phase3"
+  },
+  {
+    "n": 22,
+    "auth": 2052,
+    "src": "phase3"
+  }
+]
