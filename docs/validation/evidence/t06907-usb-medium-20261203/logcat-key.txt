@@ -1,0 +1,19 @@
+# T06907 关键 logcat 原文（真机 USB + adb forward，2026-12-03）
+
+## p3 2.4GHz（2462MHz）
+12-03 23:31:19.726 I/AirMirrorReceiver(27683): ceiling 1080p60 decode H.264+H.265 gates=1080p60 transport=USB_ADB lock=auto
+12-03 23:32:02.069 I/AirMirrorReceiver(27683): received=2490 decoded=2490 rendered=2488 等关键帧丢 0 晚到丢 0 音画偏差 0ms 音帧 0/已播 0 n=2488 p50=1ms p90=3ms p99=9ms avg=1ms max=17ms
+# 手机 Wi-Fi: SSID "DESKTOP-V6HM8L7 3443" / Frequency: 2462MHz / IP /IP-sha256-62765a29
+# 发送端: [stats] fps=56.5..63.0 req=60 backend=ffmpeg eff=1920x1080@60 by=raised
+
+## p4 Wi-Fi 关闭
+12-03 23:32:42.445 I/AirMirrorReceiver(28459): ceiling 1080p60 decode H.264+H.265 gates=1080p60 transport=USB_ADB lock=auto
+12-03 23:33:07.068 I/AirMirrorReceiver(28459): received=1440 decoded=1440 rendered=1436 等关键帧丢 0 晚到丢 0 音画偏差 0ms 音帧 0/已播 0 n=1436 p50=1ms p90=2ms p99=8ms avg=1ms max=12ms
+# 手机 Wi-Fi: Wifi is disabled
+# 发送端: [stats] fps=60.4 req=60 backend=ffmpeg eff=1920x1080@60 by=raised
+
+## p3b 5GHz（5805MHz）
+12-03 23:35:59.821 I/AirMirrorReceiver(30344): ceiling 1080p60 decode H.264+H.265 gates=1080p60 transport=USB_ADB lock=auto
+12-03 23:37:15.495 I/AirMirrorReceiver(30344): received=4500 decoded=4500 rendered=4496 等关键帧丢 0 晚到丢 0 音画偏差 0ms 音帧 0/已播 0 n=4496 p50=1ms p90=3ms p99=8ms avg=1ms max=22ms
+# 手机 Wi-Fi: SSID "DESKTOP-V6HM8L7 3443" / Frequency: 5805MHz / IP /IP-sha256-62765a29
+# 发送端: [stats] fps=58.6..61.2 req=60 backend=ffmpeg eff=1920x1080@60 by=raised
