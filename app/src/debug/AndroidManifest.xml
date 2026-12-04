@@ -16,6 +16,11 @@
             tools:node="merge"
             tools:replace="android:exported" />
 
+        <!-- 仅 debug 构建：T06915 发声时钟源探针，在应用进程里跑真实 AudioOut -->
+        <activity
+            android:name=".debug.ClockProbeActivity"
+            android:exported="true" />
+
         <!-- 仅 debug 构建可启动的主题预览页：展示 Raw/Semantic/Component 三层令牌与 5% 安全区 -->
         <activity
             android:name=".ui.ThemePreviewActivity"

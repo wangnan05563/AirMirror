@@ -1,0 +1,11 @@
+PROBE-BEGIN sdk=35 abi=arm64-v8a only=perf
+PROBE cfg=media-lowlat-perf i=0 ok=true frame=720 tsAgeMs=2 head=1920 leadMs=22 bufFrames=9620 underruns=0
+PROBE cfg=media-lowlat-perf i=10 ok=true frame=24912 tsAgeMs=1 head=26112 leadMs=23 bufFrames=9620 underruns=0
+PROBE cfg=media-lowlat-perf i=20 ok=true frame=48912 tsAgeMs=4 head=50112 leadMs=20 bufFrames=9620 underruns=0
+PROBE cfg=media-lowlat-perf i=30 ok=true frame=73104 tsAgeMs=3 head=74304 leadMs=21 bufFrames=9620 underruns=0
+PROBE cfg=media-lowlat-perf i=40 ok=true frame=97296 tsAgeMs=1 head=98496 leadMs=23 bufFrames=9620 underruns=0
+PROBE cfg=media-lowlat-perf i=50 ok=true frame=121296 tsAgeMs=4 head=122496 leadMs=20 bufFrames=9620 underruns=0
+PROBE cfg=media-lowlat-perf i=59 ok=true frame=142992 tsAgeMs=4 head=144192 leadMs=20 bufFrames=9620 underruns=0
+SUMMARY cfg=media-lowlat-perf ok=60/60 firstOkAtMs=0 leadMs=19..24 perfMode=1 lowLatencyFlag=false bufferMultiplier=2 static=false
+PROBE-END
+Terminated（timeout 收口）

@@ -1,0 +1,11 @@
+PROBE-BEGIN sdk=35 abi=arm64-v8a only=baseline
+PROBE cfg=media-baseline i=0 ok=true frame=0 tsAgeMs=13 head=2880 leadMs=46 bufFrames=9620 underruns=0
+PROBE cfg=media-baseline i=10 ok=true frame=21984 tsAgeMs=17 head=29760 leadMs=144 bufFrames=9620 underruns=0
+PROBE cfg=media-baseline i=20 ok=true frame=45984 tsAgeMs=21 head=53760 leadMs=140 bufFrames=9620 underruns=0
+PROBE cfg=media-baseline i=30 ok=true frame=70944 tsAgeMs=3 head=78720 leadMs=158 bufFrames=9620 underruns=0
+PROBE cfg=media-baseline i=40 ok=true frame=94944 tsAgeMs=6 head=102720 leadMs=155 bufFrames=9620 underruns=0
+PROBE cfg=media-baseline i=50 ok=true frame=118944 tsAgeMs=9 head=126720 leadMs=152 bufFrames=9620 underruns=0
+PROBE cfg=media-baseline i=59 ok=true frame=141024 tsAgeMs=1 head=148800 leadMs=160 bufFrames=9620 underruns=0
+SUMMARY cfg=media-baseline ok=60/60 firstOkAtMs=0 leadMs=46..161 perfMode=none lowLatencyFlag=false bufferMultiplier=2 static=false
+PROBE-END
+Terminated（timeout 收口）

@@ -85,6 +85,14 @@ android {
         versionName = if (versionPatch.isNullOrBlank()) "0.1.0-m0" else "0.1.0-m0.$versionPatch"
     }
 
+    // T06915：诊断包可在应用 ID 后加后缀，与线上包并存安装（不动线上包的数据与签名）。
+    // 仅显式传 -PairmirrorProbeIdSuffix 时生效；常规构建不受影响。
+    providers.gradleProperty("airmirrorProbeIdSuffix").orNull?.takeIf { it.isNotBlank() }?.let { suffix ->
+        defaultConfig {
+            applicationIdSuffix = suffix
+        }
+    }
+
     // PRD 1.1 安装包与 ABI 适配：本项目当前不含任何 native 库，per-ABI 包只会产出三份内容
     // 完全相同的重复包（2026-11-15 实测：三者 SHA-256 一致、lib/ 条目为 0），故收敛为
     // **只出单个 universal 包**（全 ABI 通吃，模拟器/开发机也装它）。
