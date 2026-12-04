@@ -1,0 +1,31 @@
+[2026-12-04T09:54:52.2586687+08:00] Win10 mDNS 5 runs
+=== run 1
+mDNS ���� _airmirror._tcp.local��� 5s��
+[found] SMG9980-92 IP-sha256-84d00a98:41523 fp=am-6cdfeb93eb484679 first=4018ms
+���� 1 ̨���նˣ���̨��ʱ 4018ms��
+[error] ���� mDNS ��ѯʧ�� wlan4��Socket is closed
+[error] ���� mDNS ��ѯʧ�ܣ�Socket closed
+=== run 2
+mDNS ���� _airmirror._tcp.local��� 5s��
+[found] SMG9980-92 IP-sha256-84d00a98:41523 fp=am-6cdfeb93eb484679 first=2016ms
+[error] ���� mDNS ��ѯʧ�� wlan4��Socket is closed
+[error] ���� mDNS ��ѯʧ�ܣ�Socket closed
+���� 1 ̨���նˣ���̨��ʱ 2016ms��
+=== run 3
+mDNS ���� _airmirror._tcp.local��� 5s��
+[found] SMG9980-92 IP-sha256-84d00a98:41523 fp=am-6cdfeb93eb484679 first=2372ms
+[error] ���� mDNS ��ѯʧ�� wlan4��Socket is closed
+[error] ���� mDNS ��ѯʧ�ܣ�Socket closed
+���� 1 ̨���նˣ���̨��ʱ 2372ms��
+=== run 4
+mDNS ���� _airmirror._tcp.local��� 5s��
+[found] SMG9980-92 IP-sha256-84d00a98:41523 fp=am-6cdfeb93eb484679 first=2512ms
+[error] ���� mDNS ��ѯʧ�� wlan4��Socket is closed
+[error] ���� mDNS ��ѯʧ�ܣ�Socket closed
+���� 1 ̨���նˣ���̨��ʱ 2512ms��
+=== run 5
+mDNS ���� _airmirror._tcp.local��� 5s��
+[found] SMG9980-92 IP-sha256-84d00a98:41523 fp=am-6cdfeb93eb484679 first=2350ms
+[error] ���� mDNS ��ѯʧ�� wlan4��Socket is closed
+[error] ���� mDNS ��ѯʧ�ܣ�Socket closed
+���� 1 ̨���նˣ���̨��ʱ 2350ms��
