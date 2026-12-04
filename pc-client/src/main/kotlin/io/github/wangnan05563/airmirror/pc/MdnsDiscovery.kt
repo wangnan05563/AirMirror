@@ -3,6 +3,7 @@ package io.github.wangnan05563.airmirror.pc
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.net.DatagramPacket
+import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.MulticastSocket
@@ -89,11 +90,47 @@ class MdnsDiscovery(
     }
 
     private fun sendQuery(socket: MulticastSocket) {
-        runCatching {
-            val bytes = MdnsPacket.query(serviceType)
-            val packet = DatagramPacket(bytes, bytes.size, InetAddress.getByName(GROUP), PORT)
-            socket.send(packet)
-        }.onFailure { onError("发送 mDNS 查询失败：${it.message ?: it.javaClass.simpleName}") }
+        val bytes = MdnsPacket.query(serviceType)
+        val group = InetAddress.getByName(GROUP)
+        val packet = DatagramPacket(bytes, bytes.size, group, PORT)
+        val faces = runCatching { NetworkInterface.getNetworkInterfaces()?.toList() }.getOrNull().orEmpty()
+        // 多网卡 Windows 上逐个发送会被不可达的虚拟网卡拖慢：只选一个真实 IPv4 口，
+        // 优先 WLAN/以太网，排除 VPN/虚拟网卡，避免首包被虚拟网卡排队。
+        val preferred = faces
+            .filter { it.isUp && !it.isLoopback && it.supportsMulticast() }
+            .filter { face ->
+                runCatching {
+                    face.inetAddresses.toList().any { it is Inet4Address && !it.isLinkLocalAddress }
+                }.getOrDefault(false)
+            }
+            .filterNot { face ->
+                val n = face.name.lowercase()
+                listOf("virtual", "vbox", "vmware", "hyper", "tailscale", "docker", "loopback", "bluetooth")
+                    .any { n.contains(it) }
+            }
+            .sortedByDescending { face ->
+                val n = face.name.lowercase()
+                when {
+                    n.contains("wlan") || n.contains("wi-fi") || n.contains("wireless") -> 3
+                    n.contains("ethernet") || n.contains("eth") -> 2
+                    else -> 1
+                }
+            }
+            .firstOrNull()
+        val targets = listOfNotNull(preferred) .ifEmpty { faces.filter { it.isUp && !it.isLoopback && it.supportsMulticast() } }
+        var sent = 0
+        for (face in targets) {
+            runCatching {
+                socket.networkInterface = face
+                socket.send(packet)
+                sent++
+            }.onFailure { onError("发送 mDNS 查询失败 ${face.name}：${it.message ?: it.javaClass.simpleName}") }
+        }
+        if (sent == 0) {
+            // 没有可用 IPv4 组播口时再退回默认路由。
+            runCatching { socket.send(packet) }
+                .onFailure { onError("发送 mDNS 查询失败：${it.message ?: it.javaClass.simpleName}") }
+        }
     }
 
     private fun loop(socket: MulticastSocket) {
@@ -361,9 +398,10 @@ internal object MdnsDevices {
                 ?.data as? MdnsPacket.RData.Srv ?: continue
             val txt = records.firstOrNull { it.name.equals(instance, true) && it.data is MdnsPacket.RData.Txt }
                 ?.data as? MdnsPacket.RData.Txt
-            val address = records.firstOrNull {
+            val address = records.filter {
                 it.name.equals(srv.target, true) && it.data is MdnsPacket.RData.Address
-            }?.data as? MdnsPacket.RData.Address
+            }.mapNotNull { it.data as? MdnsPacket.RData.Address }
+                .let { list -> list.firstOrNull { !it.host.contains(":") } ?: list.firstOrNull() }
             val host = address?.host ?: srv.target
             val display = instance.removeSuffix(".$serviceType").ifBlank { instance }
             val fingerprint = txt?.values?.get("fp")?.takeIf { it.isNotBlank() } ?: instance
