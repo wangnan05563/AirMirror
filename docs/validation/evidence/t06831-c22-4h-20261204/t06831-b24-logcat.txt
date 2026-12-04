@@ -1,0 +1,81 @@
+--------- beginning of system
+12-04 06:52:31.011  1618  1632 I ActivityManager: Waited long enough for: ServiceRecord{3eb5343 u0 com.android.calendar/.alerts.InitAlarmsService}
+--------- beginning of main
+12-04 06:52:31.825  2616  2616 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 06:52:31.827  2616  2616 D AndroidRuntime: CheckJNI is OFF
+12-04 06:52:31.856  2616  2616 W art     : Unexpected CPU variant for X86 using defaults: x86_64
+12-04 06:52:31.877  2616  2616 D ICU     : No timezone override file found: /data/misc/zoneinfo/current/icu/icu_tzdata.dat
+12-04 06:52:31.905  2616  2616 E memtrack: Couldn't load memtrack module (No such file or directory)
+12-04 06:52:31.905  2616  2616 E android.os.Debug: failed to load memtrack module: -2
+12-04 06:52:31.906  2616  2616 I Radio-JNI: register_android_hardware_Radio DONE
+12-04 06:52:31.914  2616  2616 D AndroidRuntime: Calling main entry com.android.commands.pm.Pm
+12-04 06:52:31.927  1309  1309 I         : free_cache(6886804) avail 6216216576
+12-04 06:52:32.068  1618  1644 W PackageParser: Unknown element under <manifest>: queries at /data/app/vmdl233851906.tmp/base.apk Binary XML file line #28
+12-04 06:52:32.071  1309  1309 I SELinux : SELinux: Loaded file_contexts contexts from /file_contexts.bin.
+12-04 06:52:32.072  1618  1644 I PackageManager.DexOptimizer: Running dexopt (dex2oat) on: /data/app/vmdl233851906.tmp/base.apk pkg=io.github.wangnan05563.airmirror isa=x86_64 vmSafeMode=false debuggable=true target-filter=interpret-only oatDir = /data/app/vmdl233851906.tmp/oat sharedLibraries=null
+12-04 06:52:32.097  2627  2627 W dex2oat : Unexpected CPU variant for X86 using defaults: x86_64
+12-04 06:52:32.098  2627  2627 I dex2oat : /system/bin/dex2oat --compiler-filter=interpret-only --debuggable
+12-04 06:52:32.706  2627  2627 W dex2oat : Before Android 4.1, method int androidx.appcompat.widget.DropDownListView.lookForSelectablePosition(int, boolean) would have incorrectly overridden the package-private method in android.widget.ListView
+12-04 06:52:32.708  2627  2627 W dex2oat : Before Android 4.1, method int androidx.appcompat.widget.MenuPopupWindow$MenuDropDownListView.lookForSelectablePosition(int, boolean) would have incorrectly overridden the package-private method in android.widget.ListView
+12-04 06:52:32.863  2627  2627 W dex2oat : Before Android 4.1, method android.graphics.PorterDuffColorFilter androidx.vectordrawable.graphics.drawable.VectorDrawableCompat.updateTintFilter(android.graphics.PorterDuffColorFilter, android.content.res.ColorStateList, android.graphics.PorterDuff$Mode) would have incorrectly overridden the package-private method in android.graphics.drawable.Drawable
+12-04 06:52:32.998  2627  2627 W dex2oat : Before Android 4.1, method android.graphics.drawable.Drawable com.google.android.material.progressindicator.BaseProgressIndicator.getCurrentDrawable() would have incorrectly overridden the package-private method in android.widget.ProgressBar
+12-04 06:52:35.999  2627  2627 W dex2oat : Before Android 4.1, method double java.util.concurrent.ThreadLocalRandom.internalNextDouble(double, double) would have incorrectly overridden the package-private method in java.util.Random
+12-04 06:52:35.999  2627  2627 W dex2oat : Before Android 4.1, method int java.util.concurrent.ThreadLocalRandom.internalNextInt(int, int) would have incorrectly overridden the package-private method in java.util.Random
+12-04 06:52:35.999  2627  2627 W dex2oat : Before Android 4.1, method long java.util.concurrent.ThreadLocalRandom.internalNextLong(long, long) would have incorrectly overridden the package-private method in java.util.Random
+12-04 06:52:40.130  2627  2627 I dex2oat : dex2oat took 8.032s (threads: 2) arena alloc=45KB (46320B) java alloc=14MB (15430000B) native alloc=15MB (15865072B) free=3MB (3533584B)
+12-04 06:52:40.285  1618  1644 W PackageManager: Unknown permission android.permission.FOREGROUND_SERVICE in package io.github.wangnan05563.airmirror
+12-04 06:52:40.285  1618  1644 W PackageManager: Unknown permission android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION in package io.github.wangnan05563.airmirror
+12-04 06:52:40.285  1618  1644 W PackageManager: Unknown permission android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE in package io.github.wangnan05563.airmirror
+12-04 06:52:40.285  1618  1644 W PackageManager: Unknown permission android.permission.POST_NOTIFICATIONS in package io.github.wangnan05563.airmirror
+12-04 06:52:40.317  1618  1644 I art     : Starting a blocking GC Explicit
+12-04 06:52:40.344  1618  1644 I art     : Explicit concurrent mark sweep GC freed 44233(2MB) AllocSpace objects, 22(592KB) LOS objects, 29% free, 9MB/13MB, paused 1.205ms total 26.931ms
+12-04 06:52:40.345  1309  1309 E         : Couldn't opendir /data/app/vmdl233851906.tmp: No such file or directory
+12-04 06:52:40.347  1618  2084 D PackageInstaller: Ignoring abandon after commit relinquished control
+12-04 06:52:40.349  2616  2616 I art     : System.exit called, status: 0
+12-04 06:52:40.349  2616  2616 I AndroidRuntime: VM exiting with result code 0.
+12-04 06:52:40.364  1830  1830 D CarrierSvcBindHelper: No carrier app for: 0
+12-04 06:52:40.367  1830  1830 D CarrierConfigLoader: mHandler: 9 phoneId: 0
+12-04 06:52:40.371  1618  1656 I InputReader: Reconfiguring input devices.  changes=0x00000010
+12-04 06:52:40.374  1618  1618 V KeyValueBackupJob: Scheduling k/v pass in 248 minutes
+12-04 06:52:40.385  2635  2635 W art     : Unexpected CPU variant for X86 using defaults: x86_64
+12-04 06:52:40.389  1618  2131 I ActivityManager: Start proc 2635:com.svox.pico/u0a48 for broadcast com.svox.pico/.VoiceDataInstallerReceiver
+12-04 06:52:40.399  1618  1631 W VoiceInteractionManagerService: no available voice recognition services found for user 0
+12-04 06:52:40.400  1618  1631 W LocationProviderProxy-network: Odd, no component found for service com.android.location.service.v3.NetworkLocationProvider
+12-04 06:52:40.400  1618  1631 W GeocoderProxy: Odd, no component found for service com.android.location.service.GeocodeProvider
+12-04 06:52:40.400  1618  1631 W GeofenceProxy: Odd, no component found for service com.android.location.service.GeofenceProvider
+12-04 06:52:40.400  1618  1631 W ActivityRecognitionProxy: Odd, no component found for service com.android.location.service.ActivityRecognitionProvider
+12-04 06:52:40.455  1618  2096 I ActivityManager: Killing 1962:com.android.cellbroadcastreceiver/u0a4 (adj 906): empty #17
+12-04 06:52:40.492  1618  1886 D ActivityManager: cleanUpApplicationRecord -- 1962
+12-04 06:52:41.477  2651  2651 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 06:52:41.478  2651  2651 D AndroidRuntime: CheckJNI is OFF
+12-04 06:52:41.511  2651  2651 W art     : Unexpected CPU variant for X86 using defaults: x86_64
+12-04 06:52:41.524  2651  2651 D ICU     : No timezone override file found: /data/misc/zoneinfo/current/icu/icu_tzdata.dat
+12-04 06:52:41.546  2651  2651 E memtrack: Couldn't load memtrack module (No such file or directory)
+12-04 06:52:41.546  2651  2651 E android.os.Debug: failed to load memtrack module: -2
+12-04 06:52:41.546  2651  2651 I Radio-JNI: register_android_hardware_Radio DONE
+12-04 06:52:41.554  2651  2651 D AndroidRuntime: Calling main entry com.android.commands.pm.Pm
+12-04 06:52:41.575  2651  2651 I art     : System.exit called, status: 0
+12-04 06:52:41.575  2651  2651 I AndroidRuntime: VM exiting with result code 0.
+12-04 06:52:41.580  2651  2660 W MessageQueue: Handler (android.os.Handler) {d8efdb7} sending message to a Handler on a dead thread
+12-04 06:52:41.580  2651  2660 W MessageQueue: java.lang.IllegalStateException: Handler (android.os.Handler) {d8efdb7} sending message to a Handler on a dead thread
+12-04 06:52:41.580  2651  2660 W MessageQueue: 	at android.os.MessageQueue.enqueueMessage(MessageQueue.java:543)
+12-04 06:52:41.580  2651  2660 W MessageQueue: 	at android.os.Handler.enqueueMessage(Handler.java:643)
+12-04 06:52:41.580  2651  2660 W MessageQueue: 	at android.os.Handler.sendMessageAtTime(Handler.java:612)
+12-04 06:52:41.580  2651  2660 W MessageQueue: 	at android.os.Handler.sendMessageDelayed(Handler.java:582)
+12-04 06:52:41.580  2651  2660 W MessageQueue: 	at android.os.Handler.post(Handler.java:338)
+12-04 06:52:41.580  2651  2660 W MessageQueue: 	at android.os.ResultReceiver$MyResultReceiver.send(ResultReceiver.java:57)
+12-04 06:52:41.580  2651  2660 W MessageQueue: 	at com.android.internal.os.IResultReceiver$Stub.onTransact(IResultReceiver.java:58)
+12-04 06:52:41.580  2651  2660 W MessageQueue: 	at android.os.Binder.execTransact(Binder.java:565)
+12-04 06:52:42.072  1618  1683 I ActivityManager: Killing 2343:com.android.dialer/u0a8 (adj 906): empty #17
+12-04 06:52:42.074  1618  1673 D ConnectivityService: handleLingerComplete for NetworkAgentInfo [MOBILE (LTE) - 101]
+12-04 06:52:42.074  1618  1673 D ConnectivityService: NetworkAgentInfo [MOBILE (LTE) - 101] got DISCONNECTED, was satisfying 3
+12-04 06:52:42.079  1618  1687 D DnsEventListenerService: Logging 3 results for netId 101
+12-04 06:52:42.082  1830  1936 D DcNetworkAgent: NetworkAgent: NetworkAgent channel lost
+12-04 06:52:42.082  1830  1936 D DcNetworkAgent: NetworkAgent: DcNetworkAgent: [unwanted]: disconnect apnContext={mApnType=default mState=CONNECTED mWaitingApns={[[ApnSettingV3] T-Mobile US, 1, 310260, epc.tmobile.com, , http://mms.msg.eng.t-mobile.com/mms/wapenc, , , , -1, *, IP, IP, true, 0, 0, 0, false, 0, 0, 0, 0, , , false]} mApnSetting={[ApnSettingV3] T-Mobile US, 1, 310260, epc.tmobile.com, , http://mms.msg.eng.t-mobile.com/mms/wapenc, , , , -1, *, IP, IP, true, 0, 0, 0, false, 0, 0, 0, 0, , , false} mReason=dataDisabled mDataEnabled=false mDependencyMet=true}
+12-04 06:52:42.123  1315  1606 E Netd    : netlink response contains error (No such file or directory)
+12-04 06:52:42.131  1618  2131 D ActivityManager: cleanUpApplicationRecord -- 2343
+12-04 06:52:46.055  2371  2391 D InitAlarmsService: Clearing and rescheduling alarms.
+12-04 06:52:46.072  1618  2020 I ActivityManager: Killing 2431:com.android.managedprovisioning/u0a15 (adj 906): empty #17
+12-04 06:52:46.075  1618  1886 D ActivityManager: cleanUpApplicationRecord -- 2431
+12-04 06:53:23.620  1618  1906 I ActivityManager: Killing 2450:com.android.messaging/u0a53 (adj 906): empty #17
+12-04 06:53:23.681  1618  1629 D ActivityManager: cleanUpApplicationRecord -- 2450

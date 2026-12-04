@@ -1,0 +1,3 @@
+D:\code\otherProjects\AirMirror\.scratch\t06917\release\build\app\outputs\apk\debug\AirMirror-0.1.0-m0-universal-debug.apk: 1 file pushed, 0 skipped. 211.2 MB/s (6886804 bytes in 0.031s)
+Performing Push Install
+Success
