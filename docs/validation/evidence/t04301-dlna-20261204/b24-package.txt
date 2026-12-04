@@ -1,0 +1,148 @@
+Activity Resolver Table:
+  Non-Data Actions:
+      android.intent.action.MAIN:
+        a999dbe io.github.wangnan05563.airmirror/.ui.MainActivity filter f4498a2
+          Action: "android.intent.action.MAIN"
+          Category: "android.intent.category.LAUNCHER"
+          AutoVerify=false
+
+Receiver Resolver Table:
+  Non-Data Actions:
+      androidx.profileinstaller.action.SAVE_PROFILE:
+        6c3e1f io.github.wangnan05563.airmirror/androidx.profileinstaller.ProfileInstallReceiver filter 6854484
+          Action: "androidx.profileinstaller.action.SAVE_PROFILE"
+          AutoVerify=false
+      androidx.profileinstaller.action.INSTALL_PROFILE:
+        6c3e1f io.github.wangnan05563.airmirror/androidx.profileinstaller.ProfileInstallReceiver filter bb98116
+          Action: "androidx.profileinstaller.action.INSTALL_PROFILE"
+          AutoVerify=false
+      androidx.profileinstaller.action.SKIP_FILE:
+        6c3e1f io.github.wangnan05563.airmirror/androidx.profileinstaller.ProfileInstallReceiver filter 54da97
+          Action: "androidx.profileinstaller.action.SKIP_FILE"
+          AutoVerify=false
+      androidx.profileinstaller.action.BENCHMARK_OPERATION:
+        6c3e1f io.github.wangnan05563.airmirror/androidx.profileinstaller.ProfileInstallReceiver filter 3b6946d
+          Action: "androidx.profileinstaller.action.BENCHMARK_OPERATION"
+          AutoVerify=false
+      android.intent.action.BOOT_COMPLETED:
+        3fe156c io.github.wangnan05563.airmirror/.receiver.BootReceiver filter 30cc631
+          Action: "android.intent.action.BOOT_COMPLETED"
+          Action: "android.intent.action.MY_PACKAGE_REPLACED"
+          AutoVerify=false
+      io.github.wangnan05563.airmirror.DEBUG_P2A_ROUTE:
+        b3e3735 io.github.wangnan05563.airmirror/.p2a.P2ADebugReceiver filter 1d9d2d8
+          Action: "io.github.wangnan05563.airmirror.DEBUG_P2A_ROUTE"
+          Action: "io.github.wangnan05563.airmirror.DEBUG_CONTROL_UI"
+          AutoVerify=false
+      io.github.wangnan05563.airmirror.DEBUG_CONTROL_UI:
+        b3e3735 io.github.wangnan05563.airmirror/.p2a.P2ADebugReceiver filter 1d9d2d8
+          Action: "io.github.wangnan05563.airmirror.DEBUG_P2A_ROUTE"
+          Action: "io.github.wangnan05563.airmirror.DEBUG_CONTROL_UI"
+          AutoVerify=false
+      android.intent.action.MY_PACKAGE_REPLACED:
+        3fe156c io.github.wangnan05563.airmirror/.receiver.BootReceiver filter 30cc631
+          Action: "android.intent.action.BOOT_COMPLETED"
+          Action: "android.intent.action.MY_PACKAGE_REPLACED"
+          AutoVerify=false
+
+Service Resolver Table:
+  Non-Data Actions:
+      android.accessibilityservice.AccessibilityService:
+        64dd7ca io.github.wangnan05563.airmirror/.p2a.P2AAccessibilityService filter a0c1dbb
+          Action: "android.accessibilityservice.AccessibilityService"
+          AutoVerify=false
+
+Permissions:
+  Permission [io.github.wangnan05563.airmirror.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION] (7209d3b):
+    sourcePackage=io.github.wangnan05563.airmirror
+    uid=10065 gids=null type=0 prot=signature
+    perm=Permission{f6d1c58 io.github.wangnan05563.airmirror.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION}
+    packageSetting=PackageSetting{42811b1 io.github.wangnan05563.airmirror/10065}
+
+Registered ContentProviders:
+  io.github.wangnan05563.airmirror/.update.ApkProvider:
+    Provider{a59a696 io.github.wangnan05563.airmirror/.update.ApkProvider}
+  io.github.wangnan05563.airmirror/androidx.startup.InitializationProvider:
+    Provider{6f1d217 io.github.wangnan05563.airmirror/androidx.startup.InitializationProvider}
+  io.github.wangnan05563.airmirror/androidx.core.content.FileProvider:
+    Provider{7c3a604 io.github.wangnan05563.airmirror/androidx.core.content.FileProvider}
+
+ContentProvider Authorities:
+  [io.github.wangnan05563.airmirror.qrfile]:
+    Provider{7c3a604 io.github.wangnan05563.airmirror/androidx.core.content.FileProvider}
+      applicationInfo=ApplicationInfo{5fb17ed io.github.wangnan05563.airmirror}
+  [io.github.wangnan05563.airmirror.androidx-startup]:
+    Provider{6f1d217 io.github.wangnan05563.airmirror/androidx.startup.InitializationProvider}
+      applicationInfo=ApplicationInfo{5fb17ed io.github.wangnan05563.airmirror}
+  [io.github.wangnan05563.airmirror.updates]:
+    Provider{a59a696 io.github.wangnan05563.airmirror/.update.ApkProvider}
+      applicationInfo=ApplicationInfo{5fb17ed io.github.wangnan05563.airmirror}
+
+Key Set Manager:
+  [io.github.wangnan05563.airmirror]
+      Signing KeySets: 8
+
+Packages:
+  Package [io.github.wangnan05563.airmirror] (42811b1):
+    userId=10065
+    pkg=Package{b819622 io.github.wangnan05563.airmirror}
+    codePath=/data/app/io.github.wangnan05563.airmirror-1
+    resourcePath=/data/app/io.github.wangnan05563.airmirror-1
+    legacyNativeLibraryDir=/data/app/io.github.wangnan05563.airmirror-1/lib
+    primaryCpuAbi=null
+    secondaryCpuAbi=null
+    versionCode=261126001 minSdk=22 targetSdk=35
+    versionName=0.1.0-m0
+    splits=[base]
+    apkSigningVersion=2
+    applicationInfo=ApplicationInfo{5fb17ed io.github.wangnan05563.airmirror}
+    flags=[ DEBUGGABLE HAS_CODE ALLOW_CLEAR_USER_DATA ]
+    privateFlags=[ RESIZEABLE_ACTIVITIES ]
+    dataDir=/data/user/0/io.github.wangnan05563.airmirror
+    supportsScreens=[small, medium, large, xlarge, resizeable, anyDensity]
+    timeStamp=2026-12-04 07:25:02
+    firstInstallTime=2026-12-04 06:52:40
+    lastUpdateTime=2026-12-04 07:25:17
+    signatures=PackageSignatures{23778b3 [b6a545c6]}
+    installPermissionsFixed=true installStatus=1
+    pkgFlags=[ DEBUGGABLE HAS_CODE ALLOW_CLEAR_USER_DATA ]
+    declared permissions:
+      io.github.wangnan05563.airmirror.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION: prot=signature, INSTALLED
+    requested permissions:
+      android.permission.INTERNET
+      android.permission.ACCESS_NETWORK_STATE
+      android.permission.ACCESS_WIFI_STATE
+      android.permission.CHANGE_WIFI_MULTICAST_STATE
+      android.permission.CHANGE_NETWORK_STATE
+      android.permission.CHANGE_WIFI_STATE
+      android.permission.RECEIVE_BOOT_COMPLETED
+      android.permission.WAKE_LOCK
+      android.permission.FOREGROUND_SERVICE
+      android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION
+      android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE
+      android.permission.POST_NOTIFICATIONS
+      android.permission.RECORD_AUDIO
+      android.permission.REQUEST_INSTALL_PACKAGES
+      io.github.wangnan05563.airmirror.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+    install permissions:
+      io.github.wangnan05563.airmirror.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION: granted=true
+      android.permission.CHANGE_NETWORK_STATE: granted=true
+      android.permission.RECEIVE_BOOT_COMPLETED: granted=true
+      android.permission.CHANGE_WIFI_MULTICAST_STATE: granted=true
+      android.permission.INTERNET: granted=true
+      android.permission.CHANGE_WIFI_STATE: granted=true
+      android.permission.ACCESS_NETWORK_STATE: granted=true
+      android.permission.ACCESS_WIFI_STATE: granted=true
+      android.permission.REQUEST_INSTALL_PACKAGES: granted=true
+      android.permission.WAKE_LOCK: granted=true
+    User 0: ceDataInode=98818 installed=true hidden=false suspended=false stopped=false notLaunched=false enabled=0
+      gids=[3003]
+      runtime permissions:
+
+
+Dexopt state:
+  [io.github.wangnan05563.airmirror]
+    Instruction Set: x86_64
+      path: /data/app/io.github.wangnan05563.airmirror-1/base.apk
+      status: /data/app/io.github.wangnan05563.airmirror-1/oat/x86_64/base.odex [compilation_filter=interpret-only, stat
+      us=kOatUpToDate]

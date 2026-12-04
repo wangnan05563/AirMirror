@@ -1,0 +1,14 @@
+CTL=http://127.0.0.1:57759/ctl/AVTransport
+MEDIA=http://127.0.0.1:8898/t04301-baseline.mp4
+SET_URI_STATUS=200
+SET_URI_BODY=<?xml version="1.0" encoding="utf-8"?> <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" xmlns:u="urn:schemas-upnp-org:service:AVTransport:1"> <s:Body><u:SetAVTransportURIResponse></u:SetAVTransportURIResponse></s:Body> </s:Envelope> 
+PLAY_STATUS=200
+PLAY_BODY=<?xml version="1.0" encoding="utf-8"?> <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" xmlns:u="urn:schemas-upnp-org:service:AVTransport:1"> <s:Body><u:PlayResponse></u:PlayResponse></s:Body> </s:Envelope> 
+TRANSPORT[0] state=PLAYING status=OK
+TRANSPORT[1] state=PLAYING status=OK
+TRANSPORT[2] state=PLAYING status=OK
+TRANSPORT[3] state=PLAYING status=OK
+TRANSPORT[4] state=PLAYING status=OK
+TRANSPORT[5] state=PLAYING status=OK
+TRANSPORT[6] state=PLAYING status=OK
+TRANSPORT[7] state=PLAYING status=OK
