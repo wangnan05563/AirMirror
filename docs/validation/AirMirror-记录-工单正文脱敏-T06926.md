@@ -17,7 +17,7 @@
 
 | 项 | 数量 |
 | --- | --- |
-| description 命中工单 | 40（todo 14 / done 26） |
+| description 命中工单 | 40（todo 7 / done 33） |
 | description 替换 | 52 处 |
 | result 顺带清理 | 17 张、48 处 |
 | title 替换 | 4 张、4 处 |
