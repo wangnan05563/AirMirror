@@ -27,7 +27,14 @@ import io.github.wangnan05563.airmirror.privacy.Redactor
  * 固定 sink 缓冲，三轮实测 p50 107/158/166ms（T06826）。
  * 单次动作不超过 10ms——按拍直接丢帧会把声音抽成一串洞。
  */
-class AudioOut(private val spec: AudioFormat.Spec) {
+class AudioOut(
+    private val spec: AudioFormat.Spec,
+    /**
+     * T07194：是否请求 `PERFORMANCE_MODE_LOW_LATENCY`。
+     * 生产路径默认开（[lowLatencyDefault]），探针要同构建做 A/B 时按腿显式传值。
+     */
+    private val lowLatency: Boolean = lowLatencyDefault,
+) {
 
     /** 解码出来还没写进声卡的 PCM，排在一条短队列上 */
     data class Pcm(val bytes: ByteArray, val ptsUs: Long)
@@ -232,6 +239,13 @@ class AudioOut(private val spec: AudioFormat.Spec) {
         return (ts.framePosition + advanced).coerceAtMost(playedSamples())
     }
 
+    /**
+     * 声卡欠载次数（T07194 A/B 用）。`getUnderrunCount` 是 API 24 才有的，
+     * 低版本返回 -1 表示「该设备没有这个计数」，不当 0 用。
+     */
+    fun underrunCount(): Int =
+        if (Build.VERSION.SDK_INT >= 24) runCatching { track.underrunCount }.getOrDefault(-1) else -1
+
     /** 主时钟比真实发声超前多少毫秒（送卡位置 − 播出位置）；时间戳不可用时回 null，不当 0 用。 */
     fun clockLeadMs(): Int? {
         val sounded = soundedSamples() ?: return null
@@ -286,7 +300,7 @@ class AudioOut(private val spec: AudioFormat.Spec) {
         val minBuffer = AudioTrack.getMinBufferSize(spec.sampleRate, mask, AndroidAudioFormat.ENCODING_PCM_16BIT)
             .coerceAtLeast(4 * 1024)
         return if (Build.VERSION.SDK_INT >= 23) {
-            AudioTrack.Builder()
+            val builder = AudioTrack.Builder()
                 .setAudioFormat(
                     AndroidAudioFormat.Builder()
                         .setEncoding(AndroidAudioFormat.ENCODING_PCM_16BIT)
@@ -303,7 +317,12 @@ class AudioOut(private val spec: AudioFormat.Spec) {
                         .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
                         .build(),
                 )
-                .build()
+            // T07194：API 26 才有 PERFORMANCE_MODE_LOW_LATENCY；低版本保持默认构造。
+            if (lowLatency && Build.VERSION.SDK_INT >= 26) {
+                runCatching { builder.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY) }
+                    .onFailure { Log.w(TAG, "low-latency mode rejected: ${Redactor.throwable(it)}") }
+            }
+            builder.build()
         } else {
             @Suppress("DEPRECATION")
             AudioTrack(
@@ -342,5 +361,13 @@ class AudioOut(private val spec: AudioFormat.Spec) {
         /** 约 0.5 秒的解码队列：再长就等于自己造延迟，追帧也追不回来 */
         private const val QUEUE_FRAMES = 24
         private const val QUEUE_TIMEOUT_US = 2_000L
+
+        /**
+         * T07194：生产默认开 `PERFORMANCE_MODE_LOW_LATENCY`。
+         * 默认构造下「钟领先发声」p50 45 / p90 78 / max 159ms（T06915），
+         * 低延迟模式把这段水位压到 ~21ms；探针可显式传 false 做同构建 A/B。
+         */
+        @Volatile
+        var lowLatencyDefault: Boolean = true
     }
 }
