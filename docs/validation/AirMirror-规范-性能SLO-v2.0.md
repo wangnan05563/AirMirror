@@ -125,6 +125,13 @@
 - 事件写入失败不影响投屏；本地最多保留 7 天/10MB，滚动删除。
 - 诊断页只读展示最近 20 条；导出时脱敏。
 - **证据脱敏 sidecar（T06913）**：正文设备标识只用 `<前缀>-sha256-<sha8>` 代号；原值只写入不入库的 `.mapping.json`（默认 `.scratch/pii/`，`*.mapping.json` 已被 gitignore），生成用 `python tools/check-device-pii.py . --emit-mapping <gitignore 内路径>`。操作口径见《证据脱敏 sidecar 规范（T06913）》§2～§4。
+- **已推送历史脱敏（T06911，2026-12-05）**：`origin/main` 与 `t06129-tv-focus-fix` 的历史已重写，
+  32 个真机标识值（序列号/机型/产品代号/MAC/局域网 IP/账号路径）统一替换为 §04 代号。
+  重写后全部分支全量 blob 扫描 0 命中（代号边界判定），守卫自测 22/22、全仓扫描 0 命中。
+  残余风险：GitHub 对旧提交按 SHA 的缓存与事件引用不会随 force-push 立即消失，彻底清除需 GitHub Support；
+  执行时仓库为 0 star / 0 fork / 0 issue，无外部 Fork/PR 引用。
+  重写前历史仅备份在本机 `D:\code\backups\AirMirror-pre-rewrite-20261205.bundle`，不随仓库分发。
+
 
 ## 05 测试矩阵
 
