@@ -11,7 +11,7 @@
 - 链路：手机连 2.4GHz Wi-Fi（2462MHz，RSSI -59dBm），PC 与手机同网；媒体走 `adb forward tcp:41523 tcp:41523`（无线调试通道）。
   **未使用 5GHz/USB**——本机 USB 口本轮不稳定（设备枚举反复掉线），改用无线调试跑通；2.4GHz 是比 A/B 档 5GHz 更差的链路，结论按保守口径成立。
 - 发送端：PC 客户端 `:pc-client:installDist`，FFmpeg `gdigrab --capture desktop`，`--width 1280 --height 720 --fps 30`，实测 30.0fps（`[stats] fps=30.0`），生效档 1280x720@30 12000kbps。
-- JDK：`F:\Program Files\Android\jdk17\jdk-17.0.20.1+1`（本机原 `JAVA_HOME` 指向的 `D:\code\Java\jdk-25.0.1` 已不存在）。
+- JDK：`F:\Program Files\Android\jdk17\jdk-17.0.20.1+1`。本机工具目录已在 `f4b4b3b` 迁到 `D:\tools`（JDK 现在 `D:\tools\Java\…`），但进程环境里的 `JAVA_HOME` 仍指着旧路径 `D:\code\Java\jdk-25.0.1`，直接起 `pc-client.bat` 会报「JAVA_HOME invalid」，所以脚本里显式钉了可用的 JDK 17。
 
 ## 方法
 
