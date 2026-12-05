@@ -295,7 +295,14 @@ class SenderEngine(
         val start = mediaEpochNanos.takeIf { it > 0L } ?: System.nanoTime()
         var statWindow = start
         var statFrames = 0
-        val noFrameTimeoutNs = 5_000_000_000L
+        val noFrameTimeoutNs =
+            if (cfg.captureMode == FfmpegCaptureEncoder.CaptureMode.DDAGRAB ||
+                cfg.captureMode == FfmpegCaptureEncoder.CaptureMode.AUTO
+            ) {
+                30_000_000_000L
+            } else {
+                5_000_000_000L
+            }
         while (running.get() && !sessionFailed.get()) {
             // 接收端可在会话中下发新的画质上限；每次变化重建编码器，不重握手、不换投屏码。
             val generation = limitGeneration.get()

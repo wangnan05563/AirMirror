@@ -310,17 +310,23 @@ class FfmpegCaptureEncoder(
     }
 
     /**
-     * 所有走 CPU 帧输入的采集模式都固定优先软编：
+     * WGC/gdigrab 走 CPU 帧输入，固定优先软编：
      * - WGC helper 通过 stdin 喂 BGRA rawvideo，实测 h264_mf 在这种管道输入上会一直不出帧；
-     * - gdigrab/ddagrab 在本机 FFmpeg 9.0.2 上接 h264_mf 会直接以 0xC0000005 崩溃（窗口/桌面均复现），
-     *   同一命令换 libx264 可稳定出帧。回退链必须先保证采集进程不崩，再谈编码性能。
+     * - gdigrab 在本机 FFmpeg 9.0.2 上接 h264_mf 会直接以 0xC0000005 崩溃。
+     * ddagrab 是唯一的 GPU 抓屏路径：1080p30 软编会把 CPU 吃满、音频帧被压到 ~10fps，
+     * 因此优先 QSV（系统内存帧可直接喂），QSV 不可用时再回退 libx264。
      */
     private fun encoderFor(mode: CaptureMode): String {
+        if (mode == CaptureMode.DDAGRAB) {
+            val preferred = listOf("h264_qsv", "libx264", "libopenh264")
+                .firstOrNull { it in encoderCandidates }
+            if (preferred != null && encoderName != preferred) encoderName = preferred
+            return encoderName
+        }
         val softwareModes = setOf(
             CaptureMode.WINDOW_WGC,
             CaptureMode.WINDOW_GDIGRAB,
             CaptureMode.GDIGRAB,
-            CaptureMode.DDAGRAB,
         )
         if (mode in softwareModes && encoderName !in setOf("libx264", "libopenh264")) {
             val preferred = listOf("libx264", "libopenh264")
@@ -367,10 +373,11 @@ class FfmpegCaptureEncoder(
                 "-vf", "scale=$width:$height:flags=fast_bilinear",
             )
         } else if (mode == CaptureMode.DDAGRAB) {
+            val downloaded = "hwdownload,format=bgra,scale=$width:$height:flags=fast_bilinear"
             args += listOf(
                 "-f", "lavfi",
                 "-i", "ddagrab=0:framerate=$effFps:output_fmt=bgra",
-                "-vf", "hwdownload,format=bgra,scale=$width:$height:flags=fast_bilinear",
+                "-vf", if (encoder == "h264_qsv") "$downloaded,format=nv12" else downloaded,
             )
         } else {
             args += listOf(
