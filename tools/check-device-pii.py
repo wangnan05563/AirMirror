@@ -225,19 +225,19 @@ def scan(root, allow, files=None):
 SELF = [
     ("adb -s A1-sha256-8ec2ba71 install -r app.apk", "ADB_SERIAL"),  # PII-GUARD-FIXTURE 合成序列号
     ("-Serial A1-sha256-8ec2ba71", "ADB_SERIAL"),  # PII-GUARD-FIXTURE 合成序列号
-    ("model:A2-sha256-31a63415 A3-sha256-6abf7aad transport_id:4", "MODEL"),  # PII-GUARD-FIXTURE 合成机型/板名
-    ("ro.product.model=A2-sha256-3bdc2fc2", "MODEL"),  # PII-GUARD-FIXTURE 合成机型
-    ("A3-sha256-ee2208e3", "PRODUCT_BOARD"),  # PII-GUARD-FIXTURE 合成产品代号
-    ("peer IP-sha256-4ec9ddb1 accepted", "LAN_IPV4"),  # PII-GUARD-FIXTURE 合成内网地址
-    ("route IP-sha256-d6173554 dynamic", "LAN_IPV4"),  # PII-GUARD-FIXTURE 合成容器网段
-    ("adapter MAC-sha256-5c80253a", "MAC"),  # PII-GUARD-FIXTURE 合成网卡地址
-    ("shortcut ACCT-sha256-eafa0dce\\x.lnk", "ACCOUNT"),  # PII-GUARD-FIXTURE 合成账号路径
-    ("ACCT-sha256-71d43189 OS=x", "ACCOUNT"),  # PII-GUARD-FIXTURE 合成 whoami
+    ("model:SM-X0000 device:p3qdummy transport_id:4", "MODEL"),  # PII-GUARD-FIXTURE 合成机型/板名
+    ("ro.product.model=SM-X0001", "MODEL"),  # PII-GUARD-FIXTURE 合成机型
+    ("device:p3qdummy", "PRODUCT_BOARD"),  # PII-GUARD-FIXTURE 合成产品代号
+    ("peer 192.168.254.254 accepted", "LAN_IPV4"),  # PII-GUARD-FIXTURE 合成内网地址
+    ("route 172.31.254.254 dynamic", "LAN_IPV4"),  # PII-GUARD-FIXTURE 合成容器网段
+    ("adapter 02:00:00:00:00:01", "MAC"),  # PII-GUARD-FIXTURE 合成网卡地址
+    ("shortcut C:\\Users\\pii-fixture\\x.lnk", "ACCOUNT"),  # PII-GUARD-FIXTURE 合成账号路径
+    ("WHOAMI=host\\pii-fixture", "ACCOUNT"),  # PII-GUARD-FIXTURE 合成 whoami
     ("adb -s A1-sha256-8ec2ba71 install -r app.apk  # PII-GUARD-FIXTURE 抄进正文", "ADB_SERIAL"),
 ]
 NEG = [
     "emulator-5554 device product:sdk_gphone64_x86_64 model:sdk_gphone64_x86_64",
-    "A1-sha256-395146c8 device:a-board 档位代号",
+    "device:a-board 档位代号",
     "manual IP: 192.0.2.240 documented sample",
     "gateway 10.0.2.2 (QEMU emulator)",
     "adapter <MAC> removed by T06906",
@@ -270,7 +270,7 @@ def self_test():
         print("  %s NEGATIVE       %s%s" % ("PASS" if not hits else "FAIL", line[:56],
                                             "" if not hits else " -> 误报 %s" % sorted(hits)))
         bad += 0 if not hits else 1
-    png = PNG_MAGIC + b"\x00\x00\x00\rIHDR" + b"MAC-sha256-5c80253a"  # PII-GUARD-FIXTURE 合成 MAC
+    png = PNG_MAGIC + b"\x00\x00\x00\rIHDR" + b"02:00:00:00:00:01"  # PII-GUARD-FIXTURE 合成 MAC
     binary_ok = is_binary(png)
     print("  %s BINARY_PNG      PNG 字节序列不参与文本扫描" % ("PASS" if binary_ok else "FAIL"))
     bad += 0 if binary_ok else 1
