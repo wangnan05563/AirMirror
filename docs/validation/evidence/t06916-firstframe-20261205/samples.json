@@ -1,0 +1,112 @@
+{
+  "schema": "airmirror-firstframe/v1",
+  "device": "real-device A (Android 15 / API 35)",
+  "link": "2.4GHz Wi-Fi (2462MHz, RSSI -59dBm) + adb forward tcp:41523",
+  "apk": "0.1.0-m0.20261205-001 (release, cert 74cf589d)",
+  "sender": "pc-client installDist, FFmpeg gdigrab --capture desktop, 1280x720@30",
+  "threshold_ms": 3000,
+  "n": 20,
+  "p95_ms": 2640,
+  "samples": [
+    {
+      "n": 1,
+      "config_ms": 125,
+      "auth_ms": 2182
+    },
+    {
+      "n": 2,
+      "config_ms": 136,
+      "auth_ms": 2240
+    },
+    {
+      "n": 3,
+      "config_ms": 118,
+      "auth_ms": 2163
+    },
+    {
+      "n": 4,
+      "config_ms": 82,
+      "auth_ms": 2309
+    },
+    {
+      "n": 5,
+      "config_ms": 86,
+      "auth_ms": 2640
+    },
+    {
+      "n": 6,
+      "config_ms": 96,
+      "auth_ms": 2551
+    },
+    {
+      "n": 7,
+      "config_ms": 81,
+      "auth_ms": 2368
+    },
+    {
+      "n": 8,
+      "config_ms": 92,
+      "auth_ms": 2333
+    },
+    {
+      "n": 9,
+      "config_ms": 60,
+      "auth_ms": 2113
+    },
+    {
+      "n": 10,
+      "config_ms": 80,
+      "auth_ms": 2201
+    },
+    {
+      "n": 11,
+      "config_ms": 177,
+      "auth_ms": 2234
+    },
+    {
+      "n": 12,
+      "config_ms": 99,
+      "auth_ms": 2159
+    },
+    {
+      "n": 13,
+      "config_ms": 77,
+      "auth_ms": 4249
+    },
+    {
+      "n": 14,
+      "config_ms": 75,
+      "auth_ms": 2189
+    },
+    {
+      "n": 15,
+      "config_ms": 128,
+      "auth_ms": 2467
+    },
+    {
+      "n": 16,
+      "config_ms": 104,
+      "auth_ms": 2190
+    },
+    {
+      "n": 17,
+      "config_ms": 89,
+      "auth_ms": 2293
+    },
+    {
+      "n": 18,
+      "config_ms": 97,
+      "auth_ms": 2139
+    },
+    {
+      "n": 19,
+      "config_ms": 134,
+      "auth_ms": 2215
+    },
+    {
+      "n": 20,
+      "config_ms": 110,
+      "auth_ms": 2228
+    }
+  ]
+}
