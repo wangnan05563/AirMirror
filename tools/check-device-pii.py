@@ -223,8 +223,8 @@ def scan(root, allow, files=None):
 
 
 SELF = [
-    ("adb -s A1-sha256-8ec2ba71 install -r app.apk", "ADB_SERIAL"),  # PII-GUARD-FIXTURE 合成序列号
-    ("-Serial A1-sha256-8ec2ba71", "ADB_SERIAL"),  # PII-GUARD-FIXTURE 合成序列号
+    ("adb -s ZX9Y8W7V6U5T install -r app.apk", "ADB_SERIAL"),  # PII-GUARD-FIXTURE 合成序列号
+    ("-Serial ZX9Y8W7V6U5T", "ADB_SERIAL"),  # PII-GUARD-FIXTURE 合成序列号
     ("model:SM-X0000 device:p3qdummy transport_id:4", "MODEL"),  # PII-GUARD-FIXTURE 合成机型/板名
     ("ro.product.model=SM-X0001", "MODEL"),  # PII-GUARD-FIXTURE 合成机型
     ("device:p3qdummy", "PRODUCT_BOARD"),  # PII-GUARD-FIXTURE 合成产品代号
@@ -233,7 +233,7 @@ SELF = [
     ("adapter 02:00:00:00:00:01", "MAC"),  # PII-GUARD-FIXTURE 合成网卡地址
     ("shortcut C:\\Users\\pii-fixture\\x.lnk", "ACCOUNT"),  # PII-GUARD-FIXTURE 合成账号路径
     ("WHOAMI=host\\pii-fixture", "ACCOUNT"),  # PII-GUARD-FIXTURE 合成 whoami
-    ("adb -s A1-sha256-8ec2ba71 install -r app.apk  # PII-GUARD-FIXTURE 抄进正文", "ADB_SERIAL"),
+    ("adb -s ZX9Y8W7V6U5T install -r app.apk  # PII-GUARD-FIXTURE 抄进正文", "ADB_SERIAL"),
 ]
 NEG = [
     "emulator-5554 device product:sdk_gphone64_x86_64 model:sdk_gphone64_x86_64",
@@ -278,17 +278,17 @@ def self_test():
         "docs/evidence.txt", "x # PII-GUARD-FIXTURE")
     print("  %s FIXTURE_SCOPE    标记只在守卫自身夹具生效" % ("PASS" if marker_ok else "FAIL"))
     bad += 0 if marker_ok else 1
-    sample = [("docs/evidence.txt", 1, "ADB_SERIAL", "A1-sha256-8ec2ba71")]  # PII-GUARD-FIXTURE 合成序列号
+    sample = [("docs/evidence.txt", 1, "ADB_SERIAL", "ZX9Y8W7V6U5T")]  # PII-GUARD-FIXTURE 合成序列号
     m = build_mapping(sample)
     code = next(iter(m))
-    sha8 = hashlib.sha256(b"A1-sha256-8ec2ba71").hexdigest()[:8]  # PII-GUARD-FIXTURE 合成序列号
-    source = "adb -s A1-sha256-8ec2ba71 install -r app.apk"  # PII-GUARD-FIXTURE 合成序列号
-    redacted = source.replace("A1-sha256-8ec2ba71", code)
+    sha8 = hashlib.sha256(b"ZX9Y8W7V6U5T").hexdigest()[:8]  # PII-GUARD-FIXTURE 合成序列号
+    source = "adb -s ZX9Y8W7V6U5T install -r app.apk"  # PII-GUARD-FIXTURE 合成序列号
+    redacted = source.replace("ZX9Y8W7V6U5T", code)
     restored = redacted.replace(code, m[code]["original"])
     mapping_ok = (code.startswith("A1-sha256-") and code.endswith(sha8)
-                  and m[code]["original"] == "A1-sha256-8ec2ba71"
+                  and m[code]["original"] == "ZX9Y8W7V6U5T"
                   and m[code]["sha8"] == sha8
-                  and "A1-sha256-8ec2ba71" not in redacted
+                  and "ZX9Y8W7V6U5T" not in redacted
                   and restored == source)
     print("  %s MAPPING_ROUNDTRIP 脱敏后只剩代号，sidecar 可还原原值" % ("PASS" if mapping_ok else "FAIL"))
     bad += 0 if mapping_ok else 1
@@ -335,3 +335,5 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
