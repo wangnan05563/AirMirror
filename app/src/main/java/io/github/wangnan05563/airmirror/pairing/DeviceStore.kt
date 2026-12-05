@@ -11,15 +11,28 @@ import io.github.wangnan05563.airmirror.util.Onboarding
 import java.util.UUID
 
 /**
+ * T07195：Robolectric 没有 AndroidKeyStore，[PinMasterKey.get] 恒返回 null，所有密文落盘都会被
+ * [DeviceStore.saveSecret] 放弃、读回恒为空——信任列表快照因此断言失败，且不是产品缺陷。
+ *
+ * 测试在 @Before 里装一个固定密钥的实现、@After 置回 null；生产路径不设置，仍只走 AndroidKeyStore。
+ * 单独放一个 object 而不是加在 DeviceStore 里，是因为 DeviceStore 的 companion 是 private 的。
+ */
+internal object DeviceStoreVaultSeam {
+    var override: ((String) -> PinVault)? = null
+}
+
+/**
  * 授权状态的落盘：设备标识、可信列表快照与「5 秒无操作自动允许」开关。
  * 只存这三样，画面、文件名与 URL 一律不留（PRD 14.4「不保存画面/文件名/URL」）。
  */
 class DeviceStore(
     context: Context,
     /** T06832：PIN 快照的落盘加解密。默认走 AndroidKeyStore 不可导出密钥，测试可注入固定密钥。 */
-    private val pinVault: PinVault = PinVault.androidKeystore(),
+    private val pinVault: PinVault =
+        DeviceStoreVaultSeam.override?.invoke(PinMasterKey.DEFAULT_ALIAS) ?: PinVault.androidKeystore(),
     /** T06923：其余身份字段按用途分密钥；测试可注入固定密钥。 */
-    private val fieldVault: (String) -> PinVault = { alias -> PinVault.androidKeystore(alias) },
+    private val fieldVault: (String) -> PinVault =
+        DeviceStoreVaultSeam.override ?: { alias -> PinVault.androidKeystore(alias) },
 ) {
     private val prefs: SharedPreferences = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 

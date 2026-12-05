@@ -13,8 +13,10 @@ import androidx.appcompat.app.AlertDialog
 import androidx.test.core.app.ApplicationProvider
 import io.github.wangnan05563.airmirror.pairing.AccessMode
 import io.github.wangnan05563.airmirror.pairing.DeviceStore
+import io.github.wangnan05563.airmirror.pairing.DeviceStoreVaultSeam
 import io.github.wangnan05563.airmirror.pairing.Pairing
 import io.github.wangnan05563.airmirror.pairing.PairingLink
+import io.github.wangnan05563.airmirror.pairing.PinVault
 import io.github.wangnan05563.airmirror.receiver.ReceiverHost
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -30,6 +32,8 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowLooper
 import java.io.File
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
 
 /** T06113：电视设置页的三档访问模式、信任列表、改名、撤销与清空必须真正落到 Pairing。 */
 @RunWith(RobolectricTestRunner::class)
@@ -43,6 +47,21 @@ class TrustSettingsUiTest {
      */
     @Before
     fun resetHostBefore() = resetReceiverHost()
+
+    /** T07195：Robolectric 无 AndroidKeyStore，密文落盘会整体失效；注入固定密钥让持久化链路可测。 */
+    @Before
+    fun installFixedVault() {
+        DeviceStoreVaultSeam.override = { PinVault { fixedKey } }
+    }
+
+    @After
+    fun restoreVault() {
+        DeviceStoreVaultSeam.override = null
+    }
+
+    private val fixedKey: SecretKey by lazy {
+        KeyGenerator.getInstance("AES").apply { init(128) }.generateKey()
+    }
 
     @After
     fun resetHostAfter() = resetReceiverHost()
