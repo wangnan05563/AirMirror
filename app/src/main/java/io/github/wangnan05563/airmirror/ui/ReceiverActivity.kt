@@ -2609,6 +2609,9 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             return
         }
         val code = pairing.code
+        if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            Log.d("AirMirrorDebugCode", "code=${code.code()} locked=${code.state() == CastCode.State.LOCKED}")
+        }
         val locked = code.state() == CastCode.State.LOCKED
         // 锁定期内展示的数字输了也不认，宁可用占位符也不给一个「看着能用」的码
         renderCode(if (locked) LOCK_PLACEHOLDER else code.code())

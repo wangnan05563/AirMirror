@@ -1,0 +1,112 @@
+[status] 请求档 1920x1080@30 采集档 GDIGRAB（实际出帧率见 [stats] 的 fps=/req= 对照）
+[status] 连接 127.0.0.1:41533 …
+[status] 握手成功 v1，对方=sdk_gphone64_x86_64，已加密
+[status] 已授权，开始采集 1920x1080@30
+[status] 系统声音：WASAPI 回环 + AAC 48000 Hz · 双声道 · 128 kbps
+[status] 接收端画质上限 1920x1080@30 12000kbps（降档来源=接收端上限），重建编码器
+[status] FFmpeg 原生采集：D:\code\otherProjects\AirMirror\release\build\pc-client\install\pc-client\ffmpeg\ffmpeg.exe
+[status] FFmpeg 采集 1920x1080@30 12000kbps（上限代次 1）
+[status] 档位对照 请求 1920x1080@30 12000kbps → 生效 1920x1080@30 12000kbps（未夹住，压制方=无，上限代次 1）
+[ffmpeg] [in#0/gdigrab @ 000001b211bfaac0] Stream #0: not enough frames to estimate rate; consider increasing probesize
+[stats] frames=1 fps=0.3 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=64 fps=61.0 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=95 fps=29.8 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=125 fps=29.8 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=158 fps=32.6 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=188 fps=28.4 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=219 fps=30.8 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=250 fps=30.8 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=280 fps=28.2 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=313 fps=32.2 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=344 fps=30.3 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=371 fps=26.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=402 fps=30.1 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=435 fps=32.4 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=463 fps=27.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=496 fps=31.7 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=526 fps=28.3 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=558 fps=32.0 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=588 fps=29.3 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=618 fps=29.5 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=648 fps=28.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=680 fps=31.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=709 fps=28.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=740 fps=30.4 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=771 fps=29.7 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=802 fps=30.1 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=833 fps=29.6 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=864 fps=29.1 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=896 fps=29.7 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=929 fps=32.2 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=960 fps=30.5 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=990 fps=27.4 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=1023 fps=32.4 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=1054 fps=30.5 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=1085 fps=30.0 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=1115 fps=28.6 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=1147 fps=30.2 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=1177 fps=29.8 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=1208 fps=30.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=1239 fps=30.7 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=1268 fps=28.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=1299 fps=31.0 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=1329 fps=30.0 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=1359 fps=29.2 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=1390 fps=30.4 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=1421 fps=30.5 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=1451 fps=29.5 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=1482 fps=30.4 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=1513 fps=30.1 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=1543 fps=29.1 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=1573 fps=29.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=1604 fps=30.3 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=1634 fps=29.3 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=1665 fps=30.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=1694 fps=28.2 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=1726 fps=31.8 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=1756 fps=29.6 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=1786 fps=29.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=1817 fps=29.6 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=1848 fps=29.6 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=1879 fps=30.6 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=1911 fps=30.8 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=1941 fps=29.6 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=1971 fps=29.6 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=2002 fps=30.8 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=2032 fps=29.1 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=2061 fps=28.6 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=2093 fps=31.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=2124 fps=29.1 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=2155 fps=30.5 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=2187 fps=31.3 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=2218 fps=30.4 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=2223 fps=1.6 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=2326 fps=102.7 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=2369 fps=42.4 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=2399 fps=29.7 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=2429 fps=29.7 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=2460 fps=29.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=2491 fps=29.1 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=2523 fps=31.3 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=2554 fps=30.2 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=2585 fps=29.3 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=2616 fps=30.7 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=2645 fps=29.0 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=2675 fps=29.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=2707 fps=31.3 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=2737 fps=29.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=2767 fps=30.0 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=2787 fps=2.8 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=2927 fps=139.5 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[ffmpeg] [vf#0:0 @ 000001b211ca8c40] More than 1000 frames duplicated
+[stats] frames=3036 fps=106.0 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=3071 fps=33.4 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=3102 fps=30.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=3135 fps=32.1 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=3164 fps=28.4 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=3195 fps=30.5 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=3226 fps=30.1 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=3257 fps=29.2 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=3288 fps=30.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=3319 fps=30.0 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none
+[stats] frames=3350 fps=30.6 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1920x1080@30 eff=1920x1080@30 by=none

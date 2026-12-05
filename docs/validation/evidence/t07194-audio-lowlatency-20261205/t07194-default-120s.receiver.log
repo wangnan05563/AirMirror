@@ -1,0 +1,199 @@
+--------- beginning of main
+12-05 16:54:06.139 I/AirMirrorReceiver(13385): media encrypted (ECDH-P256/AES-GCM)
+12-05 16:54:06.325 I/AirMirrorReceiver(13385): ceiling 1080p60 decode H.264+H.265 gates=1080p60 transport=USB_ADB lock=1080p60
+12-05 16:54:06.858 I/AirMirrorReceiver(13385): av clock re-anchored, back in tolerance within 1000ms
+12-05 16:54:06.876 I/AirMirrorReceiver(13385): audio pipeline up: 48000Hz/2ch aac-lc
+12-05 16:54:13.124 I/AirMirrorReceiver(13385): config received: 40B codec=H.264 decoder=true
+12-05 16:54:13.216 I/AirMirrorReceiver(13385): key frame after 0 drops
+12-05 16:54:13.922 I/AirMirrorReceiver(13385): first frame config+1819ms auth+7527ms
+12-05 16:54:16.717 I/AirMirrorReceiver(13385): av-drift 366ms 画面PTS 3835ms 音频时钟 3469ms 缓冲 128ms 扣帧 队列=4/峰值=13 累计=20 提前放行=2 扣帧时长=UNKNOWN 画面延迟(管线/含扣帧)p90=UNKNOWN win=UNKNOWN 钟领先发声=0ms 对耳=366ms 欠载=21 -> HARD_ALIGN/HARD_ALIGN
+12-05 16:54:17.074 I/AirMirrorReceiver(13385): hard align at 366ms drift, streak=1
+12-05 16:54:18.326 I/AirMirrorReceiver(13385): received=30 decoded=27 rendered=24 等关键帧丢 0 晚到丢 0 音画偏差 200ms 音帧 135/已播 131 n=24 p50=288ms p90=1831ms p99=2044ms avg=701ms max=2044ms holdN=23 延迟(含扣帧)p50=911ms 延迟(含扣帧)p90=2166ms 延迟(含扣帧)max=2391ms 扣帧p50=600ms 扣帧p90=682ms 延迟(含扣帧)p80=2151ms 管线p80=1551ms
+12-05 16:54:19.301 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:54:19.704 I/AirMirrorReceiver(13385): av-drift 95ms 画面PTS 4123ms 音频时钟 4027ms 缓冲 0ms 扣帧 队列=5/峰值=13 累计=41 提前放行=2 扣帧时长=p50=335ms p90=682ms 扣过 29/30 帧 画面延迟(管线/含扣帧)p90=1563/2163ms win=1 钟领先发声=20ms 对耳=115ms 欠载=26 -> MICRO_ADJUST/MICRO_ADJUST
+12-05 16:54:20.731 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:54:21.991 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:54:22.989 I/AirMirrorReceiver(13385): av-drift 160ms 画面PTS 4358ms 音频时钟 4198ms 缓冲 42ms 扣帧 队列=0/峰值=13 累计=52 提前放行=2 扣帧时长=p50=335ms p90=682ms 扣过 29/30 帧 画面延迟(管线/含扣帧)p90=1563/2163ms win=1 钟领先发声=0ms 对耳=160ms 欠载=33 -> MICRO_ADJUST/MICRO_ADJUST
+12-05 16:54:23.022 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:54:23.370 I/AirMirrorReceiver(13385): received=60 decoded=56 rendered=55 等关键帧丢 0 晚到丢 0 音画偏差 180ms 音帧 155/已播 151 n=55 p50=232ms p90=1277ms p99=2044ms avg=435ms max=2044ms holdN=53 延迟(含扣帧)p50=413ms 延迟(含扣帧)p90=1894ms 延迟(含扣帧)max=2391ms 扣帧p50=199ms 扣帧p90=648ms 延迟(含扣帧)p80=949ms 管线p80=750ms
+12-05 16:54:23.382 I/AirMirrorReceiver(13385): latency n=30 p50=288ms p90=1563ms max=2044ms 延迟(含扣帧)p90=2163ms 扣帧p50=335ms 扣帧p90=682ms 扣帧帧数=29 延迟(含扣帧)p50=677ms 延迟(含扣帧)p80=1885ms 管线p80=1268ms win=1 KEEP 换档后观察 3/4
+12-05 16:54:24.470 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:54:25.096 I/AirMirrorReceiver(13385): av-drift 112ms 画面PTS 4779ms 音频时钟 4667ms 缓冲 0ms 扣帧 队列=0/峰值=13 累计=65 提前放行=2 扣帧时长=p50=136ms p90=336ms 扣过 29/30 帧 画面延迟(管线/含扣帧)p90=548/632ms win=2 钟领先发声=21ms 对耳=133ms 欠载=39 -> MICRO_ADJUST/MICRO_ADJUST
+12-05 16:54:26.104 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:54:27.168 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:54:27.403 I/AirMirrorReceiver(13385): av-drift 48ms 画面PTS 5121ms 音频时钟 5072ms 缓冲 21ms 扣帧 队列=0/峰值=13 累计=76 提前放行=2 扣帧时长=p50=136ms p90=336ms 扣过 29/30 帧 画面延迟(管线/含扣帧)p90=548/632ms win=2 钟领先发声=16ms 对耳=64ms 欠载=55 -> NONE/SYNCED
+12-05 16:54:28.168 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:54:29.292 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:54:29.335 I/AirMirrorReceiver(13385): received=90 decoded=89 rendered=88 等关键帧丢 0 晚到丢 0 音画偏差 21ms 音帧 207/已播 203 n=88 p50=133ms p90=928ms p99=2044ms avg=312ms max=2044ms holdN=86 延迟(含扣帧)p50=347ms 延迟(含扣帧)p90=1576ms 延迟(含扣帧)max=2391ms 扣帧p50=151ms 扣帧p90=617ms 延迟(含扣帧)p80=699ms 管线p80=385ms
+12-05 16:54:29.343 I/AirMirrorReceiver(13385): latency n=30 p50=106ms p90=548ms max=750ms 延迟(含扣帧)p90=632ms 扣帧p50=136ms 扣帧p90=336ms 扣帧帧数=29 延迟(含扣帧)p50=298ms 延迟(含扣帧)p80=413ms 管线p80=300ms win=2 KEEP 换档后观察 2/4
+12-05 16:54:29.752 I/AirMirrorReceiver(13385): av-drift 31ms 画面PTS 5530ms 音频时钟 5499ms 缓冲 21ms 扣帧 队列=0/峰值=13 累计=88 提前放行=2 扣帧时长=p50=136ms p90=336ms 扣过 29/30 帧 画面延迟(管线/含扣帧)p90=548/632ms win=2 钟领先发声=0ms 对耳=31ms 欠载=69 -> NONE/SYNCED
+12-05 16:54:30.594 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:54:31.766 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:54:32.017 I/AirMirrorReceiver(13385): av-drift 119ms 画面PTS 5962ms 音频时钟 5842ms 缓冲 20ms 扣帧 队列=0/峰值=13 累计=100 提前放行=2 扣帧时长=p50=82ms p90=227ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=259/414ms win=3 钟领先发声=16ms 对耳=135ms 欠载=81 -> MICRO_ADJUST/MICRO_ADJUST
+12-05 16:54:33.228 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:54:34.379 I/AirMirrorReceiver(13385): av-drift 118ms 画面PTS 6492ms 音频时钟 6374ms 缓冲 0ms 扣帧 队列=0/峰值=13 累计=116 提前放行=2 扣帧时长=p50=82ms p90=227ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=259/414ms win=3 钟领先发声=0ms 对耳=118ms 欠载=95 -> MICRO_ADJUST/MICRO_ADJUST
+12-05 16:54:34.451 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:54:34.499 I/AirMirrorReceiver(13385): received=120 decoded=118 rendered=118 等关键帧丢 0 晚到丢 0 音画偏差 118ms 音帧 251/已播 248 n=118 p50=128ms p90=750ms p99=1835ms avg=259ms max=2044ms holdN=116 延迟(含扣帧)p50=301ms 延迟(含扣帧)p90=949ms 延迟(含扣帧)max=2391ms 扣帧p50=143ms 扣帧p90=600ms 延迟(含扣帧)p80=498ms 管线p80=337ms
+12-05 16:54:34.502 I/AirMirrorReceiver(13385): latency n=30 p50=98ms p90=259ms max=385ms 延迟(含扣帧)p90=414ms 扣帧p50=82ms 扣帧p90=227ms 扣帧帧数=30 延迟(含扣帧)p50=195ms 延迟(含扣帧)p80=315ms 管线p80=184ms win=3 KEEP 换档后观察 1/4
+12-05 16:54:35.512 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:54:36.531 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:54:37.209 I/AirMirrorReceiver(13385): av-drift 90ms 画面PTS 6913ms 音频时钟 6822ms 缓冲 0ms 扣帧 队列=0/峰值=13 累计=130 提前放行=2 扣帧时长=p50=143ms p90=299ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=219/435ms win=4 钟领先发声=0ms 对耳=90ms 欠载=111 -> MICRO_ADJUST/MICRO_ADJUST
+12-05 16:54:37.896 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:54:38.997 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:54:39.278 I/AirMirrorReceiver(13385): av-drift 79ms 画面PTS 7328ms 音频时钟 7248ms 缓冲 0ms 扣帧 队列=0/峰值=13 累计=143 提前放行=2 扣帧时长=p50=143ms p90=299ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=219/435ms win=4 钟领先发声=7ms 对耳=86ms 欠载=125 -> NONE/SYNCED
+12-05 16:54:40.017 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:54:40.060 I/AirMirrorReceiver(13385): received=150 decoded=149 rendered=148 等关键帧丢 0 晚到丢 0 音画偏差 90ms 音帧 299/已播 295 n=148 p50=113ms p90=548ms p99=1835ms avg=232ms max=2044ms holdN=146 延迟(含扣帧)p50=290ms 延迟(含扣帧)p90=857ms 延迟(含扣帧)max=2391ms 扣帧p50=150ms 扣帧p90=347ms 延迟(含扣帧)p80=493ms 管线p80=318ms
+12-05 16:54:40.061 I/AirMirrorReceiver(13385): latency n=30 p50=93ms p90=219ms max=351ms 延迟(含扣帧)p90=435ms 扣帧p50=143ms 扣帧p90=299ms 扣帧帧数=30 延迟(含扣帧)p50=256ms 延迟(含扣帧)p80=378ms 管线p80=151ms win=4 KEEP 超标 1/2 窗
+12-05 16:54:41.131 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:54:42.192 I/AirMirrorReceiver(13385): av-drift 132ms 画面PTS 7873ms 音频时钟 7740ms 缓冲 20ms 扣帧 队列=0/峰值=13 累计=158 提前放行=2 扣帧时长=p50=150ms p90=237ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=350/506ms win=5 钟领先发声=18ms 对耳=150ms 欠载=141 -> MICRO_ADJUST/MICRO_ADJUST
+12-05 16:54:42.196 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:54:43.277 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:54:44.350 I/AirMirrorReceiver(13385): av-drift 176ms 画面PTS 8235ms 音频时钟 8059ms 缓冲 42ms 扣帧 队列=0/峰值=13 累计=169 提前放行=2 扣帧时长=p50=150ms p90=237ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=350/506ms win=5 钟领先发声=0ms 对耳=176ms 欠载=149 -> MICRO_ADJUST/MICRO_ADJUST
+12-05 16:54:44.396 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:54:45.475 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:54:45.824 I/AirMirrorReceiver(13385): received=180 decoded=179 rendered=178 等关键帧丢 0 晚到丢 0 音画偏差 -8ms 音帧 351/已播 348 n=178 p50=102ms p90=398ms p99=1835ms avg=212ms max=2044ms holdN=176 延迟(含扣帧)p50=289ms 延迟(含扣帧)p90=750ms 延迟(含扣帧)max=2391ms 扣帧p50=151ms 扣帧p90=347ms 延迟(含扣帧)p80=493ms 管线p80=288ms
+12-05 16:54:45.840 I/AirMirrorReceiver(13385): latency n=30 p50=96ms p90=350ms max=365ms 延迟(含扣帧)p90=506ms 扣帧p50=150ms 扣帧p90=237ms 扣帧帧数=30 延迟(含扣帧)p50=243ms 延迟(含扣帧)p80=403ms 管线p80=207ms win=5 NOTIFY 档位已锁定，p90 350ms 超 150ms
+12-05 16:54:46.731 I/AirMirrorReceiver(13385): av-drift 102ms 画面PTS 8696ms 音频时钟 8594ms 缓冲 20ms 扣帧 队列=0/峰值=13 累计=183 提前放行=2 扣帧时长=p50=186ms p90=302ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=231/515ms win=6 钟领先发声=19ms 对耳=121ms 欠载=164 -> MICRO_ADJUST/MICRO_ADJUST
+12-05 16:54:46.743 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:54:48.175 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:54:49.127 I/AirMirrorReceiver(13385): av-drift 79ms 画面PTS 9141ms 音频时钟 9062ms 缓冲 0ms 扣帧 队列=1/峰值=13 累计=197 提前放行=2 扣帧时长=p50=186ms p90=302ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=231/515ms win=6 钟领先发声=0ms 对耳=79ms 欠载=180 -> NONE/SYNCED
+12-05 16:54:49.552 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:54:50.635 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:54:50.640 I/AirMirrorReceiver(13385): received=210 decoded=208 rendered=207 等关键帧丢 0 晚到丢 0 音画偏差 110ms 音帧 391/已播 386 n=207 p50=106ms p90=366ms p99=1831ms avg=197ms max=2044ms holdN=205 延迟(含扣帧)p50=282ms 延迟(含扣帧)p90=677ms 延迟(含扣帧)max=2391ms 扣帧p50=150ms 扣帧p90=336ms 延迟(含扣帧)p80=474ms 管线p80=259ms
+12-05 16:54:50.641 I/AirMirrorReceiver(13385): latency n=30 p50=79ms p90=231ms max=442ms 延迟(含扣帧)p90=515ms 扣帧p50=186ms 扣帧p90=302ms 扣帧帧数=30 延迟(含扣帧)p50=287ms 延迟(含扣帧)p80=508ms 管线p80=214ms win=6 KEEP 超标 1/2 窗
+12-05 16:54:51.309 I/AirMirrorReceiver(13385): av-drift 96ms 画面PTS 9542ms 音频时钟 9446ms 缓冲 42ms 扣帧 队列=1/峰值=13 累计=210 提前放行=2 扣帧时长=p50=147ms p90=196ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=245/432ms win=7 钟领先发声=14ms 对耳=110ms 欠载=195 -> MICRO_ADJUST/MICRO_ADJUST
+12-05 16:54:52.203 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:54:53.392 I/AirMirrorReceiver(13385): av-drift 102ms 画面PTS 9868ms 音频时钟 9766ms 缓冲 42ms 扣帧 队列=0/峰值=13 累计=218 提前放行=2 扣帧时长=p50=147ms p90=196ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=245/432ms win=7 钟领先发声=0ms 对耳=102ms 欠载=206 -> MICRO_ADJUST/MICRO_ADJUST
+12-05 16:54:53.456 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:54:54.889 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:54:56.160 I/AirMirrorReceiver(13385): av-drift 139ms 画面PTS 10460ms 音频时钟 10320ms 缓冲 21ms 扣帧 队列=0/峰值=13 累计=235 提前放行=2 扣帧时长=p50=147ms p90=196ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=245/432ms win=7 钟领先发声=21ms 对耳=160ms 欠载=224 -> MICRO_ADJUST/MICRO_ADJUST
+12-05 16:54:56.172 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:54:56.552 I/AirMirrorReceiver(13385): received=240 decoded=238 rendered=237 等关键帧丢 0 晚到丢 0 音画偏差 139ms 音帧 439/已播 435 n=237 p50=106ms p90=364ms p99=1831ms avg=186ms max=2044ms holdN=235 延迟(含扣帧)p50=279ms 延迟(含扣帧)p90=648ms 延迟(含扣帧)max=2391ms 扣帧p50=150ms 扣帧p90=335ms 延迟(含扣帧)p80=436ms 管线p80=244ms
+12-05 16:54:56.554 I/AirMirrorReceiver(13385): latency n=30 p50=106ms p90=245ms max=353ms 延迟(含扣帧)p90=432ms 扣帧p50=147ms 扣帧p90=196ms 扣帧帧数=30 延迟(含扣帧)p50=264ms 延迟(含扣帧)p80=405ms 管线p80=183ms win=7 KEEP 锁定中，提示静默剩 9 窗
+12-05 16:54:57.461 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:54:58.889 I/AirMirrorReceiver(13385): av-drift 107ms 画面PTS 10854ms 音频时钟 10747ms 缓冲 21ms 扣帧 队列=0/峰值=13 累计=248 提前放行=2 扣帧时长=p50=148ms p90=253ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=215/386ms win=8 钟领先发声=15ms 对耳=122ms 欠载=235 -> MICRO_ADJUST/MICRO_ADJUST
+12-05 16:54:58.891 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:00.036 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:01.514 I/AirMirrorReceiver(13385): av-drift 137ms 画面PTS 11204ms 音频时钟 11067ms 缓冲 0ms 扣帧 队列=0/峰值=13 累计=257 提前放行=2 扣帧时长=p50=148ms p90=253ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=215/386ms win=8 钟领先发声=0ms 对耳=137ms 欠载=248 -> MICRO_ADJUST/MICRO_ADJUST
+12-05 16:55:01.576 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:02.653 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:03.290 I/AirMirrorReceiver(13385): received=270 decoded=268 rendered=267 等关键帧丢 0 晚到丢 0 音画偏差 110ms 音帧 483/已播 480 n=267 p50=106ms p90=365ms p99=1831ms avg=184ms max=2044ms holdN=265 延迟(含扣帧)p50=284ms 延迟(含扣帧)p90=662ms 延迟(含扣帧)max=2391ms 扣帧p50=156ms 扣帧p90=336ms 延迟(含扣帧)p80=461ms 管线p80=249ms
+12-05 16:55:03.292 I/AirMirrorReceiver(13385): latency n=30 p50=70ms p90=215ms max=415ms 延迟(含扣帧)p90=386ms 扣帧p50=148ms 扣帧p90=253ms 扣帧帧数=30 延迟(含扣帧)p50=250ms 延迟(含扣帧)p80=304ms 管线p80=201ms win=8 KEEP 超标 1/2 窗
+12-05 16:55:03.502 I/AirMirrorReceiver(13385): av-drift 95ms 画面PTS 11484ms 音频时钟 11388ms 缓冲 20ms 扣帧 队列=1/峰值=13 累计=268 提前放行=2 扣帧时长=p50=148ms p90=253ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=215/386ms win=8 钟领先发声=0ms 对耳=95ms 欠载=256 -> MICRO_ADJUST/MICRO_ADJUST
+12-05 16:55:03.740 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:04.755 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:05.816 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:06.604 I/AirMirrorReceiver(13385): av-drift 148ms 画面PTS 11855ms 音频时钟 11707ms 缓冲 0ms 扣帧 队列=0/峰值=13 累计=277 提前放行=2 扣帧时长=p50=186ms p90=429ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=413/715ms win=9 钟领先发声=0ms 对耳=148ms 欠载=269 -> MICRO_ADJUST/MICRO_ADJUST
+12-05 16:55:07.104 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:08.186 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:08.753 I/AirMirrorReceiver(13385): av-drift 55ms 画面PTS 12189ms 音频时钟 12134ms 缓冲 21ms 扣帧 队列=2/峰值=13 累计=290 提前放行=2 扣帧时长=p50=186ms p90=429ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=413/715ms win=9 钟领先发声=20ms 对耳=75ms 欠载=285 -> NONE/SYNCED
+12-05 16:55:09.469 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:09.521 I/AirMirrorReceiver(13385): received=300 decoded=296 rendered=295 等关键帧丢 0 晚到丢 0 音画偏差 107ms 音帧 531/已播 528 n=295 p50=101ms p90=364ms p99=1831ms avg=177ms max=2044ms holdN=293 延迟(含扣帧)p50=284ms 延迟(含扣帧)p90=648ms 延迟(含扣帧)max=2391ms 扣帧p50=153ms 扣帧p90=336ms 延迟(含扣帧)p80=461ms 管线p80=241ms
+12-05 16:55:09.522 I/AirMirrorReceiver(13385): latency n=30 p50=108ms p90=413ms max=570ms 延迟(含扣帧)p90=715ms 扣帧p50=186ms 扣帧p90=429ms 扣帧帧数=30 延迟(含扣帧)p50=328ms 延迟(含扣帧)p80=578ms 管线p80=298ms win=9 KEEP 锁定中，提示静默剩 8 窗
+12-05 16:55:10.570 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:11.023 I/AirMirrorReceiver(13385): av-drift 177ms 画面PTS 12845ms 音频时钟 12667ms 缓冲 0ms 扣帧 队列=0/峰值=13 累计=307 提前放行=2 扣帧时长=p50=116ms p90=340ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=220/522ms win=10 钟领先发声=0ms 对耳=177ms 欠载=299 -> MICRO_ADJUST/MICRO_ADJUST
+12-05 16:55:12.095 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:13.099 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:13.580 I/AirMirrorReceiver(13385): av-drift 175ms 画面PTS 13355ms 音频时钟 13179ms 缓冲 42ms 扣帧 队列=0/峰值=13 累计=323 提前放行=2 扣帧时长=p50=116ms p90=340ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=220/522ms win=10 钟领先发声=0ms 对耳=175ms 欠载=312 -> MICRO_ADJUST/MICRO_ADJUST
+12-05 16:55:14.209 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:14.234 I/AirMirrorReceiver(13385): received=330 decoded=329 rendered=329 等关键帧丢 0 晚到丢 0 音画偏差 69ms 音帧 579/已播 576 n=329 p50=101ms p90=353ms p99=1563ms avg=167ms max=2044ms holdN=327 延迟(含扣帧)p50=282ms 延迟(含扣帧)p90=602ms 延迟(含扣帧)max=2391ms 扣帧p50=156ms 扣帧p90=336ms 延迟(含扣帧)p80=432ms 管线p80=231ms
+12-05 16:55:14.248 I/AirMirrorReceiver(13385): latency n=30 p50=35ms p90=220ms max=701ms 延迟(含扣帧)p90=522ms 扣帧p50=116ms 扣帧p90=340ms 扣帧帧数=30 延迟(含扣帧)p50=219ms 延迟(含扣帧)p80=390ms 管线p80=186ms win=10 KEEP 超标 1/2 窗
+12-05 16:55:15.245 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:16.214 I/AirMirrorReceiver(13385): av-drift 142ms 画面PTS 13855ms 音频时钟 13712ms 缓冲 0ms 扣帧 队列=0/峰值=13 累计=338 提前放行=2 扣帧时长=p50=178ms p90=255ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=174/401ms win=11 钟领先发声=0ms 对耳=142ms 欠载=329 -> MICRO_ADJUST/MICRO_ADJUST
+12-05 16:55:16.301 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:17.483 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:18.384 I/AirMirrorReceiver(13385): av-drift 90ms 画面PTS 14251ms 音频时钟 14160ms 缓冲 0ms 扣帧 队列=0/峰值=13 累计=350 提前放行=2 扣帧时长=p50=178ms p90=255ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=174/401ms win=11 钟领先发声=0ms 对耳=90ms 欠载=342 -> MICRO_ADJUST/MICRO_ADJUST
+12-05 16:55:18.530 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:19.035 I/AirMirrorReceiver(13385): received=360 decoded=357 rendered=356 等关键帧丢 0 晚到丢 0 音画偏差 102ms 音帧 623/已播 619 n=356 p50=100ms p90=351ms p99=1563ms avg=161ms max=2044ms holdN=354 延迟(含扣帧)p50=279ms 延迟(含扣帧)p90=586ms 延迟(含扣帧)max=2391ms 扣帧p50=156ms 扣帧p90=335ms 延迟(含扣帧)p80=427ms 管线p80=229ms
+12-05 16:55:19.044 I/AirMirrorReceiver(13385): latency n=30 p50=51ms p90=174ms max=230ms 延迟(含扣帧)p90=401ms 扣帧p50=178ms 扣帧p90=255ms 扣帧帧数=30 延迟(含扣帧)p50=255ms 延迟(含扣帧)p80=366ms 管线p80=152ms win=11 KEEP 锁定中，提示静默剩 7 窗
+12-05 16:55:19.965 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:20.442 I/AirMirrorReceiver(13385): av-drift 23ms 画面PTS 14824ms 音频时钟 14800ms 缓冲 0ms 扣帧 队列=3/峰值=13 累计=368 提前放行=2 扣帧时长=p50=131ms p90=228ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=178/413ms win=12 钟领先发声=8ms 对耳=31ms 欠载=362 -> NONE/SYNCED
+12-05 16:55:20.991 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:22.418 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:22.462 I/AirMirrorReceiver(13385): av-drift 42ms 画面PTS 15163ms 音频时钟 15120ms 缓冲 0ms 扣帧 队列=2/峰值=13 累计=380 提前放行=2 扣帧时长=p50=131ms p90=228ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=178/413ms win=12 钟领先发声=14ms 对耳=56ms 欠载=372 -> NONE/SYNCED
+12-05 16:55:23.195 I/AirMirrorReceiver(13385): received=390 decoded=388 rendered=387 等关键帧丢 0 晚到丢 0 音画偏差 42ms 音帧 671/已播 667 n=387 p50=97ms p90=351ms p99=1563ms avg=158ms max=2044ms holdN=385 延迟(含扣帧)p50=271ms 延迟(含扣帧)p90=586ms 延迟(含扣帧)max=2391ms 扣帧p50=152ms 扣帧p90=333ms 延迟(含扣帧)p80=415ms 管线p80=229ms
+12-05 16:55:23.197 I/AirMirrorReceiver(13385): latency n=30 p50=28ms p90=178ms max=299ms 延迟(含扣帧)p90=413ms 扣帧p50=131ms 扣帧p90=228ms 扣帧帧数=30 延迟(含扣帧)p50=208ms 延迟(含扣帧)p80=314ms 管线p80=118ms win=12 KEEP 超标 1/2 窗
+12-05 16:55:23.445 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:24.549 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:24.599 I/AirMirrorReceiver(13385): av-drift 76ms 画面PTS 16050ms 音频时钟 15974ms 缓冲 21ms 扣帧 队列=1/峰值=13 累计=404 提前放行=2 扣帧时长=p50=140ms p90=196ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=243/403ms win=13 钟领先发声=21ms 对耳=97ms 欠载=397 -> NONE/SYNCED
+12-05 16:55:25.666 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:25.678 I/AirMirrorReceiver(13385): received=420 decoded=419 rendered=419 等关键帧丢 0 晚到丢 0 音画偏差 -42ms 音帧 719/已播 716 n=419 p50=90ms p90=337ms p99=1551ms avg=151ms max=2044ms holdN=417 延迟(含扣帧)p50=267ms 延迟(含扣帧)p90=572ms 延迟(含扣帧)max=2391ms 扣帧p50=152ms 扣帧p90=333ms 延迟(含扣帧)p80=413ms 管线p80=217ms
+12-05 16:55:25.680 I/AirMirrorReceiver(13385): latency n=30 p50=70ms p90=243ms max=525ms 延迟(含扣帧)p90=403ms 扣帧p50=140ms 扣帧p90=196ms 扣帧帧数=30 延迟(含扣帧)p50=214ms 延迟(含扣帧)p80=376ms 管线p80=197ms win=13 KEEP 锁定中，提示静默剩 6 窗
+12-05 16:55:26.815 I/AirMirrorReceiver(13385): av-drift 127ms 画面PTS 16763ms 音频时钟 16635ms 缓冲 0ms 扣帧 队列=0/峰值=13 累计=424 提前放行=2 扣帧时长=p50=149ms p90=222ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=148/412ms win=14 钟领先发声=0ms 对耳=127ms 欠载=413 -> MICRO_ADJUST/MICRO_ADJUST
+12-05 16:55:26.995 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:28.225 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:29.075 I/AirMirrorReceiver(13385): av-drift 69ms 画面PTS 17216ms 音频时钟 17147ms 缓冲 0ms 扣帧 队列=2/峰值=13 累计=441 提前放行=2 扣帧时长=p50=149ms p90=222ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=148/412ms win=14 钟领先发声=17ms 对耳=86ms 欠载=428 -> NONE/SYNCED
+12-05 16:55:29.398 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:29.881 I/AirMirrorReceiver(13385): received=450 decoded=445 rendered=445 等关键帧丢 0 晚到丢 0 音画偏差 161ms 音帧 763/已播 758 n=445 p50=95ms p90=318ms p99=1551ms avg=148ms max=2044ms holdN=443 延迟(含扣帧)p50=266ms 延迟(含扣帧)p90=546ms 延迟(含扣帧)max=2391ms 扣帧p50=151ms 扣帧p90=327ms 延迟(含扣帧)p80=412ms 管线p80=214ms
+12-05 16:55:29.881 I/AirMirrorReceiver(13385): latency n=30 p50=34ms p90=148ms max=230ms 延迟(含扣帧)p90=412ms 扣帧p50=149ms 扣帧p90=222ms 扣帧帧数=30 延迟(含扣帧)p50=185ms 延迟(含扣帧)p80=313ms 管线p80=138ms win=14 KEEP p90 148ms 未超 150ms，但高于回升线 120ms
+12-05 16:55:30.427 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:31.162 I/AirMirrorReceiver(13385): av-drift 83ms 画面PTS 17742ms 音频时钟 17659ms 缓冲 0ms 扣帧 队列=3/峰值=13 累计=458 提前放行=2 扣帧时长=p50=141ms p90=255ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=225/427ms win=15 钟领先发声=0ms 对耳=83ms 欠载=443 -> MICRO_ADJUST/MICRO_ADJUST
+12-05 16:55:31.645 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:33.192 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:33.530 I/AirMirrorReceiver(13385): av-drift 65ms 画面PTS 18279ms 音频时钟 18214ms 缓冲 0ms 扣帧 队列=0/峰值=13 累计=471 提前放行=2 扣帧时长=p50=141ms p90=255ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=225/427ms win=15 钟领先发声=0ms 对耳=65ms 欠载=462 -> NONE/SYNCED
+12-05 16:55:34.310 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:34.500 I/AirMirrorReceiver(13385): received=480 decoded=478 rendered=477 等关键帧丢 0 晚到丢 0 音画偏差 15ms 音帧 815/已播 810 n=477 p50=96ms p90=304ms p99=1551ms avg=145ms max=2044ms holdN=475 延迟(含扣帧)p50=271ms 延迟(含扣帧)p90=546ms 延迟(含扣帧)max=2391ms 扣帧p50=153ms 扣帧p90=327ms 延迟(含扣帧)p80=413ms 管线p80=211ms
+12-05 16:55:34.505 I/AirMirrorReceiver(13385): latency n=30 p50=116ms p90=225ms max=251ms 延迟(含扣帧)p90=427ms 扣帧p50=141ms 扣帧p90=255ms 扣帧帧数=30 延迟(含扣帧)p50=262ms 延迟(含扣帧)p80=379ms 管线p80=166ms win=15 KEEP 超标 1/2 窗
+12-05 16:55:35.359 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:35.572 I/AirMirrorReceiver(13385): av-drift 115ms 画面PTS 18821ms 音频时钟 18706ms 缓冲 20ms 扣帧 队列=3/峰值=13 累计=489 提前放行=2 扣帧时长=p50=203ms p90=290ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=185/521ms win=16 钟领先发声=41ms 对耳=156ms 欠载=480 -> MICRO_ADJUST/MICRO_ADJUST
+12-05 16:55:36.579 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:38.153 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:38.202 I/AirMirrorReceiver(13385): received=510 decoded=508 rendered=508 等关键帧丢 0 晚到丢 0 音画偏差 18ms 音帧 857/已播 851 n=508 p50=95ms p90=300ms p99=1277ms avg=142ms max=2044ms holdN=506 延迟(含扣帧)p50=271ms 延迟(含扣帧)p90=522ms 延迟(含扣帧)max=2391ms 扣帧p50=156ms 扣帧p90=333ms 延迟(含扣帧)p80=413ms 管线p80=205ms
+12-05 16:55:38.204 I/AirMirrorReceiver(13385): latency n=30 p50=108ms p90=185ms max=326ms 延迟(含扣帧)p90=521ms 扣帧p50=203ms 扣帧p90=290ms 扣帧帧数=30 延迟(含扣帧)p50=292ms 延迟(含扣帧)p80=419ms 管线p80=145ms win=16 KEEP 锁定中，提示静默剩 5 窗
+12-05 16:55:38.394 I/AirMirrorReceiver(13385): av-drift 174ms 画面PTS 19477ms 音频时钟 19302ms 缓冲 21ms 扣帧 队列=2/峰值=13 累计=509 提前放行=2 扣帧时长=p50=203ms p90=290ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=185/521ms win=16 钟领先发声=3ms 对耳=177ms 欠载=499 -> MICRO_ADJUST/MICRO_ADJUST
+12-05 16:55:39.439 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:40.531 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:41.104 I/AirMirrorReceiver(13385): av-drift 123ms 画面PTS 20215ms 音频时钟 20091ms 缓冲 0ms 扣帧 队列=0/峰值=13 累计=529 提前放行=2 扣帧时长=p50=230ms p90=339ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=241/480ms win=17 钟领先发声=0ms 对耳=123ms 欠载=520 -> MICRO_ADJUST/MICRO_ADJUST
+12-05 16:55:41.611 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:42.024 I/AirMirrorReceiver(13385): received=540 decoded=536 rendered=534 等关键帧丢 0 晚到丢 0 音画偏差 89ms 音帧 907/已播 900 n=534 p50=93ms p90=294ms p99=1277ms avg=139ms max=2044ms holdN=532 延迟(含扣帧)p50=272ms 延迟(含扣帧)p90=521ms 延迟(含扣帧)max=2391ms 扣帧p50=159ms 扣帧p90=333ms 延迟(含扣帧)p80=415ms 管线p80=205ms
+12-05 16:55:42.025 I/AirMirrorReceiver(13385): latency n=30 p50=91ms p90=241ms max=325ms 延迟(含扣帧)p90=480ms 扣帧p50=230ms 扣帧p90=339ms 扣帧帧数=30 延迟(含扣帧)p50=330ms 延迟(含扣帧)p80=439ms 管线p80=193ms win=17 KEEP 超标 1/2 窗
+12-05 16:55:42.640 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:43.210 I/AirMirrorReceiver(13385): av-drift 88ms 画面PTS 20740ms 音频时钟 20652ms 缓冲 57ms 扣帧 队列=5/峰值=13 累计=549 提前放行=2 扣帧时长=p50=189ms p90=421ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=266/483ms win=18 钟领先发声=17ms 对耳=105ms 欠载=535 -> MICRO_ADJUST/MICRO_ADJUST
+12-05 16:55:43.769 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:44.652 I/AirMirrorReceiver(13385): received=570 decoded=565 rendered=564 等关键帧丢 0 晚到丢 0 音画偏差 37ms 音帧 955/已播 948 n=564 p50=89ms p90=288ms p99=1277ms avg=137ms max=2044ms holdN=562 延迟(含扣帧)p50=272ms 延迟(含扣帧)p90=521ms 延迟(含扣帧)max=2391ms 扣帧p50=160ms 扣帧p90=333ms 延迟(含扣帧)p80=414ms 管线p80=205ms
+12-05 16:55:44.653 I/AirMirrorReceiver(13385): latency n=30 p50=78ms p90=266ms max=364ms 延迟(含扣帧)p90=483ms 扣帧p50=189ms 扣帧p90=421ms 扣帧帧数=30 延迟(含扣帧)p50=302ms 延迟(含扣帧)p80=447ms 管线p80=178ms win=18 KEEP 锁定中，提示静默剩 4 窗
+12-05 16:55:45.134 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:45.238 I/AirMirrorReceiver(13385): av-drift 101ms 画面PTS 21558ms 音频时钟 21456ms 缓冲 0ms 扣帧 队列=4/峰值=13 累计=573 提前放行=2 扣帧时长=p50=214ms p90=254ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=196/429ms win=19 钟领先发声=0ms 对耳=101ms 欠载=546 -> MICRO_ADJUST/MICRO_ADJUST
+12-05 16:55:46.274 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:47.384 I/AirMirrorReceiver(13385): av-drift 68ms 画面PTS 22165ms 音频时钟 22096ms 缓冲 21ms 扣帧 队列=3/峰值=13 累计=590 提前放行=2 扣帧时长=p50=214ms p90=254ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=196/429ms win=19 钟领先发声=54ms 对耳=122ms 欠载=569 -> NONE/SYNCED
+12-05 16:55:47.402 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:48.152 I/AirMirrorReceiver(13385): received=600 decoded=599 rendered=598 等关键帧丢 0 晚到丢 0 音画偏差 85ms 音帧 1003/已播 997 n=598 p50=84ms p90=285ms p99=1277ms avg=133ms max=2044ms holdN=596 延迟(含扣帧)p50=271ms 延迟(含扣帧)p90=519ms 延迟(含扣帧)max=2391ms 扣帧p50=165ms 扣帧p90=331ms 延迟(含扣帧)p80=413ms 管线p80=201ms
+12-05 16:55:48.153 I/AirMirrorReceiver(13385): latency n=30 p50=32ms p90=196ms max=367ms 延迟(含扣帧)p90=429ms 扣帧p50=214ms 扣帧p90=254ms 扣帧帧数=30 延迟(含扣帧)p50=255ms 延迟(含扣帧)p80=365ms 管线p80=116ms win=19 KEEP 超标 1/2 窗
+12-05 16:55:49.065 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:49.551 I/AirMirrorReceiver(13385): av-drift 56ms 画面PTS 22772ms 音频时钟 22715ms 缓冲 21ms 扣帧 队列=4/峰值=13 累计=610 提前放行=2 扣帧时长=p50=186ms p90=307ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=108/381ms win=20 钟领先发声=12ms 对耳=68ms 欠载=581 -> NONE/SYNCED
+12-05 16:55:50.547 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:51.838 I/AirMirrorReceiver(13385): av-drift 228ms 画面PTS 23285ms 音频时钟 23056ms 缓冲 21ms 扣帧 队列=0/峰值=13 累计=619 提前放行=2 扣帧时长=p50=186ms p90=307ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=108/381ms win=20 钟领先发声=16ms 对耳=244ms 欠载=593 -> MICRO_ADJUST/MICRO_ADJUST
+12-05 16:55:51.840 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:53.023 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:53.173 I/AirMirrorReceiver(13385): received=630 decoded=627 rendered=626 等关键帧丢 0 晚到丢 0 音画偏差 76ms 音帧 1051/已播 1044 n=626 p50=86ms p90=318ms p99=1268ms avg=141ms max=2044ms holdN=624 延迟(含扣帧)p50=274ms 延迟(含扣帧)p90=572ms 延迟(含扣帧)max=2391ms 扣帧p50=168ms 扣帧p90=317ms 延迟(含扣帧)p80=427ms 管线p80=211ms
+12-05 16:55:53.174 I/AirMirrorReceiver(13385): latency n=30 p50=40ms p90=108ms max=287ms 延迟(含扣帧)p90=381ms 扣帧p50=186ms 扣帧p90=307ms 扣帧帧数=30 延迟(含扣帧)p50=259ms 延迟(含扣帧)p80=291ms 管线p80=98ms win=20 KEEP 达标
+12-05 16:55:53.979 I/AirMirrorReceiver(13385): av-drift 98ms 画面PTS 23688ms 音频时钟 23590ms 缓冲 0ms 扣帧 队列=3/峰值=13 累计=636 提前放行=2 扣帧时长=p50=200ms p90=252ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=573/775ms win=21 钟领先发声=44ms 对耳=142ms 欠载=614 -> MICRO_ADJUST/MICRO_ADJUST
+12-05 16:55:54.039 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:55.097 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:56.184 I/AirMirrorReceiver(13385): av-drift 111ms 画面PTS 24149ms 音频时钟 24038ms 缓冲 0ms 扣帧 队列=3/峰值=13 累计=649 提前放行=2 扣帧时长=p50=200ms p90=252ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=573/775ms win=21 钟领先发声=0ms 对耳=111ms 欠载=625 -> MICRO_ADJUST/MICRO_ADJUST
+12-05 16:55:56.636 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:57.189 I/AirMirrorReceiver(13385): received=660 decoded=656 rendered=655 等关键帧丢 0 晚到丢 0 音画偏差 95ms 音帧 1094/已播 1088 n=655 p50=86ms p90=324ms p99=1268ms avg=141ms max=2044ms holdN=653 延迟(含扣帧)p50=279ms 延迟(含扣帧)p90=592ms 延迟(含扣帧)max=2391ms 扣帧p50=170ms 扣帧p90=333ms 延迟(含扣帧)p80=432ms 管线p80=216ms
+12-05 16:55:57.203 I/AirMirrorReceiver(13385): latency n=30 p50=209ms p90=573ms max=577ms 延迟(含扣帧)p90=775ms 扣帧p50=200ms 扣帧p90=252ms 扣帧帧数=30 延迟(含扣帧)p50=505ms 延迟(含扣帧)p80=747ms 管线p80=527ms win=21 KEEP 超标 1/2 窗
+12-05 16:55:57.717 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:58.184 I/AirMirrorReceiver(13385): av-drift 97ms 画面PTS 24754ms 音频时钟 24656ms 缓冲 0ms 扣帧 队列=1/峰值=13 累计=666 提前放行=2 扣帧时长=p50=233ms p90=370ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=463/700ms win=22 钟领先发声=0ms 对耳=97ms 欠载=638 -> MICRO_ADJUST/MICRO_ADJUST
+12-05 16:55:58.803 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:55:59.853 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:56:00.619 I/AirMirrorReceiver(13385): av-drift 170ms 画面PTS 25274ms 音频时钟 25104ms 缓冲 0ms 扣帧 队列=0/峰值=13 累计=680 提前放行=2 扣帧时长=p50=233ms p90=370ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=463/700ms win=22 钟领先发声=0ms 对耳=170ms 欠载=653 -> MICRO_ADJUST/MICRO_ADJUST
+12-05 16:56:01.420 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:56:01.585 I/AirMirrorReceiver(13385): received=690 decoded=688 rendered=686 等关键帧丢 0 晚到丢 0 音画偏差 159ms 音帧 1143/已播 1137 n=686 p50=84ms p90=318ms p99=1268ms avg=139ms max=2044ms holdN=684 延迟(含扣帧)p50=281ms 延迟(含扣帧)p90=586ms 延迟(含扣帧)max=2391ms 扣帧p50=178ms 扣帧p90=333ms 延迟(含扣帧)p80=429ms 管线p80=211ms
+12-05 16:56:01.586 I/AirMirrorReceiver(13385): latency n=30 p50=52ms p90=463ms max=683ms 延迟(含扣帧)p90=700ms 扣帧p50=233ms 扣帧p90=370ms 扣帧帧数=30 延迟(含扣帧)p50=332ms 延迟(含扣帧)p80=652ms 管线p80=282ms win=22 NOTIFY 档位已锁定，p90 463ms 超 150ms
+12-05 16:56:02.450 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:56:02.750 I/AirMirrorReceiver(13385): av-drift 128ms 画面PTS 25936ms 音频时钟 25808ms 缓冲 42ms 扣帧 队列=3/峰值=13 累计=704 提前放行=2 扣帧时长=p50=221ms p90=302ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=181/419ms win=23 钟领先发声=0ms 对耳=128ms 欠载=662 -> MICRO_ADJUST/MICRO_ADJUST
+12-05 16:56:03.902 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:56:04.153 I/AirMirrorReceiver(13385): received=720 decoded=716 rendered=715 等关键帧丢 0 晚到丢 0 音画偏差 131ms 音帧 1187/已播 1181 n=715 p50=84ms p90=304ms p99=1063ms avg=137ms max=2044ms holdN=713 延迟(含扣帧)p50=282ms 延迟(含扣帧)p90=578ms 延迟(含扣帧)max=2391ms 扣帧p50=181ms 扣帧p90=333ms 延迟(含扣帧)p80=429ms 管线p80=207ms
+12-05 16:56:04.159 I/AirMirrorReceiver(13385): latency n=30 p50=77ms p90=181ms max=393ms 延迟(含扣帧)p90=419ms 扣帧p50=221ms 扣帧p90=302ms 扣帧帧数=30 延迟(含扣帧)p50=312ms 延迟(含扣帧)p80=395ms 管线p80=119ms win=23 KEEP 超标 1/2 窗
+12-05 16:56:04.986 I/AirMirrorReceiver(13385): av-drift 84ms 画面PTS 26767ms 音频时钟 26683ms 缓冲 0ms 扣帧 队列=4/峰值=13 累计=727 提前放行=2 扣帧时长=p50=212ms p90=273ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=170/476ms win=24 钟领先发声=4ms 对耳=88ms 欠载=681 -> MICRO_ADJUST/MICRO_ADJUST
+12-05 16:56:05.145 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:56:06.263 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:56:07.233 I/AirMirrorReceiver(13385): av-drift 132ms 画面PTS 27434ms 音频时钟 27302ms 缓冲 42ms 扣帧 队列=0/峰值=13 累计=745 提前放行=2 扣帧时长=p50=212ms p90=273ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=170/476ms win=24 钟领先发声=0ms 对耳=132ms 欠载=702 -> MICRO_ADJUST/MICRO_ADJUST
+12-05 16:56:07.345 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:56:07.734 I/AirMirrorReceiver(13385): received=750 decoded=749 rendered=748 等关键帧丢 0 晚到丢 0 音画偏差 132ms 音帧 1239/已播 1233 n=748 p50=83ms p90=299ms p99=1063ms avg=133ms max=2044ms holdN=746 延迟(含扣帧)p50=282ms 延迟(含扣帧)p90=569ms 延迟(含扣帧)max=2391ms 扣帧p50=184ms 扣帧p90=327ms 延迟(含扣帧)p80=420ms 管线p80=203ms
+12-05 16:56:07.735 I/AirMirrorReceiver(13385): latency n=30 p50=56ms p90=170ms max=324ms 延迟(含扣帧)p90=476ms 扣帧p50=212ms 扣帧p90=273ms 扣帧帧数=30 延迟(含扣帧)p50=315ms 延迟(含扣帧)p80=420ms 管线p80=144ms win=24 KEEP 锁定中，提示静默剩 9 窗
+12-05 16:56:08.445 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:56:10.189 I/AirMirrorReceiver(13385): bandwidth 媒体时间落后墙钟 cannot hold 1080p60, jump to 480p@15 (step 4)
+12-05 16:56:10.242 I/AirMirrorReceiver(13385): av-drift 183ms 画面PTS 28019ms 音频时钟 27835ms 缓冲 42ms 扣帧 队列=1/峰值=13 累计=763 提前放行=2 扣帧时长=p50=204ms p90=303ms 扣过 30/30 帧 画面延迟(管线/含扣帧)p90=114/375ms win=25 钟领先发声=0ms 对耳=183ms 欠载=716 -> MICRO_ADJUST/MICRO_ADJUST

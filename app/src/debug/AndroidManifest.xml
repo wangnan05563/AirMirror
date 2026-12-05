@@ -37,6 +37,15 @@
                 <action android:name="io.github.wangnan05563.airmirror.DEBUG_CONTROL_UI" />
             </intent-filter>
         </receiver>
+
+        <!-- 仅 debug 包：T07194 真实会话 A/B 时切换 AudioOut 默认低延迟档 -->
+        <receiver
+            android:name=".debug.DebugAudioModeReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="io.github.wangnan05563.airmirror.DEBUG_AUDIO_MODE" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

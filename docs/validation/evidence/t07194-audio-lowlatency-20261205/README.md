@@ -53,6 +53,21 @@
    探针 Activity 一度进入 `SuspendedAppActivity`，需 `pm unsuspend` 才能跑；
    10 分钟连续会话在这种占用下不可信。
 
+## 2026-12-05 夜补测：质量锁与 1080p30 会话
+
+此前“被夹到 480p”不是编码器能力问题，而是 `quality_lock` 实际未生效：写入的
+`shared_prefs/airmirror-pairing.xml` 带 UTF-8 BOM，App 解析为空。改为无 BOM 后，
+接收端启动日志出现 `ceiling 1080p60 ... lock=1080p60`，发送端稳定在 1920x1080@30。
+
+但长时 1080p30 仍不成立：120 秒会话只推进约 25 秒媒体时间；600 秒默认腿在约
+200 秒时 `rendered=0`、音频时钟落后约 25 秒。低延迟 120 秒腿也因视频 PTS 停滞而无效。
+因此 10 分钟双档 A/B 仍未完成，T07194 保持 todo。
+
+详见 `docs/validation/AirMirror-记录-T07194-AudioOut低延迟AB复测.md`；本轮新增：
+
+- `lockcheck45.receiver.log`：45 秒质量锁验证（`lock=1080p60`）
+- `t07194-default-120s.receiver.log` / `.sender.log`：120 秒默认档（非实时，仅链路证据）
+
 ## 文件
 
 - `probe-run1.txt` / `probe-run2.txt`：两轮 `LEAD` / `UNDERRUN` / `SUMMARY` 原文（各 300+ 行）。
