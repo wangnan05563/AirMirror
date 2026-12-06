@@ -51,6 +51,11 @@ class SenderEngine(
         val deviceId: String? = null,
         /** 仅测试用：绑定本机源地址，构造不同 peer 以验证限流分键。 */
         val bindAddress: String? = null,
+        /**
+         * 「允许被控制」总开关的会话快照。默认 false：未显式打开时握手就不声明
+         * CONTROL_A2P，接收端拿不到能力位，从源头避免“门开着但用户没同意”。
+         */
+        val allowControl: Boolean = false,
     )
 
     enum class Backend(val wire: String) {
@@ -88,6 +93,17 @@ class SenderEngine(
         fun reconnectDelayMs(shedStreak: Int): Long =
             if (shedStreak <= 0) RECONNECT_BASE_MS
             else minOf(RECONNECT_BASE_MS shl (shedStreak - 1).coerceAtMost(3), RECONNECT_MAX_MS)
+
+        /**
+         * PC 作发送端时的握手能力位。CONTROL_A2P 只在总开关打开时声明；
+         * P2A 方向由 PC 接收端负责，发送端不冒充控制端能力。
+         */
+        fun advertisedCapabilities(audioCapable: Boolean, allowControl: Boolean): Int {
+            var caps = Handshake.Capability.VIDEO_H264
+            if (audioCapable) caps = caps or Handshake.Capability.AUDIO_AAC
+            if (allowControl) caps = caps or Handshake.Capability.CONTROL_A2P
+            return caps
+        }
     }
 
     private val running = AtomicBoolean(false)
@@ -218,8 +234,7 @@ class SenderEngine(
             val audioCapable = audioTool != null
             val ack = conn.connectAsClient(
                 deviceName = cfg.deviceName,
-                capabilities = Handshake.Capability.VIDEO_H264 or
-                    (if (audioCapable) Handshake.Capability.AUDIO_AAC else 0),
+                capabilities = advertisedCapabilities(audioCapable, cfg.allowControl),
             )
             handshakeAcked = true
             onStatus("握手成功 v${ack.chosenVersion}，对方=${ack.deviceName}，${if (conn.secure) "已加密" else "明文"}")

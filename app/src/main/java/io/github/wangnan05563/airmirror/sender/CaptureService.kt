@@ -42,6 +42,7 @@ import io.github.wangnan05563.airmirror.p2a.P2ACaptureState
 import io.github.wangnan05563.airmirror.p2a.P2AControlInbox
 import io.github.wangnan05563.airmirror.p2a.P2AFgsPolicy
 import io.github.wangnan05563.airmirror.p2a.P2AForegroundNotification
+import io.github.wangnan05563.airmirror.p2a.P2APermissionWizard
 import io.github.wangnan05563.airmirror.p2a.P2ARouteEvent
 import io.github.wangnan05563.airmirror.perf.AvSync
 import io.github.wangnan05563.airmirror.protocol.Auth
@@ -868,7 +869,7 @@ class CaptureService : Service() {
         // 无超时的 read 会把这条采集线程永久挂住，用户点停止也收不回来。
         conn.setReadTimeout(HANDSHAKE_TIMEOUT_MS)
         val ack = try {
-            conn.connectAsClient(Build.MODEL, MIRROR_CAPABILITIES)
+            conn.connectAsClient(Build.MODEL, mirrorCapabilities(this))
         } catch (e: Exception) {
             conn.close()
             // 锚校验失败的真实原因（码错/链路被替换）必须原样传给界面，不能落成一句「连不上」
@@ -1444,6 +1445,13 @@ class CaptureService : Service() {
 
         /** 镜像一路带画面与声音（PRD FS-01 状态「STREAMING 持续发送画面与音频」），能力位按两样报 */
         private const val MIRROR_CAPABILITIES = Handshake.Capability.VIDEO_H264 or Handshake.Capability.AUDIO_AAC
+
+        /**
+         * P2A 被控能力按本机权限门实时计算：未开总开关、未开无障碍或 API 过低时一个位也不发。
+         * 媒体位保持常量，避免能力声明反过来影响既有投屏协商。
+         */
+        private fun mirrorCapabilities(context: android.content.Context): Int =
+            MIRROR_CAPABILITIES or P2APermissionWizard.state(context).capabilityBits
 
         /** 采不到样本超过这个时长判为「声音被占用」（PRD FS-06 异常表 1 秒） */
         private const val AUDIO_GAP_MS = AvSync.INTERRUPT_MS

@@ -533,8 +533,10 @@ class ReceiverSession(
         try {
             conn.acceptAsServer(
                 Build.MODEL,
+                // A2P 控制端能力无条件声明：本机只是“支持发起控制”，是否放行仍由对端开关与授权决定。
                 P2APermissionWizard.advertisedCapabilities(
-                    Handshake.Capability.VIDEO_H264 or Handshake.Capability.AUDIO_AAC,
+                    Handshake.Capability.VIDEO_H264 or Handshake.Capability.AUDIO_AAC or
+                        Handshake.Capability.CONTROL_A2P,
                     P2APermissionWizard.state(context, pairing.controlEnabled()),
                 ),
                 // 当前码/令牌 + 宽限期内的上一组：发送端的握手签名要能对上任一受理中的凭据（T04493）。

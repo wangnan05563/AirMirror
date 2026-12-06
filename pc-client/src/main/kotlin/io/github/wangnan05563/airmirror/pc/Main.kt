@@ -437,6 +437,8 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
                 audioEnabled = audioBox.isSelected,
                 volumePercent = volumeSlider.value,
                 audioProfile = selectedAudioProfile(),
+                // 会话建立时取开关快照：中途切换只影响下一次握手，避免同一会话能力位反复变化。
+                allowControl = allowControlEnabled(),
             ),
             onStatus = { message ->
                 SwingUtilities.invokeLater { statusLabel.text = message }
