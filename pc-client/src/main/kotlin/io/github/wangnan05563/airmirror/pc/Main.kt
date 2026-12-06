@@ -478,6 +478,15 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
             },
         )
         engine = sender
+        // 被控授权在 EDT 弹窗；decide 可晚到，状态机在 REQUESTED 期间不会注入。
+        // PC 发送端没有访客会话类型，guest 固定 false，明文与总开关仍由 gate 拦截。
+        sender.controlRequestHandler = { request, secure, decide ->
+            SwingUtilities.invokeLater {
+                decide(requestControl(request, secure, guest = false, hasActiveControl = sender.hasActiveControl()))
+            }
+        }
+        sender.controlActiveHandler = { requestId, name -> showControlIndicator(requestId, name) }
+        sender.controlStoppedHandler = { reason -> stopControlIndicator(reason) }
         sender.start()
     }
 

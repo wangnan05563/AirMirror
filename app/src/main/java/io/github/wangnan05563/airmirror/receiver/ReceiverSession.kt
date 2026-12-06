@@ -380,6 +380,22 @@ class ReceiverSession(
     /** 请发送端补一个关键帧（新解码器流水线要用）。 */
     private fun requestKeyFrame() = sendControl(SessionControl.sync(), "key frame request")
 
+    /** A2P 控制端回调：本机作为控制方时使用；P2A 仍走 P2AControlInbox。 */
+    interface A2PListener {
+        fun onResult(packet: ControlPacketCodec.Packet)
+        fun onStop(packet: ControlPacketCodec.Packet)
+    }
+
+    @Volatile
+    var a2pListener: A2PListener? = null
+
+    /** 界面发起的 A2P 控制帧；没有活动连接时返回 false，由界面提示重连而不是静默丢弃。 */
+    fun sendA2PControl(payload: ByteArray): Boolean {
+        if (activeConn == null) return false
+        sendControl(payload, "a2p control")
+        return true
+    }
+
     /**
      * 发给对端的信令统一走一次性线程：挂 Surface、降档这类调用点来自主线程，
      * 而主线程收发网络会直接被系统拦掉——写在线程外的信令只会静默丢掉，
@@ -866,6 +882,15 @@ class ReceiverSession(
         if (controlPacket != null && controlPacket.direction == ControlPacketCodec.Direction.P2A) {
             val error = P2AControlInbox.receive(frame.payload)
             if (error.isNotEmpty()) Log.w(TAG, "p2a control rejected: $error")
+            return
+        }
+        // A2P 方向此时本机是控制端：只接结果与远端停止，输入帧不应从被控端上行。
+        if (controlPacket != null && controlPacket.direction == ControlPacketCodec.Direction.A2P) {
+            when (controlPacket.op) {
+                ControlPacketCodec.OP_RESULT -> a2pListener?.onResult(controlPacket)
+                ControlPacketCodec.OP_STOP -> a2pListener?.onStop(controlPacket)
+                else -> Unit
+            }
             return
         }
         val signal = SessionControl.decode(frame.payload)

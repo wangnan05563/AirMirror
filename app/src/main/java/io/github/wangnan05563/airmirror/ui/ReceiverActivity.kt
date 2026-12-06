@@ -9,11 +9,13 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.text.InputFilter
 import android.text.TextUtils
 import android.util.Log
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.SurfaceHolder
 import android.view.View
 import android.view.SurfaceView
@@ -27,6 +29,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
+import java.util.UUID
 import io.github.wangnan05563.airmirror.R
 import io.github.wangnan05563.airmirror.crossnet.SignalingSettings
 import io.github.wangnan05563.airmirror.device.DisplayFit
@@ -244,6 +247,23 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     /** 最近一次投屏的发送端名：首帧读数晚于浮层弹出时，要用它把整行重拼一次。 */
     private var lastSenderName = ""
     private var endConfirmUntil = 0L
+    /** A2P 控制态：请求中的 requestId/nonce 与是否已授权；seq 单调递增供对端去重。 */
+    private var a2pRequestId = ""
+    private var a2pNonce = ""
+    private var a2pActive = false
+    private var a2pSeq = 0L
+    private lateinit var a2pStatusRow: TextView
+    private lateinit var a2pRequestRow: TextView
+    private val a2pRecognizer = ControlGestureRecognizer()
+    private val a2pHandler = Handler(Looper.getMainLooper())
+    private val a2pLongPress = Runnable {
+        sendA2PEvents(a2pRecognizer.onTick(SystemClock.uptimeMillis()).events)
+    }
+    /** 结果与远端停止都来自网络线程，统一切回 UI 线程再改控件。 */
+    private val a2pListener = object : ReceiverSession.A2PListener {
+        override fun onResult(packet: ControlPacketCodec.Packet) = runOnUiThread { onA2PResult(packet) }
+        override fun onStop(packet: ControlPacketCodec.Packet) = runOnUiThread { endA2PLocal(packet.reason) }
+    }
     private val main = Handler(Looper.getMainLooper())
     private val ticker = Runnable { tickWaitingPage() }
 
@@ -378,7 +398,8 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         root.addView(buildSettingsOverlay(), fullScreen())
         controlOverlay = ControlOverlayView(this).apply {
             onStop = {
-                stopControlFromOverlay()
+                // 同一浮层承载两个方向：A2P 走本机发起的停止，P2A 仍交回无障碍服务收口。
+                if (a2pActive || a2pRequestId.isNotEmpty()) stopA2P("user") else stopControlFromOverlay()
             }
             onExit = {
                 hideControlOverlay()
@@ -1271,6 +1292,22 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             setPadding(0, Theme.dp(this@ReceiverActivity, 10), 0, Theme.dp(this@ReceiverActivity, 10))
         }
         settingsPanel.addView(p2aCaptureRow, matchWidth())
+        // A2P 入口收在设置页：投屏画面保持整屏，不用常驻按钮占位；请求仍需电脑端确认。
+        settingsPanel.addView(sectionLabel("A2P 控制电脑"))
+        a2pStatusRow = TextView(this).apply {
+            textSize = FocusPolicy.bodySp(isTv)
+            setTextColor(Theme.TEXT_SECONDARY)
+            setPadding(0, 0, 0, Theme.dp(this@ReceiverActivity, Theme.SPACE_SM_DP))
+        }
+        settingsPanel.addView(a2pStatusRow, matchWidth())
+        a2pRequestRow = TextView(this).apply {
+            textSize = FocusPolicy.bodySp(isTv)
+            setTextColor(Theme.TEXT_PRIMARY)
+            setPadding(0, Theme.dp(this@ReceiverActivity, 10), 0, Theme.dp(this@ReceiverActivity, 10))
+            UiKit.touchTarget(this)
+            setOnClickListener { toggleA2PControl() }
+        }
+        settingsPanel.addView(a2pRequestRow, matchWidth())
         settingsPanel.addView(divider(), LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             Theme.dp(this@ReceiverActivity, 1),
@@ -1366,6 +1403,207 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         refreshSettings()
     }
 
+    /** A2P 控制电脑：入口与状态都收在设置页，避免投屏画面被常驻按钮占位。 */
+    private fun refreshA2pRows() {
+        if (!::a2pStatusRow.isInitialized) return
+        a2pStatusRow.text = when {
+            a2pActive -> "正在控制电脑；点击下方可立即停止"
+            a2pRequestId.isNotEmpty() -> "等待电脑授权（30 秒内未确认将自动拒绝）"
+            !isCasting -> "连接电脑画面后，可从这里请求控制"
+            else -> "未控制；每次请求都需要电脑端确认"
+        }
+        a2pRequestRow.text = if (a2pActive || a2pRequestId.isNotEmpty()) "停止控制电脑" else "请求控制电脑"
+        A11y.describe(a2pRequestRow, a2pRequestRow.text.toString())
+    }
+
+    private fun toggleA2PControl() {
+        if (a2pActive || a2pRequestId.isNotEmpty()) {
+            stopA2P("user")
+            return
+        }
+        if (!isCasting) {
+            showCornerHint("先连接电脑画面，再请求控制")
+            return
+        }
+        // 双向互斥：电脑正在控制本机时不允许反向占用同一会话。
+        if (P2AControlInbox.activeRequestId.isNotBlank()) {
+            showCornerHint("电脑正在控制本机，不能反向控制")
+            return
+        }
+        val session = host.session
+        if (session == null) {
+            showCornerHint("会话尚未就绪")
+            return
+        }
+        val requestId = controlToken()
+        val nonce = controlToken()
+        val packet = ControlPacketCodec.Packet(
+            op = ControlPacketCodec.OP_REQUEST,
+            direction = ControlPacketCodec.Direction.A2P,
+            role = ControlPacketCodec.Role.CONTROLLER,
+            from = receiverName().take(12),
+            sid = requestId,
+            requestId = requestId,
+            nonce = nonce,
+            controllerType = if (isTv) {
+                ControlPacketCodec.ControllerType.TV
+            } else {
+                ControlPacketCodec.ControllerType.PHONE
+            },
+        )
+        val sent = runCatching { session.sendA2PControl(packet.encode()) }.getOrDefault(false)
+        if (!sent) {
+            showCornerHint("控制请求未发出，请确认电脑仍在线")
+            return
+        }
+        a2pRequestId = requestId
+        a2pNonce = nonce
+        a2pSeq = 0
+        renderControlState(ControlUiState(ControlUiPhase.REQUESTED, direction = ControlDirection.PHONE_TO_PC))
+        showCornerHint("已请求控制电脑")
+        refreshSettings()
+    }
+
+    private fun onA2PResult(packet: ControlPacketCodec.Packet) {
+        if (packet.requestId != a2pRequestId) return
+        if (packet.allow == true) {
+            a2pActive = true
+            installA2PTouch()
+            renderControlState(ControlUiState(ControlUiPhase.ACTIVE, direction = ControlDirection.PHONE_TO_PC))
+            showCornerHint("已获得控制权")
+        } else {
+            a2pRequestId = ""
+            a2pNonce = ""
+            hideControlOverlay()
+            showCornerHint(if (packet.reason == "timeout") "电脑未确认，已自动拒绝" else "电脑拒绝了控制请求")
+        }
+        refreshSettings()
+    }
+
+    private fun stopA2P(reason: String) {
+        val requestId = a2pRequestId
+        if (requestId.isNotEmpty()) {
+            runCatching {
+                ControlPacketCodec.Packet(
+                    op = ControlPacketCodec.OP_STOP,
+                    direction = ControlPacketCodec.Direction.A2P,
+                    requestId = requestId,
+                    reason = reason,
+                ).encode()
+            }.onSuccess { host.session?.sendA2PControl(it) }
+        }
+        endA2PLocal(reason)
+    }
+
+    /** 本地收口：先撤触摸与浮层，再刷状态；远端停止与主动停止共用。 */
+    private fun endA2PLocal(reason: String) {
+        a2pActive = false
+        a2pRequestId = ""
+        a2pNonce = ""
+        a2pRecognizer.reset()
+        removeA2PTouch()
+        hideControlOverlay()
+        refreshSettings()
+        showCornerHint(if (reason == "user") "已停止控制电脑" else "控制已停止")
+    }
+
+    private fun installA2PTouch() {
+        a2pRecognizer.reset()
+        // longPressCatcher 是全屏覆盖层：控制中由手势接管，退出后置空恢复长按设置。
+        longPressCatcher.setOnTouchListener { _, event -> handleA2PTouch(event) }
+    }
+
+    private fun removeA2PTouch() {
+        a2pHandler.removeCallbacks(a2pLongPress)
+        if (::longPressCatcher.isInitialized) longPressCatcher.setOnTouchListener(null)
+    }
+
+    private fun handleA2PTouch(event: MotionEvent): Boolean {
+        if (!a2pActive) return false
+        val width = surfaceView.width
+        val height = surfaceView.height
+        if (width <= 0 || height <= 0) return true
+        val action = when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> ControlGestureRecognizer.Action.DOWN
+            MotionEvent.ACTION_MOVE -> ControlGestureRecognizer.Action.MOVE
+            MotionEvent.ACTION_UP -> ControlGestureRecognizer.Action.UP
+            MotionEvent.ACTION_CANCEL -> ControlGestureRecognizer.Action.CANCEL
+            MotionEvent.ACTION_POINTER_DOWN -> ControlGestureRecognizer.Action.POINTER_DOWN
+            MotionEvent.ACTION_POINTER_UP -> ControlGestureRecognizer.Action.POINTER_UP
+            else -> return true
+        }
+        val downInside = event.x - surfaceView.left in 0f..width.toFloat() &&
+            event.y - surfaceView.top in 0f..height.toFloat()
+        if (action == ControlGestureRecognizer.Action.DOWN) {
+            if (!downInside) {
+                showCornerHint("点在画面内容区才能控制")
+                return true
+            }
+            a2pHandler.postDelayed(a2pLongPress, 520)
+        }
+        if (action == ControlGestureRecognizer.Action.UP ||
+            action == ControlGestureRecognizer.Action.CANCEL ||
+            action == ControlGestureRecognizer.Action.POINTER_DOWN
+        ) {
+            a2pHandler.removeCallbacks(a2pLongPress)
+        }
+        // SurfaceView 已按内容矩形摆放，触摸点直接除以它的宽高即为 0..1 归一化坐标。
+        val pointers = (0 until event.pointerCount).map { index ->
+            val nx = ((event.getX(index) - surfaceView.left) / width).coerceIn(0f, 1f)
+            val ny = ((event.getY(index) - surfaceView.top) / height).coerceIn(0f, 1f)
+            ControlGestureRecognizer.Pointer(event.getPointerId(index), nx, ny)
+        }
+        val output = a2pRecognizer.onFrame(
+            ControlGestureRecognizer.TouchFrame(
+                action = action,
+                pointers = pointers,
+                timeMs = SystemClock.uptimeMillis(),
+                rotation = display?.rotation ?: 0,
+            ),
+        )
+        sendA2PEvents(output.events)
+        return true
+    }
+
+    private fun sendA2PEvents(events: List<ControlGestureRecognizer.GestureEvent>) {
+        if (events.isEmpty()) return
+        val session = host.session ?: return
+        for (event in events) {
+            val kind = when (event.kind) {
+                ControlGestureRecognizer.Kind.TAP -> ControlPacketCodec.InputKind.TAP
+                ControlGestureRecognizer.Kind.DRAG -> ControlPacketCodec.InputKind.DRAG
+                ControlGestureRecognizer.Kind.LONG -> ControlPacketCodec.InputKind.LONG
+                ControlGestureRecognizer.Kind.SCROLL -> ControlPacketCodec.InputKind.SCROLL
+            }
+            val action = when (event.action) {
+                ControlGestureRecognizer.Action.DOWN -> ControlPacketCodec.InputAction.DOWN
+                ControlGestureRecognizer.Action.MOVE -> ControlPacketCodec.InputAction.MOVE
+                ControlGestureRecognizer.Action.UP -> ControlPacketCodec.InputAction.UP
+                ControlGestureRecognizer.Action.CANCEL -> ControlPacketCodec.InputAction.CANCEL
+                else -> continue
+            }
+            a2pSeq += 1
+            val packet = ControlPacketCodec.Packet(
+                op = ControlPacketCodec.OP_INPUT,
+                direction = ControlPacketCodec.Direction.A2P,
+                requestId = a2pRequestId,
+                seq = a2pSeq,
+                kind = kind,
+                action = action,
+                x = event.x?.toDouble(),
+                y = event.y?.toDouble(),
+                btn = event.button?.wire.orEmpty(),
+                // 滚动帧协议要求 dy 必填：起止帧补 0，只有位移帧带实际格数。
+                dy = if (kind == ControlPacketCodec.InputKind.SCROLL) (event.dy ?: 0) else null,
+                t = event.timeMs and 0xFFFFFFFFL,
+            )
+            runCatching { session.sendA2PControl(packet.encode()) }
+        }
+    }
+
+    /** 协议要求 16..64 字节且只含 [A-Za-z0-9_-]，UUID 去横线截 24 位正好落在区间内。 */
+    private fun controlToken(): String = UUID.randomUUID().toString().replace("-", "").take(24)
+
     private fun refreshSettings() {
         refreshModeRows()
         refreshToggleRows()
@@ -1375,6 +1613,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         refreshPinRow()
         refreshTrustRows()
         refreshP2aRows()
+        refreshA2pRows()
         refreshPlainLegacyRow()
         refreshMaintenanceRows()
         // 画质档位行是探完能力后动态 addView 的，刷新时再扫一次树；不抢当前焦点
@@ -2713,6 +2952,8 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         if (!casting || !wasCasting) perfHudSnapshot = null
         refreshPerfHud()
         if (casting) {
+            // 会话对象在 host.start 后才有；每次投屏中补挂 A2P 监听，重连复用同一 session 也不丢。
+            host.session?.a2pListener = a2pListener
             // 镜像投屏要整屏显示画面；DLNA 的图片层留在上面会把它挡住
             dlnaImageView.visibility = View.GONE
             // 本地媒体的画幅作废：镜像按自己的 CONFIG 尺寸摆放，不能被上一部推送的尺寸带偏
@@ -2738,6 +2979,8 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             recoveryBar.visibility = View.GONE
             cornerHint.visibility = View.GONE
             cancelEndConfirm()
+            // 断线/结束先收口本机控制态，避免浮层与触摸层停留在失效会话上。
+            if (a2pActive || a2pRequestId.isNotEmpty()) endA2PLocal("error")
         }
     }
 

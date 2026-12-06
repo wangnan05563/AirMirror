@@ -3,6 +3,7 @@ package io.github.wangnan05563.airmirror.pc
 import io.github.wangnan05563.airmirror.pc.audio.AudioProfile
 import io.github.wangnan05563.airmirror.pc.audio.AudioSender
 import io.github.wangnan05563.airmirror.pc.audio.WasapiLoopbackCapture
+import io.github.wangnan05563.airmirror.protocol.ControlPacketCodec
 import io.github.wangnan05563.airmirror.protocol.Handshake
 import io.github.wangnan05563.airmirror.protocol.Protocol
 import io.github.wangnan05563.airmirror.protocol.SessionControl
@@ -140,13 +141,29 @@ class SenderEngine(
     @Volatile
     private var codeOverride: String? = null
 
+    /** A2P 被控端路由：状态机与报文决策；注入器只认 ACTIVE。 */
+    private val controlRouter = PcControlRouter()
+    private val controlInjector = PcInputInjector(controlRouter.session)
+
+    /**
+     * 被控端 UI 钩子。未设置（CLI/无界面）时所有控制请求直接拒绝，
+     * 由调用方在用户决策后回调 decide，避免把 Swing 依赖带进发送引擎。
+     */
+    var controlRequestHandler: ((PcControlRequest, Boolean, (PcControlDecision) -> Unit) -> Unit)? = null
+    var controlActiveHandler: ((String, String) -> Unit)? = null
+    var controlStoppedHandler: ((String) -> Unit)? = null
+
     fun start() {
         if (!running.compareAndSet(false, true)) return
         worker = Thread({ runSender() }, "airmirror-pc-sender").apply { isDaemon = true; start() }
     }
 
+    /** 供授权门禁判断忙碌态；与状态机同源，不另建标志位。 */
+    fun hasActiveControl(): Boolean = controlRouter.hasActiveControl()
+
     fun stop() {
         if (!running.compareAndSet(true, false)) return
+        releaseControl("error")
         runCatching { connection?.send(Protocol.Frame(Protocol.Type.BYE)) }
         runCatching { audioSender?.stop() }
         audioSender = null
@@ -553,19 +570,24 @@ class SenderEngine(
                             if (payloadText.startsWith("w=")) {
                                 applyQualityLimit(payloadText)
                             } else {
-                                val signal = SessionControl.decode(frame.payload)
-                                when (signal.op) {
-                                    SessionControl.OP_PAUSE -> paused.set(true)
-                                    SessionControl.OP_RESUME -> {
-                                        paused.set(false)
-                                        ffmpegEncoder?.requestKeyFrame()
-                                        encoder?.requestKeyFrame()
+                                val control = runCatching { ControlPacketCodec.decode(frame.payload) }.getOrNull()
+                                if (control != null && control.direction == ControlPacketCodec.Direction.A2P) {
+                                    handleA2PControl(conn, control)
+                                } else {
+                                    val signal = SessionControl.decode(frame.payload)
+                                    when (signal.op) {
+                                        SessionControl.OP_PAUSE -> paused.set(true)
+                                        SessionControl.OP_RESUME -> {
+                                            paused.set(false)
+                                            ffmpegEncoder?.requestKeyFrame()
+                                            encoder?.requestKeyFrame()
+                                        }
+                                        SessionControl.OP_SYNC -> {
+                                            ffmpegEncoder?.requestKeyFrame()
+                                            encoder?.requestKeyFrame()
+                                        }
+                                        SessionControl.OP_AUDIO -> audioSender?.setEnabled(signal.allow)
                                     }
-                                    SessionControl.OP_SYNC -> {
-                                        ffmpegEncoder?.requestKeyFrame()
-                                        encoder?.requestKeyFrame()
-                                    }
-                                    SessionControl.OP_AUDIO -> audioSender?.setEnabled(signal.allow)
                                 }
                             }
                         }
@@ -576,9 +598,98 @@ class SenderEngine(
             } catch (_: Exception) {
                 // 连接关闭/超时，交由发送循环收口并在 3 秒后重连
             } finally {
+                releaseControl("error")
                 if (running.get() && generation.get() == gen) sessionFailed.set(true)
             }
         }, "airmirror-pc-reader").apply { isDaemon = true; start() }
+    }
+
+    /**
+     * A2P 控制帧：请求走异步授权，输入只在 ACTIVE 注入，停止与断线统一释放。
+     * 未知 op 忽略，非法载荷已在 decode 处拒绝，不会走到这里。
+     */
+    private fun handleA2PControl(conn: PcConnection, packet: ControlPacketCodec.Packet) {
+        when (packet.op) {
+            ControlPacketCodec.OP_REQUEST -> when (val decision = controlRouter.onRequest(packet, conn.secure)) {
+                is PcControlRouter.Decision.Rejected -> sendControl(conn, decision.reply)
+                is PcControlRouter.Decision.Prompt -> {
+                    val handler = controlRequestHandler
+                    if (handler == null) {
+                        sendControl(conn, controlRouter.reject(decision.requestId, decision.nonce, "denied"))
+                        return
+                    }
+                    val request = PcControlRequest(
+                        requestId = decision.requestId,
+                        requesterName = decision.requesterName.ifBlank { "Android 设备" },
+                        source = "同一局域网会话",
+                    )
+                    handler(request, conn.secure) { choice ->
+                        val completed = controlRouter.complete(
+                            decision.requestId,
+                            decision.nonce,
+                            choice == PcControlDecision.ALLOW,
+                            when (choice) {
+                                PcControlDecision.ALLOW -> "ok"
+                                PcControlDecision.DENY -> "denied"
+                                PcControlDecision.TIMEOUT -> "timeout"
+                            },
+                        )
+                        sendControl(conn, completed.reply)
+                        if (completed.activated) {
+                            controlActiveHandler?.invoke(decision.requestId, request.requesterName)
+                        }
+                    }
+                }
+            }
+            ControlPacketCodec.OP_INPUT -> if (controlRouter.acceptInput(packet)) injectInput(packet)
+            ControlPacketCodec.OP_STOP -> if (controlRouter.onStop(packet).isNotEmpty()) {
+                controlInjector.releaseAll()
+                controlStoppedHandler?.invoke(packet.reason)
+            }
+            else -> Unit
+        }
+    }
+
+    /** 归一化坐标直接交给注入器换算主屏像素，避免两端各算一遍。 */
+    private fun injectInput(packet: ControlPacketCodec.Packet) {
+        val direction = ControlPacketCodec.Direction.A2P
+        val requestId = packet.requestId
+        val button = if (packet.btn == "right") PcInputInjector.Button.RIGHT else PcInputInjector.Button.LEFT
+        when (packet.kind) {
+            ControlPacketCodec.InputKind.SCROLL -> {
+                if (packet.action == ControlPacketCodec.InputAction.MOVE ||
+                    packet.action == ControlPacketCodec.InputAction.DOWN
+                ) {
+                    controlInjector.mouseWheel(direction, requestId, packet.dy ?: 0)
+                }
+            }
+            else -> when (packet.action) {
+                ControlPacketCodec.InputAction.DOWN -> {
+                    packet.x?.let { x ->
+                        packet.y?.let { y -> controlInjector.mouseMoveNormalized(direction, requestId, x, y) }
+                    }
+                    controlInjector.mousePress(direction, requestId, button)
+                }
+                ControlPacketCodec.InputAction.MOVE -> packet.x?.let { x ->
+                    packet.y?.let { y -> controlInjector.mouseMoveNormalized(direction, requestId, x, y) }
+                }
+                ControlPacketCodec.InputAction.UP, ControlPacketCodec.InputAction.CANCEL ->
+                    controlInjector.mouseRelease(direction, requestId, button)
+                else -> Unit
+            }
+        }
+    }
+
+    private fun sendControl(conn: PcConnection, packet: ControlPacketCodec.Packet) {
+        runCatching { conn.send(Protocol.Frame(Protocol.Type.CONTROL, payload = packet.encode())) }
+            .onFailure { onStatus("控制应答发送失败") }
+    }
+
+    /** 停止、断线、退出统一入口：状态机收口 + 释放按键，避免卡键。 */
+    private fun releaseControl(reason: String) {
+        val requestId = controlRouter.release(reason)
+        controlInjector.releaseAll()
+        if (requestId.isNotEmpty()) controlStoppedHandler?.invoke(reason)
     }
 
     /**
