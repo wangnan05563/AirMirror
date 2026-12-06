@@ -130,4 +130,22 @@ class PcControlRouterTest {
         assertFalse(router.hasActiveControl())
         assertFalse(router.acceptInput(input(prompt.requestId)))
     }
+
+    @Test
+    fun `reconnect can start a new request after release`() {
+        val router = PcControlRouter()
+        val first = router.onRequest(request(), secure = true) as PcControlRouter.Decision.Prompt
+        router.complete(first.requestId, first.nonce, allow = true)
+        router.release()
+
+        // 断线重连后必须重新授权：新 requestId 可再次进入 Prompt，旧 ID 仍被拒绝。
+        val second = router.onRequest(
+            request("req-2222222222222222", "nonce-222222222222"),
+            secure = true,
+        )
+        assertTrue(second is PcControlRouter.Decision.Prompt)
+        val replay = router.onRequest(request(), secure = true)
+        assertTrue(replay is PcControlRouter.Decision.Rejected)
+        assertEquals("control_busy", (replay as PcControlRouter.Decision.Rejected).reply.reason)
+    }
 }

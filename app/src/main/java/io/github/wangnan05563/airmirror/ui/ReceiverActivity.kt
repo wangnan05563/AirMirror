@@ -247,11 +247,8 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     /** 最近一次投屏的发送端名：首帧读数晚于浮层弹出时，要用它把整行重拼一次。 */
     private var lastSenderName = ""
     private var endConfirmUntil = 0L
-    /** A2P 控制态：请求中的 requestId/nonce 与是否已授权；seq 单调递增供对端去重。 */
-    private var a2pRequestId = ""
-    private var a2pNonce = ""
-    private var a2pActive = false
-    private var a2pSeq = 0L
+    /** A2P 控制态：requestId/active/seq 由它统一持有，断线 reset 后旧请求不可复用。 */
+    private val a2p = A2PControlSession()
     private lateinit var a2pStatusRow: TextView
     private lateinit var a2pRequestRow: TextView
     private val a2pRecognizer = ControlGestureRecognizer()
@@ -399,7 +396,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         controlOverlay = ControlOverlayView(this).apply {
             onStop = {
                 // 同一浮层承载两个方向：A2P 走本机发起的停止，P2A 仍交回无障碍服务收口。
-                if (a2pActive || a2pRequestId.isNotEmpty()) stopA2P("user") else stopControlFromOverlay()
+                if (a2p.active || a2p.requestId.isNotEmpty()) stopA2P("user") else stopControlFromOverlay()
             }
             onExit = {
                 hideControlOverlay()
@@ -1407,17 +1404,17 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private fun refreshA2pRows() {
         if (!::a2pStatusRow.isInitialized) return
         a2pStatusRow.text = when {
-            a2pActive -> "正在控制电脑；点击下方可立即停止"
-            a2pRequestId.isNotEmpty() -> "等待电脑授权（30 秒内未确认将自动拒绝）"
+            a2p.active -> "正在控制电脑；点击下方可立即停止"
+            a2p.requestId.isNotEmpty() -> "等待电脑授权（30 秒内未确认将自动拒绝）"
             !isCasting -> "连接电脑画面后，可从这里请求控制"
             else -> "未控制；每次请求都需要电脑端确认"
         }
-        a2pRequestRow.text = if (a2pActive || a2pRequestId.isNotEmpty()) "停止控制电脑" else "请求控制电脑"
+        a2pRequestRow.text = if (a2p.active || a2p.requestId.isNotEmpty()) "停止控制电脑" else "请求控制电脑"
         A11y.describe(a2pRequestRow, a2pRequestRow.text.toString())
     }
 
     private fun toggleA2PControl() {
-        if (a2pActive || a2pRequestId.isNotEmpty()) {
+        if (a2p.active || a2p.requestId.isNotEmpty()) {
             stopA2P("user")
             return
         }
@@ -1456,24 +1453,22 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             showCornerHint("控制请求未发出，请确认电脑仍在线")
             return
         }
-        a2pRequestId = requestId
-        a2pNonce = nonce
-        a2pSeq = 0
+        a2p.begin(requestId, nonce)
         renderControlState(ControlUiState(ControlUiPhase.REQUESTED, direction = ControlDirection.PHONE_TO_PC))
         showCornerHint("已请求控制电脑")
         refreshSettings()
     }
 
     private fun onA2PResult(packet: ControlPacketCodec.Packet) {
-        if (packet.requestId != a2pRequestId) return
+        // 旧会话迟到的结果不能改当前状态：重连后必须重新请求。
+        if (!a2p.accept(packet.requestId)) return
         if (packet.allow == true) {
-            a2pActive = true
+            a2p.activate(packet.requestId)
             installA2PTouch()
             renderControlState(ControlUiState(ControlUiPhase.ACTIVE, direction = ControlDirection.PHONE_TO_PC))
             showCornerHint("已获得控制权")
         } else {
-            a2pRequestId = ""
-            a2pNonce = ""
+            a2p.reset()
             hideControlOverlay()
             showCornerHint(if (packet.reason == "timeout") "电脑未确认，已自动拒绝" else "电脑拒绝了控制请求")
         }
@@ -1481,7 +1476,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     }
 
     private fun stopA2P(reason: String) {
-        val requestId = a2pRequestId
+        val requestId = a2p.requestId
         if (requestId.isNotEmpty()) {
             runCatching {
                 ControlPacketCodec.Packet(
@@ -1497,9 +1492,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
 
     /** 本地收口：先撤触摸与浮层，再刷状态；远端停止与主动停止共用。 */
     private fun endA2PLocal(reason: String) {
-        a2pActive = false
-        a2pRequestId = ""
-        a2pNonce = ""
+        a2p.reset()
         a2pRecognizer.reset()
         removeA2PTouch()
         hideControlOverlay()
@@ -1519,7 +1512,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     }
 
     private fun handleA2PTouch(event: MotionEvent): Boolean {
-        if (!a2pActive) return false
+        if (!a2p.active) return false
         val width = surfaceView.width
         val height = surfaceView.height
         if (width <= 0 || height <= 0) return true
@@ -1582,12 +1575,13 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
                 ControlGestureRecognizer.Action.CANCEL -> ControlPacketCodec.InputAction.CANCEL
                 else -> continue
             }
-            a2pSeq += 1
+            // 断线后 nextSeq 返回 null：旧触摸事件拿不到序号，不会补发到新会话。
+            val seq = a2p.nextSeq(a2p.requestId) ?: continue
             val packet = ControlPacketCodec.Packet(
                 op = ControlPacketCodec.OP_INPUT,
                 direction = ControlPacketCodec.Direction.A2P,
-                requestId = a2pRequestId,
-                seq = a2pSeq,
+                requestId = a2p.requestId,
+                seq = seq,
                 kind = kind,
                 action = action,
                 x = event.x?.toDouble(),
@@ -2980,7 +2974,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             cornerHint.visibility = View.GONE
             cancelEndConfirm()
             // 断线/结束先收口本机控制态，避免浮层与触摸层停留在失效会话上。
-            if (a2pActive || a2pRequestId.isNotEmpty()) endA2PLocal("error")
+            if (a2p.active || a2p.requestId.isNotEmpty()) endA2PLocal("error")
         }
     }
 
