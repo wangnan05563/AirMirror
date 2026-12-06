@@ -439,6 +439,8 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
                 audioProfile = selectedAudioProfile(),
                 // 会话建立时取开关快照：中途切换只影响下一次握手，避免同一会话能力位反复变化。
                 allowControl = allowControlEnabled(),
+                // 控制审计落用户目录，7 天/10MB 上限由 ControlAuditLog 维护。
+                auditDir = java.io.File(System.getProperty("user.home"), ".airmirror"),
             ),
             onStatus = { message ->
                 SwingUtilities.invokeLater { statusLabel.text = message }

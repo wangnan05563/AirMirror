@@ -3,6 +3,7 @@ package io.github.wangnan05563.airmirror.pc
 import io.github.wangnan05563.airmirror.pc.audio.AudioProfile
 import io.github.wangnan05563.airmirror.pc.audio.AudioSender
 import io.github.wangnan05563.airmirror.pc.audio.WasapiLoopbackCapture
+import io.github.wangnan05563.airmirror.protocol.ControlAuditLog
 import io.github.wangnan05563.airmirror.protocol.ControlPacketCodec
 import io.github.wangnan05563.airmirror.protocol.Handshake
 import io.github.wangnan05563.airmirror.protocol.Protocol
@@ -57,6 +58,8 @@ class SenderEngine(
          * CONTROL_A2P，接收端拿不到能力位，从源头避免“门开着但用户没同意”。
          */
         val allowControl: Boolean = false,
+        /** 控制审计目录；null 表示不落盘（CLI 与单测不污染用户目录）。 */
+        val auditDir: java.io.File? = null,
     )
 
     enum class Backend(val wire: String) {
@@ -144,6 +147,8 @@ class SenderEngine(
     /** A2P 被控端路由：状态机与报文决策；注入器只认 ACTIVE。 */
     private val controlRouter = PcControlRouter()
     private val controlInjector = PcInputInjector(controlRouter.session)
+    /** 控制审计按需落盘，保留策略由 ControlAuditLog 统一处理。 */
+    private val auditLog = config.auditDir?.let { ControlAuditLog(it) }
 
     /**
      * 被控端 UI 钩子。未设置（CLI/无界面）时所有控制请求直接拒绝，
@@ -611,10 +616,20 @@ class SenderEngine(
     private fun handleA2PControl(conn: PcConnection, packet: ControlPacketCodec.Packet) {
         when (packet.op) {
             ControlPacketCodec.OP_REQUEST -> when (val decision = controlRouter.onRequest(packet, conn.secure)) {
-                is PcControlRouter.Decision.Rejected -> sendControl(conn, decision.reply)
+                is PcControlRouter.Decision.Rejected -> {
+                    recordAudit(
+                        ControlAuditLog.Kind.DENY,
+                        packet.requestId,
+                        decision.reply.reason,
+                        decision.reply.reason,
+                    )
+                    sendControl(conn, decision.reply)
+                }
                 is PcControlRouter.Decision.Prompt -> {
+                    recordAudit(ControlAuditLog.Kind.REQUEST, decision.requestId)
                     val handler = controlRequestHandler
                     if (handler == null) {
+                        recordAudit(ControlAuditLog.Kind.DENY, decision.requestId, "denied", "denied")
                         sendControl(conn, controlRouter.reject(decision.requestId, decision.nonce, "denied"))
                         return
                     }
@@ -624,15 +639,22 @@ class SenderEngine(
                         source = "同一局域网会话",
                     )
                     handler(request, conn.secure) { choice ->
+                        val reason = when (choice) {
+                            PcControlDecision.ALLOW -> "ok"
+                            PcControlDecision.DENY -> "denied"
+                            PcControlDecision.TIMEOUT -> "timeout"
+                        }
                         val completed = controlRouter.complete(
                             decision.requestId,
                             decision.nonce,
                             choice == PcControlDecision.ALLOW,
-                            when (choice) {
-                                PcControlDecision.ALLOW -> "ok"
-                                PcControlDecision.DENY -> "denied"
-                                PcControlDecision.TIMEOUT -> "timeout"
-                            },
+                            reason,
+                        )
+                        recordAudit(
+                            if (completed.activated) ControlAuditLog.Kind.GRANT else ControlAuditLog.Kind.DENY,
+                            decision.requestId,
+                            reason,
+                            if (completed.activated) "" else reason,
                         )
                         sendControl(conn, completed.reply)
                         if (completed.activated) {
@@ -641,8 +663,16 @@ class SenderEngine(
                     }
                 }
             }
-            ControlPacketCodec.OP_INPUT -> if (controlRouter.acceptInput(packet)) injectInput(packet)
+            ControlPacketCodec.OP_INPUT -> {
+                if (controlRouter.acceptInput(packet)) {
+                    injectInput(packet)
+                } else {
+                    // 未授权输入只计数，不注入；审计不写坐标。
+                    recordAudit(ControlAuditLog.Kind.INPUT_REJECTED, packet.requestId, "not_active")
+                }
+            }
             ControlPacketCodec.OP_STOP -> if (controlRouter.onStop(packet).isNotEmpty()) {
+                recordAudit(ControlAuditLog.Kind.STOP, packet.requestId, packet.reason)
                 controlInjector.releaseAll()
                 controlStoppedHandler?.invoke(packet.reason)
             }
@@ -685,11 +715,34 @@ class SenderEngine(
             .onFailure { onStatus("控制应答发送失败") }
     }
 
+    /** 控制审计只写元数据；未配置目录时整段跳过，CLI 与单测不落盘。 */
+    private fun recordAudit(
+        kind: ControlAuditLog.Kind,
+        requestId: String,
+        reason: String = "",
+        errorCode: String = "",
+    ) {
+        val log = auditLog ?: return
+        log.append(
+            ControlAuditLog.Entry(
+                timestampMs = System.currentTimeMillis(),
+                sessionId = requestId,
+                direction = "a2p",
+                kind = kind,
+                reason = reason,
+                errorCode = errorCode,
+            ),
+        )
+    }
+
     /** 停止、断线、退出统一入口：状态机收口 + 释放按键，避免卡键。 */
     private fun releaseControl(reason: String) {
         val requestId = controlRouter.release(reason)
         controlInjector.releaseAll()
-        if (requestId.isNotEmpty()) controlStoppedHandler?.invoke(reason)
+        if (requestId.isNotEmpty()) {
+            recordAudit(ControlAuditLog.Kind.STOP, requestId, reason)
+            controlStoppedHandler?.invoke(reason)
+        }
     }
 
     /**
