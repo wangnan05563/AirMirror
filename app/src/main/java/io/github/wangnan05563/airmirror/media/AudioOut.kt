@@ -31,7 +31,8 @@ class AudioOut(
     private val spec: AudioFormat.Spec,
     /**
      * T07194：是否请求 `PERFORMANCE_MODE_LOW_LATENCY`。
-     * 生产路径默认开（[lowLatencyDefault]），探针要同构建做 A/B 时按腿显式传值。
+     * T07247：生产默认由 [LowLatencyAudioPolicy] 的设备白名单决定；debug 包可用
+     * `DEBUG_AUDIO_MODE` 显式覆盖，做同构建 A/B。
      */
     private val lowLatency: Boolean = lowLatencyDefault,
 ) {
@@ -295,6 +296,11 @@ class AudioOut(
     }
 
     private fun newTrack(): AudioTrack {
+        // 只打脱敏键前缀；原始机型/序列号不进日志（SLO §04）
+        Log.i(
+            TAG,
+            "audio track lowLatency=$lowLatency key=${LowLatencyAudioPolicy.currentDeviceKey().take(8)}",
+        )
         // 声道掩码跟采集到的声道数走：单声道却按立体声建声卡，播出来是加速的变调噪音
         val mask = if (spec.channels == 1) AndroidAudioFormat.CHANNEL_OUT_MONO else AndroidAudioFormat.CHANNEL_OUT_STEREO
         val minBuffer = AudioTrack.getMinBufferSize(spec.sampleRate, mask, AndroidAudioFormat.ENCODING_PCM_16BIT)
@@ -363,11 +369,11 @@ class AudioOut(
         private const val QUEUE_TIMEOUT_US = 2_000L
 
         /**
-         * T07194：生产默认开 `PERFORMANCE_MODE_LOW_LATENCY`。
-         * 默认构造下「钟领先发声」p50 45 / p90 78 / max 159ms（T06915），
-         * 低延迟模式把这段水位压到 ~21ms；探针可显式传 false 做同构建 A/B。
+         * T07194：生产默认是否请求低延迟。
+         * T07247：默认值改为设备白名单计算结果（当前白名单为空，A 档真机等全部回退）；
+         * debug 包可用 `DEBUG_AUDIO_MODE` 覆盖，仅用于复测，不改变生产策略。
          */
         @Volatile
-        var lowLatencyDefault: Boolean = true
+        var lowLatencyDefault: Boolean = LowLatencyAudioPolicy.isEnabledForCurrentDevice()
     }
 }
