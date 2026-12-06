@@ -70,7 +70,8 @@
 | [验收证据落盘规范](validation/AirMirror-规范-验收证据落盘.md) | 证据桶、INDEX 格式、脱敏要求与守卫 |
 | [证据脱敏 sidecar 规范](validation/AirMirror-规范-证据脱敏sidecar.md) | 可还原代号 + 不入库 sidecar 的口径 |
 | [API 兼容矩阵（2026-11-28）](validation/AirMirror-矩阵-API兼容-20261128.md) | API 22/24/29/31 首页、二维码、投屏码与 P2A 只读矩阵 |
-| [音频低延迟 A/B 报告（2026-12-06）](validation/AirMirror-报告-音频低延迟AB-20261206.md) | 真机 10 分钟双档复测；低延迟档欠载为默认档 3.3 倍，建议回退 |
+| [音频低延迟 A/B 报告（2026-12-06）](validation/AirMirror-报告-音频低延迟AB-20261206.md) | 真机 10 分钟双档基线；低延迟档欠载为默认档 3.3 倍 |
+| [音频低延迟白名单回退报告（2026-12-06）](validation/AirMirror-报告-音频低延迟白名单回退-20261206.md) | 白名单回退落地；低延迟档欠载 67.5 次/分（默认档 20.4 倍），维持空白名单 |
 | [API 性能测试报告（2026-11-30）](validation/AirMirror-报告-性能测试-20261130.md) | HTTP API 基线、压力、稳定性与优化复测 |
 | [SonarQube 质量报告（2026-11-26）](quality/AirMirror-报告-SonarQube-20261126.md) | 最终指标、质量门禁与构建结果 |
 
