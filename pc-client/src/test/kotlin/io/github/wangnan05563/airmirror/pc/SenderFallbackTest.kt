@@ -19,10 +19,11 @@ class SenderFallbackTest {
         val reasons = listOf(
             SenderFallback.NO_FFMPEG,
             SenderFallback.NO_FIRST_FRAME,
+            SenderFallback.CAPTURE_STALLED,
             SenderFallback.CAPTURE_EXITED,
             SenderFallback.INVALID_CONFIG,
         )
-        assertEquals("四个原因码互不相同", reasons.size, reasons.distinct().size)
+        assertEquals("五个原因码互不相同", reasons.size, reasons.distinct().size)
         assertTrue(reasons.none { it.isBlank() })
     }
 

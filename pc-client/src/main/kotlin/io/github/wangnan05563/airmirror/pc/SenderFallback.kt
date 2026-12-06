@@ -4,12 +4,13 @@ package io.github.wangnan05563.airmirror.pc
  * 发送端回退与档位文案。
  *
  * 独立出来只为一件事：回退原因必须由调用方给出，而不是由 runLegacy 猜测。
- * 历史缺陷是 FFmpeg 明明在跑（5 秒无帧 / 子进程退出 / CONFIG 残缺）却被报成
+ * 历史缺陷是 FFmpeg 明明在跑（首帧/中途无帧、子进程退出、CONFIG 残缺）却被报成
  * 「未找到 FFmpeg」，同一份日志前后自相矛盾，低帧率因此无法归因。
  */
 internal object SenderFallback {
     const val NO_FFMPEG = "no-ffmpeg"
     const val NO_FIRST_FRAME = "no-first-frame"
+    const val CAPTURE_STALLED = "capture-stalled"
     const val CAPTURE_EXITED = "capture-exited"
     const val INVALID_CONFIG = "invalid-config"
     const val UNKNOWN = "unknown"

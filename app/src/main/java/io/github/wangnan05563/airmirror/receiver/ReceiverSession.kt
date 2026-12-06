@@ -1536,7 +1536,7 @@ class ReceiverSession(
                         + "累计=${activeStats?.held ?: 0} 提前放行=${videoHold.forced} "
                         + "扣帧时长=$holdText 画面延迟(管线/含扣帧)p90=$p90Text win=${holdWin?.seq ?: "UNKNOWN"} "
                         + "钟领先发声=${lead ?: "UNKNOWN"}ms 对耳=${ear?.toString() ?: "UNKNOWN"}ms "
-                        + "欠载=${out.underrunCount()} -> $action/${avSync.state}",
+                        + "欠载=${out.underrunCountOrNull()?.toString() ?: "UNKNOWN"} -> $action/${avSync.state}",
             )
         }
         when (action) {

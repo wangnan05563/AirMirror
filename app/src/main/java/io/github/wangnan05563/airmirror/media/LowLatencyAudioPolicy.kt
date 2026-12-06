@@ -20,27 +20,43 @@ import java.util.Locale
  */
 internal object LowLatencyAudioPolicy {
 
+    private val KEY_PATTERN = Regex("^[0-9a-f]{16}$")
+
     /**
      * 当前没有机型通过 T07247 的复测门槛，因此白名单为空，所有设备先回退普通 AudioTrack。
      * 后续新增条目必须同时留下 10 分钟 A/B 证据，不能凭单次短会话说“听感正常”。
      */
-    private val ALLOWLIST: Set<String> = emptySet()
+    private val ALLOWLIST: Set<String> = normalizeAllowlist(emptySet())
+
+    /** 设备键只算一次；异常时返回 unknown，日志和策略都不应阻断音频初始化。 */
+    private val cachedDeviceKey: String by lazy {
+        runCatching { deviceKey(Build.MANUFACTURER, Build.MODEL, Build.DEVICE) }
+            .getOrDefault("unknown")
+    }
 
     /** 生产路径的唯一入口：API 26+ 且设备键在白名单内才请求低延迟。 */
-    fun isEnabledForCurrentDevice(): Boolean =
-        isEnabledFor(
-            key = currentDeviceKey(),
+    fun isEnabledForCurrentDevice(): Boolean {
+        // 空白名单是当前产品口径，提前返回既避免无谓哈希，也避免初始化异常扩大。
+        if (ALLOWLIST.isEmpty()) return false
+        return isEnabledFor(
+            key = cachedDeviceKey,
             sdk = Build.VERSION.SDK_INT,
             allowlist = ALLOWLIST,
         )
+    }
 
     /** 纯函数入口，便于 JVM 单测；[allowlist] 只传测试用的假键。 */
     internal fun isEnabledFor(key: String, sdk: Int, allowlist: Set<String>): Boolean =
         sdk >= Build.VERSION_CODES.O && key in allowlist
 
     /** 当前设备的脱敏键；日志只允许打印前 8 位。 */
-    fun currentDeviceKey(): String =
-        deviceKey(Build.MANUFACTURER, Build.MODEL, Build.DEVICE)
+    fun currentDeviceKey(): String = cachedDeviceKey
+
+    /** 统一大小写/空白并丢掉非法键，避免手填白名单时静默命中失败。 */
+    internal fun normalizeAllowlist(keys: Set<String>): Set<String> =
+        keys.mapNotNull { raw ->
+            raw.trim().lowercase(Locale.ROOT).takeIf { it.matches(KEY_PATTERN) }
+        }.toSet()
 
     internal fun deviceKey(manufacturer: String?, model: String?, device: String?): String {
         val raw = listOf(manufacturer, model, device)

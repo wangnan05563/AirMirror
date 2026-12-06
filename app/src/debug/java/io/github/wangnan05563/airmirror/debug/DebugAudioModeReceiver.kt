@@ -13,7 +13,12 @@ import io.github.wangnan05563.airmirror.media.AudioOut
 class DebugAudioModeReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ACTION) return
-        AudioOut.lowLatencyDefault = intent.getBooleanExtra(EXTRA_LOW_LATENCY, true)
+        // 空广播不能隐式开启；必须显式带 low_latency=true/false，避免 adb/第三方误触发。
+        if (!intent.hasExtra(EXTRA_LOW_LATENCY)) {
+            Log.w(TAG, "ignored $ACTION without $EXTRA_LOW_LATENCY")
+            return
+        }
+        AudioOut.lowLatencyDefault = intent.getBooleanExtra(EXTRA_LOW_LATENCY, false)
         Log.i(TAG, "lowLatencyDefault=${AudioOut.lowLatencyDefault}")
     }
 

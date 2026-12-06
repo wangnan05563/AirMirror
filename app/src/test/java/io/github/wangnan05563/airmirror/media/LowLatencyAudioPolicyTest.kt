@@ -12,6 +12,10 @@ class LowLatencyAudioPolicyTest {
     @Test
     fun `an empty allowlist always falls back`() {
         assertFalse(LowLatencyAudioPolicy.isEnabledFor("abc123", sdk = 35, allowlist = emptySet()))
+        assertFalse(
+            "生产空白名单必须直接关闭，不能依赖 Build 字段",
+            LowLatencyAudioPolicy.isEnabledForCurrentDevice(),
+        )
     }
 
     @Test
@@ -22,9 +26,19 @@ class LowLatencyAudioPolicyTest {
     }
 
     @Test
-    fun `api 25 never enables the low latency path`() {
+    fun `api 26 is the inclusive boundary`() {
         val key = LowLatencyAudioPolicy.deviceKey("Acme", "X1", "x1")
+        assertTrue(LowLatencyAudioPolicy.isEnabledFor(key, sdk = 26, allowlist = setOf(key)))
         assertFalse(LowLatencyAudioPolicy.isEnabledFor(key, sdk = 25, allowlist = setOf(key)))
+    }
+
+    @Test
+    fun `allowlist entries are normalized and invalid keys are dropped`() {
+        val key = LowLatencyAudioPolicy.deviceKey("Acme", "X1", "x1")
+        val normalized = LowLatencyAudioPolicy.normalizeAllowlist(
+            setOf("  ${key.uppercase()}  ", key, "not-a-key", ""),
+        )
+        assertEquals(setOf(key), normalized)
     }
 
     @Test

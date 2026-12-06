@@ -242,10 +242,13 @@ class AudioOut(
 
     /**
      * 声卡欠载次数（T07194 A/B 用）。`getUnderrunCount` 是 API 24 才有的，
-     * 低版本返回 -1 表示「该设备没有这个计数」，不当 0 用。
+     * 低版本/读取失败返回 null 表示“该设备没有这个计数”，不当 0 用。
      */
-    fun underrunCount(): Int =
-        if (Build.VERSION.SDK_INT >= 24) runCatching { track.underrunCount }.getOrDefault(-1) else -1
+    fun underrunCountOrNull(): Int? =
+        if (Build.VERSION.SDK_INT >= 24) runCatching { track.underrunCount }.getOrNull() else null
+
+    /** 兼容旧调试页：保留 -1 哨兵；正式日志请用 [underrunCountOrNull] 区分 UNKNOWN。 */
+    fun underrunCount(): Int = underrunCountOrNull() ?: -1
 
     /** 主时钟比真实发声超前多少毫秒（送卡位置 − 播出位置）；时间戳不可用时回 null，不当 0 用。 */
     fun clockLeadMs(): Int? {
@@ -306,29 +309,14 @@ class AudioOut(
         val minBuffer = AudioTrack.getMinBufferSize(spec.sampleRate, mask, AndroidAudioFormat.ENCODING_PCM_16BIT)
             .coerceAtLeast(4 * 1024)
         return if (Build.VERSION.SDK_INT >= 23) {
-            val builder = AudioTrack.Builder()
-                .setAudioFormat(
-                    AndroidAudioFormat.Builder()
-                        .setEncoding(AndroidAudioFormat.ENCODING_PCM_16BIT)
-                        .setSampleRate(spec.sampleRate)
-                        .setChannelMask(mask)
-                        .build(),
-                )
-                .setBufferSizeInBytes(minBuffer * 2)
-                .setTransferMode(AudioTrack.MODE_STREAM)
-                // USAGE_MEDIA 让镜像声音走媒体音量通道，与投屏内容的听感一致
-                .setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
-                        .build(),
-                )
-            // T07194：API 26 才有 PERFORMANCE_MODE_LOW_LATENCY；低版本保持默认构造。
-            if (lowLatency && Build.VERSION.SDK_INT >= 26) {
-                runCatching { builder.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY) }
-                    .onFailure { Log.w(TAG, "low-latency mode rejected: ${Redactor.throwable(it)}") }
+            try {
+                buildTrack(mask, minBuffer, requestLowLatency = lowLatency)
+            } catch (e: Exception) {
+                if (!lowLatency) throw e
+                // 某些 OEM 在 build() 阶段才拒绝低延迟模式；不能让整条音频因此消失。
+                Log.w(TAG, "low-latency track build failed, fallback normal: ${Redactor.throwable(e)}")
+                buildTrack(mask, minBuffer, requestLowLatency = false)
             }
-            builder.build()
         } else {
             @Suppress("DEPRECATION")
             AudioTrack(
@@ -340,6 +328,40 @@ class AudioOut(
                 AudioTrack.MODE_STREAM,
             )
         }
+    }
+
+    private fun buildTrack(mask: Int, minBuffer: Int, requestLowLatency: Boolean): AudioTrack {
+        val builder = AudioTrack.Builder()
+            .setAudioFormat(
+                AndroidAudioFormat.Builder()
+                    .setEncoding(AndroidAudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(spec.sampleRate)
+                    .setChannelMask(mask)
+                    .build(),
+            )
+            .setBufferSizeInBytes(minBuffer * 2)
+            .setTransferMode(AudioTrack.MODE_STREAM)
+            // USAGE_MEDIA 让镜像声音走媒体音量通道，与投屏内容的听感一致
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
+                    .build(),
+            )
+        // T07194：API 26 才有 PERFORMANCE_MODE_LOW_LATENCY；低版本保持默认构造。
+        if (requestLowLatency && Build.VERSION.SDK_INT >= 26) {
+            runCatching { builder.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY) }
+                .onFailure { Log.w(TAG, "low-latency mode rejected: ${Redactor.throwable(it)}") }
+        }
+        val track = builder.build()
+        if (Build.VERSION.SDK_INT >= 26) {
+            val actual = runCatching { track.performanceMode }.getOrDefault(-1)
+            Log.i(TAG, "audio track actual performanceMode=$actual requested=$requestLowLatency")
+            if (requestLowLatency && actual != AudioTrack.PERFORMANCE_MODE_LOW_LATENCY) {
+                Log.w(TAG, "low-latency mode was requested but not granted (actual=$actual)")
+            }
+        }
+        return track
     }
 
     private fun inputBuffer(index: Int): ByteBuffer =

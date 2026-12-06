@@ -303,6 +303,7 @@ class SenderEngine(
             } else {
                 5_000_000_000L
             }
+        val noFrameTimeoutSec = noFrameTimeoutNs / 1_000_000_000L
         while (running.get() && !sessionFailed.get()) {
             // 接收端可在会话中下发新的画质上限；每次变化重建编码器，不重握手、不换投屏码。
             val generation = limitGeneration.get()
@@ -363,6 +364,7 @@ class SenderEngine(
             )
             ffmpegEncoder = encoder
             encoder.start()
+            onStatus("FFmpeg 等待首帧，最多 ${noFrameTimeoutSec} 秒")
             var startedAt = System.nanoTime()
             var gdiFallbackGraceUsed = false
             while (running.get() && !sessionFailed.get() && limitGeneration.get() == generation) {
@@ -371,10 +373,12 @@ class SenderEngine(
                     return false
                 }
                 if (!encoder.isAlive()) {
-                    // WGC 子进程/helper 提前退出时，编码器内部可能刚把 activeMode 切到 GDI；
+                    // WGC/ddagrab 子进程提前退出时，编码器内部可能刚切到 GDI；
                     // 给回退链一次重新出帧的宽限，避免外层过早掉到 JCodec。
                     if (!gdiFallbackGraceUsed &&
-                        (encoder.fallbackFromWgc("WGC 进程提前退出") || encoder.isUsingGdiFallback())
+                        (encoder.fallbackFromDdagrab("FFmpeg 采集进程提前退出") ||
+                            encoder.fallbackFromWgc("FFmpeg 采集进程提前退出") ||
+                            encoder.isUsingGdiFallback())
                     ) {
                         gdiFallbackGraceUsed = true
                         startedAt = System.nanoTime()
@@ -383,17 +387,31 @@ class SenderEngine(
                     ffmpegExitReason = SenderFallback.CAPTURE_EXITED
                     return false
                 }
-                if (encoder.lastFrameNanos() == 0L && System.nanoTime() - startedAt >= noFrameTimeoutNs) {
+                val lastFrame = encoder.lastFrameNanos()
+                val silentNs =
+                    if (lastFrame == 0L) System.nanoTime() - startedAt
+                    else System.nanoTime() - lastFrame
+                if (silentNs >= noFrameTimeoutNs) {
+                    // ddagrab 先换安全编码器；WGC 再走自己的窗口 GDI 回退。
+                    if (encoder.fallbackFromDdagrab("FFmpeg ${noFrameTimeoutSec} 秒无帧")) {
+                        startedAt = System.nanoTime()
+                        continue
+                    }
                     if (!gdiFallbackGraceUsed &&
-                        (encoder.fallbackFromWgc("FFmpeg WGC 5 秒无帧") || encoder.isUsingGdiFallback())
+                        (encoder.fallbackFromWgc("FFmpeg ${noFrameTimeoutSec} 秒无帧") ||
+                            encoder.isUsingGdiFallback())
                     ) {
                         gdiFallbackGraceUsed = true
                         startedAt = System.nanoTime()
                         continue
                     }
-                    ffmpegExitReason = SenderFallback.NO_FIRST_FRAME
+                    ffmpegExitReason = if (lastFrame == 0L) {
+                        SenderFallback.NO_FIRST_FRAME
+                    } else {
+                        SenderFallback.CAPTURE_STALLED
+                    }
                     val stderrTail = encoder.stderrTailText()
-                    onStatus("FFmpeg 5 秒无帧，采集进程仍在运行")
+                    onStatus("FFmpeg ${noFrameTimeoutSec} 秒无帧，采集进程仍在运行")
                     if (stderrTail.isNotBlank()) onStatus("FFmpeg stderr 尾部：" + stderrTail)
                     return false
                 }

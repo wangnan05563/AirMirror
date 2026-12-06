@@ -11,8 +11,12 @@ import java.util.concurrent.atomic.AtomicReference
  * Windows 原生采集/编码链：FFmpeg 子进程。
  *
  * 采集优先 `ddagrab`（DXGI Desktop Duplication，GPU 抓屏；WGC 当前环境不可编译时的回退路径），
- * 失败自动回退 `gdigrab`；CPU 采集帧编码统一优先 `libx264`（`h264_mf` 在 gdigrab/rawvideo 输入上崩溃或不出帧），
- * 失败依次回退 `h264_qsv` / `libopenh264` / `libx264`。
+ * 失败自动回退 `gdigrab`。编码器按采集模式选：
+ * - WGC/gdigrab：优先 `libx264`，其次 `libopenh264`，最后才考虑 `h264_qsv`；
+ * - ddagrab：优先 `h264_qsv`，其次 `libx264`，最后 `libopenh264`。
+ *
+ * `h264_mf` 在 gdigrab/rawvideo/ddagrab 输入上都出现过崩溃或不出帧，因此只保留探测记录，
+ * 不再进入任何采集模式的安全候选链；没有安全编码器时直接失败，让外层回退 JCodec。
  *
  * 输出 `-f h264` 到 stdout，由 [AnnexBAccessUnitParser] 按 AUD 切帧；
  * JCodec 软编保留为缺 FFmpeg 时的兜底。
@@ -38,9 +42,25 @@ class FfmpegCaptureEncoder(
 
     enum class CaptureMode { AUTO, DDAGRAB, GDIGRAB, WINDOW_GDIGRAB, WINDOW_WGC }
 
-    private companion object {
+    internal companion object {
         /** ffmpeg 的像素格式参数名：四种采集后端的命令行都要用，抽常量防止拼错。 */
         const val PIX_FMT_ARG = "-pix_fmt"
+
+        private val DDAGRAB_ENCODERS = listOf("h264_qsv", "libx264", "libopenh264")
+        private val SOFTWARE_ENCODERS = listOf("libx264", "libopenh264", "h264_qsv")
+
+        /**
+         * 纯函数选择编码器，便于单测覆盖候选矩阵。`h264_mf` 永远不在候选里：
+         * 它在多种 rawvideo/GPU 输入上会崩溃或不出帧，不能作为“最后可用项”兜底。
+         */
+        internal fun chooseEncoder(
+            mode: CaptureMode,
+            candidates: Collection<String>,
+            failed: Set<String> = emptySet(),
+        ): String? = encodersFor(mode).firstOrNull { it in candidates && it !in failed }
+
+        private fun encodersFor(mode: CaptureMode): List<String> =
+            if (mode == CaptureMode.DDAGRAB) DDAGRAB_ENCODERS else SOFTWARE_ENCODERS
 
         /**
          * 桌面/窗口 gdigrab 在 1920x1080 **采集源**下的实测上限。A/B：本机桌面 1920x1080，
@@ -109,16 +129,19 @@ class FfmpegCaptureEncoder(
     private var wgcFallbackDone = false
     @Volatile private var lastFrameAt = 0L
     @Volatile private var activeMode: CaptureMode = initialMode
-    @Volatile private var encoderName: String = "h264_qsv"
+    @Volatile private var encoderName: String = ""
     private val encoderCandidates = ArrayList<String>()
-    private var encoderIndex = 0
+    /** 当前采集模式下已经失败过的编码器；切采集模式时清空，避免回退链反复撞同一个坑。 */
+    private val failedEncoders = mutableSetOf<String>()
+    /** 采集线程与外层看门狗都会触发回退，状态切换必须串行，避免连续跳过多个编码器。 */
+    private val fallbackLock = Any()
 
     fun start() {
         if (!running.compareAndSet(false, true)) return
         encoderCandidates.clear()
         encoderCandidates.addAll(selectEncoders(ffmpeg))
-        encoderIndex = 0
-        encoderName = encoderCandidates.firstOrNull() ?: "libopenh264"
+        synchronized(failedEncoders) { failedEncoders.clear() }
+        encoderName = ""
         worker = Thread({ runLoop() }, "airmirror-ffmpeg").apply { isDaemon = true; start() }
     }
 
@@ -152,7 +175,10 @@ class FfmpegCaptureEncoder(
                 startProcess(mode)
             } catch (e: Exception) {
                 onError("FFmpeg 启动失败：${e.message}")
-                break
+                val next = nextSafeEncoder(mode)
+                if (next == null) break
+                onError("启动失败，切换编码器 $next 重试")
+                continue
             }
             processRef.set(process)
             val exitedEarly = process.waitFor(1500, TimeUnit.MILLISECONDS)
@@ -169,30 +195,39 @@ class FfmpegCaptureEncoder(
         running.set(false)
     }
 
-    /** 进程还没出流就退出：ddagrab 先回退 gdigrab，仍失败再换编码器；返回 false 表示终止循环。 */
+    /** 切换采集模式时清空编码器失败记录，让新模式从该模式的首选编码器重新开始。 */
+    private fun setActiveMode(next: CaptureMode) {
+        synchronized(fallbackLock) {
+            if (activeMode == next) return
+            activeMode = next
+            synchronized(failedEncoders) { failedEncoders.clear() }
+            encoderName = ""
+        }
+    }
+
+    /** 进程还没出流就退出：ddagrab 先换安全编码器，编码器链耗尽后才回退 gdigrab。 */
     private fun handleEarlyExit(mode: CaptureMode, process: Process): Boolean {
         val code = process.exitValue()
         helperRef.getAndSet(null)?.let { runCatching { it.destroy() } }
-        val err = readStderrTail(process)
+        val err = stderrSnapshot()
         if (mode == CaptureMode.WINDOW_WGC && !wgcFallbackDone) {
             wgcFallbackDone = true
-            activeMode = CaptureMode.WINDOW_GDIGRAB
+            setActiveMode(CaptureMode.WINDOW_GDIGRAB)
             onError("WGC 窗口捕获不可用（exit=$code），回退单窗口 GDI：$err")
             return true
         }
         if (mode == CaptureMode.WINDOW_GDIGRAB && !windowFallbackDone) {
             windowFallbackDone = true
-            activeMode = CaptureMode.GDIGRAB
+            setActiveMode(CaptureMode.GDIGRAB)
             onError("窗口捕获不可用（exit=$code），回退桌面 gdigrab：$err")
             return true
         }
-        if (mode == CaptureMode.DDAGRAB && !ddagrabFallbackDone) {
-            ddagrabFallbackDone = true
-            activeMode = CaptureMode.GDIGRAB
-            onError("ddagrab 不可用（exit=$code），回退 gdigrab")
-            return true
+        if (mode == CaptureMode.DDAGRAB) {
+            if (advanceDdagrabFallback("ddagrab 编码器 $encoderName 启动失败（exit=$code）", err)) return true
+            onError("FFmpeg 提前退出（exit=$code）：$err")
+            return false
         }
-        val next = nextEncoder()
+        val next = nextSafeEncoder(mode)
         if (next != null) {
             onError("$encoderName 启动失败（exit=$code），切换 $next：$err")
             return true
@@ -201,7 +236,7 @@ class FfmpegCaptureEncoder(
         return false
     }
 
-    /** 正常读完 stdout 后的收尾：返回 true 表示需要按新的 activeMode 重新拉起子进程。 */
+    /** 正常读完 stdout 后的收尾：返回 true 表示需要按新的 activeMode/编码器重新拉起子进程。 */
     private fun finishProcess(process: Process, mode: CaptureMode): Boolean {
         val exit = runCatching { process.waitFor(500, TimeUnit.MILLISECONDS) }.getOrDefault(false)
         if (!exit && restartRequested.get()) {
@@ -213,23 +248,27 @@ class FfmpegCaptureEncoder(
         }
         val code = runCatching { process.exitValue() }.getOrDefault(-1)
         if (!running.get() || code == 0) return false
-        val err = readStderrTail(process)
+        val err = stderrSnapshot()
         if (mode == CaptureMode.WINDOW_WGC && !wgcFallbackDone) {
             wgcFallbackDone = true
-            activeMode = CaptureMode.WINDOW_GDIGRAB
+            setActiveMode(CaptureMode.WINDOW_GDIGRAB)
             onError("WGC 窗口捕获失败（exit=$code），回退单窗口 GDI：$err")
             return true
         }
         if (mode == CaptureMode.WINDOW_GDIGRAB && !windowFallbackDone) {
             windowFallbackDone = true
-            activeMode = CaptureMode.GDIGRAB
+            setActiveMode(CaptureMode.GDIGRAB)
             onError("窗口捕获失败（exit=$code），回退桌面 gdigrab：$err")
             return true
         }
-        if (mode == CaptureMode.DDAGRAB && !ddagrabFallbackDone) {
-            ddagrabFallbackDone = true
-            activeMode = CaptureMode.GDIGRAB
-            onError("ddagrab 失败（exit=$code），回退 gdigrab：$err")
+        if (mode == CaptureMode.DDAGRAB) {
+            if (advanceDdagrabFallback("ddagrab 采集失败（exit=$code）", err)) return true
+            onError("FFmpeg 退出（exit=$code）：$err")
+            return false
+        }
+        val next = nextSafeEncoder(mode)
+        if (next != null) {
+            onError("$encoderName 退出（exit=$code），切换 $next：$err")
             return true
         }
         onError("FFmpeg 退出（exit=$code）：$err")
@@ -237,19 +276,59 @@ class FfmpegCaptureEncoder(
     }
 
     /**
+     * ddagrab 失败时的统一递进：
+     * 1. 保持 ddagrab，换下一个安全编码器；
+     * 2. 安全编码器耗尽后，才回退桌面 gdigrab。
+     *
+     * 返回 true 表示 activeMode/encoderName 已经变化，调用方应重启子进程。
+     */
+    private fun advanceDdagrabFallback(reason: String, detail: String): Boolean = synchronized(fallbackLock) {
+        if (activeMode != CaptureMode.DDAGRAB) return false
+        val next = nextSafeEncoder(CaptureMode.DDAGRAB)
+        if (next != null) {
+            onError("$reason，保持 ddagrab 切换编码器 $next" + detailSuffix(detail))
+            return true
+        }
+        if (!ddagrabFallbackDone) {
+            ddagrabFallbackDone = true
+            setActiveMode(CaptureMode.GDIGRAB)
+            onError("$reason，编码器链已耗尽，回退 gdigrab" + detailSuffix(detail))
+            return true
+        }
+        false
+    }
+
+    private fun detailSuffix(detail: String): String = if (detail.isBlank()) "" else "：$detail"
+
+    /**
      * WGC helper 活着但迟迟不出帧（例如选中了受保护/最小化窗口，或 CreateForWindow 卡住）时，
-     * 外层 5 秒无帧看门狗调用这里切到单窗口 GDI，而不是直接掉到 JCodec。
+     * 外层无帧看门狗调用这里切到单窗口 GDI，而不是直接掉到 JCodec。
      * 只允许从 WGC 切一次；窗口 GDI 再失败会由既有链路回退桌面 GDI。
      */
-    fun fallbackFromWgc(reason: String): Boolean {
+    fun fallbackFromWgc(reason: String): Boolean = synchronized(fallbackLock) {
         if (activeMode != CaptureMode.WINDOW_WGC || wgcFallbackDone) return false
         wgcFallbackDone = true
-        activeMode = CaptureMode.WINDOW_GDIGRAB
+        setActiveMode(CaptureMode.WINDOW_GDIGRAB)
+        lastFrameAt = 0L
         onError("$reason，回退单窗口 GDI")
         restartRequested.set(true)
         helperRef.getAndSet(null)?.let { runCatching { it.destroyForcibly() } }
         processRef.get()?.let { runCatching { it.destroyForcibly() } }
-        return true
+        true
+    }
+
+    /**
+     * ddagrab 活着但迟迟不出帧（QSV/滤镜/桌面会话卡住）时，由外层看门狗调用。
+     * 先换安全编码器，仍不行再回退 gdigrab；返回 true 表示已在同一实例内重排了采集链。
+     */
+    fun fallbackFromDdagrab(reason: String): Boolean = synchronized(fallbackLock) {
+        if (activeMode != CaptureMode.DDAGRAB) return false
+        if (!advanceDdagrabFallback(reason, stderrTailText())) return false
+        lastFrameAt = 0L
+        restartRequested.set(true)
+        helperRef.getAndSet(null)?.let { runCatching { it.destroyForcibly() } }
+        processRef.get()?.let { runCatching { it.destroyForcibly() } }
+        true
     }
 
     /**
@@ -289,18 +368,22 @@ class FfmpegCaptureEncoder(
     /** 本实例实际出帧率：命令行 `-framerate` 与 GOP 都按它构造，展示画质档时也应以此为准。 */
     fun currentFps(): Int = effectiveFps
 
-    /** WGC 已切到 GDI，外层看门狗据此给回退链一段重新出帧的宽限，而不是立即掉 JCodec。 */
-    fun isUsingGdiFallback(): Boolean = wgcFallbackDone && activeMode != CaptureMode.WINDOW_WGC
+    /** 当前是否处在 GDI 回退链上；外层看门狗据此给一次重新出帧的宽限。 */
+    fun isUsingGdiFallback(): Boolean =
+        activeMode == CaptureMode.GDIGRAB && (wgcFallbackDone || ddagrabFallbackDone)
 
     private fun resolveMode(): CaptureMode = when (val mode = activeMode) {
-        CaptureMode.AUTO -> CaptureMode.DDAGRAB
+        CaptureMode.AUTO -> {
+            setActiveMode(CaptureMode.DDAGRAB)
+            CaptureMode.DDAGRAB
+        }
         CaptureMode.WINDOW_WGC -> {
             val helper = wgcHelper
             if (helper == null || !helper.isFile || windowHwnd <= 0L) {
                 // WGC helper 缺失时直接退到桌面 GDI：单窗口 gdigrab 在窗口被遮住/
                 // 跨屏负坐标时可能整进程崩溃，先保证可用的 GDI 回退链不断。
                 onError("WGC helper 不可用，回退桌面 GDI")
-                activeMode = CaptureMode.GDIGRAB
+                setActiveMode(CaptureMode.GDIGRAB)
                 CaptureMode.GDIGRAB
             } else {
                 mode
@@ -310,30 +393,15 @@ class FfmpegCaptureEncoder(
     }
 
     /**
-     * WGC/gdigrab 走 CPU 帧输入，固定优先软编：
-     * - WGC helper 通过 stdin 喂 BGRA rawvideo，实测 h264_mf 在这种管道输入上会一直不出帧；
-     * - gdigrab 在本机 FFmpeg 9.0.2 上接 h264_mf 会直接以 0xC0000005 崩溃。
-     * ddagrab 是唯一的 GPU 抓屏路径：1080p30 软编会把 CPU 吃满、音频帧被压到 ~10fps，
-     * 因此优先 QSV（系统内存帧可直接喂），QSV 不可用时再回退 libx264。
+     * 按采集模式的安全优先级选择编码器。`h264_mf` 永远不参与选择；
+     * 某个编码器失败后加入 [failedEncoders]，重启时不会再次选中它。
      */
-    private fun encoderFor(mode: CaptureMode): String {
-        if (mode == CaptureMode.DDAGRAB) {
-            val preferred = listOf("h264_qsv", "libx264", "libopenh264")
-                .firstOrNull { it in encoderCandidates }
-            if (preferred != null && encoderName != preferred) encoderName = preferred
-            return encoderName
-        }
-        val softwareModes = setOf(
-            CaptureMode.WINDOW_WGC,
-            CaptureMode.WINDOW_GDIGRAB,
-            CaptureMode.GDIGRAB,
-        )
-        if (mode in softwareModes && encoderName !in setOf("libx264", "libopenh264")) {
-            val preferred = listOf("libx264", "libopenh264")
-                .firstOrNull { it in encoderCandidates }
-            if (preferred != null) encoderName = preferred
-        }
-        return encoderName
+    private fun encoderFor(mode: CaptureMode): String = synchronized(fallbackLock) {
+        val chosen = synchronized(failedEncoders) {
+            chooseEncoder(mode, encoderCandidates, failedEncoders)
+        } ?: error("没有可用的安全编码器：mode=$mode candidates=$encoderCandidates")
+        if (encoderName != chosen) encoderName = chosen
+        chosen
     }
 
     private fun startProcess(mode: CaptureMode): Process {
@@ -437,8 +505,17 @@ class FfmpegCaptureEncoder(
         pb.redirectErrorStream(false)
         pb.redirectInput(ProcessBuilder.Redirect.PIPE)
         val process = pb.start()
+        // 新进程从“未出帧”重新计时，避免重启后沿用上一个进程的最后出帧时间。
+        lastFrameAt = 0L
+        onError("FFmpeg 采集 ${mode.name}，编码器=$encoder")
         if (mode == CaptureMode.WINDOW_WGC) {
-            startWgcHelper(process)
+            try {
+                startWgcHelper(process)
+            } catch (e: Exception) {
+                // helper 起不来时 FFmpeg 会一直等 stdin；必须回收子进程，避免 runLoop 重试时泄漏。
+                runCatching { process.destroyForcibly() }
+                throw e
+            }
         } else {
             process.outputStream.close()
         }
@@ -558,38 +635,52 @@ class FfmpegCaptureEncoder(
         return out.toByteArray()
     }
 
-    private fun readStderrTail(process: Process): String {
-        return runCatching {
-            val text = process.errorStream.readNBytes(1200).toString(Charsets.UTF_8)
-            text.replace('\n', ' ').take(400)
-        }.getOrDefault("")
+    /** 等 stderr 线程把最后几行收进环形缓冲，避免直接和它抢同一个 Process 流。 */
+    private fun stderrSnapshot(): String {
+        runCatching { stderrThread?.join(120) }
+        return stderrTailText()
     }
 
     private fun selectEncoders(ffmpeg: File): List<String> {
-        val output = runCatching {
-            val p = ProcessBuilder(ffmpeg.absolutePath, "-hide_banner", "-encoders").redirectErrorStream(true).start()
-            val text = p.inputStream.readNBytes(20_000).toString(Charsets.UTF_8)
-            p.waitFor(3, TimeUnit.SECONDS)
-            text
-        }.getOrDefault("")
+        val process = runCatching {
+            ProcessBuilder(ffmpeg.absolutePath, "-hide_banner", "-encoders")
+                .redirectErrorStream(true)
+                .start()
+        }.getOrNull() ?: return emptyList()
+
+        // 读取放到独立线程，主线程只负责带超时的 waitFor；否则 ffmpeg 挂起时
+        // readNBytes 会无限阻塞，整个发送端连“回退 JCodec”都走不到。
+        val outputRef = AtomicReference("")
+        val reader = Thread({
+            outputRef.set(
+                runCatching {
+                    process.inputStream.readNBytes(64_000).toString(Charsets.UTF_8)
+                }.getOrDefault(""),
+            )
+        }, "airmirror-ffmpeg-encoders").apply { isDaemon = true; start() }
+
+        val exited = runCatching { process.waitFor(3, TimeUnit.SECONDS) }.getOrDefault(false)
+        if (!exited) runCatching { process.destroyForcibly() }
+        runCatching { reader.join(1_000) }
+
+        val output = outputRef.get()
         val available = ArrayList<String>()
+        // h264_mf 只记录，不进入 chooseEncoder 的安全候选；保留探测便于日志/诊断。
         if (output.contains("h264_mf")) available += "h264_mf"
         if (output.contains("h264_qsv")) available += "h264_qsv"
         if (output.contains("libopenh264")) available += "libopenh264"
         if (output.contains("libx264")) available += "libx264"
-        return available.ifEmpty { listOf("libopenh264") }
+        return available
     }
 
-    private fun nextEncoder(): String? {
-        while (encoderIndex + 1 < encoderCandidates.size) {
-            encoderIndex++
-            val candidate = encoderCandidates[encoderIndex]
-            if (candidate != encoderName) {
-                encoderName = candidate
-                return candidate
-            }
+    /** 标记当前编码器失败，并按当前采集模式选择下一个安全编码器；没有则返回 null。 */
+    private fun nextSafeEncoder(mode: CaptureMode): String? = synchronized(fallbackLock) {
+        synchronized(failedEncoders) {
+            if (encoderName.isNotBlank()) failedEncoders += encoderName
+            val next = chooseEncoder(mode, encoderCandidates, failedEncoders)
+            if (next != null) encoderName = next
+            next
         }
-        return null
     }
 }
 
