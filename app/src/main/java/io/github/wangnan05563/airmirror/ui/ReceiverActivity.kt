@@ -29,6 +29,8 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
+import io.github.wangnan05563.airmirror.protocol.ControlAuditLog
+import java.io.File
 import java.util.UUID
 import io.github.wangnan05563.airmirror.R
 import io.github.wangnan05563.airmirror.crossnet.SignalingSettings
@@ -251,6 +253,9 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private val a2p = A2PControlSession()
     private lateinit var a2pStatusRow: TextView
     private lateinit var a2pRequestRow: TextView
+    private lateinit var controlAuditRow: TextView
+    /** 控制审计落私有目录；懒加载避免主线程在首帧前做文件清理。 */
+    private val controlAudit by lazy { ControlAuditLog(File(filesDir, "control-audit")) }
     private val a2pRecognizer = ControlGestureRecognizer()
     private val a2pHandler = Handler(Looper.getMainLooper())
     private val a2pLongPress = Runnable {
@@ -814,11 +819,13 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
                 // 请求阶段的允许/拒绝由无障碍服务的模态浮层负责，页面只记住会话身份，避免双浮层。
                 controlRequestId = event.requestId
                 controlDeviceName = event.from.ifBlank { "电脑" }
+                auditControl(ControlAuditLog.Kind.REQUEST, event.requestId, "p2a")
                 Log.i(TAG, "control request received id=${event.requestId}")
             }
 
             override fun onResult(event: P2ARouteEvent.Result) {
                 if (!event.allow) {
+                    auditControl(ControlAuditLog.Kind.DENY, event.requestId, "p2a", event.reason)
                     Log.i(TAG, "control request denied id=${event.requestId} reason=${event.reason}")
                     runOnUiThread {
                         controlRequestId = ""
@@ -826,6 +833,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
                     }
                     return
                 }
+                auditControl(ControlAuditLog.Kind.GRANT, event.requestId, "p2a")
                 Log.i(TAG, "control active id=${event.requestId}")
                 runOnUiThread {
                     renderControlState(
@@ -839,6 +847,12 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             }
 
             override fun onStop(reason: String) {
+                auditControl(
+                    ControlAuditLog.Kind.STOP,
+                    controlRequestId.ifEmpty { P2AControlInbox.activeRequestId },
+                    "p2a",
+                    reason,
+                )
                 Log.i(TAG, "control stopped reason=$reason")
                 runOnUiThread {
                     controlRequestId = ""
@@ -1330,6 +1344,15 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             UiKit.touchTarget(this)
         }
         settingsPanel.addView(diagnosticsRow, matchWidth())
+        controlAuditRow = TextView(this).apply {
+            text = "导出控制审计（最近 7 天，已脱敏）"
+            textSize = FocusPolicy.bodySp(isTv)
+            setTextColor(Theme.TEXT_PRIMARY)
+            setPadding(0, Theme.dp(this@ReceiverActivity, 10), 0, Theme.dp(this@ReceiverActivity, 10))
+            setOnClickListener { exportControlAudit() }
+            UiKit.touchTarget(this)
+        }
+        settingsPanel.addView(controlAuditRow, matchWidth())
         metricsRow = TextView(this).apply {
             textSize = FocusPolicy.bodySp(isTv)
             setTextColor(Theme.TEXT_PRIMARY)
@@ -1400,6 +1423,58 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         refreshSettings()
     }
 
+    /** 控制审计只写元数据；事件频率低，单次后台线程即可，不阻塞触摸与授权。 */
+    private fun auditControl(
+        kind: ControlAuditLog.Kind,
+        requestId: String,
+        direction: String,
+        reason: String = "",
+        errorCode: String = "",
+    ) {
+        if (requestId.isEmpty()) return
+        val entry = ControlAuditLog.Entry(
+            timestampMs = System.currentTimeMillis(),
+            sessionId = requestId,
+            direction = direction,
+            kind = kind,
+            reason = reason,
+            errorCode = errorCode,
+        )
+        thread(name = "airmirror-control-audit") {
+            runCatching { controlAudit.append(entry) }
+        }
+    }
+
+    /** 导出到 cacheDir 并告知路径；内容只来自 exportLines 的固定列。 */
+    private fun exportControlAudit() {
+        showCornerHint("正在导出控制审计")
+        thread(name = "airmirror-control-audit-export") {
+            val result = runCatching {
+                val lines = controlAudit.exportLines()
+                val file = File(cacheDir, "control-audit-${System.currentTimeMillis()}.txt")
+                file.writeText(
+                    buildString {
+                        append("AirMirror 控制审计导出（已脱敏）\n")
+                        lines.forEach { append(it).append('\n') }
+                    },
+                    Charsets.UTF_8,
+                )
+                file to lines.size
+            }
+            runOnUiThread {
+                result.onSuccess { (file, count) ->
+                    AlertDialog.Builder(this)
+                        .setTitle("控制审计已导出")
+                        .setMessage("${file.absolutePath}\n共 $count 条，仅含会话标识、方向、事件类型与错误码。")
+                        .setPositiveButton("知道了", null)
+                        .show()
+                }.onFailure {
+                    showCornerHint("导出失败，请稍后重试")
+                }
+            }
+        }
+    }
+
     /** A2P 控制电脑：入口与状态都收在设置页，避免投屏画面被常驻按钮占位。 */
     private fun refreshA2pRows() {
         if (!::a2pStatusRow.isInitialized) return
@@ -1454,6 +1529,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             return
         }
         a2p.begin(requestId, nonce)
+        auditControl(ControlAuditLog.Kind.REQUEST, requestId, "a2p")
         renderControlState(ControlUiState(ControlUiPhase.REQUESTED, direction = ControlDirection.PHONE_TO_PC))
         showCornerHint("已请求控制电脑")
         refreshSettings()
@@ -1464,10 +1540,12 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         if (!a2p.accept(packet.requestId)) return
         if (packet.allow == true) {
             a2p.activate(packet.requestId)
+            auditControl(ControlAuditLog.Kind.GRANT, packet.requestId, "a2p")
             installA2PTouch()
             renderControlState(ControlUiState(ControlUiPhase.ACTIVE, direction = ControlDirection.PHONE_TO_PC))
             showCornerHint("已获得控制权")
         } else {
+            auditControl(ControlAuditLog.Kind.DENY, packet.requestId, "a2p", packet.reason)
             a2p.reset()
             hideControlOverlay()
             showCornerHint(if (packet.reason == "timeout") "电脑未确认，已自动拒绝" else "电脑拒绝了控制请求")
@@ -1478,6 +1556,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private fun stopA2P(reason: String) {
         val requestId = a2p.requestId
         if (requestId.isNotEmpty()) {
+            auditControl(ControlAuditLog.Kind.STOP, requestId, "a2p", reason)
             runCatching {
                 ControlPacketCodec.Packet(
                     op = ControlPacketCodec.OP_STOP,
