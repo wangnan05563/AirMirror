@@ -3,5 +3,5 @@
 
 guard.txt  65  sha256=65a6338c6fceab387db31a45d6d38db8d65fe2e297218cb08fd79482818c1ea6  来源=t06913-sidecar-20261202/guard.txt  证明=T06913 证据脱敏 sidecar 证据
 mapping-check.txt  289  sha256=6b78c000356cf1a5c28b1d46b062403c3ec2954efcafa3dd8f8c33ed830cd308  来源=t06913-sidecar-20261202/mapping-check.txt  证明=T06913 证据脱敏 sidecar 证据
-README.md  2836  sha256=7921f9ecdb54e9407ccffd8a8288121d4fcd4d11998c27a8c5d2d7c42b956c8b  来源=t06913-sidecar-20261202/README.md  证明=T06913 证据脱敏 sidecar 证据
+README.md  2829  sha256=824d13923717520a1be1ecf8303859cbbe3d3be1b7c176ee49b81aa6239d084f  来源=t06913-sidecar-20261202/README.md  证明=T06913 证据脱敏 sidecar 证据
 self-test.txt  403  sha256=bb74fa0b7d8dcafd09dfb4e82aa051fe2c8b0f2b3692369ce0a6a75f6b28dd02  来源=t06913-sidecar-20261202/self-test.txt  证明=T06913 证据脱敏 sidecar 证据

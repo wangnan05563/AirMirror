@@ -150,11 +150,11 @@ scripts\push-apk.cmd emulator-5554 clean   :: 清 App 数据，复验首启引�
 | 文件 | 内容 |
 | --- | --- |
 | [`docs/AirMirror-PRD-v1.1.md`](docs/AirMirror-PRD-v1.1.md) | 产品需求文档（当前 v1.6，稳定文件名） |
-| [`docs/product/AirMirror-PRD-v1.2-跨终端远程控制-20261126.md`](docs/product/AirMirror-PRD-v1.2-跨终端远程控制-20261126.md) | 跨终端远程控制现行 PRD |
+| [`docs/product/AirMirror-PRD-跨终端远程控制-v1.2-20261126.md`](docs/product/AirMirror-PRD-跨终端远程控制-v1.2-20261126.md) | 跨终端远程控制现行 PRD |
 | [`docs/product/AirMirror-发布说明-v2.0-20261126.md`](docs/product/AirMirror-发布说明-v2.0-20261126.md) | v2.0 候选版交付物、已知问题与发布门状态 |
 | [`docs/validation/AirMirror-方案-代表设备选型.md`](docs/validation/AirMirror-方案-代表设备选型.md) | A/B/C 三级代表设备与重新选型记录 |
 | [`docs/validation/AirMirror-验证状态-20261129.md`](docs/validation/AirMirror-验证状态-20261129.md) | 当前验证结论、已知风险与待补环境 |
-| [`docs/quality/AirMirror-质量-SonarQube-20261126.md`](docs/quality/AirMirror-质量-SonarQube-20261126.md) | 最终 SonarQube 指标与质量门禁结论 |
+| [`docs/quality/AirMirror-报告-SonarQube-20261126.md`](docs/quality/AirMirror-报告-SonarQube-20261126.md) | 最终 SonarQube 指标与质量门禁结论 |
 
 ## 许可与复用边界
 

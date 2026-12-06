@@ -63,7 +63,7 @@
 200 秒时 `rendered=0`、音频时钟落后约 25 秒。低延迟 120 秒腿也因视频 PTS 停滞而无效。
 因此 10 分钟双档 A/B 仍未完成，T07194 保持 todo。
 
-详见 `docs/validation/AirMirror-记录-T07194-AudioOut低延迟AB复测.md`；本轮新增：
+详见 `docs/validation/AirMirror-报告-音频低延迟AB-20261206.md`（T07246 后续完成的 10 分钟双档复测）；本轮新增：
 
 - `lockcheck45.receiver.log`：45 秒质量锁验证（`lock=1080p60`）
 - `t07194-default-120s.receiver.log` / `.sender.log`：120 秒默认档（非实时，仅链路证据）

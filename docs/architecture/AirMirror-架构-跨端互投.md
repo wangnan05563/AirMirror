@@ -116,7 +116,7 @@ AirMirror
 
 ### 4.3 协议冻结物（M0 必须先做）
 
-1. `docs/protocol/AirMirror-Wire-Spec-v1.md`：帧头、类型、标志、握手、版本协商、错误码、加密与 AAD 逐字节说明。
+1. `docs/protocol/AirMirror-协议-私有通道线协议-v1.md`：帧头、类型、标志、握手、版本协商、错误码、加密与 AAD 逐字节说明。
 2. `protocol-core/src/test/resources/vectors/*.json`：HELLO/HELLO_ACK、HKDF、AES-GCM、投屏码锚、异常帧的输入/期望输出。
 3. 跨语言一致性脚本：任一实现跑同一组向量，输出必须逐字节一致。
 4. 兼容策略：新端必须支持 v1；新增能力只加 capability 位/flag，不改帧头布局。

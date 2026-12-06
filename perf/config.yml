@@ -1,0 +1,73 @@
+# AirMirror 性能测试配置（唯一参数来源）
+# 说明：
+#   - 信令服务是二进制协议体（AMCX 帧），超出技能 JMX 文本回放的覆盖范围，
+#     因此由 perf/signal_perf.py 等价回放；端点、端口、场景权重全部来自本文件。
+#   - 输入/输出路径均相对项目根目录（压测命令在项目根执行）。
+
+mode: python_replay
+
+target:
+  base_url: "http://127.0.0.1:18787"
+  default_timeout_sec: 2
+
+# 沙箱：本服务为纯内存、无数据库写入，且绑定独立端口 18787（≠ 参考实现默认 8787），
+# 不触碰任何生产实例，因此不启用启动/回收编排，由测试命令显式拉起。
+sandbox:
+  enabled: false
+  process_match:
+    mode: cmd_substr
+    cmd_substr: "signal-server.py"
+
+# 资源监控：采样被测 Python 进程的 RSS/私有内存/CPU/句柄/线程数
+resource_monitor:
+  enabled: true
+  match:
+    mode: cmd_substr
+    cmd_substr: "signal-server.py"
+  sample_interval_sec: 2
+  duration_samples: 0
+  metrics: ["rss_mb", "private_mb", "cpu_percent", "handles", "threads"]
+  output_csv: "perf/results/signal_resource.csv"
+  alert:
+    enabled: true
+    max_rss_mb: 1024
+    on_exceed: warn
+
+# 信令服务压测场景（协议常量与 app/src/main/java/.../crossnet/CrossNetProtocol.kt 对齐）
+signal_perf:
+  base_url: "http://127.0.0.1:18787"
+  timeout_sec: 2
+  paths:
+    match: "/v1/match"
+    candidates: "/v1/candidates"
+    abort: "/v1/abort"
+  # 每个虚拟用户持有的连接是否复用；跨网信令客户端本身按请求短连接（2s 超时），
+  # 这里默认 keep-alive，单独用 no_keepalive 场景验证短连接开销。
+  keepalive: true
+  # 真实业务权重参考 Client/Server 两端代码：
+  #   发送端 match 轮询间隔 400ms、候选拉取轮询 400ms；接收端登记一次 + 上传候选一次。
+  # 配对成功后候选交换约 2~4 次，随后 abort 收口。
+  scenarios:
+    pair_flow:      { weight: 30, desc: "完整配对事务：接收端登记→发送端命中→双方上报/拉取候选→abort" }
+    sender_poll:    { weight: 40, desc: "发送端轮询 match，202 属正常等待" }
+    receiver_register: { weight: 10, desc: "接收端登记 match，每次生成新哈希与新会话" }
+    candidates_poll: { weight: 15, desc: "双方轮询拉取对端候选，204 属正常等待" }
+    candidates_publish: { weight: 5, desc: "上报候选地址" }
+  # 错误路径单独作为一组校验（预期 400/404），不计入主流程错误率
+  negative_checks:
+    - { name: "bad_match_body", method: "POST", path: "/v1/match", body: "raw:not-a-frame", expect: 400 }
+    - { name: "unknown_path", method: "POST", path: "/v1/unknown", body: "raw:not-a-frame", expect: 404 }
+    - { name: "get_unknown_session", method: "GET", path: "/v1/candidates?session=00&role=2", expect: 204 }
+    - { name: "abort_without_session", method: "POST", path: "/v1/abort", body: "raw:not-a-frame", expect: 200 }
+
+# 缺陷判定口径（与技能一致）：从原始响应码重算错误率，不信任工具 success 字段
+defect_rules:
+  defect_codes: ["000", "405"]
+  defect_prefixes: ["5"]
+  expected_codes: ["202", "204", "400", "404"]
+
+report:
+  formats: ["markdown"]
+  output_dir: "perf/results"
+  percentiles: [50, 90, 95, 99]
+  endpoint_table: true

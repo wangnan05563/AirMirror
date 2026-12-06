@@ -99,7 +99,7 @@ AirMirror 已有：
 | `CONTROL` 现有 op 只有 pause/resume/takeover/takeover_result/sync/audio/audio_silent | `protocol-core/.../SessionControl.kt` |
 | Android 清单无 AccessibilityService、无 `INJECT_EVENTS` | `app/src/main/AndroidManifest.xml` |
 | PC `Robot` 目前只截屏，不注入 | `pc-client/.../ScreenCapture.kt` |
-| 线上协议规范冻结，未知 type 必须断连 | `docs/protocol/AirMirror-Wire-Spec-v1.md` §3 |
+| 线上协议规范冻结，未知 type 必须断连 | `docs/protocol/AirMirror-协议-私有通道线协议-v1.md` §3 |
 
 ### 2.3 E 盘模拟器基线（2026-11-26 实测）
 
@@ -1176,7 +1176,7 @@ RIGHT_CLICK
 | UI | `app/.../ui/theme/Tokens.kt`（新） | Raw/Semantic/Component 三层令牌 |
 | UI | `app/.../ui/components/*`（新） | 20+ 组件与状态 |
 | UI | `pc-client/.../ui/theme/*`（新） | PC 端同源令牌/组件 |
-| 文档 | `docs/protocol/AirMirror-Wire-Spec-v1.md` | 追加 CONTROL op/能力位语义，不改帧头 |
+| 文档 | `docs/protocol/AirMirror-协议-私有通道线协议-v1.md` | 追加 CONTROL op/能力位语义，不改帧头 |
 
 ### 10.9 架构决策记录（ADR）
 
@@ -1967,11 +1967,11 @@ $env:ANDROID_AVD_HOME = 'E:\Android\avd'
 - 上游历史：跨终端远程控制可行性评估、PRD v1.0（仅 A2P MVP）、PRD v1.1（双向控制 + UI 2.0）；这些过程稿已由本文件替代，不再作为现行入口。
 - 评审历史：三期 PRD v1.1 与 UI 2.0 Demo 评审提出 4 个 P0，修订结果已吸收到本文件。
 - 竞品基线：[GitHub 竞品研究](../research/AirMirror-研究-GitHub竞品-20261121.md)
-- v2.0 边界：[体验优化 PRD v2.0](AirMirror-PRD-v2.0-体验优化-20261121.md)
+- v2.0 边界：[体验优化 PRD v2.0](AirMirror-PRD-体验优化-v2.0-20261121.md)
 - 性能 SLO：[性能 SLO v2.0](../validation/AirMirror-规范-性能SLO-v2.0.md)
 - UI 令牌：[主题令牌规范](../design/AirMirror-规范-主题令牌-v2.0.md)
-- UI 专项：[体验 UI 优化 PRD v1.0](AirMirror-PRD-v1.0-体验UI优化-20261109.md)
-- 线协议：[私有通道线协议 v1](../protocol/AirMirror-Wire-Spec-v1.md)
+- UI 专项：[体验 UI 优化 PRD v1.0](AirMirror-PRD-体验UI优化-v1.0-20261109.md)
+- 线协议：[私有通道线协议 v1](../protocol/AirMirror-协议-私有通道线协议-v1.md)
 - 首帧与音频的最新复核见[当前验证状态](../validation/AirMirror-验证状态-20261129.md)。
 
 ---

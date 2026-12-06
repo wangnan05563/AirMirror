@@ -14,7 +14,7 @@
   - `--emit-mapping PATH`：扫描后把本次命中写入 sidecar；失败退出码 2。
   - `--self-test` 新增 `MAPPING_ROUNDTRIP`：源码脱敏后原值不残留、sidecar 可逐字还原。
 - `.gitignore`：新增 `*.mapping.json` 兜底；默认仍放 `.scratch/pii/`。
-- `docs/validation/AirMirror-规范-证据脱敏sidecar-T06913.md` §2～§4：代号格式、sidecar schema、生成命令、查阅与回收口径。
+- `docs/validation/AirMirror-规范-证据脱敏sidecar.md` §2～§4：代号格式、sidecar schema、生成命令、查阅与回收口径。
 - `docs/validation/AirMirror-规范-性能SLO-v2.0.md` §04 / §06：同步指向 sidecar 口径，自测计数 22。
 
 ## 验证

@@ -85,7 +85,7 @@
 ```bash
 # 14 个同类实现与 5 个深挖对象
 sed -n "$(grep -n '### 12.2' AirMirror-PRD-v1.1.md | head -1 | cut -d: -f1),+22p" AirMirror-PRD-v1.1.md
-sed -n '111,126p' product/AirMirror-PRD-v1.0-体验UI优化-20261109.md
+sed -n '111,126p' product/AirMirror-PRD-体验UI优化-v1.0-20261109.md
 
 # 许可边界
 head -20 NOTICE; head -3 LICENSE

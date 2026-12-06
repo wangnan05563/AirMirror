@@ -1,7 +1,7 @@
 # AirMirror 无障碍属性补全设计（P-04 / UI-03）
 
 > 关联任务：T04818（[PRD] 2.3 无障碍属性补全设计）、实施 T04844、验收 T04870/T04871。
-> 上游依据：`../product/AirMirror-PRD-v1.0-体验UI优化-20261109.md` §2.3 UI-03（L268-274）、`../validation/AirMirror-方案-体验指标验证.md` TC-07/TC-08（L79-90）。
+> 上游依据：`../product/AirMirror-PRD-体验UI优化-v1.0-20261109.md` §2.3 UI-03（L268-274）、`../validation/AirMirror-方案-体验指标验证.md` TC-07/TC-08（L79-90）。
 > 基线日期：2026-11-09；基线提交：工作区当前 HEAD（工作树含其他会话改动，本单只读源码）。
 
 ---

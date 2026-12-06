@@ -9,7 +9,7 @@
 3. `DiagnosticPolicyTest` 删除 main 侧 0 命中的 `dlna-thumbnails` / `http-cache` 空判据，改为断言生产 cacheDir 子项 `browser-cast`、`qr-capture`、`updates` 可删、受保护名单不可删。
 4. `PerfSinkTest` 新增字段脱敏锁定：`device_name`、`deviceId`、`path`、`ip` 的值必须变成 `redacted`，`p95_ms` 数值保留；`PerfTrace.FORBIDDEN_KEYS` 补 `deviceid`，敏感字段值不再进入 JSONL。
 5. `ApiCompatContractTest` 锁定 Manifest 的 `POST_NOTIFICATIONS`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_MEDIA_PROJECTION`、`FOREGROUND_SERVICE_CONNECTED_DEVICE`，锁定 `CaptureService` 的 `mediaProjection`、`ReceiverService` 的 `connectedDevice`，锁定 `P2AForegroundService` 的 `SDK_INT >= 33` 通知拒绝与 `SDK_INT >= 26` 渠道分支，并断言未声明 `SCHEDULE_EXACT_ALARM`。
-6. API 兼容矩阵正文从 `4ca2932` 恢复到 HEAD：`docs/AirMirror-T06666-API兼容矩阵-20261128.md`，配套截图仍在 `docs/assets/t06666-api-matrix-20261128/`。
+6. API 兼容矩阵正文从 `4ca2932` 恢复到 HEAD：`docs/validation/AirMirror-矩阵-API兼容-20261128.md`，配套截图仍在 `docs/assets/t06666-api-matrix-20261128/`。
 
 ## 验证
 

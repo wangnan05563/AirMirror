@@ -139,6 +139,10 @@ service-account*.json
 /perf/results/
 /perf/logs/
 
+# ---- 文档编辑临时文件（正式文档范围与命名见 docs/README.md 维护约定）----
+docs/**/~$*
+docs/**/.~lock.*
+
 # ---- 文档证据例外（必须放在通配规则之后） ----
 # 根 build/ 曾用于存放单测截图（需 !/build/** 放行）。2026-11-30 起 Robolectric 证据
 # 截图统一输出到 release/evidence/，随 release/ 一并清理、不进版本库，故不再有例外。
