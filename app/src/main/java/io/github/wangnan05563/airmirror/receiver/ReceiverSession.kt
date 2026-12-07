@@ -384,6 +384,8 @@ class ReceiverSession(
     interface A2PListener {
         fun onResult(packet: ControlPacketCodec.Packet)
         fun onStop(packet: ControlPacketCodec.Packet)
+        /** 被控 PC 下发显示器数量与当前索引；未实现时按单屏处理。 */
+        fun onDisplayList(packet: ControlPacketCodec.Packet) {}
     }
 
     @Volatile
@@ -889,6 +891,7 @@ class ReceiverSession(
             when (controlPacket.op) {
                 ControlPacketCodec.OP_RESULT -> a2pListener?.onResult(controlPacket)
                 ControlPacketCodec.OP_STOP -> a2pListener?.onStop(controlPacket)
+                ControlPacketCodec.OP_DISPLAY_LIST -> a2pListener?.onDisplayList(controlPacket)
                 else -> Unit
             }
             return

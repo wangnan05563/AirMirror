@@ -21,14 +21,20 @@ object ControlPacketCodec {
     const val MIN_REQUEST_ID_BYTES = 16
     const val MAX_NONCE_BYTES = 32
     const val MIN_NONCE_BYTES = 16
+    /** 显示器数量上限：与 UI 列表和协议取值范围共用，避免两端各写一个魔法数。 */
+    const val MAX_DISPLAYS = 8
 
     const val OP_REQUEST = "control_request"
     const val OP_RESULT = "control_result"
     const val OP_STOP = "control_stop"
     const val OP_INPUT = "input"
     const val OP_STATS = "input_stats"
+    const val OP_DISPLAY_LIST = "display_list"
+    const val OP_DISPLAY_SWITCH = "display_switch"
 
-    private val KNOWN_OPS = setOf(OP_REQUEST, OP_RESULT, OP_STOP, OP_INPUT, OP_STATS)
+    private val KNOWN_OPS = setOf(
+        OP_REQUEST, OP_RESULT, OP_STOP, OP_INPUT, OP_STATS, OP_DISPLAY_LIST, OP_DISPLAY_SWITCH,
+    )
 
     private val COMMON_KEYS = setOf("op", "direction", "requestId")
     private val REQUEST_KEYS = COMMON_KEYS + setOf("role", "from", "sid", "nonce", "controllerType")
@@ -36,6 +42,8 @@ object ControlPacketCodec {
     private val STOP_KEYS = COMMON_KEYS + setOf("reason")
     private val INPUT_KEYS = COMMON_KEYS + setOf("seq", "kind", "action", "x", "y", "pid", "btn", "dy", "t")
     private val STATS_KEYS = COMMON_KEYS + setOf("seq", "injected", "latencyMs", "dropped", "badPayload", "badEvent")
+    private val DISPLAY_LIST_KEYS = COMMON_KEYS + setOf("count", "current")
+    private val DISPLAY_SWITCH_KEYS = COMMON_KEYS + setOf("index")
 
     private val UNRESERVED =
         "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.~".toSet()
@@ -127,6 +135,9 @@ object ControlPacketCodec {
         val dropped: Long? = null,
         val badPayload: Long? = null,
         val badEvent: Long? = null,
+        val count: Int? = null,
+        val current: Int? = null,
+        val index: Int? = null,
     ) {
         /** 编码为线协议 CONTROL 载荷；字段顺序固定，方便日志与跨端测试向量复核。 */
         fun encode(): ByteArray {
@@ -186,6 +197,15 @@ object ControlPacketCodec {
                     badPayload?.let { fields["badPayload"] = it.toString() }
                     badEvent?.let { fields["badEvent"] = it.toString() }
                 }
+                OP_DISPLAY_LIST -> {
+                    putRequired(fields, "requestId", requestId)
+                    fields["count"] = (count ?: throw ControlPayloadException("bad_payload: count missing")).toString()
+                    fields["current"] = (current ?: throw ControlPayloadException("bad_payload: current missing")).toString()
+                }
+                OP_DISPLAY_SWITCH -> {
+                    putRequired(fields, "requestId", requestId)
+                    fields["index"] = (index ?: throw ControlPayloadException("bad_payload: index missing")).toString()
+                }
                 else -> throw ControlPayloadException("bad_payload: unknown op=$op")
             }
             return fields.entries.joinToString("&") { (key, value) -> "$key=${escape(value)}" }
@@ -210,6 +230,8 @@ object ControlPacketCodec {
             OP_RESULT -> RESULT_KEYS
             OP_STOP -> STOP_KEYS
             OP_INPUT -> INPUT_KEYS
+            OP_DISPLAY_LIST -> DISPLAY_LIST_KEYS
+            OP_DISPLAY_SWITCH -> DISPLAY_SWITCH_KEYS
             else -> STATS_KEYS
         }
         for (key in fields.keys) {
@@ -220,8 +242,37 @@ object ControlPacketCodec {
             OP_RESULT -> decodeResult(fields)
             OP_STOP -> decodeStop(fields)
             OP_INPUT -> decodeInput(fields)
+            OP_DISPLAY_LIST -> decodeDisplayList(fields)
+            OP_DISPLAY_SWITCH -> decodeDisplaySwitch(fields)
             else -> decodeStats(fields)
         }
+    }
+
+    private fun decodeDisplayList(fields: Map<String, String>): Packet {
+        val direction = Direction.parse(required(fields, "direction"))
+        val requestId = required(fields, "requestId").also { validateRequestId(it) }
+        val count = integer(required(fields, "count"), "count", 1, MAX_DISPLAYS)
+        val current = integer(required(fields, "current"), "current", 0, MAX_DISPLAYS - 1)
+        if (current >= count) throw ControlPayloadException("bad_payload: current out of range")
+        return Packet(
+            op = OP_DISPLAY_LIST,
+            direction = direction,
+            requestId = requestId,
+            count = count,
+            current = current,
+        )
+    }
+
+    private fun decodeDisplaySwitch(fields: Map<String, String>): Packet {
+        val direction = Direction.parse(required(fields, "direction"))
+        val requestId = required(fields, "requestId").also { validateRequestId(it) }
+        val index = integer(required(fields, "index"), "index", 0, MAX_DISPLAYS - 1)
+        return Packet(
+            op = OP_DISPLAY_SWITCH,
+            direction = direction,
+            requestId = requestId,
+            index = index,
+        )
     }
 
     private fun decodeRequest(fields: Map<String, String>): Packet {

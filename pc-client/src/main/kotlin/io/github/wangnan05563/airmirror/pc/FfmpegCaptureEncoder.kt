@@ -30,6 +30,10 @@ class FfmpegCaptureEncoder(
     initialMode: CaptureMode = CaptureMode.AUTO,
     private val windowHwnd: Long = 0L,
     private val windowTitle: String? = null,
+    /** 指定显示器索引；-1 表示沿用旧行为（ddagrab 0 / 主桌面）。 */
+    private val displayIndex: Int = -1,
+    /** GDI 路径的裁剪边界；ddagrab 直接用 displayIndex，不读这里。 */
+    private val displayBounds: java.awt.Rectangle? = null,
     private val wgcHelper: File? = WgcHelperLocator.resolve(),
     private val onFrame: (Encoded, Long) -> Unit,
     private val onError: (String) -> Unit = {},
@@ -48,6 +52,19 @@ class FfmpegCaptureEncoder(
 
         private val DDAGRAB_ENCODERS = listOf("h264_qsv", "libx264", "libopenh264")
         private val SOFTWARE_ENCODERS = listOf("libx264", "libopenh264", "h264_qsv")
+
+        /**
+         * GDI 只能整桌面抓取，指定显示器时用偏移 + 源尺寸裁剪；-1 保持旧行为。
+         * 抽成纯函数便于断言参数顺序，避免把 `-offset_x` 放到 `-i` 之后。
+         */
+        internal fun gdiCropArgs(index: Int, bounds: java.awt.Rectangle?): List<String> {
+            if (index < 0 || bounds == null || bounds.width <= 0 || bounds.height <= 0) return emptyList()
+            return listOf(
+                "-offset_x", bounds.x.toString(),
+                "-offset_y", bounds.y.toString(),
+                "-video_size", "${bounds.width}x${bounds.height}",
+            )
+        }
 
         /**
          * 纯函数选择编码器，便于单测覆盖候选矩阵。`h264_mf` 永远不在候选里：
@@ -437,14 +454,18 @@ class FfmpegCaptureEncoder(
                 "-f", "gdigrab",
                 "-framerate", "$effFps",
                 "-draw_mouse", "1",
+            )
+            args += gdiCropArgs(displayIndex, displayBounds)
+            args += listOf(
                 "-i", input,
                 "-vf", "scale=$width:$height:flags=fast_bilinear",
             )
         } else if (mode == CaptureMode.DDAGRAB) {
             val downloaded = "hwdownload,format=bgra,scale=$width:$height:flags=fast_bilinear"
+            val outputIndex = displayIndex.coerceAtLeast(0)
             args += listOf(
                 "-f", "lavfi",
-                "-i", "ddagrab=0:framerate=$effFps:output_fmt=bgra",
+                "-i", "ddagrab=$outputIndex:framerate=$effFps:output_fmt=bgra",
                 "-vf", if (encoder == "h264_qsv") "$downloaded,format=nv12" else downloaded,
             )
         } else {
@@ -452,6 +473,9 @@ class FfmpegCaptureEncoder(
                 "-f", "gdigrab",
                 "-framerate", "$effFps",
                 "-draw_mouse", "1",
+            )
+            args += gdiCropArgs(displayIndex, displayBounds)
+            args += listOf(
                 "-i", "desktop",
                 "-vf", "scale=$width:$height:flags=fast_bilinear",
             )

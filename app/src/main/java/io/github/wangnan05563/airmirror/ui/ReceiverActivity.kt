@@ -253,6 +253,9 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private val a2p = A2PControlSession()
     private lateinit var a2pStatusRow: TextView
     private lateinit var a2pRequestRow: TextView
+    private lateinit var a2pDisplayRow: TextView
+    private var a2pDisplayCount = 1
+    private var a2pDisplayCurrent = 0
     private lateinit var controlAuditRow: TextView
     /** 控制审计落私有目录；懒加载避免主线程在首帧前做文件清理。 */
     private val controlAudit by lazy { ControlAuditLog(File(filesDir, "control-audit")) }
@@ -265,6 +268,11 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private val a2pListener = object : ReceiverSession.A2PListener {
         override fun onResult(packet: ControlPacketCodec.Packet) = runOnUiThread { onA2PResult(packet) }
         override fun onStop(packet: ControlPacketCodec.Packet) = runOnUiThread { endA2PLocal(packet.reason) }
+        override fun onDisplayList(packet: ControlPacketCodec.Packet) = runOnUiThread {
+            a2pDisplayCount = packet.count ?: 1
+            a2pDisplayCurrent = packet.current ?: 0
+            refreshA2pDisplayRow()
+        }
     }
     private val main = Handler(Looper.getMainLooper())
     private val ticker = Runnable { tickWaitingPage() }
@@ -1319,6 +1327,15 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             setOnClickListener { toggleA2PControl() }
         }
         settingsPanel.addView(a2pRequestRow, matchWidth())
+        a2pDisplayRow = TextView(this).apply {
+            textSize = FocusPolicy.bodySp(isTv)
+            setTextColor(Theme.TEXT_PRIMARY)
+            setPadding(0, Theme.dp(this@ReceiverActivity, 10), 0, Theme.dp(this@ReceiverActivity, 10))
+            visibility = View.GONE
+            UiKit.touchTarget(this)
+            setOnClickListener { chooseA2PDisplay() }
+        }
+        settingsPanel.addView(a2pDisplayRow, matchWidth())
         settingsPanel.addView(divider(), LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             Theme.dp(this@ReceiverActivity, 1),
@@ -1486,6 +1503,52 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         }
         a2pRequestRow.text = if (a2p.active || a2p.requestId.isNotEmpty()) "停止控制电脑" else "请求控制电脑"
         A11y.describe(a2pRequestRow, a2pRequestRow.text.toString())
+        refreshA2pDisplayRow()
+    }
+
+    /** 只有被控 PC 报告多于一台显示器时才显示入口，避免单屏环境出现假按钮。 */
+    private fun refreshA2pDisplayRow() {
+        if (!::a2pDisplayRow.isInitialized) return
+        a2pDisplayRow.visibility = if (a2pDisplayCount > 1) View.VISIBLE else View.GONE
+        if (a2pDisplayCount <= 1) return
+        a2pDisplayRow.text = "被控显示器：${a2pDisplayCurrent + 1} / $a2pDisplayCount（点击切换）"
+        A11y.describe(a2pDisplayRow, a2pDisplayRow.text.toString())
+    }
+
+    private fun chooseA2PDisplay() {
+        if (a2pDisplayCount <= 1) return
+        if (!a2p.active) {
+            showCornerHint("获得控制权后才能切换显示器")
+            return
+        }
+        val labels = (0 until a2pDisplayCount).map { index ->
+            if (index == a2pDisplayCurrent) "显示器 ${index + 1}（当前）" else "显示器 ${index + 1}"
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("切换被控电脑显示器")
+            .setItems(labels) { _, which -> switchA2PDisplay(which) }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    private fun switchA2PDisplay(index: Int) {
+        if (!a2p.active || index == a2pDisplayCurrent) return
+        val packet = ControlPacketCodec.Packet(
+            op = ControlPacketCodec.OP_DISPLAY_SWITCH,
+            direction = ControlPacketCodec.Direction.A2P,
+            requestId = a2p.requestId,
+            index = index,
+        )
+        val sent = runCatching { host.session?.sendA2PControl(packet.encode()) ?: false }.getOrDefault(false)
+        if (!sent) {
+            showCornerHint("切换请求未发出")
+            return
+        }
+        // 切换期间丢弃在途手势：旧内容矩形的坐标不能落到新显示器。
+        a2pRecognizer.reset()
+        a2pDisplayCurrent = index
+        refreshA2pDisplayRow()
+        showCornerHint("正在切换到显示器 ${index + 1}")
     }
 
     private fun toggleA2PControl() {
@@ -1572,6 +1635,8 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     /** 本地收口：先撤触摸与浮层，再刷状态；远端停止与主动停止共用。 */
     private fun endA2PLocal(reason: String) {
         a2p.reset()
+        a2pDisplayCount = 1
+        a2pDisplayCurrent = 0
         a2pRecognizer.reset()
         removeA2PTouch()
         hideControlOverlay()

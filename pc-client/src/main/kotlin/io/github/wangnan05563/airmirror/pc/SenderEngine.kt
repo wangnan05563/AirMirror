@@ -60,6 +60,8 @@ class SenderEngine(
         val allowControl: Boolean = false,
         /** 控制审计目录；null 表示不落盘（CLI 与单测不污染用户目录）。 */
         val auditDir: java.io.File? = null,
+        /** 采集显示器索引；0 为主屏，-1 表示全部屏幕并集（仅兼容 CLI 旧行为）。 */
+        val displayIndex: Int = 0,
     )
 
     enum class Backend(val wire: String) {
@@ -146,9 +148,18 @@ class SenderEngine(
 
     /** A2P 被控端路由：状态机与报文决策；注入器只认 ACTIVE。 */
     private val controlRouter = PcControlRouter()
-    private val controlInjector = PcInputInjector(controlRouter.session)
+    private val controlInjector = PcInputInjector(
+        controlRouter.session,
+        // 切换显示器后坐标跟随新屏边界；旧边界注入会把点击落到错误的屏幕。
+        screenBounds = { PcDisplayCatalog.resolve(displayIndex) },
+    )
     /** 控制审计按需落盘，保留策略由 ControlAuditLog 统一处理。 */
     private val auditLog = config.auditDir?.let { ControlAuditLog(it) }
+
+    /** 当前采集显示器；-1 为并集。运行中切换会递增代次并重建编码器。 */
+    @Volatile
+    private var displayIndex: Int = config.displayIndex
+    private val displayGeneration = AtomicLong()
 
     /**
      * 被控端 UI 钩子。未设置（CLI/无界面）时所有控制请求直接拒绝，
@@ -165,6 +176,23 @@ class SenderEngine(
 
     /** 供授权门禁判断忙碌态；与状态机同源，不另建标志位。 */
     fun hasActiveControl(): Boolean = controlRouter.hasActiveControl()
+
+    /** 显示器数量；只有一台时界面不应展示切换入口。 */
+    fun displayCount(): Int = PcDisplayCatalog.enumerate().size
+
+    /**
+     * 切换采集显示器：0..N-1 为单屏，-1 为并集。
+     * 只递增代次，由采集循环重建编码器并下发新的 CONFIG。
+     */
+    fun switchDisplay(index: Int): Boolean {
+        val count = displayCount()
+        if (index < -1 || index >= count) return false
+        if (index == displayIndex) return true
+        displayIndex = index
+        displayGeneration.incrementAndGet()
+        onStatus(if (index < 0) "已切换为全部显示器" else "已切换到显示器 ${index + 1}")
+        return true
+    }
 
     fun stop() {
         if (!running.compareAndSet(true, false)) return
@@ -364,6 +392,9 @@ class SenderEngine(
             )
             statWindow = System.nanoTime()
             statFrames = 0
+            // 本次编码器绑定当时选中的显示器；切换后由外层代次比对重建。
+            val activeDisplay = displayIndex
+            val displayGen = displayGeneration.get()
             val encoder = FfmpegCaptureEncoder(
                 ffmpeg = ffmpeg,
                 width = width,
@@ -373,6 +404,8 @@ class SenderEngine(
                 initialMode = cfg.captureMode,
                 windowHwnd = cfg.windowHwnd,
                 windowTitle = cfg.windowTitle,
+                displayIndex = activeDisplay,
+                displayBounds = if (activeDisplay >= 0) PcDisplayCatalog.boundsOf(activeDisplay) else null,
                 onFrame = { encoded, ptsUs ->
                     if (canSendFrames() && transmit(conn, encoded, ptsUs - start / 1000)) statFrames++
                     val now = System.nanoTime()
@@ -404,7 +437,9 @@ class SenderEngine(
             onStatus("FFmpeg 等待首帧，最多 ${noFrameTimeoutSec} 秒")
             var startedAt = System.nanoTime()
             var gdiFallbackGraceUsed = false
-            while (running.get() && !sessionFailed.get() && limitGeneration.get() == generation) {
+            while (running.get() && !sessionFailed.get() &&
+                limitGeneration.get() == generation && displayGeneration.get() == displayGen
+            ) {
                 if (encoder.hasInvalidConfig()) {
                     ffmpegExitReason = SenderFallback.INVALID_CONFIG
                     return false
@@ -494,7 +529,7 @@ class SenderEngine(
     private fun runLegacy(conn: PcConnection, reason: String) {
         val cfg = config
         onStatus(SenderFallback.legacyText(reason, cfg.width, cfg.height, cfg.fps))
-        val capture = ScreenCapture(cfg.width, cfg.height)
+        val capture = ScreenCapture(cfg.width, cfg.height) { PcDisplayCatalog.resolve(displayIndex) }
         this.capture = capture
         val encoder = H264VideoEncoder(cfg.width, cfg.height, keyInterval = cfg.fps * 2)
         this.encoder = encoder
@@ -659,6 +694,8 @@ class SenderEngine(
                         sendControl(conn, completed.reply)
                         if (completed.activated) {
                             controlActiveHandler?.invoke(decision.requestId, request.requesterName)
+                            // 授权后立即下发显示器列表，接收端据此决定是否展示切换入口。
+                            sendDisplayList(conn, decision.requestId)
                         }
                     }
                 }
@@ -675,6 +712,13 @@ class SenderEngine(
                 recordAudit(ControlAuditLog.Kind.STOP, packet.requestId, packet.reason)
                 controlInjector.releaseAll()
                 controlStoppedHandler?.invoke(packet.reason)
+            }
+            ControlPacketCodec.OP_DISPLAY_SWITCH -> {
+                // 只在当前控制会话内接受切换；切换会递增采集代次并重建编码器。
+                if (controlRouter.session.canInject(ControlPacketCodec.Direction.A2P, packet.requestId)) {
+                    val index = packet.index ?: -1
+                    if (switchDisplay(index)) sendDisplayList(conn, packet.requestId)
+                }
             }
             else -> Unit
         }
@@ -713,6 +757,18 @@ class SenderEngine(
     private fun sendControl(conn: PcConnection, packet: ControlPacketCodec.Packet) {
         runCatching { conn.send(Protocol.Frame(Protocol.Type.CONTROL, payload = packet.encode())) }
             .onFailure { onStatus("控制应答发送失败") }
+    }
+
+    /** 下发显示器数量与当前索引；只有一台时接收端不应展示切换入口。 */
+    private fun sendDisplayList(conn: PcConnection, requestId: String) {
+        val packet = ControlPacketCodec.Packet(
+            op = ControlPacketCodec.OP_DISPLAY_LIST,
+            direction = ControlPacketCodec.Direction.A2P,
+            requestId = requestId,
+            count = displayCount(),
+            current = displayIndex.coerceAtLeast(0),
+        )
+        sendControl(conn, packet)
     }
 
     /** 控制审计只写元数据；未配置目录时整段跳过，CLI 与单测不落盘。 */
