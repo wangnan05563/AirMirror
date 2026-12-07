@@ -41,6 +41,7 @@ import io.github.wangnan05563.airmirror.perf.VideoHold
 import io.github.wangnan05563.airmirror.protocol.Auth
 import io.github.wangnan05563.airmirror.protocol.ControlPacketCodec
 import io.github.wangnan05563.airmirror.protocol.DeviceIdentity
+import io.github.wangnan05563.airmirror.protocol.FileTransferSession
 import io.github.wangnan05563.airmirror.protocol.Handshake
 import io.github.wangnan05563.airmirror.protocol.Limit
 import io.github.wangnan05563.airmirror.protocol.Protocol
@@ -208,6 +209,14 @@ class ReceiverSession(
 
     @Volatile
     private var activeConn: StreamConnection? = null
+
+    /**
+     * 当前连接的文件任务会话；对端未声明 FILE_TRANSFER 或未连接时为 null。
+     * 每个连接单独创建、断线即关闭，不跨会话复用任务或临时文件。
+     */
+    @Volatile
+    var fileTransfer: FileTransferSession? = null
+        private set
 
     @Volatile
     private var activeDeviceId: String? = null
@@ -525,12 +534,37 @@ class ReceiverSession(
         P2AControlInbox.sender = { payload -> sendControl(payload, "p2a control") }
         val stats = FlowStats()
         activeStats = stats
+        // 文件会话按连接创建：对端未声明文件任务能力时不建立，避免出现一个永远拒绝的假入口。
+        // 共享根固定为应用外部专属目录，不需要额外存储权限，也不会把用户其他目录暴露出去。
+        val fileSession = if (hello.capabilities and Handshake.Capability.FILE_TRANSFER != 0) {
+            val shareRoot = java.io.File(
+                context.getExternalFilesDir(null) ?: context.filesDir,
+                FILE_SHARE_DIR,
+            ).apply { if (!exists()) mkdirs() }
+            FileTransferSession(
+                shareRoot = shareRoot,
+                downloadRoot = shareRoot,
+                authorized = { pairing.fileAccessEnabled() },
+                send = { payload ->
+                    // 与 PC 端同口径：明文会话不发送文件内容。
+                    conn.secure && runCatching {
+                        conn.send(Protocol.Frame(Protocol.Type.FILE, payload = payload))
+                    }.isSuccess
+                },
+            ).also { fileTransfer = it }
+        } else {
+            null
+        }
         var byeReceived = false
         try {
             byeReceived = pumpFrames(conn, hello, stats)
         } catch (e: IOException) {
             if (running) Log.w(TAG, "connection dropped: ${Redactor.throwable(e)}")
         } finally {
+            // 先收文件任务再收会话：取消、关句柄、删临时文件必须在连接还活着时完成，
+            // 否则 close 后再发 cancel 只会把异常写进日志。
+            fileSession?.close()
+            if (fileTransfer === fileSession) fileTransfer = null
             perfEvent(
                 PerfTrace.Event.SESSION_END,
                 mapOf(
@@ -552,9 +586,13 @@ class ReceiverSession(
             conn.acceptAsServer(
                 Build.MODEL,
                 // A2P 控制端能力无条件声明：本机只是“支持发起控制”，是否放行仍由对端开关与授权决定。
+                // 文件任务能力始终声明（本机支持文件任务）；FILE_ACCESS 只在本机允许文件访问时声明，
+                // 与控制开关完全独立。
                 P2APermissionWizard.advertisedCapabilities(
                     Handshake.Capability.VIDEO_H264 or Handshake.Capability.AUDIO_AAC or
-                        Handshake.Capability.CONTROL_A2P,
+                        Handshake.Capability.CONTROL_A2P or
+                        Handshake.Capability.FILE_TRANSFER or
+                        (if (pairing.fileAccessEnabled()) Handshake.Capability.FILE_ACCESS else 0),
                     P2APermissionWizard.state(context, pairing.controlEnabled()),
                 ),
                 // 当前码/令牌 + 宽限期内的上一组：发送端的握手签名要能对上任一受理中的凭据（T04493）。
@@ -610,6 +648,7 @@ class ReceiverSession(
                     }
                 Protocol.Type.PING -> conn.send(Protocol.Frame(Protocol.Type.PONG, payload = frame.payload))
                 Protocol.Type.CONTROL -> onControl(frame, hello)
+                Protocol.Type.FILE -> fileTransfer?.onPayload(frame.payload)
                 Protocol.Type.BYE -> return true
                 else -> Unit
             }
@@ -1722,6 +1761,8 @@ class ReceiverSession(
 
     private companion object {
         const val TAG = "AirMirrorReceiver"
+        /** 文件共享目录：应用专属外部目录下，卸载即清理，不触碰用户其他文件。 */
+        const val FILE_SHARE_DIR = "AirMirrorShare"
 
         /** 会话被占用时的统一拒绝文案：拒绝码路径与接管路径共用，避免两处写法漂移。 */
         const val SESSION_BUSY_TEXT = "已有设备在投屏"

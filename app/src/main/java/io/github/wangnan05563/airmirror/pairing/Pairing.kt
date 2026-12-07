@@ -40,6 +40,13 @@ class Pairing(
     /** P2A 被控总开关；握手能力位与运行期请求门禁共用同一个落盘值。 */
     fun controlEnabled(): Boolean = store.controlEnabled()
 
+    /** 文件访问开关（FR-16），默认关闭；与 P2A 控制开关完全独立。 */
+    fun fileAccessEnabled(): Boolean = store.fileAccessEnabled()
+
+    fun saveFileAccessEnabled(enabled: Boolean) {
+        store.saveFileAccessEnabled(enabled)
+    }
+
     /** 明文兼容（不交换公钥的老发送端）是否放行，默认关（T06828）。 */
     fun plainLegacyEnabled(): Boolean = store.plainLegacyEnabled()
 

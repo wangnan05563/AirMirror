@@ -62,6 +62,7 @@ import io.github.wangnan05563.airmirror.perf.PerfSummary
 import io.github.wangnan05563.airmirror.perf.PerfSummaryReader
 import io.github.wangnan05563.airmirror.perf.PerfTrace
 import io.github.wangnan05563.airmirror.protocol.ControlPacketCodec
+import io.github.wangnan05563.airmirror.protocol.FileTransferSession
 import io.github.wangnan05563.airmirror.protocol.ProtocolBoundary
 import io.github.wangnan05563.airmirror.receiver.ReceiverHost
 import io.github.wangnan05563.airmirror.util.Onboarding
@@ -254,6 +255,9 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private lateinit var a2pStatusRow: TextView
     private lateinit var a2pRequestRow: TextView
     private lateinit var a2pDisplayRow: TextView
+    /** FR-16：文件访问独立开关与任务入口；与控制授权互不影响。 */
+    private lateinit var fileAccessRow: TextView
+    private lateinit var fileTaskRow: TextView
     private var a2pDisplayCount = 1
     private var a2pDisplayCurrent = 0
     private lateinit var controlAuditRow: TextView
@@ -1340,6 +1344,34 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             LinearLayout.LayoutParams.MATCH_PARENT,
             Theme.dp(this@ReceiverActivity, 1),
         ))
+        // FR-16：文件访问是独立授权，入口与控制分组分开，避免被理解成“允许控制就等于允许文件”。
+        settingsPanel.addView(sectionLabel("文件传输（独立授权）"))
+        fileAccessRow = TextView(this).apply {
+            textSize = FocusPolicy.bodySp(isTv)
+            setTextColor(Theme.TEXT_PRIMARY)
+            setPadding(0, Theme.dp(this@ReceiverActivity, 10), 0, Theme.dp(this@ReceiverActivity, 10))
+            UiKit.touchTarget(this)
+            setOnClickListener { toggleFileAccess() }
+        }
+        settingsPanel.addView(fileAccessRow, matchWidth())
+        fileTaskRow = TextView(this).apply {
+            textSize = FocusPolicy.bodySp(isTv)
+            setTextColor(Theme.TEXT_PRIMARY)
+            setPadding(0, Theme.dp(this@ReceiverActivity, 10), 0, Theme.dp(this@ReceiverActivity, 10))
+            UiKit.touchTarget(this)
+            setOnClickListener { openFileTasks() }
+        }
+        settingsPanel.addView(fileTaskRow, matchWidth())
+        settingsPanel.addView(TextView(this).apply {
+            text = "文件访问默认关闭，开启后电脑才能浏览本机 AirMirror 共享目录；控制授权不会自动开启它。"
+            textSize = FocusPolicy.bodySp(isTv)
+            setTextColor(Theme.TEXT_SECONDARY)
+            setPadding(0, 0, 0, Theme.dp(this@ReceiverActivity, 10))
+        }, matchWidth())
+        settingsPanel.addView(divider(), LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            Theme.dp(this@ReceiverActivity, 1),
+        ))
         settingsPanel.addView(TextView(this).apply {
             text = "隐私"
             textSize = FocusPolicy.sectionTitleSp(isTv)
@@ -1493,8 +1525,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     }
 
     /** A2P 控制电脑：入口与状态都收在设置页，避免投屏画面被常驻按钮占位。 */
-    private fun refreshA2pRows() {
-        if (!::a2pStatusRow.isInitialized) return
+    private fun refreshA2pRows() {        if (!::a2pStatusRow.isInitialized) return
         a2pStatusRow.text = when {
             a2p.active -> "正在控制电脑；点击下方可立即停止"
             a2p.requestId.isNotEmpty() -> "等待电脑授权（30 秒内未确认将自动拒绝）"
@@ -1504,6 +1535,153 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         a2pRequestRow.text = if (a2p.active || a2p.requestId.isNotEmpty()) "停止控制电脑" else "请求控制电脑"
         A11y.describe(a2pRequestRow, a2pRequestRow.text.toString())
         refreshA2pDisplayRow()
+    }
+
+    /** FR-16：文件开关与任务入口。能力位只在下次握手生效，运行期请求按落盘值实时判定。 */
+    private fun refreshFileRows() {
+        if (!::fileAccessRow.isInitialized) return
+        val enabled = store.fileAccessEnabled()
+        fileAccessRow.text = if (enabled) {
+            "允许电脑访问本机文件：已开启\n共享目录为应用专属目录；重新连接电脑后入口才会出现"
+        } else {
+            "允许电脑访问本机文件：已关闭（默认）\n开启后电脑可浏览本机共享目录；与「控制」授权无关"
+        }
+        fileAccessRow.setTextColor(if (enabled) Theme.ACCENT else Theme.TEXT_SECONDARY)
+        A11y.switchRow(fileAccessRow, enabled)
+
+        val transfer = host.session?.fileTransfer
+        val active = transfer?.tasksSnapshot()?.count {
+            it.status == FileTransferSession.Status.WAITING || it.status == FileTransferSession.Status.RUNNING
+        } ?: 0
+        fileTaskRow.text = when {
+            transfer == null -> "文件任务：未连接电脑，或电脑端未开启文件传输"
+            !enabled -> "文件任务：已关闭文件访问 · 点击查看说明"
+            active > 0 -> "文件任务：$active 个进行中 · 点击查看或取消"
+            else -> "文件任务：暂无进行中任务 · 点击查看"
+        }
+        A11y.describe(fileTaskRow, fileTaskRow.text.toString())
+    }
+
+    private fun toggleFileAccess() {
+        val enable = !store.fileAccessEnabled()
+        store.saveFileAccessEnabled(enable)
+        refreshSettings()
+        Log.i(TAG, "file access -> $enable")
+        showCornerHint(
+            if (enable) "已允许文件访问；重新连接电脑后入口才会出现" else "已关闭文件访问；进行中的传输会立即失败",
+        )
+    }
+
+    private fun openFileTasks() {
+        val transfer = host.session?.fileTransfer
+        if (transfer == null) {
+            showCornerHint("未连接电脑，或电脑端未开启文件传输")
+            return
+        }
+        if (!store.fileAccessEnabled()) {
+            showCornerHint("先开启「允许电脑访问本机文件」")
+            return
+        }
+        showFileTaskDialog(transfer)
+    }
+
+    /** 任务列表只显示文件名与可读原因，不显示共享目录的完整路径。 */
+    private fun showFileTaskDialog(transfer: FileTransferSession) {
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(
+                Theme.dp(this@ReceiverActivity, Theme.SPACE_XL_DP),
+                0,
+                Theme.dp(this@ReceiverActivity, Theme.SPACE_XL_DP),
+                Theme.dp(this@ReceiverActivity, Theme.SPACE_SM_DP),
+            )
+        }
+        content.addView(TextView(this).apply {
+            text = "共享目录：AirMirrorShare（应用专属；关闭文件访问后不再接受请求）"
+            textSize = FocusPolicy.bodySp(isTv)
+            setTextColor(Theme.TEXT_SECONDARY)
+            setPadding(0, 0, 0, Theme.dp(this@ReceiverActivity, 8))
+        }, matchWidth())
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(list, matchWidth())
+
+        val dialog = UiKit.dialog(this)
+            .setTitle("文件任务")
+            .setView(content)
+            .setNegativeButton("关闭", null)
+            .create()
+        val handler = Handler(Looper.getMainLooper())
+        val refresh = object : Runnable {
+            override fun run() {
+                if (!dialog.isShowing) return
+                renderFileTasks(transfer, list)
+                handler.postDelayed(this, FILE_TASK_REFRESH_MS)
+            }
+        }
+        dialog.setOnShowListener {
+            UiKit.styleDialogButtons(dialog)
+            refresh.run()
+        }
+        dialog.setOnDismissListener { handler.removeCallbacks(refresh) }
+        dialog.show()
+        TvFocus.applyTree(content)
+    }
+
+    private fun renderFileTasks(transfer: FileTransferSession, list: LinearLayout) {
+        list.removeAllViews()
+        val tasks = transfer.tasksSnapshot()
+        if (tasks.isEmpty()) {
+            list.addView(TextView(this).apply {
+                text = "暂无文件任务"
+                textSize = FocusPolicy.bodySp(isTv)
+                setTextColor(Theme.TEXT_SECONDARY)
+                setPadding(0, 0, 0, Theme.dp(this@ReceiverActivity, 8))
+            }, matchWidth())
+            return
+        }
+        for (task in tasks) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(0, Theme.dp(this@ReceiverActivity, 4), 0, Theme.dp(this@ReceiverActivity, 4))
+            }
+            val direction = if (task.direction == FileTransferSession.Direction.SEND) "发送" else "接收"
+            val state = when (task.status) {
+                FileTransferSession.Status.WAITING -> "等待电脑"
+                FileTransferSession.Status.RUNNING -> "传输中"
+                FileTransferSession.Status.COMPLETED -> "已完成"
+                FileTransferSession.Status.FAILED -> "失败"
+                FileTransferSession.Status.CANCELLED -> "已取消"
+            }
+            val error = if (task.errorCode.isEmpty()) "" else "（${task.errorText}）"
+            row.addView(TextView(this).apply {
+                text = "$direction ${task.name}\n${task.progressPercent}% $state$error"
+                textSize = FocusPolicy.bodySp(isTv)
+                setTextColor(Theme.TEXT_PRIMARY)
+                maxLines = 2
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            if (task.status == FileTransferSession.Status.WAITING ||
+                task.status == FileTransferSession.Status.RUNNING
+            ) {
+                row.addView(TextView(this).apply {
+                    text = "取消"
+                    textSize = FocusPolicy.bodySp(isTv)
+                    setTextColor(Theme.DANGER)
+                    UiKit.touchTarget(this)
+                    setOnClickListener {
+                        transfer.cancel(task.id)
+                        renderFileTasks(transfer, list)
+                    }
+                }, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ).apply {
+                    marginStart = Theme.dp(this@ReceiverActivity, 8)
+                })
+            }
+            list.addView(row, matchWidth())
+        }
     }
 
     /** 只有被控 PC 报告多于一台显示器时才显示入口，避免单屏环境出现假按钮。 */
@@ -1752,6 +1930,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         refreshTrustRows()
         refreshP2aRows()
         refreshA2pRows()
+        refreshFileRows()
         refreshPlainLegacyRow()
         refreshMaintenanceRows()
         // 画质档位行是探完能力后动态 addView 的，刷新时再扫一次树；不抢当前焦点
@@ -3185,6 +3364,8 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
 
     private companion object {
         const val TAG = "AirMirrorUI"
+        /** 文件任务对话框刷新间隔：进度与状态都在会话对象里，UI 只做定时拉取。 */
+        const val FILE_TASK_REFRESH_MS = 500L
         const val TICK_MS = 500L
         const val OVERLAY_MS = 3_000L
         const val NOTICE_MS = 3_000L

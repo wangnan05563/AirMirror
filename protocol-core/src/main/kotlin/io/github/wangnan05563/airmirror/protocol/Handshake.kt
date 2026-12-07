@@ -19,14 +19,27 @@ object Handshake {
         const val CONTROL_A2P = 1 shl 3
         const val CONTROL_P2A = 1 shl 4
 
+        /**
+         * 文件任务能力位（FR-16）：表示本端**支持文件任务**，不代表允许对端访问本端文件。
+         * 与控制位完全独立——控制已授权不会带出这个位，反之亦然。
+         */
+        const val FILE_TRANSFER = 1 shl 5
+
+        /**
+         * 文件访问能力位（FR-16）：表示本端已允许对端访问本端共享文件。
+         * 只有被访问文件的一端需要声明；PC 作为访问方只声明 [FILE_TRANSFER]，不声明本值。
+         * 会话中途关闭开关时不改已发出的握手，但每次文件请求都会再查实时授权。
+         */
+        const val FILE_ACCESS = 1 shl 6
+
         /** 旧版安全集合：不包含控制位，避免未实现注入链路的端误报“可被控制”。 */
         const val ALL = VIDEO_H264 or AUDIO_AAC or TOUCH_INPUT
 
         /** 控制位集合，便于按会话条件拼装声明。 */
         const val CONTROL = CONTROL_A2P or CONTROL_P2A
 
-        /** 本协议已定义的全部能力位（含控制位）；仅用于解析/测试，不要直接当生产声明。 */
-        const val KNOWN = ALL or CONTROL
+        /** 本协议已定义的全部能力位（含控制位与文件位）；仅用于解析/测试，不要直接当生产声明。 */
+        const val KNOWN = ALL or CONTROL or FILE_TRANSFER or FILE_ACCESS
     }
 
     data class Hello(

@@ -193,6 +193,16 @@ class DeviceStore(
     }
 
     /**
+     * 文件访问开关（FR-16），默认关闭：打开后电脑才能浏览本机 AirMirror 共享目录。
+     * 与控制授权互不影响；关闭后每次文件请求都会被实时拒绝，不需要等下一次握手。
+     */
+    fun fileAccessEnabled(): Boolean = prefs.getBoolean(KEY_FILE_ACCESS, false)
+
+    fun saveFileAccessEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_FILE_ACCESS, enabled).apply()
+    }
+
+    /**
      * 明文兼容开关（T06828），默认关闭：老发送端不交换临时公钥，整段会话既不加密、AUTH 里的投屏码
      * 也走明文——同网段抓一次包就能同时拿到码和画面。要接老版本时由用户在大屏显式打开，
      * 每一次命中都会留一行告警，不静默降级。
@@ -354,6 +364,7 @@ class DeviceStore(
         const val KEY_DISPLAY_MODE = "display_mode"
         const val KEY_ACCESS_MODE = "access_mode"
         const val KEY_CONTROL_ENABLED = "control_enabled"
+        const val KEY_FILE_ACCESS = "file_access"
         const val KEY_PLAIN_LEGACY = "plain_legacy"
         const val KEY_PIN_STATE = "pin_state_v1"
         const val KEY_PIN_STATE_V2 = "pin_state_v2"

@@ -5,6 +5,7 @@ import io.github.wangnan05563.airmirror.pc.audio.AudioSender
 import io.github.wangnan05563.airmirror.pc.audio.WasapiLoopbackCapture
 import io.github.wangnan05563.airmirror.protocol.ControlAuditLog
 import io.github.wangnan05563.airmirror.protocol.ControlPacketCodec
+import io.github.wangnan05563.airmirror.protocol.FileTransferSession
 import io.github.wangnan05563.airmirror.protocol.Handshake
 import io.github.wangnan05563.airmirror.protocol.Protocol
 import io.github.wangnan05563.airmirror.protocol.SessionControl
@@ -62,6 +63,8 @@ class SenderEngine(
         val auditDir: java.io.File? = null,
         /** 采集显示器索引；0 为主屏，-1 表示全部屏幕并集（仅兼容 CLI 旧行为）。 */
         val displayIndex: Int = 0,
+        /** 手机下载文件的保存目录；null 走用户 Downloads/主目录。 */
+        val fileDownloadDir: java.io.File? = null,
     )
 
     enum class Backend(val wire: String) {
@@ -102,10 +105,11 @@ class SenderEngine(
 
         /**
          * PC 作发送端时的握手能力位。CONTROL_A2P 只在总开关打开时声明；
-         * P2A 方向由 PC 接收端负责，发送端不冒充控制端能力。
+         * FILE_TRANSFER 表示支持文件任务（去访问手机文件），FILE_ACCESS 不声明：
+         * PC 不开放自身文件，手机端因此不会出现浏览电脑的入口。
          */
         fun advertisedCapabilities(audioCapable: Boolean, allowControl: Boolean): Int {
-            var caps = Handshake.Capability.VIDEO_H264
+            var caps = Handshake.Capability.VIDEO_H264 or Handshake.Capability.FILE_TRANSFER
             if (audioCapable) caps = caps or Handshake.Capability.AUDIO_AAC
             if (allowControl) caps = caps or Handshake.Capability.CONTROL_A2P
             return caps
@@ -156,6 +160,22 @@ class SenderEngine(
     /** 控制审计按需落盘，保留策略由 ControlAuditLog 统一处理。 */
     private val auditLog = config.auditDir?.let { ControlAuditLog(it) }
 
+    /** 当前会话的文件任务对象；连接收口时关闭并置空。 */
+    @Volatile
+    private var fileTransfer: FileTransferSession? = null
+    /** 对端在握手回执里声明了 FILE_TRANSFER，即支持文件任务。 */
+    @Volatile
+    private var filePeerSupported = false
+    /** 对端声明了 FILE_ACCESS，即手机已允许文件访问。 */
+    @Volatile
+    private var filePeerAuthorized = false
+    /** 文件任务只允许在加密会话内跑：明文会话里文件名和内容都会裸奔。 */
+    @Volatile
+    private var fileSessionSecure = false
+    /** 对端设备名；只用于本机 UI 标题，不写入协议日志。 */
+    @Volatile
+    private var peerName = "手机"
+
     /** 当前采集显示器；-1 为并集。运行中切换会递增代次并重建编码器。 */
     @Volatile
     private var displayIndex: Int = config.displayIndex
@@ -176,6 +196,24 @@ class SenderEngine(
 
     /** 供授权门禁判断忙碌态；与状态机同源，不另建标志位。 */
     fun hasActiveControl(): Boolean = controlRouter.hasActiveControl()
+
+    /** 文件任务对象；仅在本轮会话已完成授权且对端声明文件能力时非空。 */
+    fun fileTransferSession(): FileTransferSession? = fileTransfer
+
+    /** 当前会话的对端设备名；未连接时返回默认占位。 */
+    fun peerName(): String = peerName
+
+    /**
+     * 文件入口不可用的原因；空串表示可用。
+     * 文件能力独立于控制：控制已授权不会让这里通过，手机没打开「允许文件访问」也不会出现能力位。
+     */
+    fun fileTransferUnavailableReason(): String {
+        if (fileTransfer == null) return "未连接"
+        if (!fileSessionSecure) return "当前会话未加密，文件传输不可用"
+        if (!filePeerSupported) return "对方版本不支持文件传输"
+        if (!filePeerAuthorized) return "手机未允许文件访问"
+        return ""
+    }
 
     /** 显示器数量；只有一台时界面不应展示切换入口。 */
     fun displayCount(): Int = PcDisplayCatalog.enumerate().size
@@ -233,6 +271,13 @@ class SenderEngine(
         return config.code
     }
 
+    /** 文件下载保存目录：优先用户 Downloads，不存在时退回主目录。 */
+    private fun defaultFileDownloadDir(): java.io.File {
+        val home = java.io.File(System.getProperty("user.home"))
+        val downloads = java.io.File(home, "Downloads")
+        return if (downloads.isDirectory) downloads else home
+    }
+
     private fun runSender() {
         var abortedHandshakes = 0
         var waitingForCode = false
@@ -287,6 +332,7 @@ class SenderEngine(
                 capabilities = advertisedCapabilities(audioCapable, cfg.allowControl),
             )
             handshakeAcked = true
+            peerName = ack.deviceName.ifBlank { "手机" }
             onStatus("握手成功 v${ack.chosenVersion}，对方=${ack.deviceName}，${if (conn.secure) "已加密" else "明文"}")
 
             val auth = conn.authorize(
@@ -295,10 +341,27 @@ class SenderEngine(
                 identity = PcIdentity.deviceIdentity(),
             )
             if (!auth.accepted) throw IOException("投屏码被拒：${auth.reason}")
-            onAuthorized(Session(ack.deviceName, cfg.host, cfg.port))
             onStatus("已授权，开始采集 ${cfg.width}x${cfg.height}@${cfg.fps}")
 
             mediaEpochNanos = System.nanoTime()
+            // 文件任务独立于控制：PC 不作为被访问端（shareRoot=null），只做下载保存与主动上传。
+            // 手机端没打开「允许文件访问」时 ack 里不会有 FILE_ACCESS，入口保持不可用。
+            fileTransfer = FileTransferSession(
+                shareRoot = null,
+                downloadRoot = cfg.fileDownloadDir ?: defaultFileDownloadDir(),
+                authorized = { false },
+                send = { payload ->
+                    // 双保险：即使 UI 判断失效，明文会话也不把文件内容送上线。
+                    conn.secure && runCatching {
+                        conn.send(Protocol.Frame(Protocol.Type.FILE, payload = payload))
+                    }.isSuccess
+                },
+            )
+            filePeerSupported = ack.capabilities and Handshake.Capability.FILE_TRANSFER != 0
+            filePeerAuthorized = ack.capabilities and Handshake.Capability.FILE_ACCESS != 0
+            fileSessionSecure = conn.secure
+            // 文件会话就绪后再通知 UI，保证「授权成功」那一刻文件入口能读到真实能力状态。
+            onAuthorized(Session(ack.deviceName, cfg.host, cfg.port))
             startReader(conn, gen)
             if (audioTool != null && ack.capabilities and Handshake.Capability.AUDIO_AAC != 0) {
                 startAudio(conn, audioTool)
@@ -322,6 +385,12 @@ class SenderEngine(
             runCatching { connection?.close() }
             generation.incrementAndGet()
             sessionFailed.set(false)
+            runCatching { fileTransfer?.close() }
+            fileTransfer = null
+            filePeerSupported = false
+            filePeerAuthorized = false
+            fileSessionSecure = false
+            peerName = "手机"
             runCatching { audioSender?.stop() }
             audioSender = null
             runCatching { ffmpegEncoder?.stop() }
@@ -631,6 +700,8 @@ class SenderEngine(
                                 }
                             }
                         }
+                        // 文件帧独立会话处理：不经过控制状态机，未协商文件能力的老端不会收到这类帧。
+                        Protocol.Type.FILE -> fileTransfer?.onPayload(frame.payload)
                         Protocol.Type.BYE -> break
                         else -> Unit
                     }

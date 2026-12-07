@@ -69,6 +69,12 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
     private val allowControlBox = JCheckBox("允许被控制", false).apply {
         toolTipText = "默认关闭；开启后收到控制请求仍需逐次人工允许，30 秒未操作自动拒绝"
     }
+    /** FR-16：文件任务独立入口；手机未允许文件访问时保持灰色并说明原因。 */
+    private val fileButton = JButton("文件").apply {
+        isEnabled = false
+        toolTipText = "未连接"
+        addActionListener { openFileWindow() }
+    }
     /** 双端常驻条（PC 侧）：被控时 always-on-top，停止/断线/关闭窗口都同步释放按键。 */
     private val controlIndicator = PcControlIndicatorController(PcControlIndicator())
     /** UAC/锁屏轮询：500ms 内发现安全桌面即 releaseAll 并停止控制指示。 */
@@ -173,6 +179,7 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         val actions = JPanel(FlowLayout(FlowLayout.LEFT, 8, 0))
         actions.add(scanButton)
         actions.add(wizardButton)
+        actions.add(fileButton)
         actions.add(startButton)
         actions.add(stopButton)
 
@@ -421,6 +428,8 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         val pairId = pendingPairId
         startButton.isEnabled = false
         stopButton.isEnabled = true
+        fileButton.isEnabled = false
+        fileButton.toolTipText = "未连接"
         statusLabel.text = "连接中…"
         statsLabel.text = " "
         appendLog("开始：$host:$port  ${preset.label}  ${if (code.length == 6) "code=******" else "扫码令牌"}")
@@ -470,6 +479,12 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
                     codeField.text = ""
                     statusLabel.text = "配对成功：${session.deviceName}，已加入最近设备"
                     appendLog("配对成功并记住：${session.deviceName}  ${session.host}:${session.port}")
+                    // 文件能力独立于控制：只看本轮握手有没有拿到手机端的能力位。
+                    // 这里用 engine 字段而不是构造中的局部 sender，避免在初始化表达式里自引用。
+                    val fileReason = engine?.fileTransferUnavailableReason() ?: "未连接"
+                    fileButton.isEnabled = fileReason.isEmpty()
+                    fileButton.toolTipText = fileReason.ifEmpty { "打开双栏文件传输" }
+                    if (fileReason.isNotEmpty()) appendLog("文件传输不可用：$fileReason")
                 }
             },
             onFirstFrame = {
@@ -497,7 +512,26 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         engine = null
         startButton.isEnabled = true
         stopButton.isEnabled = false
+        fileButton.isEnabled = false
+        fileButton.toolTipText = "未连接"
         statusLabel.text = "已停止"
+    }
+
+    private fun openFileWindow() {
+        val sender = engine
+        if (sender == null) {
+            statusLabel.text = "未连接"
+            return
+        }
+        val reason = sender.fileTransferUnavailableReason()
+        val session = sender.fileTransferSession()
+        if (session == null || reason.isNotEmpty()) {
+            val text = reason.ifEmpty { "未连接" }
+            statusLabel.text = "文件传输不可用：$text"
+            appendLog("文件入口不可用：$text")
+            return
+        }
+        FileTransferWindow(this, session, sender.peerName()).isVisible = true
     }
 }
 
