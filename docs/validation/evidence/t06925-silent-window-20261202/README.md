@@ -50,6 +50,8 @@
 
 构建与测试：
 
+> 缓存路径说明（2026-12-07）：以下为 2026-12-02 的现场命令；其中 `E:\Android\gradle_cache` 已废弃，当前统一使用 `D:\UserData\Data_Gradle`。
+
 ```powershell
 $env:JAVA_HOME='E:\Android\jdk17\jdk-17.0.20.1+1'
 $env:GRADLE_USER_HOME='E:\Android\gradle_cache'

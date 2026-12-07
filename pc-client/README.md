@@ -16,10 +16,12 @@ Windows PC → Android 接收端的单链路发送端。复用 `:protocol-core` 
 ## 构建
 
 ```powershell
-$env:JAVA_HOME='D:\code\Java\zulu17.52.17-ca-jdk17.0.12-win_x64'
-$env:GRADLE_USER_HOME='E:\Android\gradle_cache'
+$env:JAVA_HOME='D:\tools\Java\zulu17.52.17-ca-jdk17.0.12-win_x64'
+$env:GRADLE_USER_HOME='D:\UserData\Data_Gradle'
 .\gradlew.bat :pc-client:installDist "-PairmirrorFfmpegDir=<ffmpeg 运行目录>"
 ```
+
+> `GRADLE_USER_HOME` 统一使用机器级 `D:\UserData\Data_Gradle`；不要再为本项目单独指向 `E:\Android\gradle_cache`。
 
 `airmirrorFfmpegDir` 指向包含 `ffmpeg.exe` 及其依赖 DLL 的目录；Gradle 会把它复制到发行包的 `ffmpeg/` 子目录。未传该参数时，运行时依次查找：
 
