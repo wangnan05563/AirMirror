@@ -18,6 +18,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.SurfaceHolder
 import android.view.View
+import android.view.ViewGroup
 import android.view.SurfaceView
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
@@ -204,6 +205,8 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private var lastPinA11yKey: String? = null
     /** 首启三步引导（PRD §1.2）：覆盖在待连接页之上的全屏卡片；非首启时整块 GONE。 */
     private lateinit var onboarding: FrameLayout
+    /** T08593：横屏下卡片高于视口，必须靠滚动才能看到底部按钮。 */
+    private lateinit var onboardScroll: ScrollView
     private lateinit var onboardStepHint: TextView
     private lateinit var onboardTitle: TextView
     private lateinit var onboardBody: TextView
@@ -913,7 +916,10 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private fun buildQualityBadge(): TextView {
         qualityBadge = TextView(this).apply {
             textSize = FocusPolicy.bodySp(isTv)
-            setTextColor(Theme.TEXT_SECONDARY)
+            // T08601：角标直接压在投屏画面上，黑屏时次级白（70%）只剩「深灰压黑」。
+            // 按 StatusColors 的浮层规则：90% 页底 + 正文白，纯黑与纯白画面两端都 ≥4.5:1。
+            setTextColor(StatusColors.overlayText())
+            setBackgroundColor(StatusColors.BAR_LAYER)
             setPadding(
                 Theme.dp(this@ReceiverActivity, Theme.SPACE_LG_DP), Theme.dp(this@ReceiverActivity, Theme.SPACE_SM_DP),
                 Theme.dp(this@ReceiverActivity, Theme.SPACE_LG_DP), Theme.dp(this@ReceiverActivity, Theme.SPACE_SM_DP),
@@ -1512,7 +1518,8 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             }
             runOnUiThread {
                 result.onSuccess { (file, count) ->
-                    AlertDialog.Builder(this)
+                    // UiConsistencyGuardTest：弹窗统一走 Material 品牌主题，不用平台 AlertDialog
+                    UiKit.dialog(this)
                         .setTitle("控制审计已导出")
                         .setMessage("${file.absolutePath}\n共 $count 条，仅含会话标识、方向、事件类型与错误码。")
                         .setPositiveButton("知道了", null)
@@ -1702,7 +1709,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         val labels = (0 until a2pDisplayCount).map { index ->
             if (index == a2pDisplayCurrent) "显示器 ${index + 1}（当前）" else "显示器 ${index + 1}"
         }.toTypedArray()
-        AlertDialog.Builder(this)
+        UiKit.dialog(this)
             .setTitle("切换被控电脑显示器")
             .setItems(labels) { _, which -> switchA2PDisplay(which) }
             .setNegativeButton("取消", null)
@@ -1937,6 +1944,37 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         TvFocus.applyTree(settingsPanel, requestInitialFocus = false)
         // T06103：长设置页的行序按实际可见控件重串，避免 D-pad 几何搜索跳到隐藏行/跨组乱跳
         TvFocus.chainVisible(settingsPanel)
+        // T08600：把「文字被裁」从肉眼判断变成日志——布局完成后再扫，复现时抓这一行即可定位。
+        settingsPanel.post { logClippedSettingsRows() }
+    }
+
+    /**
+     * T08600 取证：扫描设置页所有可见文本行，末尾出现省略或实测行宽超出可用宽度就记 W 级日志。
+     * 复现「请字被截断」这类问题时，logcat 里能直接看到控件文本与实测宽度，不必再靠截图比对。
+     */
+    private fun logClippedSettingsRows() {
+        if (!::settingsPanel.isInitialized || settingsPanel.visibility != View.VISIBLE) return
+        val hits = ArrayList<String>()
+        fun scan(view: View) {
+            if (view is ViewGroup) {
+                for (i in 0 until view.childCount) scan(view.getChildAt(i))
+                return
+            }
+            val text = view as? TextView ?: return
+            if (text.visibility != View.VISIBLE || text.text.isEmpty()) return
+            val layout = text.layout ?: return
+            val last = layout.lineCount - 1
+            if (last < 0) return
+            val available = text.width - text.paddingLeft - text.paddingRight
+            val ellipsized = (0..last).any { layout.getEllipsisCount(it) > 0 }
+            val overflow = layout.getLineWidth(last) > available + 1f
+            if (ellipsized || overflow) {
+                hits += "\"${text.text.toString().take(24)}\" lines=${last + 1} " +
+                    "w=${layout.getLineWidth(last).toInt()} avail=$available"
+            }
+        }
+        scan(settingsPanel)
+        if (hits.isEmpty()) Log.i(TAG, "settings text fit ok") else hits.forEach { Log.w(TAG, "settings text clipped: $it") }
     }
 
     /** 显示模式：选中项用实心点与强调色，同时把无障碍选中态切过去。 */
@@ -2759,11 +2797,15 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     /** 覆盖待连接页的全屏卡片：步骤提示 + 标题 + 正文 +（按步出现的输入框/开关）+ 导航按钮 + 跳过全部。 */
     private fun buildOnboarding(): FrameLayout {
         onboarding = FrameLayout(this).apply { setBackgroundColor(Theme.BACKGROUND); visibility = View.GONE }
+        val padV = Theme.dp(this, OnboardingLayoutPolicy.cardPaddingVDp(
+            resources.configuration.screenWidthDp,
+            resources.configuration.screenHeightDp,
+        ))
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             UiKit.surface(this, color = Theme.component.cardElevated, elevationDp = 2)
-            setPadding(Theme.dp(this@ReceiverActivity, Theme.SPACE_XXL_DP), Theme.dp(this@ReceiverActivity, 28), Theme.dp(this@ReceiverActivity, Theme.SPACE_XXL_DP), Theme.dp(this@ReceiverActivity, 28))
+            setPadding(Theme.dp(this@ReceiverActivity, Theme.SPACE_XXL_DP), padV, Theme.dp(this@ReceiverActivity, Theme.SPACE_XXL_DP), padV)
         }
         onboardStepHint = TextView(this).apply { textSize = FocusPolicy.bodySp(isTv); setTextColor(Theme.TEXT_SECONDARY); gravity = Gravity.CENTER }
         card.addView(onboardStepHint, matchWidth())
@@ -2820,15 +2862,30 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         row.addView(onboardNext, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = onboardGap })
         card.addView(row, matchWidth())
 
-        // 360dp 屏固定 48dp 外边距会把卡片压到 264dp，28sp 标题「允许局域网访问」会折成孤字；
-        // 小屏收到 24dp 外边距，内容宽回到 264dp，标题与输入框都有呼吸空间
-        val sideMargin = if (resources.configuration.screenWidthDp < 380) 24 else 48
-        onboarding.addView(card, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER,
+        // T08593：卡片不再直接居中塞进全屏 FrameLayout——横屏内容一高，上下两端就顶出屏幕，
+        // 底部「上一步/跳过/下一步」被裁。改用可滚容器，顶部让出「跳过全部」、底部让出手势条。
+        val sideMargin = OnboardingLayoutPolicy.sideMarginDp(resources.configuration.screenWidthDp)
+        val holder = FrameLayout(this)
+        holder.addView(card, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER,
         ).apply {
             leftMargin = pagePadH(sideMargin)
             rightMargin = pagePadH(sideMargin)
         })
+        onboardScroll = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+            setPadding(
+                0,
+                Theme.dp(this@ReceiverActivity, OnboardingLayoutPolicy.SKIP_RESERVE_DP),
+                0,
+                Theme.dp(this@ReceiverActivity, OnboardingLayoutPolicy.scrollBottomDp(isTv)),
+            )
+            addView(holder, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+        }
+        onboarding.addView(onboardScroll, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT,
+        ))
         onboardSkipAll = TextView(this).apply {
             text = "跳过全部"
             textSize = FocusPolicy.bodySp(isTv)
@@ -2848,6 +2905,8 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         onboardStep = 1
         renderOnboardingStep()
         onboarding.visibility = View.VISIBLE
+        // T08593：每次从第一步开始都回到顶部，避免上次滑到底部把「第 1 / 3 步」留在屏幕外
+        onboardScroll.scrollTo(0, 0)
         A11y.hideSubtree(waiting)
         A11y.hideSubtree(settingsEntry)
         onboardNext.requestFocus()
