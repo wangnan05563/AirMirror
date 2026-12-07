@@ -499,7 +499,10 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         // PC 发送端没有访客会话类型，guest 固定 false，明文与总开关仍由 gate 拦截。
         sender.controlRequestHandler = { request, secure, decide ->
             SwingUtilities.invokeLater {
-                decide(requestControl(request, secure, guest = false, hasActiveControl = sender.hasActiveControl()))
+                // 这里的“已有控制”不能读 sender.hasActiveControl()：router.onRequest 已把本次
+                // 请求登记成 REQUESTED，再查会把本次请求当成他人会话而自锁在 CONTROL_BUSY；
+                // 同向重入/反向冲突已由状态机 request() 在进入本回调前拒绝。
+                decide(requestControl(request, secure, guest = false, hasActiveControl = false))
             }
         }
         sender.controlActiveHandler = { requestId, name -> showControlIndicator(requestId, name) }
