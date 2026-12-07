@@ -79,6 +79,8 @@
 | `ac03-30min.csv` | 逐条 `av-drift`、`钟领先发声`、`对耳`、`欠载`、状态 |
 | `latency-windows.txt` | `scripts/latency-windows.js` 原始输出 |
 
+> 发送端日志落盘名曾为 `sender.log`；因仓库 `.gitignore` 忽略 `*.log`，提交版改名为 `sender-log.txt`，内容一致。
+
 ## 复核命令
 
 ```powershell
