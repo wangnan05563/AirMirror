@@ -67,7 +67,7 @@ $env:JAVA_HOME = '<你的 JDK 17 目录>'
 发布包默认**未签名**。配置好密钥后可显式签名（密钥路径与口令只走命令行参数，不入库）：
 
 ```powershell
-.\gradlew.bat assembleRelease -PkeystoreFile=D:\keys\airmirror.jks `
+.\gradlew.bat assembleRelease -PkeystoreFile=D:\tools\keys\airmirror-release.jks `
   -PkeystorePassword=<store-password> -PkeyAlias=airmirror -PkeyPassword=<key-password>
 ```
 
