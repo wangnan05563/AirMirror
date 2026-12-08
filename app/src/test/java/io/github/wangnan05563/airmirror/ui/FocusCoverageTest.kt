@@ -31,7 +31,11 @@ class FocusCoverageTest {
         assertTrue("ReceiverActivity 未接 TvFocus.applyTree", receiver.contains("TvFocus.applyTree(root"))
         assertTrue(
             "设置页动态档位行需要在 refreshSettings 时再扫一次",
-            receiver.contains("TvFocus.applyTree(settingsPanel"),
+            receiver.contains("val roots = listOf(settingsPanel) + sheetContents.values"),
+        )
+        assertTrue(
+            "分组 Sheet 内容也要接入统一焦点遍历",
+            receiver.contains("TvFocus.applyTree(root, requestInitialFocus = false"),
         )
         val clicks = sources.sumOf { it.readText().split("setOnClickListener").size - 1 }
         assertTrue("焦点候选数为 0，守卫失效", clicks >= 15)

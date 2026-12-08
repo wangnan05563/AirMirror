@@ -53,9 +53,9 @@ object TvFocus {
      * [requestInitialFocus] 只在一个页面首次建立时给 true；
      * 设置页刷新时重复扫树不能把焦点从用户当前所在行抢走。
      */
-    fun applyTree(root: View, requestInitialFocus: Boolean = true) {
+    fun applyTree(root: View, requestInitialFocus: Boolean = true, focusScale: Boolean = true) {
         val animationsEnabled = DeviceProbe.policy(root.context).animationsEnabled
-        val first = walk(root, animationsEnabled)
+        val first = walk(root, animationsEnabled, focusScale)
         // post 到下一帧：setContentView 当帧 View 树尚未完成首次布局，直接 requestFocus 可能落空
         if (requestInitialFocus && FocusPolicy.shouldRequestInitialFocus()) {
             root.post { first?.requestFocus() }
@@ -112,22 +112,22 @@ object TvFocus {
     }
 
     /** 返回遍历到的第一个可聚焦控件（深度优先），供 TV 模式开局定位焦点。 */
-    private fun walk(view: View, animationsEnabled: Boolean): View? {
+    private fun walk(view: View, animationsEnabled: Boolean, focusScale: Boolean): View? {
         var first: View? = null
         if (FocusPolicy.isFocusTarget(view.isClickable, view.hasOnClickListeners())) {
-            apply(view, animationsEnabled)
+            apply(view, animationsEnabled, focusScale)
             first = view
         }
         if (view is ViewGroup) {
             for (i in 0 until view.childCount) {
-                val child = walk(view.getChildAt(i), animationsEnabled)
+                val child = walk(view.getChildAt(i), animationsEnabled, focusScale)
                 if (first == null) first = child
             }
         }
         return first
     }
 
-    private fun apply(view: View, animationsEnabled: Boolean) {
+    private fun apply(view: View, animationsEnabled: Boolean, focusScale: Boolean) {
         if (!applied.add(view)) return
         view.isFocusable = true
         // 手机端点一下不该留下遥控器焦点框；TV/盒子必须允许 touch mode 聚焦，
@@ -157,7 +157,7 @@ object TvFocus {
                 originalTextColors?.let { (target as? TextView)?.setTextColor(it) }
             }
             relaxClipping(target, focused)
-            val scale = FocusPolicy.focusScale(animationsEnabled, focused)
+            val scale = if (focusScale) FocusPolicy.focusScale(animationsEnabled, focused) else 1f
             val duration = FocusPolicy.focusAnimMs(animationsEnabled)
             if (duration == 0L) {
                 target.scaleX = scale

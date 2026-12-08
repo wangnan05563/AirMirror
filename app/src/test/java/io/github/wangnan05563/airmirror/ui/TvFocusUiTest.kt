@@ -162,7 +162,10 @@ class TvFocusUiTest {
         a.onBackPressed()
         ShadowLooper.idleMainLooper()
         assertEquals("返回键应取消结束确认", View.GONE, bar.visibility)
-        assertEquals("取消后焦点回到显示设置入口", (field(a, "settingsEntry") as View).id, focusedId(a))
+        // T08620：投屏全面屏时「显示设置」入口随系统栏隐藏，此时不应强行把焦点塞给不可见控件。
+        val entry = field(a, "settingsEntry") as View
+        val expected = if (entry.visibility == View.VISIBLE) entry.id else null
+        assertEquals("取消后焦点回到可见的显示设置入口", expected, focusedId(a))
     }
 
     @Test

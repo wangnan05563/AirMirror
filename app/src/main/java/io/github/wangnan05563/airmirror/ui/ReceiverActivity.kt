@@ -151,6 +151,11 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private lateinit var settingsScroller: ScrollView
     /** 全屏设置遮罩：盖住底层设备名与状态栏内容，320dpi 不再从顶部穿透。 */
     private lateinit var settingsOverlay: FrameLayout
+    private lateinit var settingsSheet: BottomSheetPanel
+    /** T08597：主页面 4 张分组入口卡；key 与 sheetContents 对齐。 */
+    private val settingsCards = LinkedHashMap<String, TextView>()
+    private val sheetContents = LinkedHashMap<String, LinearLayout>()
+    private var openSheetId: String? = null
     private lateinit var settingsEntry: TextView
     /** 投屏中盖在画面上接长按：ScrollView 会吃掉落在画面上的触摸，根布局收不到长按。 */
     private lateinit var longPressCatcher: View
@@ -1062,8 +1067,21 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT,
             ))
+            addView(buildSettingsSheet(), FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            ))
         }
         return settingsOverlay
+    }
+
+    private fun buildSettingsSheet(): BottomSheetPanel = BottomSheetPanel(this).apply {
+        onClosed = {
+            A11y.showSubtree(settingsScroller)
+            openSheetId?.let { id -> settingsCards[id]?.requestFocus() }
+            openSheetId = null
+        }
+        settingsSheet = this
     }
 
     private fun buildSettingsScroller(): ScrollView {
@@ -1087,6 +1105,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             textSize = FocusPolicy.titleSp(isTv)
             setTextColor(Theme.TEXT_PRIMARY)
             setPadding(0, 0, 0, Theme.dp(this@ReceiverActivity, Theme.SPACE_SM_DP))
+            tag = "home-only"
         })
         settingsPanel.addView(sectionLabel("显示模式"))
         for (mode in DisplayMode.entries) {
@@ -1203,6 +1222,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             Theme.dp(this@ReceiverActivity, 1),
         ))
         // T06113：访问控制放在隐私之前——它决定“谁能上屏”，比日志清理更靠前。
+        settingsPanel.addView(sheetMarker("access"))
         settingsPanel.addView(sectionLabel("访问控制"))
         settingsPanel.addView(TextView(this).apply {
             text = "新设备如何获得投屏权限；已信任设备 30 天内使用可免确认"
@@ -1278,6 +1298,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             Theme.dp(this@ReceiverActivity, 1),
         ))
         // T06620：P2A 权限向导。先总开关，再无障碍，最后说明屏幕授权按会话进行。
+        settingsPanel.addView(sheetMarker("remote"))
         settingsPanel.addView(sectionLabel("P2A 远程控制"))
         p2aStatusLine = TextView(this).apply {
             textSize = FocusPolicy.bodySp(isTv)
@@ -1356,6 +1377,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             Theme.dp(this@ReceiverActivity, 1),
         ))
         // FR-16：文件访问是独立授权，入口与控制分组分开，避免被理解成“允许控制就等于允许文件”。
+        settingsPanel.addView(sheetMarker("files"))
         settingsPanel.addView(sectionLabel("文件传输（独立授权）"))
         fileAccessRow = TextView(this).apply {
             textSize = FocusPolicy.bodySp(isTv)
@@ -1433,9 +1455,108 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             text = "完成"
             A11y.describe(this, A11yCopy.finish())
             setOnClickListener { hideSettings() }
+            tag = "home-only"
         }, matchWidth())
+        val allContent = settingsPanel
+        val home = buildSettingsHome()
+        splitSettingsContent(allContent, home)
+        settingsPanel = home
         refreshSettings()
-        return settingsPanel
+        return home
+    }
+
+    private fun sheetMarker(id: String) = View(this).apply { tag = "sheet:$id" }
+
+    private fun buildSettingsHome(): LinearLayout {
+        val home = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Theme.BACKGROUND)
+            setPadding(pagePadH(Theme.SPACE_XL_DP), pagePadV(Theme.SPACE_XL_DP), pagePadH(Theme.SPACE_XL_DP), pagePadV(Theme.SPACE_LG_DP))
+        }
+        home.addView(TextView(this).apply {
+            text = "显示设置"
+            textSize = FocusPolicy.titleSp(isTv)
+            setTextColor(Theme.TEXT_PRIMARY)
+            setPadding(0, 0, 0, Theme.dp(this@ReceiverActivity, Theme.SPACE_XS_DP))
+        })
+        home.addView(TextView(this).apply {
+            text = "按分组打开，改完即保存。"
+            textSize = FocusPolicy.bodySp(isTv)
+            setTextColor(Theme.TEXT_SECONDARY)
+            setPadding(0, 0, 0, Theme.dp(this@ReceiverActivity, Theme.SPACE_MD_DP))
+        })
+        val grid = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        val cardHost: ViewGroup = if (grid) {
+            android.widget.GridLayout(this).apply { columnCount = 2 }
+        } else {
+            LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        }
+        var cardIndex = 0
+        for ((id, title, subtitle) in listOf(
+            Triple("screen", "画面", "显示模式、旋转与画质"),
+            Triple("access", "连接与授权", "访问模式、PIN、信任与兼容性"),
+            Triple("remote", "远程控制", "P2A 被控与 A2P 控制电脑"),
+            Triple("files", "文件与隐私", "文件访问、任务、诊断与清理"),
+        )) {
+            val card = TextView(this).apply {
+                text = "$title\n$subtitle"
+                textSize = FocusPolicy.bodySp(isTv)
+                setTextColor(Theme.TEXT_PRIMARY)
+                setPadding(Theme.dp(this@ReceiverActivity, Theme.SPACE_LG_DP), Theme.dp(this@ReceiverActivity, Theme.SPACE_SM_DP), Theme.dp(this@ReceiverActivity, Theme.SPACE_LG_DP), Theme.dp(this@ReceiverActivity, Theme.SPACE_SM_DP))
+                setBackgroundColor(Theme.SURFACE)
+                isClickable = true
+                isFocusable = true
+                UiKit.touchTarget(this)
+                setOnClickListener { openSettingsSheet(id) }
+            }
+            settingsCards[id] = card
+            if (cardHost is android.widget.GridLayout) {
+                val lp = android.widget.GridLayout.LayoutParams(
+                    android.widget.GridLayout.spec(cardIndex / 2),
+                    android.widget.GridLayout.spec(cardIndex % 2, 1f),
+                ).apply {
+                    width = 0
+                    height = ViewGroup.LayoutParams.WRAP_CONTENT
+                    setMargins(Theme.dp(this@ReceiverActivity, Theme.SPACE_XS_DP), Theme.dp(this@ReceiverActivity, Theme.SPACE_XS_DP), Theme.dp(this@ReceiverActivity, Theme.SPACE_XS_DP), Theme.dp(this@ReceiverActivity, Theme.SPACE_XS_DP))
+                }
+                cardHost.addView(card, lp)
+            } else {
+                cardHost.addView(card, matchWidth().apply {
+                    bottomMargin = Theme.dp(this@ReceiverActivity, Theme.SPACE_SM_DP)
+                })
+            }
+            cardIndex++
+        }
+        home.addView(cardHost, matchWidth())
+        home.addView(UiKit.button(this, kind = UiKit.Kind.Primary).apply {
+            text = "完成"
+            A11y.describe(this, A11yCopy.finish())
+            setOnClickListener { hideSettings() }
+        }, matchWidth())
+        return home
+    }
+
+    /** 把旧单列面板按 marker 拆成 4 个 Sheet 内容容器；控件实例与点击逻辑原样保留。 */
+    private fun splitSettingsContent(all: LinearLayout, home: LinearLayout) {
+        for (id in listOf("screen", "access", "remote", "files")) {
+            sheetContents[id] = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, 0, 0, Theme.dp(this@ReceiverActivity, Theme.SPACE_SM_DP))
+            }
+        }
+        var bucket = "screen"
+        val children = ArrayList<View>()
+        for (i in 0 until all.childCount) children += all.getChildAt(i)
+        all.removeAllViews()
+        for (child in children) {
+            val tag = child.tag as? String
+            if (tag == "home-only") continue
+            if (tag != null && tag.startsWith("sheet:")) {
+                bucket = tag.removePrefix("sheet:")
+                continue
+            }
+            sheetContents[bucket]?.addView(child) ?: home.addView(child)
+        }
     }
 
     private fun sectionLabel(text: String) = TextView(this).apply {
@@ -1612,7 +1733,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             text = "共享目录：AirMirrorShare（应用专属；关闭文件访问后不再接受请求）"
             textSize = FocusPolicy.bodySp(isTv)
             setTextColor(Theme.TEXT_SECONDARY)
-            setPadding(0, 0, 0, Theme.dp(this@ReceiverActivity, 8))
+            setPadding(0, 0, 0, Theme.dp(this@ReceiverActivity, Theme.SPACE_SM_DP))
         }, matchWidth())
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(list, matchWidth())
@@ -1647,7 +1768,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
                 text = "暂无文件任务"
                 textSize = FocusPolicy.bodySp(isTv)
                 setTextColor(Theme.TEXT_SECONDARY)
-                setPadding(0, 0, 0, Theme.dp(this@ReceiverActivity, 8))
+                setPadding(0, 0, 0, Theme.dp(this@ReceiverActivity, Theme.SPACE_SM_DP))
             }, matchWidth())
             return
         }
@@ -1655,7 +1776,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = android.view.Gravity.CENTER_VERTICAL
-                setPadding(0, Theme.dp(this@ReceiverActivity, 4), 0, Theme.dp(this@ReceiverActivity, 4))
+                setPadding(0, Theme.dp(this@ReceiverActivity, Theme.SPACE_XS_DP), 0, Theme.dp(this@ReceiverActivity, Theme.SPACE_XS_DP))
             }
             val direction = if (task.direction == FileTransferSession.Direction.SEND) "发送" else "接收"
             val state = when (task.status) {
@@ -1689,7 +1810,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                 ).apply {
-                    marginStart = Theme.dp(this@ReceiverActivity, 8)
+                    marginStart = Theme.dp(this@ReceiverActivity, Theme.SPACE_SM_DP)
                 })
             }
             list.addView(row, matchWidth())
@@ -1923,7 +2044,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
                 btn = event.button?.wire.orEmpty(),
                 // 滚动帧协议要求 dy 必填：起止帧补 0，只有位移帧带实际格数。
                 dy = if (kind == ControlPacketCodec.InputKind.SCROLL) (event.dy ?: 0) else null,
-                t = event.timeMs and 0xFFFFFFFFL,
+                t = event.timeMs and 0xFFFF_FFFFL,
             )
             runCatching { session.sendA2PControl(packet.encode()) }
         }
@@ -1945,20 +2066,37 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         refreshFileRows()
         refreshPlainLegacyRow()
         refreshMaintenanceRows()
+        refreshSettingsCards()
         // 画质档位行是探完能力后动态 addView 的，刷新时再扫一次树；不抢当前焦点
-        TvFocus.applyTree(settingsPanel, requestInitialFocus = false)
-        // T06103：长设置页的行序按实际可见控件重串，避免 D-pad 几何搜索跳到隐藏行/跨组乱跳
-        TvFocus.chainVisible(settingsPanel)
-        // T08600：把「文字被裁」从肉眼判断变成日志——布局完成后再扫，复现时抓这一行即可定位。
-        settingsPanel.post { logClippedSettingsRows() }
+        val roots = listOf(settingsPanel) + sheetContents.values
+        for (root in roots) {
+            // Sheet 内整行控件按 1.04 放大时首字会被自身裁剪；分组面板用描边焦点即可。
+            TvFocus.applyTree(root, requestInitialFocus = false, focusScale = root === settingsPanel)
+            // T06103：长设置页的行序按实际可见控件重串，避免 D-pad 几何搜索跳到隐藏行/跨组乱跳
+            TvFocus.chainVisible(root)
+            // T08600：把「文字被裁」从肉眼判断变成日志——布局完成后再扫。
+            root.post { logClippedSettingsRows(root) }
+        }
+    }
+
+    private fun refreshSettingsCards() {
+        if (settingsCards.isEmpty()) return
+        settingsCards["screen"]?.text =
+            "画面\n${displayMode.label} · ${if (followRotation) "跟随旋转" else "固定方向"} · ${localCeiling?.label ?: "画质探测中"}"
+        settingsCards["access"]?.text =
+            "连接与授权\n${store.accessMode().label} · ${if (store.pinState().isNotEmpty()) "PIN 已设置" else "PIN 未设置"}"
+        settingsCards["remote"]?.text =
+            "远程控制\nP2A ${if (store.controlEnabled()) "开" else "关"} · A2P ${if (a2p.active) "控制中" else "未连接"}"
+        settingsCards["files"]?.text =
+            "文件与隐私\n文件访问${if (store.fileAccessEnabled()) "开" else "关"} · 诊断与清理"
     }
 
     /**
      * T08600 取证：扫描设置页所有可见文本行，末尾出现省略或实测行宽超出可用宽度就记 W 级日志。
      * 复现「请字被截断」这类问题时，logcat 里能直接看到控件文本与实测宽度，不必再靠截图比对。
      */
-    private fun logClippedSettingsRows() {
-        if (!::settingsPanel.isInitialized || settingsPanel.visibility != View.VISIBLE) return
+    private fun logClippedSettingsRows(root: View = settingsPanel) {
+        if (!root.isShown && root.visibility != View.VISIBLE) return
         val hits = ArrayList<String>()
         fun scan(view: View) {
             if (view is ViewGroup) {
@@ -1978,7 +2116,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
                     "w=${layout.getLineWidth(last).toInt()} avail=$available"
             }
         }
-        scan(settingsPanel)
+        scan(root)
         if (hits.isEmpty()) Log.i(TAG, "settings text fit ok") else hits.forEach { Log.w(TAG, "settings text clipped: $it") }
     }
 
@@ -2567,24 +2705,44 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private fun showSettings() {
         diagnostics.purge()
         refreshSettings()
+        settingsSheet.hideWithoutNotify()
         settingsOverlay.visibility = View.VISIBLE
         settingsScroller.visibility = View.VISIBLE
-        // 覆盖层隔离（设计 §8.1）：底页与设置入口退出无障碍树，焦点落到当前选中模式行（§8.3）
+        A11y.showSubtree(settingsScroller)
+        // 覆盖层隔离（设计 §8.1）：底页与设置入口退出无障碍树，焦点落到第一张分组卡
         A11y.hideSubtree(waiting)
         A11y.hideSubtree(settingsEntry)
-        modeRows[displayMode]?.let {
+        settingsCards["screen"]?.let {
             it.requestFocus()
             it.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED)
         }
         A11y.announce(settingsPanel, A11yCopy.settingsOpened(), "settings-open")
     }
 
+    private fun openSettingsSheet(id: String) {
+        val content = sheetContents[id] ?: return
+        val title = when (id) {
+            "screen" -> "画面"
+            "access" -> "连接与授权"
+            "remote" -> "远程控制"
+            "files" -> "文件与隐私"
+            else -> "设置"
+        }
+        refreshSettings()
+        A11y.hideSubtree(settingsScroller)
+        openSheetId = id
+        settingsSheet.show(title, content, settingsCards[id])
+    }
+
     private fun hideSettings() {
+        if (::settingsSheet.isInitialized) settingsSheet.hideWithoutNotify()
+        openSheetId = null
         settingsScroller.visibility = View.GONE
         settingsOverlay.visibility = View.GONE
         A11y.showSubtree(waiting)
+        A11y.showSubtree(settingsScroller)
         // T08620：投屏全面屏状态下入口保持隐藏，等下一次轻触再随系统栏一起出现。
-        if (isCasting && systemBarsHidden && !A11y.talkBackEnabled(this)) {
+        if (isCasting && systemBarsHidden && !A11y.talkBackEnabled(this) && !TvFocus.isTvMode(this)) {
             A11y.announce(waiting, A11yCopy.settingsClosed(), "settings-close")
             return
         }
@@ -2727,6 +2885,11 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     /** FS-09：投屏中第一次返回只提示，10 秒内不再按就自动取消，第二次才真的结束。 */
     @Deprecated("Activity's back callback; keeps the app free of AndroidX")
     override fun onBackPressed() { // NOSONAR(kotlin:S1133) 平台回调必须覆写（项目无 AndroidX），不能删除
+        // 分组 Sheet 打开时，返回键先收 Sheet 回设置首页
+        if (::settingsSheet.isInitialized && settingsSheet.isShowing) {
+            settingsSheet.hide()
+            return
+        }
         // 全屏设置面板是覆盖层：返回键应关面板回待连接页，而不是把整个接收端退到主入口
         if (::settingsOverlay.isInitialized && settingsOverlay.visibility == View.VISIBLE) {
             hideSettings()
@@ -3343,7 +3506,9 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         systemBarsHidden = hidden
         if (hidden) ImmersiveBars.hide(this) else ImmersiveBars.show(this)
         // 设置入口与系统栏同显隐，避免全面屏画面里始终浮着一个按钮。
-        if (isCasting && ::settingsEntry.isInitialized && !A11y.talkBackEnabled(this)) {
+        if (isCasting && ::settingsEntry.isInitialized &&
+            !A11y.talkBackEnabled(this) && !TvFocus.isTvMode(this)
+        ) {
             settingsEntry.visibility = if (hidden) View.GONE else View.VISIBLE
         }
     }
@@ -3363,10 +3528,9 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         val wasCasting = isCasting
         isCasting = casting
         // 投屏中整屏只留画面；但遥控器与 TalkBack 用户执行不了长按，必须保留一个可达入口（设计 §8.2）
-        val keepSettingsEntry = A11y.talkBackEnabled(this)
+        val keepSettingsEntry = A11y.talkBackEnabled(this) || TvFocus.isTvMode(this)
         // T08620：投屏中设置入口默认随系统栏一起隐藏，轻触画面才出现；读屏开启时保留可达性。
-        settingsEntry.visibility =
-            if (casting && !keepSettingsEntry && systemBarsHidden) View.GONE else View.VISIBLE
+        settingsEntry.visibility = if (casting && !keepSettingsEntry && systemBarsHidden) View.GONE else View.VISIBLE
         A11y.describe(settingsEntry, A11yCopy.settingsEntry(casting))
         longPressCatcher.visibility = if (casting) View.VISIBLE else View.GONE
         refreshQualityBadge()
@@ -3486,3 +3650,4 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         const val MORE_INFO_COLLAPSE_LABEL = "收起信息"
     }
 }
+

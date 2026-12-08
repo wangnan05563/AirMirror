@@ -65,8 +65,10 @@ class FileAccessSettingsUiTest {
     private fun openSettings(activity: Activity): View {
         val m = ReceiverActivity::class.java.getDeclaredMethod("showSettings").apply { isAccessible = true }
         m.invoke(activity)
+        val open = ReceiverActivity::class.java.getDeclaredMethod("openSettingsSheet", String::class.java).apply { isAccessible = true }
+        open.invoke(activity, "files")
         ShadowLooper.idleMainLooper()
-        return field(activity, "settingsPanel") as View
+        return (field(activity, "settingsSheet") as BottomSheetPanel).contentView!!
     }
 
     private fun texts(root: View): List<TextView> {

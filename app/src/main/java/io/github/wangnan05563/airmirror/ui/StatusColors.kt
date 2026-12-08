@@ -18,9 +18,6 @@ object StatusColors {
     /** WCAG AA 大字（≥18pt / 粗体 ≥14pt）下限。 */
     const val LARGE_MIN = 3.0
 
-    /** 画面浮层文字：绝对白，主题切换不改变。 */
-    private const val OVERLAY_TEXT = 0xFFFFFFFF.toInt()
-
     /** 恢复条 / 浮层底色：90% 页底，压在任意画面上；文字对比度按最差（纯白画面）验。 */
     val BAR_LAYER: Int get() = Theme.SCRIM_STRONG
 
@@ -63,9 +60,9 @@ object StatusColors {
      *
      * T08601 复验：浅色主题下 `Theme.TEXT_PRIMARY` 是深蓝黑，压在同一深色浮层上等于
      * 「黑底黑字」，这正是「背景黑色与文字颜色冲突」在真机上的来源。浮层背景在两种
-     * 主题下都是深色，文字只能取绝对白；不能用语义正文色。
+     * 主题下都是深色，文字只能取恒白令牌 [Theme.TEXT_ON_DARK]；不能用语义正文色。
      */
-    fun overlayText(): Int = OVERLAY_TEXT
+    fun overlayText(): Int = Theme.TEXT_ON_DARK
 
     data class Entry(
         val state: CastStatus.State,

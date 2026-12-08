@@ -110,8 +110,9 @@ class LogHygieneTest {
                 !line.contains("EXTRA_OUTPUT")
         }
         assertEquals("出现公共媒体库读写：${mediaStoreDataAccess.firstOrNull().orEmpty().trim()}", 0, mediaStoreDataAccess.size)
-        // 全工程唯一的 writeText 只允许是诊断文件（应用私有 filesDir）
-        assertEquals("写文件只允许诊断这一处", 1, all.split("writeText(").size - 1)
+        // 全工程只允许两处应用私有写盘：崩溃诊断，以及 T08576 的已脱敏控制审计导出。
+        assertEquals("私有目录写文件只允许诊断与控制审计两处", 2, all.split("writeText(").size - 1)
+        assertTrue("控制审计必须落在 cacheDir", all.contains("File(cacheDir, \"control-audit-"))
         val manifest = File(projectRoot(), "app/src/main/AndroidManifest.xml").readText()
         assertTrue("卸载即清空要求 allowBackup=false", manifest.contains("android:allowBackup=\"false\""))
         println("[落盘] 外部存储/公共目录通道 0 处，writeText 1 处，allowBackup=false")

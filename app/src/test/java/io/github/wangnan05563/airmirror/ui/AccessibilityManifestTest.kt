@@ -58,12 +58,16 @@ class AccessibilityManifestTest {
      * T06828 明文兼容行 +1（34→35）：这条是「整段会话不加密」的总闸，必须可由读屏用户亲手开合，
      * 因此除 A11y.describe 外还经 A11y.switchRow 标开关态，代价（画面与投屏码明文）随文本一并读出。
      * T06922 PIN 从无障碍树移除，新增「朗读 PIN」入口 +1（35→36），该入口只在用户主动触发时播报。
+     * 本节基线之后源码计数由 36 增至 43（含 T08620 投屏轻触切换系统栏等未逐条补记的接线点），
+     * 本次 T08597 再 +2：4 张入口卡共用 1 处循环接线、首页「完成」+1；Sheet 标题栏「关闭」
+     * 由 BottomSheetPanel 自带，不在此文件计数。当前 Receiver 源码计数为 45，新增接线点均有
+     * A11y.describe 或可直接朗读的文本，Sheet 标题另设 accessibilityPaneTitle。
      */
     @Test
     fun `点击接线点数量与无障碍决策表一致`() {
         assertEquals(4, clickSites(source("MainActivity.kt")))
         assertEquals(14, clickSites(source("SenderActivity.kt")))
-        assertEquals(36, clickSites(source("ReceiverActivity.kt")))
+        assertEquals(45, clickSites(source("ReceiverActivity.kt")))
         assertEquals(3, clickSites(source("AboutActivity.kt")))
         assertEquals(1, countOf(source("ReceiverActivity.kt"), "setOnLongClickListener"))
         assertEquals(1, clickSites(source("ErrorStateCard.kt")))
@@ -75,7 +79,7 @@ class AccessibilityManifestTest {
         mapOf(
             "MainActivity.kt" to 4,
             "SenderActivity.kt" to 14,
-            "ReceiverActivity.kt" to 36,
+            "ReceiverActivity.kt" to 45,
             "AboutActivity.kt" to 3,
             "ErrorStateCard.kt" to 1,
             "LoadingStateCard.kt" to 1,
@@ -170,7 +174,7 @@ class AccessibilityManifestTest {
         val body = src.substring(start, minOf(src.length, start + 1200))
         assertTrue("TV / TalkBack 必须保留设置入口", body.contains("TvFocus.isTvMode(this)"))
         assertTrue(body.contains("A11y.talkBackEnabled(this)"))
-        assertTrue(body.contains("settingsEntry.visibility = if (casting && !keepSettingsEntry)"))
+        assertTrue(body.contains("settingsEntry.visibility = if (casting && !keepSettingsEntry && systemBarsHidden)"))
     }
 
     @Test

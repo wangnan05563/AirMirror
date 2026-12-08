@@ -106,8 +106,10 @@ class TrustSettingsUiTest {
     private fun openSettings(activity: Activity): View {
         val m = ReceiverActivity::class.java.getDeclaredMethod("showSettings").apply { isAccessible = true }
         m.invoke(activity)
+        val open = ReceiverActivity::class.java.getDeclaredMethod("openSettingsSheet", String::class.java).apply { isAccessible = true }
+        open.invoke(activity, "access")
         ShadowLooper.idleMainLooper()
-        val panel = field(activity, "settingsPanel") as View
+        val panel = (field(activity, "settingsSheet") as BottomSheetPanel).contentView!!
         val decor = activity.window.decorView
         decor.measure(
             View.MeasureSpec.makeMeasureSpec(activity.resources.displayMetrics.widthPixels, View.MeasureSpec.EXACTLY),
@@ -234,8 +236,7 @@ class TrustSettingsUiTest {
         openSettings(a)
 
         val row = (field(a, "accessModeRows") as Map<AccessMode, TextView>)[AccessMode.CONFIRM]!!
-        val scroller = field(a, "settingsScroller") as ScrollView
-        scroller.scrollTo(0, (row.top - 180).coerceAtLeast(0))
+        (field(a, "settingsSheet") as BottomSheetPanel).scrollTo(row.top - 180)
         val decor = a.window.decorView
         val w = a.resources.displayMetrics.widthPixels
         val h = a.resources.displayMetrics.heightPixels

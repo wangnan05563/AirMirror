@@ -24,6 +24,8 @@ object Theme {
     val ACCENT: Int get() = s.accent
     val TEXT_PRIMARY: Int get() = s.textPrimary
     val TEXT_SECONDARY: Int get() = s.textSecondary
+    /** 深色浮层上的反白文字，明暗主题都保持纯白。 */
+    val TEXT_ON_DARK: Int get() = s.textOnDark
     val OFFLINE: Int get() = s.offline
     val DANGER: Int get() = s.danger
 

@@ -38,7 +38,11 @@ import java.io.File
 class PinAccessUiTest {
 
     @Before
-    fun resetHostBefore() = resetReceiverHost()
+    fun resetHostBefore() {
+        resetReceiverHost()
+        // 全量套件里前序页面可能留下未关弹窗；清掉后再建 Activity，避免 LatestDialog 取错。
+        ShadowDialog.getShownDialogs().forEach { runCatching { it.dismiss() } }
+    }
 
     @After
     fun resetHostAfter() = resetReceiverHost()
@@ -182,6 +186,9 @@ class PinAccessUiTest {
         val store = field(a, "store") as DeviceStore
         val pairing = field(a, "pairing") as Pairing
         ReceiverActivity::class.java.getDeclaredMethod("showSettings").apply { isAccessible = true }.invoke(a)
+        ShadowLooper.idleMainLooper()
+        ReceiverActivity::class.java.getDeclaredMethod("openSettingsSheet", String::class.java)
+            .apply { isAccessible = true }.invoke(a, "access")
         ShadowLooper.idleMainLooper()
 
         (field(a, "pinSettingsRow") as TextView).performClick()
