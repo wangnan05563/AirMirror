@@ -242,6 +242,9 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
 
     private var lastPayload = ""
     private var isCasting = false
+    /** T08620：投屏中默认隐藏系统栏，点击画面临时唤出，3 秒无操作再收起。 */
+    private var systemBarsHidden = false
+    private val autoHideSystemBars = Runnable { setSystemBarsHidden(true) }
     /** 码槽里当前可读的一层；另一层专门用来承接下一码，角色交换不新建 View。 */
     private lateinit var activeCode: TextView
     private lateinit var inactiveCode: TextView
@@ -348,6 +351,8 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
                 showSettings()
                 true
             }
+            // T08620：轻触切换系统栏显隐；长按仍归设置入口，拖拽由控制层决定（非点击不触发）。
+            setOnClickListener { toggleSystemBars() }
         }
         root.addView(longPressCatcher, fullScreen())
         root.addView(buildNameOverlay(), FrameLayout.LayoutParams(
@@ -2578,6 +2583,11 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         settingsScroller.visibility = View.GONE
         settingsOverlay.visibility = View.GONE
         A11y.showSubtree(waiting)
+        // T08620：投屏全面屏状态下入口保持隐藏，等下一次轻触再随系统栏一起出现。
+        if (isCasting && systemBarsHidden && !A11y.talkBackEnabled(this)) {
+            A11y.announce(waiting, A11yCopy.settingsClosed(), "settings-close")
+            return
+        }
         A11y.showSubtree(settingsEntry)
         settingsEntry.requestFocus()
         settingsEntry.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED)
@@ -2699,6 +2709,14 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         resumed = true
         // 从系统无障碍设置返回后，设置页的 P2A 状态要立刻刷新，而不是等下次重开。
         if (::settingsPanel.isInitialized) refreshSettings()
+        // T08620：窗口重建/回到前台后，投屏中仍保持全面屏。
+        if (isCasting && systemBarsHidden) ImmersiveBars.hide(this)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // 用户下拉通知栏或切回应用会带回系统栏；隐藏态下要重新收起，避免残留。
+        if (hasFocus && isCasting && systemBarsHidden) ImmersiveBars.hide(this)
     }
 
     override fun onPause() {
@@ -3316,18 +3334,47 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         settingsEntry.requestFocus()
     }
 
+    /**
+     * T08620：投屏画面默认全面屏，轻触唤出系统栏、3 秒无操作自动回落。
+     * 隐藏只作用于接收端窗口（[ImmersiveBars]），不触碰被投屏手机的系统设置；
+     * 退出投屏必须恢复，保证投屏前后接收端表现一致。
+     */
+    private fun setSystemBarsHidden(hidden: Boolean) {
+        systemBarsHidden = hidden
+        if (hidden) ImmersiveBars.hide(this) else ImmersiveBars.show(this)
+        // 设置入口与系统栏同显隐，避免全面屏画面里始终浮着一个按钮。
+        if (isCasting && ::settingsEntry.isInitialized && !A11y.talkBackEnabled(this)) {
+            settingsEntry.visibility = if (hidden) View.GONE else View.VISIBLE
+        }
+    }
+
+    private fun toggleSystemBars() {
+        if (!isCasting) return
+        main.removeCallbacks(autoHideSystemBars)
+        if (systemBarsHidden) {
+            setSystemBarsHidden(false)
+            main.postDelayed(autoHideSystemBars, ImmersiveBars.AUTO_HIDE_MS)
+        } else {
+            setSystemBarsHidden(true)
+        }
+    }
+
     private fun onCasting(casting: Boolean, senderName: String) {
         val wasCasting = isCasting
         isCasting = casting
         // 投屏中整屏只留画面；但遥控器与 TalkBack 用户执行不了长按，必须保留一个可达入口（设计 §8.2）
-        val keepSettingsEntry = TvFocus.isTvMode(this) || A11y.talkBackEnabled(this)
-        settingsEntry.visibility = if (casting && !keepSettingsEntry) View.GONE else View.VISIBLE
+        val keepSettingsEntry = A11y.talkBackEnabled(this)
+        // T08620：投屏中设置入口默认随系统栏一起隐藏，轻触画面才出现；读屏开启时保留可达性。
+        settingsEntry.visibility =
+            if (casting && !keepSettingsEntry && systemBarsHidden) View.GONE else View.VISIBLE
         A11y.describe(settingsEntry, A11yCopy.settingsEntry(casting))
         longPressCatcher.visibility = if (casting) View.VISIBLE else View.GONE
         refreshQualityBadge()
         if (!casting || !wasCasting) perfHudSnapshot = null
         refreshPerfHud()
         if (casting) {
+            // T08620：新会话开始立即全面屏；同一会话的方向/画质变化不重置用户手动唤出的状态。
+            if (!wasCasting) setSystemBarsHidden(true)
             // 会话对象在 host.start 后才有；每次投屏中补挂 A2P 监听，重连复用同一 session 也不丢。
             host.session?.a2pListener = a2pListener
             // 镜像投屏要整屏显示画面；DLNA 的图片层留在上面会把它挡住
@@ -3345,6 +3392,8 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
                 showCornerHint("比例与屏幕不同 · 长按可切换显示模式")
             }
         } else {
+            main.removeCallbacks(autoHideSystemBars)
+            if (systemBarsHidden) setSystemBarsHidden(false)
             waiting.visibility = View.VISIBLE
             promptBar.visibility = View.GONE
             settingsScroller.visibility = View.GONE
