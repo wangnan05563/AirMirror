@@ -111,6 +111,36 @@ def social_preview() -> Image.Image:
     return image
 
 
+def installer_welcome() -> Image.Image:
+    """NSIS 欢迎/完成页左侧大图（MUI_WELCOMEFINISHPAGE_BITMAP 164×314）。"""
+    width, height = 164, 314
+    image = Image.new("RGB", (width, height), BG[:3])
+    draw = ImageDraw.Draw(image)
+    for y in range(height):
+        t = y / (height - 1)
+        color = tuple(int(BG[i] + (SURFACE[i] - BG[i]) * t) for i in range(3))
+        draw.line([(0, y), (width, y)], fill=color)
+    icon = logo(120)
+    image.paste(icon, (22, 42), icon)
+    draw.text((20, 180), "AirMirror", font=ImageFont.truetype(FONT_BOLD, 26), fill=WHITE)
+    draw.line([(22, 214), (142, 214)], fill=ACCENT, width=3)
+    draw.text((22, 226), "局域网投屏", font=ImageFont.truetype(FONT_REGULAR, 16), fill=(230, 240, 255))
+    draw.text((22, 250), "PC 接收端", font=ImageFont.truetype(FONT_REGULAR, 16), fill=(150, 205, 220))
+    return image
+
+
+def installer_header() -> Image.Image:
+    """NSIS 内页右上角横条（MUI_HEADERIMAGE_BITMAP 150×57）。"""
+    width, height = 150, 57
+    image = Image.new("RGB", (width, height), SURFACE[:3])
+    draw = ImageDraw.Draw(image)
+    draw.line([(0, height - 3), (width, height - 3)], fill=ACCENT, width=3)
+    icon = logo(40)
+    image.paste(icon, (10, 9), icon)
+    draw.text((58, 18), "AirMirror PC", font=ImageFont.truetype(FONT_BOLD, 17), fill=WHITE)
+    return image
+
+
 def main():
     os.makedirs(BRAND, exist_ok=True)
     with open(os.path.join(BRAND, "logo.svg"), "w", encoding="utf-8") as f:
@@ -122,6 +152,9 @@ def main():
         sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)],
     )
     social_preview().save(os.path.join(BRAND, "social-preview-1280x640.png"))
+    # NSIS 品牌化安装界面素材（24 位 BMP，NSIS 只认无 alpha 的位图）
+    installer_welcome().save(os.path.join(BRAND, "installer-welcome.bmp"))
+    installer_header().save(os.path.join(BRAND, "installer-header.bmp"))
 
     # Android launcher icons: legacy PNGs for API 22-25, adaptive XML for API 26+.
     for density, px in {

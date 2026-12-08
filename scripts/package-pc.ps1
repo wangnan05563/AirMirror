@@ -132,7 +132,11 @@ if (-not $SkipRuntime) {
     $jlink = Join-Path $javaHome 'bin\jlink.exe'
     if (-not (Test-Path -LiteralPath $jlink)) { Fail "jlink not found: $jlink (install a full JDK, not a JRE)." }
     $runtime = Join-Path $stage 'app\runtime'
-    $modules = 'java.base,java.desktop,java.logging,java.management,java.naming,java.net.http,java.security.jgss,java.sql,java.xml,java.instrument,jdk.crypto.ec,jdk.unsupported,jdk.zipfs,jdk.management'
+    # T08592：jdk.accessibility 不是可选项——AWT 初始化时会按系统辅助功能配置
+    # （`javax.accessibility.assistive_technologies`）加载 AccessBridge；裁掉这个模块，
+    # 在开了辅助功能的机器上启动就是 AWTError 直接退出。java.prefs / jdk.charsets /
+    # jdk.localedata 同理：缺了会在中文区域和偏好持久化上抛 ClassNotFound。
+    $modules = 'java.base,java.desktop,java.logging,java.management,java.naming,java.net.http,java.security.jgss,java.sql,java.xml,java.instrument,jdk.crypto.ec,jdk.unsupported,jdk.zipfs,jdk.management,jdk.accessibility,java.prefs,jdk.charsets,jdk.localedata'
     & $jlink --add-modules $modules --strip-debug --no-man-pages --no-header-files --compress=2 --output $runtime
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath (Join-Path $runtime 'bin\javaw.exe'))) {
         Fail "jlink failed to create runtime (exit $LASTEXITCODE)."
@@ -149,6 +153,12 @@ foreach ($name in @('install.ps1', 'uninstall.ps1', 'fix-firewall.ps1', 'remove-
     Copy-Item -LiteralPath $source -Destination (Join-Path $scriptsOut $name) -Force
 }
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'install.ps1') -Destination (Join-Path $stage 'install.ps1') -Force
+
+# T08592：安装器与快捷方式共用同一套品牌图标，避免「应用图标」和「安装包图标」两张皮。
+$brandDir = Join-Path $root 'branding'
+$brandIcon = Join-Path $brandDir 'logo.ico'
+if (-not (Test-Path -LiteralPath $brandIcon)) { Fail "缺少品牌图标：$brandIcon（先运行 python scripts\gen-branding.py）" }
+Copy-Item -LiteralPath $brandIcon -Destination (Join-Path $stage 'AirMirror.ico') -Force
 
 $launcher = @'
 @echo off
@@ -247,10 +257,20 @@ if ($SkipInstaller) {
     if (-not $nsis) { Fail '未找到 NSIS makensis.exe；安装 NSIS 3.x，或用 -SkipInstaller 跳过 EXE。' }
     $nsi = Join-Path $PSScriptRoot 'AirMirror-PC-installer.nsi'
     if (-not (Test-Path -LiteralPath $nsi)) { Fail "缺少 NSIS 脚本：$nsi" }
+    # T08592：安装器品牌位图由 gen-branding.py 统一生成，缺失时现场补一次，避免手工丢文件
+    foreach ($asset in @('logo.ico', 'installer-header.bmp', 'installer-welcome.bmp')) {
+        $assetPath = Join-Path $brandDir $asset
+        if (-not (Test-Path -LiteralPath $assetPath)) {
+            Write-Host "[INFO] 生成品牌素材: $asset" -ForegroundColor Cyan
+            & python (Join-Path $PSScriptRoot 'gen-branding.py')
+            if ($LASTEXITCODE -ne 0) { Fail "gen-branding.py 执行失败（exit=$LASTEXITCODE）" }
+            break
+        }
+    }
     $exeName = "AirMirror-PC-$version-win-x64-setup.exe"
     $exePath = Join-Path $outDir $exeName
     if (Test-Path -LiteralPath $exePath) { Remove-Item -LiteralPath $exePath -Force }
-    & $nsis /V2 "/DSTAGE_DIR=$stage" "/DOUTFILE=$exePath" "/DVERSION=$version" $nsi
+    & $nsis /V2 "/DSTAGE_DIR=$stage" "/DBRAND_DIR=$brandDir" "/DOUTFILE=$exePath" "/DVERSION=$version" $nsi
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $exePath)) {
         Fail "NSIS 编译失败（exit=$LASTEXITCODE）：$exePath"
     }
