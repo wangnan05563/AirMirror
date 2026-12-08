@@ -15,13 +15,17 @@ import android.widget.TextView
 
 /**
  * Android 控制器浮层（PRD FR-06 / AC-08 / AC-11）：
- * 顶部常驻状态条 + 方向徽标 + 停止按钮；底部只保留「退出控制 / 手势提示」，不再放左/右键/滚动按钮。
+ * 顶部常驻状态条 + 方向徽标 + 停止按钮；底部保留「虚拟鼠标 / 精细 / 手势提示 / 退出控制」。
+ * 虚拟鼠标默认关闭，只在控制会话内可选开启；不再放左/右键/滚动按钮。
  * 浮层本身不拦截视频触控：只有顶部与底部条消费触摸，中间空白继续落到 SurfaceView。
  */
 class ControlOverlayView(context: Context) : FrameLayout(context) {
 
     var onStop: (() -> Unit)? = null
     var onExit: (() -> Unit)? = null
+    /** T08614：虚拟鼠标与精细模式只在本机开启，回调由页面接入输入层。 */
+    var onVirtualMouseToggle: ((Boolean) -> Unit)? = null
+    var onFineToggle: ((Boolean) -> Unit)? = null
 
     private val handler = Handler(Looper.getMainLooper())
     private val topBar: LinearLayout
@@ -32,7 +36,11 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
     private val hintCard: TextView
     private val exitButton: Button
     private val hintButton: Button
+    private val virtualMouseButton: Button
+    private val fineButton: Button
     private var state = ControlUiState()
+    private var virtualMouseEnabled = false
+    private var fineEnabled = false
     private var hintShown = false
     private val hideHint = Runnable { hintCard.visibility = View.GONE }
 
@@ -88,8 +96,23 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
         bottomBar = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), dp(6), dp(8), dp(6))
+            setPadding(dp(6), dp(6), dp(6), dp(6))
             background = rounded(Theme.SCRIM, Theme.RADIUS_CARD_DP)
+        }
+        virtualMouseButton = compactActionButton(ControlUiCopy.virtualMouseLabel()).apply {
+            A11y.describe(this, ControlUiCopy.virtualMouseDescription(false))
+            setOnClickListener {
+                setVirtualMouseState(!virtualMouseEnabled, fineEnabled)
+                onVirtualMouseToggle?.invoke(virtualMouseEnabled)
+            }
+        }
+        fineButton = compactActionButton(ControlUiCopy.fineLabel()).apply {
+            visibility = View.GONE
+            A11y.describe(this, ControlUiCopy.fineDescription(false))
+            setOnClickListener {
+                setVirtualMouseState(virtualMouseEnabled, !fineEnabled)
+                onFineToggle?.invoke(fineEnabled)
+            }
         }
         exitButton = actionButton("退出控制").apply {
             A11y.describe(this, ControlUiCopy.exitControlDescription())
@@ -102,8 +125,10 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
             A11y.describe(this, ControlUiCopy.gestureHintDescription())
             setOnClickListener { showGestureHint() }
         }
-        bottomBar.addView(exitButton)
+        bottomBar.addView(virtualMouseButton, toolLayout())
+        bottomBar.addView(fineButton, toolLayout())
         bottomBar.addView(hintButton)
+        bottomBar.addView(exitButton)
         addView(bottomBar, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
 
         hintCard = TextView(context).apply {
@@ -139,6 +164,9 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
         } else {
             View.GONE
         }
+        virtualMouseButton.visibility = if (next.phase == ControlUiPhase.ACTIVE) View.VISIBLE else View.GONE
+        fineButton.visibility = if (next.phase == ControlUiPhase.ACTIVE && virtualMouseEnabled) View.VISIBLE else View.GONE
+        if (next.phase != ControlUiPhase.ACTIVE) setVirtualMouseState(false, false)
         if (next.phase == ControlUiPhase.ACTIVE && !hintShown) {
             hintShown = true
             showGestureHint(3000)
@@ -150,6 +178,20 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
         A11y.liveStatus(statusText)
     }
 
+    /** 页面在停止/断线/退出时同步工具状态；不触发回调，避免与页面收口互相递归。 */
+    fun setVirtualMouseState(enabled: Boolean, fine: Boolean) {
+        virtualMouseEnabled = enabled
+        fineEnabled = enabled && fine
+        styleTool(virtualMouseButton, virtualMouseEnabled)
+        A11y.describe(virtualMouseButton, ControlUiCopy.virtualMouseDescription(virtualMouseEnabled))
+        fineButton.visibility = if (virtualMouseEnabled) View.VISIBLE else View.GONE
+        styleTool(fineButton, fineEnabled)
+        A11y.describe(fineButton, ControlUiCopy.fineDescription(fineEnabled))
+    }
+
+    val isVirtualMouseEnabled: Boolean get() = virtualMouseEnabled
+    val isFineEnabled: Boolean get() = fineEnabled
+
     fun showGestureHint(durationMs: Long = 0L) {
         handler.removeCallbacks(hideHint)
         hintCard.visibility = View.VISIBLE
@@ -158,6 +200,7 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
 
     fun hide() {
         handler.removeCallbacks(hideHint)
+        if (virtualMouseEnabled) setVirtualMouseState(false, false)
         visibility = View.GONE
     }
 
@@ -165,6 +208,8 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
     internal val stopAction: Button get() = stopButton
     internal val exitAction: Button get() = exitButton
     internal val hintAction: Button get() = hintButton
+    internal val virtualMouseAction: Button get() = virtualMouseButton
+    internal val fineAction: Button get() = fineButton
     internal val hintCardView: TextView get() = hintCard
 
     override fun onDetachedFromWindow() {
@@ -180,6 +225,27 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
         setTextColor(Theme.TEXT_PRIMARY)
         background = rounded(Theme.SURFACE_STROKE, Theme.RADIUS_BUTTON_DP)
         setPadding(dp(14), 0, dp(14), 0)
+    }
+
+    private fun compactActionButton(label: String): Button = actionButton(label).apply {
+        minWidth = 0
+        textSize = if (TvFocus.isTvMode(context)) 20f else Theme.PHONE_BUTTON_COMPACT_SP
+        setPadding(dp(9), 0, dp(9), 0)
+    }
+
+    private fun toolLayout(): LinearLayout.LayoutParams = LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.WRAP_CONTENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT,
+    ).apply {
+        marginStart = dp(4)
+    }
+
+    private fun styleTool(button: Button, enabled: Boolean) {
+        button.background = rounded(
+            if (enabled) Theme.ACCENT else Theme.SURFACE_STROKE,
+            Theme.RADIUS_BUTTON_DP,
+        )
+        button.setTextColor(if (enabled) Theme.TEXT_ON_DARK else Theme.TEXT_PRIMARY)
     }
 
     private fun rounded(color: Int, radiusDp: Int): GradientDrawable = GradientDrawable().apply {

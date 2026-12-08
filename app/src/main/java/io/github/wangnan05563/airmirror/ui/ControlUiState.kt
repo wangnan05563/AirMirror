@@ -90,7 +90,22 @@ object ControlUiCopy {
 
     fun gestureHint(): String = "单指点击是左键，拖拽是移动，长按是右键，双指上下滑是滚动"
 
-    /** 浮层三个动作按钮的可访问名：文案层唯一出口，界面层只经 A11y.describe 接线。 */
+    fun virtualMouseLabel(): String = "虚拟鼠标"
+
+    fun fineLabel(): String = "精细"
+
+    fun virtualMouseDescription(enabled: Boolean): String =
+        if (enabled) "虚拟鼠标已开启，点按关闭并恢复触摸控制" else "开启虚拟鼠标，用相对移动精细定位"
+
+    fun fineDescription(enabled: Boolean): String =
+        if (enabled) "精细模式已开启，点按恢复标准灵敏度" else "开启精细模式，指针移动更慢，便于点小目标"
+
+    fun virtualMouseHint(): String = "虚拟鼠标：单指拖动移动指针，单击左键，长按右键；双指上下滚动"
+
+    fun virtualMouseAnnouncement(enabled: Boolean): String =
+        if (enabled) "虚拟鼠标已开启" else "已恢复触摸控制"
+
+    /** 浮层动作按钮的可访问名：文案层唯一出口，界面层只经 A11y.describe 接线。 */
     fun stopControlDescription(): String = "停止控制，立即释放鼠标并退出"
 
     fun exitControlDescription(): String = "退出控制，返回投屏画面"

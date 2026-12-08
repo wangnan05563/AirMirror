@@ -109,6 +109,8 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private lateinit var waiting: LinearLayout
     /** 远程控制浮层：默认 GONE，收到控制状态后由 [renderControlState] 驱动。 */
     private lateinit var controlOverlay: ControlOverlayView
+    /** T08614：半透明虚拟鼠标指针；只画不拦截触摸，实际输入仍由 longPressCatcher 接管。 */
+    private lateinit var virtualMouseCursor: VirtualMouseCursorView
     /** 当前 P2A 控制请求 id；停止按钮回 control_stop 时必须带同一个 id。 */
     @Volatile
     private var controlRequestId = ""
@@ -266,6 +268,8 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private lateinit var a2pStatusRow: TextView
     private lateinit var a2pRequestRow: TextView
     private lateinit var a2pDisplayRow: TextView
+    /** T08614：虚拟鼠标只在本次控制会话内启用，默认关闭；关闭后立即回到原触摸手势。 */
+    private val virtualMouse = VirtualMouseController()
     /** FR-16：文件访问独立开关与任务入口；与控制授权互不影响。 */
     private lateinit var fileAccessRow: TextView
     private lateinit var fileTaskRow: TextView
@@ -277,7 +281,13 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private val a2pRecognizer = ControlGestureRecognizer()
     private val a2pHandler = Handler(Looper.getMainLooper())
     private val a2pLongPress = Runnable {
-        sendA2PEvents(a2pRecognizer.onTick(SystemClock.uptimeMillis()).events)
+        val events = if (virtualMouse.enabled) {
+            virtualMouse.onLongPress(SystemClock.uptimeMillis())
+        } else {
+            a2pRecognizer.onTick(SystemClock.uptimeMillis()).events
+        }
+        sendA2PEvents(events)
+        if (virtualMouse.enabled) syncVirtualMouseCursor()
     }
     /** 结果与远端停止都来自网络线程，统一切回 UI 线程再改控件。 */
     private val a2pListener = object : ReceiverSession.A2PListener {
@@ -360,6 +370,8 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             setOnClickListener { toggleSystemBars() }
         }
         root.addView(longPressCatcher, fullScreen())
+        virtualMouseCursor = VirtualMouseCursorView(this)
+        root.addView(virtualMouseCursor, fullScreen())
         root.addView(buildNameOverlay(), FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.WRAP_CONTENT,
             FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -429,14 +441,20 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
                 if (a2p.active || a2p.requestId.isNotEmpty()) stopA2P("user") else stopControlFromOverlay()
             }
             onExit = {
+                setVirtualMouse(false, announce = false)
                 hideControlOverlay()
             }
+            onVirtualMouseToggle = { enabled -> setVirtualMouse(enabled) }
+            onFineToggle = { fine -> setVirtualMouseFine(fine) }
         }
         root.addView(controlOverlay, fullScreen())
         registerControlListener()
         // 首启三步引导覆盖在最上层（FrameLayout 后 add 的盖在先 add 的之上）
         root.addView(buildOnboarding(), fullScreen())
-        root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> refitVideo() }
+        root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            refitVideo()
+            syncVirtualMouseCursor()
+        }
         // T06839：设备名/设置入口（上）与结束/提示条（下）让位系统栏；
         // 画面本身仍按「内容区」取景，refitVideo 用减去内边距后的盒子算，不会被状态栏压住。
         SystemBars.inset(root)
@@ -830,7 +848,10 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     }
 
     fun hideControlOverlay() {
-        runOnUiThread { controlOverlay.hide() }
+        runOnUiThread {
+            setVirtualMouse(false, announce = false)
+            controlOverlay.hide()
+        }
     }
 
     /**
@@ -1050,11 +1071,15 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             "fit ${displayMode.name} video=${videoW}x$videoH box=${boxW}x$boxH -> ${viewport.width}x${viewport.height}",
         )
         val params = surfaceView.layoutParams as? FrameLayout.LayoutParams ?: return
-        if (params.width == viewport.width && params.height == viewport.height) return
+        if (params.width == viewport.width && params.height == viewport.height) {
+            syncVirtualMouseCursor()
+            return
+        }
         params.width = viewport.width
         params.height = viewport.height
         params.gravity = Gravity.CENTER
         surfaceView.layoutParams = params
+        surfaceView.post { syncVirtualMouseCursor() }
     }
 
     private fun buildSettingsOverlay(): FrameLayout {
@@ -1945,10 +1970,13 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
 
     /** 本地收口：先撤触摸与浮层，再刷状态；远端停止与主动停止共用。 */
     private fun endA2PLocal(reason: String) {
+        // 先释放虚拟鼠标按键再 reset，避免 PC 端停在“右键按下”状态。
+        setVirtualMouse(false, announce = false)
         a2p.reset()
         a2pDisplayCount = 1
         a2pDisplayCurrent = 0
         a2pRecognizer.reset()
+        if (::virtualMouseCursor.isInitialized) virtualMouseCursor.hide()
         removeA2PTouch()
         hideControlOverlay()
         refreshSettings()
@@ -1957,6 +1985,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
 
     private fun installA2PTouch() {
         a2pRecognizer.reset()
+        setVirtualMouse(false, announce = false)
         // longPressCatcher 是全屏覆盖层：控制中由手势接管，退出后置空恢复长按设置。
         longPressCatcher.setOnTouchListener { _, event -> handleA2PTouch(event) }
     }
@@ -1966,8 +1995,63 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         if (::longPressCatcher.isInitialized) longPressCatcher.setOnTouchListener(null)
     }
 
+    /**
+     * T08614：虚拟鼠标开关。只切换本机输入模式，授权/requestId 不受影响；
+     * 关闭时补一个释放事件，避免 PC 端右键卡住。
+     */
+    private fun setVirtualMouse(enabled: Boolean, announce: Boolean = true) {
+        if (!::controlOverlay.isInitialized) return
+        if (!enabled) {
+            if (virtualMouse.enabled) {
+                sendA2PEvents(virtualMouse.setEnabled(false, SystemClock.uptimeMillis()))
+            }
+            a2pHandler.removeCallbacks(a2pLongPress)
+            if (::virtualMouseCursor.isInitialized) virtualMouseCursor.hide()
+            controlOverlay.setVirtualMouseState(false, false)
+            if (announce) A11y.announce(controlOverlay, ControlUiCopy.virtualMouseAnnouncement(false))
+            return
+        }
+        if (!a2p.active) {
+            showCornerHint("先获得控制权，再开启虚拟鼠标")
+            controlOverlay.setVirtualMouseState(false, false)
+            return
+        }
+        a2pHandler.removeCallbacks(a2pLongPress)
+        a2pRecognizer.reset()
+        sendA2PEvents(virtualMouse.setEnabled(true, SystemClock.uptimeMillis()))
+        controlOverlay.setVirtualMouseState(true, false)
+        syncVirtualMouseCursor()
+        showCornerHint(ControlUiCopy.virtualMouseHint())
+        if (announce) A11y.announce(controlOverlay, ControlUiCopy.virtualMouseAnnouncement(true))
+    }
+
+    private fun setVirtualMouseFine(fine: Boolean) {
+        if (!virtualMouse.enabled) return
+        virtualMouse.setFine(fine)
+        controlOverlay.setVirtualMouseState(true, fine)
+        showCornerHint(if (fine) "精细模式：指针移动更慢" else "标准灵敏度")
+    }
+
+    private fun syncVirtualMouseCursor(flashLeft: Boolean = false) {
+        if (!::virtualMouseCursor.isInitialized || !::surfaceView.isInitialized) return
+        if (!virtualMouse.enabled) {
+            virtualMouseCursor.hide()
+            return
+        }
+        virtualMouseCursor.setSurface(
+            surfaceView.left,
+            surfaceView.top,
+            surfaceView.width,
+            surfaceView.height,
+        )
+        virtualMouseCursor.showAt(virtualMouse.x, virtualMouse.y)
+        virtualMouseCursor.setPressed(virtualMouse.press)
+        if (flashLeft) virtualMouseCursor.flashLeft()
+    }
+
     private fun handleA2PTouch(event: MotionEvent): Boolean {
         if (!a2p.active) return false
+        if (virtualMouse.enabled) return handleA2PVirtualTouch(event)
         val width = surfaceView.width
         val height = surfaceView.height
         if (width <= 0 || height <= 0) return true
@@ -1980,8 +2064,8 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             MotionEvent.ACTION_POINTER_UP -> ControlGestureRecognizer.Action.POINTER_UP
             else -> return true
         }
-        val downInside = event.x - surfaceView.left in 0f..width.toFloat() &&
-            event.y - surfaceView.top in 0f..height.toFloat()
+        val downInside = event.x + longPressCatcher.left - surfaceView.left in 0f..width.toFloat() &&
+            event.y + longPressCatcher.top - surfaceView.top in 0f..height.toFloat()
         if (action == ControlGestureRecognizer.Action.DOWN) {
             if (!downInside) {
                 showCornerHint("点在画面内容区才能控制")
@@ -1997,8 +2081,8 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         }
         // SurfaceView 已按内容矩形摆放，触摸点直接除以它的宽高即为 0..1 归一化坐标。
         val pointers = (0 until event.pointerCount).map { index ->
-            val nx = ((event.getX(index) - surfaceView.left) / width).coerceIn(0f, 1f)
-            val ny = ((event.getY(index) - surfaceView.top) / height).coerceIn(0f, 1f)
+            val nx = ((event.getX(index) + longPressCatcher.left - surfaceView.left) / width).coerceIn(0f, 1f)
+            val ny = ((event.getY(index) + longPressCatcher.top - surfaceView.top) / height).coerceIn(0f, 1f)
             ControlGestureRecognizer.Pointer(event.getPointerId(index), nx, ny)
         }
         val output = a2pRecognizer.onFrame(
@@ -2010,6 +2094,61 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             ),
         )
         sendA2PEvents(output.events)
+        return true
+    }
+
+    /**
+     * 虚拟鼠标触摸：单指相对移动指针，双指交给控制器做滚动。
+     * 这里不再转成绝对坐标，避免手指落点直接跳光标。
+     */
+    private fun handleA2PVirtualTouch(event: MotionEvent): Boolean {
+        val width = surfaceView.width
+        val height = surfaceView.height
+        if (width <= 0 || height <= 0) return true
+        val action = event.actionMasked
+        val downInside = event.x + longPressCatcher.left - surfaceView.left in 0f..width.toFloat() &&
+            event.y + longPressCatcher.top - surfaceView.top in 0f..height.toFloat()
+        if (action == MotionEvent.ACTION_DOWN && !downInside) {
+            showCornerHint("点在画面内容区才能移动指针")
+            return true
+        }
+        val pointers = (0 until event.pointerCount).map { index ->
+            ControlGestureRecognizer.Pointer(
+                event.getPointerId(index),
+                event.getX(index) + longPressCatcher.left - surfaceView.left,
+                event.getY(index) + longPressCatcher.top - surfaceView.top,
+            )
+        }
+        val time = SystemClock.uptimeMillis()
+        val events = when (action) {
+            MotionEvent.ACTION_DOWN -> {
+                virtualMouse.onDown(pointers.first().x, pointers.first().y, time)
+                a2pHandler.postDelayed(a2pLongPress, 520)
+                emptyList()
+            }
+            MotionEvent.ACTION_MOVE -> virtualMouse.onMove(pointers, width, height, time)
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                a2pHandler.removeCallbacks(a2pLongPress)
+                virtualMouse.onMove(pointers, width, height, time)
+            }
+            MotionEvent.ACTION_POINTER_UP -> {
+                a2pHandler.removeCallbacks(a2pLongPress)
+                virtualMouse.onPointerUp(time)
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                a2pHandler.removeCallbacks(a2pLongPress)
+                if (action == MotionEvent.ACTION_CANCEL) virtualMouse.onCancel(time) else virtualMouse.onUp(time)
+            }
+            else -> return true
+        }
+        sendA2PEvents(events)
+        // 左键单击的两个事件在 onUp 里一起产生，控制器的按下态已清空；这里单独闪一下色环。
+        val leftClick = events.any {
+            it.kind == ControlGestureRecognizer.Kind.TAP &&
+                it.action == ControlGestureRecognizer.Action.DOWN &&
+                it.button == ControlGestureRecognizer.Button.LEFT
+        }
+        syncVirtualMouseCursor(flashLeft = leftClick)
         return true
     }
 

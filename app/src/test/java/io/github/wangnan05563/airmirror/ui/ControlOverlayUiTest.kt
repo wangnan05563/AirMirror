@@ -56,6 +56,56 @@ class ControlOverlayUiTest {
     }
 
     @Test
+    fun `virtual mouse is optional and fine mode appears after enabling`() {
+        val overlay = layout(ControlUiState(ControlUiPhase.ACTIVE))
+        assertEquals(View.VISIBLE, overlay.virtualMouseAction.visibility)
+        assertEquals(View.GONE, overlay.fineAction.visibility)
+        assertFalse(overlay.isVirtualMouseEnabled)
+
+        var toggle: Boolean? = null
+        overlay.onVirtualMouseToggle = { toggle = it }
+        overlay.virtualMouseAction.performClick()
+
+        assertEquals(true, toggle)
+        assertTrue(overlay.isVirtualMouseEnabled)
+        assertEquals(View.VISIBLE, overlay.fineAction.visibility)
+        assertTrue(overlay.virtualMouseAction.contentDescription.toString().contains("开"))
+
+        var fine: Boolean? = null
+        overlay.onFineToggle = { fine = it }
+        overlay.fineAction.performClick()
+
+        assertEquals(true, fine)
+        assertTrue(overlay.isFineEnabled)
+        assertTrue(overlay.fineAction.contentDescription.toString().contains("开"))
+    }
+
+    @Test
+    fun `virtual mouse controls disappear outside active control`() {
+        val overlay = layout(ControlUiState(ControlUiPhase.ACTIVE))
+        overlay.virtualMouseAction.performClick()
+        overlay.render(ControlUiState(ControlUiPhase.STOPPED))
+
+        assertEquals(View.GONE, overlay.virtualMouseAction.visibility)
+        assertEquals(View.GONE, overlay.fineAction.visibility)
+        assertFalse(overlay.isVirtualMouseEnabled)
+        assertFalse(overlay.isFineEnabled)
+    }
+
+    @Test
+    fun `four toolbar actions fit the 360dp phone width`() {
+        val overlay = layout(ControlUiState(ControlUiPhase.ACTIVE))
+        overlay.virtualMouseAction.performClick()
+        measure(overlay, context)
+
+        listOf(overlay.virtualMouseAction, overlay.fineAction, overlay.hintAction, overlay.exitAction).forEach {
+            assertEquals(View.VISIBLE, it.visibility)
+            assertTrue("${it.text} 超出屏幕右缘", it.right <= overlay.width)
+            assertTrue("${it.text} 超出屏幕左缘", it.left >= 0)
+        }
+    }
+
+    @Test
     fun `toolbar only keeps exit and gesture hint`() {
         val overlay = layout(ControlUiState(ControlUiPhase.ACTIVE))
         assertEquals("退出控制", overlay.exitAction.text.toString())

@@ -79,6 +79,18 @@ class ControlUiCopyTest {
     }
 
     @Test
+    fun `virtual mouse copy names relative movement left right and fine mode`() {
+        assertEquals("虚拟鼠标", ControlUiCopy.virtualMouseLabel())
+        assertEquals("精细", ControlUiCopy.fineLabel())
+        assertTrue(ControlUiCopy.virtualMouseDescription(false).contains("相对移动"))
+        assertTrue(ControlUiCopy.virtualMouseDescription(true).contains("开启"))
+        assertTrue(ControlUiCopy.virtualMouseHint().contains("单击左键"))
+        assertTrue(ControlUiCopy.virtualMouseHint().contains("长按右键"))
+        assertTrue(ControlUiCopy.fineDescription(true).contains("精细模式"))
+        assertEquals("已恢复触摸控制", ControlUiCopy.virtualMouseAnnouncement(false))
+    }
+
+    @Test
     fun `gesture hint names all mvp gestures without button substitutes`() {
         val hint = ControlUiCopy.gestureHint()
         assertTrue(hint.contains("单指点击"))
