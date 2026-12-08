@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewParent
 import android.widget.TextView
 import androidx.core.graphics.drawable.DrawableCompat
 import io.github.wangnan05563.airmirror.device.DeviceProbe
@@ -28,6 +29,11 @@ object TvFocus {
      */
     private val applied: MutableSet<View> = Collections.synchronizedSet(
         Collections.newSetFromMap(WeakHashMap<View, Boolean>()),
+    )
+
+    /** 聚焦时临时关闭的裁剪开关，失焦要按原值还原（每个控件一份，防止多行互相覆盖）。 */
+    private val clipRestore = Collections.synchronizedMap(
+        WeakHashMap<View, ArrayList<Triple<ViewGroup, Boolean, Boolean>>>(),
     )
 
     /**
@@ -150,6 +156,7 @@ object TvFocus {
                 }
                 originalTextColors?.let { (target as? TextView)?.setTextColor(it) }
             }
+            relaxClipping(target, focused)
             val scale = FocusPolicy.focusScale(animationsEnabled, focused)
             val duration = FocusPolicy.focusAnimMs(animationsEnabled)
             if (duration == 0L) {
@@ -157,6 +164,38 @@ object TvFocus {
                 target.scaleY = scale
             } else {
                 target.animate().scaleX(scale).scaleY(scale).setDuration(duration).start()
+            }
+        }
+    }
+
+    /**
+     * 铺满父容器的整行控件（设置里的「请求控制电脑」等）按 1.04 放大后左右各溢出一截：
+     * 1. 与行等宽的容器默认 `clipChildren` 会从行边缘裁掉首字；
+     * 2. 带水平内边距的滚动视口默认 `clipToPadding` 会把内容再裁到内边距边界，同样吃掉首字。
+     * 实测证据（T08600）：聚焦行只剩「求控制电脑」「机自启：开」，首字整字消失。
+     * 聚焦时临时放开这两类裁剪，失焦原样还原，避免影响滚动视口与其它面板。
+     */
+    private fun relaxClipping(view: View, focused: Boolean) {
+        val saved = ArrayList<Triple<ViewGroup, Boolean, Boolean>>()
+        if (focused && view.width > 0) {
+            var parent: ViewParent? = view.parent
+            while (parent is ViewGroup) {
+                val sameWidth = parent.width > 0 && parent.width <= view.width + 1
+                val padded = parent.paddingLeft + parent.paddingRight +
+                    parent.paddingTop + parent.paddingBottom > 0
+                if (sameWidth || padded) {
+                    saved += Triple(parent, parent.clipChildren, parent.clipToPadding)
+                    if (sameWidth) parent.clipChildren = false
+                    if (padded) parent.clipToPadding = false
+                }
+                parent = parent.parent
+            }
+        }
+        if (saved.isNotEmpty()) clipRestore[view] = saved
+        if (!focused) {
+            clipRestore.remove(view)?.forEach { (group, clip, clipToPadding) ->
+                group.clipChildren = clip
+                group.clipToPadding = clipToPadding
             }
         }
     }
