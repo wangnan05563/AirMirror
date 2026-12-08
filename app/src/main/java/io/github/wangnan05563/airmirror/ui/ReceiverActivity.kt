@@ -754,8 +754,8 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private fun buildNameOverlay(): TextView {
         overlayName = TextView(this).apply {
             textSize = FocusPolicy.bodySp(isTv)
-            setTextColor(Theme.TEXT_PRIMARY)
-            setBackgroundColor(Theme.SCRIM)
+            setTextColor(StatusColors.overlayText())
+            setBackgroundColor(StatusColors.BAR_LAYER)
             setPadding(Theme.dp(this@ReceiverActivity, Theme.SPACE_XL_DP), Theme.dp(this@ReceiverActivity, Theme.SPACE_MD_DP), Theme.dp(this@ReceiverActivity, Theme.SPACE_XL_DP), Theme.dp(this@ReceiverActivity, Theme.SPACE_MD_DP))
             visibility = View.GONE
         }
@@ -791,7 +791,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             text = CastStatus.line(CastStatus.State.RECOVERING)
             textSize = FocusPolicy.bodySp(isTv)
             maxLines = 1
-            setTextColor(StatusColors.textOf(CastStatus.State.RECOVERING))
+            setTextColor(StatusColors.overlayText())
             setBackgroundColor(StatusColors.BAR_LAYER)
             setPadding(
                 Theme.dp(this@ReceiverActivity, 20), Theme.dp(this@ReceiverActivity, Theme.SPACE_MD_DP),
@@ -811,8 +811,8 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private fun buildCornerHint(): TextView {
         cornerHint = TextView(this).apply {
             textSize = FocusPolicy.bodySp(isTv)
-            setTextColor(Theme.TEXT_PRIMARY)
-            setBackgroundColor(Theme.SCRIM)
+            setTextColor(StatusColors.overlayText())
+            setBackgroundColor(StatusColors.BAR_LAYER)
             setPadding(Theme.dp(this@ReceiverActivity, Theme.SPACE_LG_DP), Theme.dp(this@ReceiverActivity, Theme.SPACE_SM_DP), Theme.dp(this@ReceiverActivity, Theme.SPACE_LG_DP), Theme.dp(this@ReceiverActivity, Theme.SPACE_SM_DP))
             visibility = View.GONE
         }

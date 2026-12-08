@@ -53,14 +53,14 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         statusText = TextView(context).apply {
-            setTextColor(Theme.TEXT_PRIMARY)
+            setTextColor(StatusColors.overlayText())
             textSize = controlTextSize(context)
             typeface = Typeface.DEFAULT_BOLD
             ellipsize = null
             isFocusable = true
         }
         directionText = TextView(context).apply {
-            setTextColor(Theme.TEXT_SECONDARY)
+            setTextColor(StatusColors.overlayText())
             textSize = controlTextSize(context) - 2f
             ellipsize = null
         }
@@ -73,7 +73,7 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
             minWidth = dp(96)
             isAllCaps = false
             textSize = controlTextSize(context)
-            setTextColor(Theme.TEXT_PRIMARY)
+            setTextColor(StatusColors.overlayText())
             background = rounded(Theme.DANGER, Theme.RADIUS_BUTTON_DP)
             A11y.describe(this, ControlUiCopy.stopControlDescription())
             setOnClickListener {

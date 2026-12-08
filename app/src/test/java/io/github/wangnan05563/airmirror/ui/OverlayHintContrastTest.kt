@@ -42,7 +42,17 @@ class OverlayHintContrastTest {
     @Test
     fun qualityBadgeUsesTheOverlayPairNotSecondaryText() {
         // T08601 的改动点：角标文字与底色都走 StatusColors 的浮层规则
-        assertEquals(Theme.TEXT_PRIMARY, StatusColors.overlayText())
-        assertEquals(Theme.SCRIM_STRONG, StatusColors.BAR_LAYER)
+        assertEquals(0xFFFFFFFF.toInt(), StatusColors.overlayText())
+        assertTrue((StatusColors.BAR_LAYER ushr 24 and 0xFF) >= 0xE0)
+    }
+
+    @Test
+    fun overlayTextIsThemeIndependent() {
+        // 浅色主题的正文色是深蓝黑，压在深色浮层上不可读；浮层白字必须固定。
+        listOf(ThemeId.LIGHT, ThemeId.MIDNIGHT).forEach { id ->
+            ThemeRuntime.set(id)
+            assertEquals("主题 $id 下浮层字色必须为纯白", 0xFFFFFFFF.toInt(), StatusColors.overlayText())
+        }
+        ThemeRuntime.set(ThemeId.MIDNIGHT)
     }
 }

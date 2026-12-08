@@ -76,7 +76,7 @@ class StatusColorsTest {
     @Test
     fun `恢复条压白画面时 正文仍达标`() {
         assertEquals("90% 深蓝叠纯白合成为 #23354D", 0xFF23354D.toInt(), StatusColors.overVideo())
-        assertEquals("正文白在恢复条上 12.44:1", 12.44, StatusColors.contrast(Theme.TEXT_PRIMARY, StatusColors.overVideo()), 0.02)
+        assertEquals("浮层白字在恢复条上 12.44:1", 12.44, StatusColors.contrast(StatusColors.overlayText(), StatusColors.overVideo()), 0.02)
     }
 
     @Test
