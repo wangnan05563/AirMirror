@@ -11,6 +11,8 @@ import io.github.wangnan05563.airmirror.pc.update.PcVersionFile
 import io.github.wangnan05563.airmirror.pc.update.UrlHttpText
 import java.awt.Dimension
 import java.awt.Font
+import java.awt.GraphicsEnvironment
+import java.awt.Point
 import java.awt.event.ComponentAdapter
 import java.awt.event.ComponentEvent
 import javax.swing.BorderFactory
@@ -101,9 +103,15 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
     private var audioRates = profileChoices(AudioProfile.SAMPLE_RATES, savedAudioProfile.sampleRate)
     private var audioChannelChoices = profileChoices(AudioProfile.CHANNEL_CHOICES, savedAudioProfile.channels)
     private var audioBitRates = profileChoices(AudioProfile.BIT_RATES, savedAudioProfile.bitRateKbps)
-    private val rateBox = JComboBox(audioRates.map { "${it} Hz" }.toTypedArray())
-    private val channelBox = JComboBox(audioChannelChoices.map { if (it == 1) "单声道" else "双声道" }.toTypedArray())
-    private val bitRateBox = JComboBox(audioBitRates.map { "${it} kbps" }.toTypedArray())
+    private val rateBox = JComboBox(audioRates.map { "${it} Hz" }.toTypedArray()).apply {
+        toolTipText = "音频档位，下次投屏生效"
+    }
+    private val channelBox = JComboBox(audioChannelChoices.map { if (it == 1) "单声道" else "双声道" }.toTypedArray()).apply {
+        toolTipText = "音频档位，下次投屏生效"
+    }
+    private val bitRateBox = JComboBox(audioBitRates.map { "${it} kbps" }.toTypedArray()).apply {
+        toolTipText = "音频档位，下次投屏生效"
+    }
     private val statusLabel = JLabel("未连接")
     private val statsLabel = JLabel(" ")
     /** 发现新版本时冒出来的顶部更新条：一键下载安装，不点菜单也能看到。 */
@@ -258,10 +266,26 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         rebuildPairedChoices()
         pack()
         // 首屏尺寸只决定观感；布局随后续 resize 重排（两栏↔单列、日志区吃掉多余高度）。
-        setSize(maxOf(width, PcTheme.scale(1100)), maxOf(height, PcTheme.scale(620)))
-        minimumSize = Dimension(PcTheme.scale(720), PcTheme.scale(480))
+        // pack() 的首选尺寸可能超过屏幕可用区（小屏/长文案时尤甚）；显式封顶到 1100×620
+        // 与 maximumWindowBounds，避免窗口顶出屏幕、底部按钮不可见。
+        val screen = GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
+        val maxWidth = screen.width
+        val maxHeight = screen.height
+        setSize(
+            minOf(PcTheme.scale(1100), maxWidth),
+            minOf(PcTheme.scale(620), maxHeight),
+        )
+        minimumSize = Dimension(
+            minOf(PcTheme.scale(720), maxWidth),
+            minOf(PcTheme.scale(480), maxHeight),
+        )
         addComponentListener(object : ComponentAdapter() {
             override fun componentResized(e: ComponentEvent) = ui.applyResponsive(width)
+
+            override fun componentShown(e: ComponentEvent) {
+                // 小屏单列时表单高于窗口，窗口显示后必须回到顶部；否则焦点/布局会把视口停在授权区。
+                SwingUtilities.invokeLater { ui.formScroll.viewport.viewPosition = Point(0, 0) }
+            }
         })
         ui.applyResponsive(width)
         setLocationRelativeTo(null)

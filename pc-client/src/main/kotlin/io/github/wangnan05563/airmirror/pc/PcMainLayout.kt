@@ -56,6 +56,7 @@ internal class PcMainLayout(private val controls: PcMainControls) {
     val cardsRow = JPanel()
     val authGrid = JPanel()
     val panel: JPanel
+    val formScroll: JScrollPane
     private var narrowLayout: Boolean? = null
 
     init {
@@ -63,15 +64,15 @@ internal class PcMainLayout(private val controls: PcMainControls) {
 
         cardsRow.layout = MigLayout(
             "insets 0, gap ${PcTheme.scale(PcTheme.GAP_DP)}, fill, wrap 2",
-            "[grow,fill][grow,fill]",
+            "[grow,shrink,fill][grow,shrink,fill]",
         )
         cardsRow.isOpaque = false
-        cardsRow.add(buildConnectCard(), "growx, aligny top")
-        cardsRow.add(buildQualityCard(), "growx, aligny top")
+        cardsRow.add(buildConnectCard(), "growx, aligny top, wmin 0")
+        cardsRow.add(buildQualityCard(), "growx, aligny top, wmin 0")
 
         authGrid.layout = MigLayout(
             "insets 0, gap ${PcTheme.scale(10)}, fill, wrap 2",
-            "[grow,fill][grow,fill]",
+            "[grow,shrink,fill][grow,shrink,fill]",
         )
         authGrid.isOpaque = false
         authGrid.add(
@@ -132,10 +133,9 @@ internal class PcMainLayout(private val controls: PcMainControls) {
             init {
                 isOpaque = false
                 // 更新条不可见时零高度，不占常态首屏
-                add(controls.updateBanner, "growx, hidemode 3")
-                add(cardsRow, "growx")
-                add(authCard, "growx")
-                add(actions, "growx")
+                add(controls.updateBanner, "growx, shrinkx, hidemode 3")
+                add(cardsRow, "growx, shrinkx")
+                add(authCard, "growx, shrinkx")
             }
 
             override fun getPreferredScrollableViewportSize(): Dimension = preferredSize
@@ -156,7 +156,7 @@ internal class PcMainLayout(private val controls: PcMainControls) {
 
             override fun getScrollableTracksViewportHeight(): Boolean = false
         }
-        val formScroll = JScrollPane(formBody).apply {
+        formScroll = JScrollPane(formBody).apply {
             border = BorderFactory.createEmptyBorder()
             viewport.background = PcTheme.surface
             verticalScrollBarPolicy = JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED
@@ -168,15 +168,20 @@ internal class PcMainLayout(private val controls: PcMainControls) {
             MigLayout("insets 0, gap ${PcTheme.scale(PcTheme.GAP_DP)}, fill, wrap 1", "[grow,fill]"),
         ).apply {
             background = PcTheme.surface
-            add(formScroll, "growx, growy, pushy 0.25")
-            add(logScroll, "growx, growy, pushy 1")
-            add(statusBar, "growx")
+            add(formScroll, "growx, shrinkx, growy, pushy 0.25")
+            add(actions, "growx, shrinkx")
+            add(logScroll, "growx, shrinkx, growy, pushy 1")
+            add(statusBar, "growx, shrinkx")
         }
     }
 
     /** 连接卡：短字段（端口/投屏码）按内容定宽，IP/设备名吃掉剩余宽度。 */
     private fun buildConnectCard(): JPanel {
         val card = PcCard(MigLayout("insets 0, gapy ${PcTheme.scale(10)}, fillx, wrap 1", "[grow,fill]"))
+        // 设备名可能很长；允许下拉框收缩，避免把整张卡的最小宽度顶到 900px。
+        listOf(controls.deviceBox, controls.pairedBox).forEach {
+            it.minimumSize = Dimension(PcTheme.scale(120), it.preferredSize.height)
+        }
         card.add(PcUi.cardTitle("连接", "目标接收端"), "growx")
         card.add(PcUi.field("局域网设备", PcUi.inline(controls.deviceBox, controls.refreshButton)), "growx")
         card.add(PcUi.field("最近设备", PcUi.inline(controls.pairedBox, controls.forgetButton)), "growx")
@@ -190,6 +195,8 @@ internal class PcMainLayout(private val controls: PcMainControls) {
         identityRow.add(PcUi.field("投屏码", controls.codeField, 96), "")
         identityRow.add(PcUi.field("设备名", controls.nameField, 180), "")
         card.add(identityRow, "growx")
+        // 1100 宽双栏时内容区只有约 1058px，卡片内边距从 14 收到 10，给两栏留出余量。
+        card.style(paddingDp = 10)
         return card
     }
 
@@ -203,7 +210,7 @@ internal class PcMainLayout(private val controls: PcMainControls) {
         soundRow.add(controls.audioBox, "")
         soundRow.add(
             PcUi.field(
-                "发送增益（不改变本机与电视音量）",
+                "发送增益",
                 PcUi.inline(controls.volumeSlider, controls.volumeLabel),
             ),
             "growx, pushx",
@@ -211,27 +218,30 @@ internal class PcMainLayout(private val controls: PcMainControls) {
         card.add(soundRow, "growx")
         card.add(
             PcUi.field(
-                "音频档位（下次投屏生效）",
+                "音频档位",
                 PcUi.inlineEqual(controls.rateBox, controls.channelBox, controls.bitRateBox),
             ),
             "growx",
         )
+        card.style(paddingDp = 10)
         return card
     }
 
     fun applyResponsive(width: Int) {
         if (width <= 0) return
-        val narrow = width < PcTheme.scale(980)
+        // 双栏实测最小内容宽约 1056dp（两张卡 + 间距），加窗口边距后 1100dp 才放得下；
+        // 阈值从 DEMO 的 980 调到 1100，避免 980~1099 区间仍排两栏而右侧被裁。
+        val narrow = width < PcTheme.scale(1100)
         if (narrow == narrowLayout) return
         narrowLayout = narrow
         (cardsRow.layout as? MigLayout)?.apply {
             setLayoutConstraints("insets 0, gap ${PcTheme.scale(PcTheme.GAP_DP)}, fill, wrap ${if (narrow) 1 else 2}")
-            setColumnConstraints(if (narrow) "[grow,fill]" else "[grow,fill][grow,fill]")
+            setColumnConstraints(if (narrow) "[grow,shrink,fill]" else "[grow,shrink,fill][grow,shrink,fill]")
         }
         cardsRow.revalidate()
         (authGrid.layout as? MigLayout)?.apply {
             setLayoutConstraints("insets 0, gap ${PcTheme.scale(10)}, fill, wrap ${if (narrow) 1 else 2}")
-            setColumnConstraints(if (narrow) "[grow,fill]" else "[grow,fill][grow,fill]")
+            setColumnConstraints(if (narrow) "[grow,shrink,fill]" else "[grow,shrink,fill][grow,shrink,fill]")
         }
         authGrid.revalidate()
     }
