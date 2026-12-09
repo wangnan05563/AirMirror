@@ -36,6 +36,7 @@ class PcReceiveEngine(
     private val advertise: Boolean = true,
     private val p2a: Boolean = false,
     private val p2aHomeOnce: Boolean = false,
+    private val p2aSoakHz: Int = 0,
     private val metricsFile: String? = null,
     private val statsEveryMs: Long = 2_000L,
     private val onLine: (String) -> Unit = { println(it) },
@@ -106,6 +107,7 @@ class PcReceiveEngine(
     @Volatile private var controller: P2AController? = null
     @Volatile private var advertiser: MdnsAdvertiser? = null
     @Volatile private var qrPage: PairingQrPage? = null
+    @Volatile private var soakThread: Thread? = null
     private var acceptThread: Thread? = null
     private var codeThread: Thread? = null
     private var statsThread: Thread? = null
@@ -298,11 +300,38 @@ class PcReceiveEngine(
                             onLine("[p2a] selftest home sent=$sent")
                         }.apply { isDaemon = true; start() }
                     }
+                    startSoak(ctrl)
                 }
             },
         )
         controller = ctrl
         ctrl.start()
+    }
+
+    /**
+     * T06663 soak 驱动：授权后按固定频率发真实 P2A tap，走同一条控制 socket 与 Android 注入链路，
+     * 让 `inputP95Ms / inputCount` 有连续样本；坐标取屏幕中部（授权页/桌面/计算器的非操作区），
+     * 避免无人值守 30 分钟里反复点到桌面图标或设置项。
+     */
+    private fun startSoak(ctrl: P2AController) {
+        val hz = p2aSoakHz
+        if (hz <= 0 || soakThread != null) return
+        val intervalMs = (1000L / hz).coerceAtLeast(1L)
+        soakThread = Thread({
+            var taps = 0
+            var nextLogAt = System.nanoTime() + 60_000_000_000L
+            onLine("[p2a] soak start hz=$hz interval=${intervalMs}ms")
+            while (running.get() && ctrl.isActive) {
+                if (ctrl.tap(0.5, 0.5)) taps++
+                val now = System.nanoTime()
+                if (now >= nextLogAt) {
+                    onLine("[p2a] soak taps=$taps state=${ctrl.state.label}")
+                    nextLogAt = now + 60_000_000_000L
+                }
+                sleep(intervalMs)
+            }
+            onLine("[p2a] soak stop taps=$taps state=${ctrl.state.label}")
+        }, "airmirror-p2a-soak").apply { isDaemon = true; start() }
     }
 
     /** 返回新的 config 帧载荷（只在收到 CONFIG 时），供后续切片带上 SPS/PPS。 */
