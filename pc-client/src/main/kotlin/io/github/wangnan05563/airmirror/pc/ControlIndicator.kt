@@ -2,20 +2,18 @@ package io.github.wangnan05563.airmirror.pc
 
 import java.awt.BorderLayout
 import java.awt.Color
-import java.awt.Dimension
-import java.awt.FlowLayout
-import java.awt.Font
 import java.awt.GraphicsEnvironment
 import java.awt.Point
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
-import javax.swing.BorderFactory
 import javax.swing.JButton
 import javax.swing.JLabel
 import javax.swing.JPanel
 import javax.swing.JWindow
 import javax.swing.SwingConstants
 import javax.swing.SwingUtilities
+import javax.swing.border.EmptyBorder
+import net.miginfocom.swing.MigLayout
 
 interface PcControlIndicatorSink {
     fun showFor(deviceName: String)
@@ -23,43 +21,88 @@ interface PcControlIndicatorSink {
 }
 
 /**
+ * 常驻条的可视部分。抽出来使无桌面会话也能离屏渲染成证据图（[PcUiUpgradePreviewTest]）；
+ * 生产路径仍是 [PcControlIndicator] 直接使用同一个实例。
+ */
+internal class PcIndicatorBar(val stopButton: JButton) : PcCard(
+    MigLayout("insets 0, gap ${PcTheme.scale(12)}, fillx", "[][grow,fill][]"),
+) {
+    private val textLabel = JLabel("正在被控制", SwingConstants.LEFT).apply {
+        foreground = Color.WHITE
+        font = PcTheme.font(14f, bold = true)
+    }
+    private val noteLabel = JLabel("锁屏或 UAC 出现时自动释放全部按键", SwingConstants.LEFT).apply {
+        foreground = PcTheme.onDarkMuted
+        font = PcTheme.font(12f)
+    }
+
+    init {
+        style(background = Color(0x111827), borderColor = Color(0x374151), paddingDp = 10)
+        add(
+            JLabel("●").apply {
+                foreground = Color(0xEF4444)
+                font = PcTheme.font(16f, bold = true)
+            },
+            "",
+        )
+        add(
+            JPanel(MigLayout("insets 0, gapy ${PcTheme.scale(2)}, fillx, wrap 1", "[grow,fill]")).apply {
+                isOpaque = false
+                add(textLabel, "growx")
+                add(noteLabel, "growx")
+            },
+            "growx, pushx",
+        )
+        add(stopButton, "")
+    }
+
+    fun setDeviceName(deviceName: String) {
+        textLabel.text = "正在被控制 · ${clip(deviceName.ifBlank { "未知设备" }, 24)}"
+    }
+
+    fun textForTest(): String = textLabel.text
+
+    private fun clip(value: String, max: Int): String = if (value.length <= max) value else value.take(max)
+}
+
+/**
  * PC 被控端 always-on-top 常驻条（FR-07 / AC-08）：
- * 红点 + 「正在被控制 · 设备名」+ 48px 停止按钮；无边框、不抢焦点、不遮挡主窗口操作。
+ * 红点 + 「正在被控制 · 设备名」+ 停止按钮；无边框、不抢焦点、不遮挡主窗口操作。
+ *
+ * T08621：停止按钮改为内边距驱动（不再写死 112×48），字号/间距跟随系统缩放，
+ * 长设备名只截断文本，不挤压按钮。
  */
 class PcControlIndicator : JWindow(), PcControlIndicatorSink {
 
     var onStop: (() -> Unit)? = null
 
-    private val redDot = JLabel("●").apply {
-        foreground = Color(0xD9, 0x3B, 0x3B)
-        font = font.deriveFont(Font.BOLD, font.size2D + 6f)
-    }
-    private val textLabel = JLabel("正在被控制", SwingConstants.LEFT)
     internal val stopButton = JButton("停止控制").apply {
-        preferredSize = Dimension(112, 48)
         isFocusable = false
+        font = PcTheme.font(14f, bold = true)
+        foreground = Color.WHITE
+        background = Color(0xDC2626)
+        putClientProperty("JButton.buttonType", "roundRect")
+        border = EmptyBorder(
+            PcTheme.scale(8),
+            PcTheme.scale(18),
+            PcTheme.scale(8),
+            PcTheme.scale(18),
+        )
         addActionListener { onStop?.invoke() }
     }
+    private val bar = PcIndicatorBar(stopButton)
 
     init {
         isAlwaysOnTop = true
         type = Type.UTILITY
         focusableWindowState = false
-        layout = BorderLayout(8, 0)
-        val panel = JPanel(BorderLayout(8, 0)).apply {
-            background = Color(24, 24, 24)
-            border = BorderFactory.createEmptyBorder(8, 12, 8, 8)
-            add(JPanel(FlowLayout(FlowLayout.LEFT, 4, 0)).apply {
-                isOpaque = false
-                add(redDot)
-                add(textLabel.apply {
-                    foreground = Color.WHITE
-                    font = font.deriveFont(Font.BOLD, font.size2D + 1f)
-                })
-            }, BorderLayout.CENTER)
-            add(stopButton, BorderLayout.EAST)
+        // Windows 支持逐像素透明时四角才是圆角；不支持时退回不透明窗口，不影响功能。
+        runCatching { background = Color(0, 0, 0, 0) }
+
+        contentPane = JPanel(BorderLayout()).apply {
+            isOpaque = false
+            add(bar, BorderLayout.CENTER)
         }
-        add(panel)
         addWindowListener(object : WindowAdapter() {
             override fun windowClosing(e: WindowEvent?) {
                 onStop?.invoke()
@@ -69,10 +112,15 @@ class PcControlIndicator : JWindow(), PcControlIndicatorSink {
 
     override fun showFor(deviceName: String) {
         val update = {
-            textLabel.text = "正在被控制 · ${clip(deviceName.ifBlank { "未知设备" }, 24)}"
+            bar.setDeviceName(deviceName)
             pack()
             val bounds = GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
-            setLocation(Point(bounds.x + bounds.width - width - 16, bounds.y + 16))
+            setLocation(
+                Point(
+                    bounds.x + bounds.width - width - PcTheme.scale(16),
+                    bounds.y + PcTheme.scale(16),
+                ),
+            )
             isVisible = true
         }
         if (SwingUtilities.isEventDispatchThread()) update() else SwingUtilities.invokeLater(Runnable(update))
@@ -88,9 +136,7 @@ class PcControlIndicator : JWindow(), PcControlIndicatorSink {
 
     fun isShowingControl(): Boolean = isVisible
 
-    internal fun textForTest(): String = textLabel.text
-
-    private fun clip(value: String, max: Int): String = if (value.length <= max) value else value.take(max)
+    internal fun textForTest(): String = bar.textForTest()
 }
 
 /**

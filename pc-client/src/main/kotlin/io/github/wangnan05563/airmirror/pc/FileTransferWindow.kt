@@ -3,10 +3,10 @@ package io.github.wangnan05563.airmirror.pc
 import io.github.wangnan05563.airmirror.protocol.FileErrorCode
 import io.github.wangnan05563.airmirror.protocol.FilePacketCodec
 import io.github.wangnan05563.airmirror.protocol.FileTransferSession
-import java.awt.BorderLayout
 import java.awt.Dimension
-import java.awt.FlowLayout
-import java.awt.GridLayout
+import java.awt.Font
+import java.awt.event.ComponentAdapter
+import java.awt.event.ComponentEvent
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import java.io.File
@@ -24,12 +24,17 @@ import javax.swing.ListSelectionModel
 import javax.swing.SwingUtilities
 import javax.swing.WindowConstants
 import javax.swing.Timer
+import javax.swing.border.EmptyBorder
+import net.miginfocom.swing.MigLayout
 
 /**
  * PC 双栏文件工作区（T08576 / FR-16）：左栏本机目录、右栏手机目录，中间上传/下载。
  *
  * 只展示相对路径与文件名：手机端的完整路径不进入界面与日志。
  * 窗口关闭即取消未完成任务，避免用户以为已停止、后台却继续读写。
+ *
+ * T08621：去掉固定 960×620 与本机栏写死 400 宽；两栏按比例伸缩，<980dp 自动单列，
+ * 列表与任务区随窗口高度分配剩余空间。
  */
 class FileTransferWindow(
     owner: java.awt.Frame,
@@ -37,35 +42,98 @@ class FileTransferWindow(
     peerName: String,
 ) : JFrame("文件传输 - $peerName") {
 
-    private val localPathLabel = JLabel()
+    private val localPathLabel = JLabel().apply {
+        font = PcTheme.font(12f)
+        foreground = PcTheme.textSecondary
+    }
     private val localModel = DefaultListModel<File>()
     private val localList = JList(localModel)
 
-    private val remotePathLabel = JLabel()
+    private val remotePathLabel = JLabel().apply {
+        font = PcTheme.font(12f)
+        foreground = PcTheme.textSecondary
+    }
     private val remoteModel = DefaultListModel<FilePacketCodec.Entry>()
     private val remoteList = JList(remoteModel)
-    private val statusLabel = JLabel(" ")
+    private val statusLabel = JLabel(" ").apply {
+        font = PcTheme.font(12f)
+        foreground = PcTheme.textSecondary
+    }
     private val progressBar = JProgressBar(0, 100)
-    private val taskArea = JTextArea(6, 60).apply {
+    private val taskArea = JTextArea().apply {
         isEditable = false
         rows = 6
-        columns = 60
+        lineWrap = true
+        wrapStyleWord = true
+        font = Font(Font.MONOSPACED, Font.PLAIN, 12)
+        background = PcTheme.logBackground
+        foreground = PcTheme.logText
+        caretColor = PcTheme.logText
+        border = EmptyBorder(
+            PcTheme.scale(8),
+            PcTheme.scale(12),
+            PcTheme.scale(8),
+            PcTheme.scale(12),
+        )
     }
 
     private var localDir: File = File(System.getProperty("user.home"))
     private var remotePath: String = ""
     private var remoteEntries: List<FilePacketCodec.Entry> = emptyList()
+    private var narrowLayout: Boolean? = null
+
+    /** 两栏容器：宽屏左右并排，窄屏折成上下两栏。 */
+    private val columns = JPanel()
+    private val taskCard = PcCard()
 
     private val refreshTimer = Timer(500) { refreshTasks() }
 
     init {
         defaultCloseOperation = WindowConstants.DISPOSE_ON_CLOSE
-        contentPane.layout = BorderLayout(10, 10)
-        (rootPane as javax.swing.JComponent).border = BorderFactory.createEmptyBorder(10, 10, 10, 10)
-        contentPane.add(buildLocalPanel(), BorderLayout.WEST)
-        contentPane.add(buildRemotePanel(), BorderLayout.CENTER)
-        contentPane.add(buildTaskPanel(), BorderLayout.SOUTH)
-        preferredSize = Dimension(960, 620)
+        contentPane.background = PcTheme.surface
+        (rootPane as javax.swing.JComponent).border = BorderFactory.createEmptyBorder(
+            PcTheme.scale(14),
+            PcTheme.scale(14),
+            PcTheme.scale(14),
+            PcTheme.scale(14),
+        )
+
+        columns.isOpaque = false
+        columns.layout = MigLayout(
+            "insets 0, gap ${PcTheme.scale(12)}, fill",
+            "[grow,fill,45%][grow,fill,55%]",
+            "[grow,fill]",
+        )
+        columns.add(buildLocalPanel(), "growx, growy, pushy")
+        columns.add(buildRemotePanel(), "growx, growy, pushy")
+
+        taskCard.layout = MigLayout("insets 0, gapy ${PcTheme.scale(8)}, fillx, wrap 1", "[grow,fill]")
+        taskCard.add(PcUi.cardTitle("任务"), "growx")
+        taskCard.add(statusLabel, "growx")
+        taskCard.add(
+            JScrollPane(taskArea).apply {
+                border = BorderFactory.createLineBorder(PcTheme.line, PcTheme.scale(1), true)
+                viewport.background = PcTheme.logBackground
+                minimumSize = Dimension(0, PcTheme.scale(90))
+            },
+            "growx, growy, pushy",
+        )
+        val bottom = JPanel(
+            MigLayout("insets 0, gap ${PcTheme.scale(8)}, fillx", "[grow,fill][]"),
+        ).apply {
+            isOpaque = false
+            add(progressBar, "growx")
+            add(JButton("取消当前任务").apply { addActionListener { cancelActive() } }, "")
+        }
+        taskCard.add(bottom, "growx")
+
+        contentPane = JPanel(
+            MigLayout("insets 0, gap ${PcTheme.scale(12)}, fill, wrap 1", "[grow,fill]"),
+        ).apply {
+            background = PcTheme.surface
+            add(columns, "growx, growy, pushy")
+            add(taskCard, "growx")
+        }
 
         session.onListResult = { path, entries, code ->
             SwingUtilities.invokeLater {
@@ -85,20 +153,30 @@ class FileTransferWindow(
         refreshRemote()
         refreshTasks()
         refreshTimer.start()
+        pack()
+        // 初始尺寸只定观感；两栏比例与列表高度随窗口变化重排。
+        setSize(maxOf(width, PcTheme.scale(960)), maxOf(height, PcTheme.scale(620)))
+        minimumSize = Dimension(PcTheme.scale(720), PcTheme.scale(480))
+        addComponentListener(object : ComponentAdapter() {
+            override fun componentResized(e: ComponentEvent) = applyResponsiveLayout()
+        })
+        applyResponsiveLayout()
         setLocationRelativeTo(owner)
     }
 
     private fun buildLocalPanel(): JPanel {
-        val panel = JPanel(BorderLayout(6, 6))
-        panel.preferredSize = Dimension(400, 0)
-        panel.border = BorderFactory.createTitledBorder("本机文件（上传源）")
-        val header = JPanel(BorderLayout())
-        header.add(localPathLabel, BorderLayout.CENTER)
-        val buttons = JPanel(FlowLayout(FlowLayout.RIGHT, 6, 0))
-        buttons.add(JButton("上一级").apply { addActionListener { openLocalParent() } })
-        buttons.add(JButton("刷新").apply { addActionListener { refreshLocal() } })
-        header.add(buttons, BorderLayout.EAST)
-        panel.add(header, BorderLayout.NORTH)
+        val panel = PcCard(MigLayout("insets 0, gapy ${PcTheme.scale(8)}, fillx, wrap 1", "[grow,fill]"))
+        panel.add(PcUi.cardTitle("本机", "上传源"), "growx")
+        panel.add(localPathLabel, "growx")
+
+        val buttons = JPanel(
+            MigLayout("insets 0, gap ${PcTheme.scale(6)}, fillx", "[][]"),
+        ).apply {
+            isOpaque = false
+            add(JButton("上一级").apply { addActionListener { openLocalParent() } }, "")
+            add(JButton("刷新").apply { addActionListener { refreshLocal() } }, "")
+        }
+        panel.add(buttons, "growx")
 
         localList.selectionMode = ListSelectionModel.SINGLE_SELECTION
         localList.cellRenderer = LocalFileRenderer()
@@ -113,21 +191,39 @@ class FileTransferWindow(
                 }
             }
         })
-        panel.add(JScrollPane(localList), BorderLayout.CENTER)
-        panel.add(JButton("上传到手机 →").apply { addActionListener { uploadSelected() } }, BorderLayout.SOUTH)
+        panel.add(
+            JScrollPane(localList).apply {
+                border = BorderFactory.createLineBorder(PcTheme.line, PcTheme.scale(1), true)
+                minimumSize = Dimension(0, PcTheme.scale(160))
+            },
+            "growx, growy, pushy",
+        )
+        panel.add(
+            JButton("上传到手机 →").apply {
+                addActionListener { uploadSelected() }
+                font = PcTheme.font(14f, bold = true)
+                background = PcTheme.accent
+                foreground = java.awt.Color.WHITE
+                putClientProperty("JButton.buttonType", "roundRect")
+            },
+            "growx",
+        )
         return panel
     }
 
     private fun buildRemotePanel(): JPanel {
-        val panel = JPanel(BorderLayout(6, 6))
-        panel.border = BorderFactory.createTitledBorder("手机文件（只显示相对路径）")
-        val header = JPanel(BorderLayout())
-        header.add(remotePathLabel, BorderLayout.CENTER)
-        val buttons = JPanel(FlowLayout(FlowLayout.RIGHT, 6, 0))
-        buttons.add(JButton("上一级").apply { addActionListener { openRemoteParent() } })
-        buttons.add(JButton("刷新").apply { addActionListener { refreshRemote() } })
-        header.add(buttons, BorderLayout.EAST)
-        panel.add(header, BorderLayout.NORTH)
+        val panel = PcCard(MigLayout("insets 0, gapy ${PcTheme.scale(8)}, fillx, wrap 1", "[grow,fill]"))
+        panel.add(PcUi.cardTitle("手机", "只显示相对路径"), "growx")
+        panel.add(remotePathLabel, "growx")
+
+        val buttons = JPanel(
+            MigLayout("insets 0, gap ${PcTheme.scale(6)}, fillx", "[][]"),
+        ).apply {
+            isOpaque = false
+            add(JButton("上一级").apply { addActionListener { openRemoteParent() } }, "")
+            add(JButton("刷新").apply { addActionListener { refreshRemote() } }, "")
+        }
+        panel.add(buttons, "growx")
 
         remoteList.selectionMode = ListSelectionModel.SINGLE_SELECTION
         remoteList.cellRenderer = RemoteEntryRenderer()
@@ -142,21 +238,34 @@ class FileTransferWindow(
                 }
             }
         })
-        panel.add(JScrollPane(remoteList), BorderLayout.CENTER)
-        panel.add(JButton("← 下载到电脑").apply { addActionListener { downloadSelected() } }, BorderLayout.SOUTH)
+        panel.add(
+            JScrollPane(remoteList).apply {
+                border = BorderFactory.createLineBorder(PcTheme.line, PcTheme.scale(1), true)
+                minimumSize = Dimension(0, PcTheme.scale(160))
+            },
+            "growx, growy, pushy",
+        )
+        panel.add(
+            JButton("← 下载到电脑").apply {
+                addActionListener { downloadSelected() }
+                font = PcTheme.font(14f, bold = true)
+            },
+            "growx",
+        )
         return panel
     }
 
-    private fun buildTaskPanel(): JPanel {
-        val panel = JPanel(BorderLayout(6, 6))
-        panel.border = BorderFactory.createTitledBorder("文件任务")
-        panel.add(statusLabel, BorderLayout.NORTH)
-        panel.add(JScrollPane(taskArea), BorderLayout.CENTER)
-        val bottom = JPanel(BorderLayout(6, 0))
-        bottom.add(progressBar, BorderLayout.CENTER)
-        bottom.add(JButton("取消当前任务").apply { addActionListener { cancelActive() } }, BorderLayout.EAST)
-        panel.add(bottom, BorderLayout.SOUTH)
-        return panel
+    private fun applyResponsiveLayout() {
+        if (width <= 0) return
+        val narrow = width < PcTheme.scale(980)
+        if (narrow == narrowLayout) return
+        narrowLayout = narrow
+        (columns.layout as? MigLayout)?.apply {
+            setLayoutConstraints("insets 0, gap ${PcTheme.scale(12)}, fill")
+            setColumnConstraints(if (narrow) "[grow,fill]" else "[grow,fill,45%][grow,fill,55%]")
+            setRowConstraints(if (narrow) "[grow,fill][grow,fill]" else "[grow,fill]")
+        }
+        columns.revalidate()
     }
 
     private fun refreshLocal() {

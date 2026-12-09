@@ -2,14 +2,10 @@ package io.github.wangnan05563.airmirror.pc
 
 import java.awt.BorderLayout
 import java.awt.CardLayout
-import java.awt.Color
 import java.awt.Dimension
 import java.awt.FlowLayout
 import java.awt.Font
 import java.awt.Frame
-import java.awt.GridBagConstraints
-import java.awt.GridBagLayout
-import java.awt.Insets
 import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.nio.file.Files
@@ -30,6 +26,7 @@ import javax.swing.SwingUtilities
 import javax.swing.Timer
 import javax.swing.WindowConstants
 import kotlin.concurrent.thread
+import net.miginfocom.swing.MigLayout
 
 /** 可能隔离局域网、却仍让网卡看起来「已连接」的虚拟网卡关键字。 */
 private val VPN_MARKERS = listOf("vpn", "tap", "wg", "wireguard", "tailscale")
@@ -260,36 +257,70 @@ class OnboardingWizard(
 
     private var state = store.load()
     private val cards = CardLayout()
-    private val cardPanel = JPanel(cards)
-    private val stepLabel = JLabel("第 1 步，共 4 步").apply {
-        foreground = Color(0x17C3B2)
-        font = font.deriveFont(Font.BOLD, 13f)
+    private val cardPanel = JPanel(cards).apply { isOpaque = false }
+    private val stepTitles = listOf("检查网络", "放行防火墙", "发现设备", "完成首次投屏")
+    private val stepPills = stepTitles.mapIndexed { index, title -> PcPill("${index + 1} $title") }
+    private val stepsBar = JPanel(
+        MigLayout("insets 0, gap ${PcTheme.scale(8)}, fillx", "[][][][]"),
+    ).apply {
+        isOpaque = false
+        stepPills.forEach { add(it, "") }
     }
-    private val titleLabel = JLabel("检查网络").apply { font = font.deriveFont(Font.BOLD, 22f) }
-    private val bodyLabel = JLabel(" ").apply { foreground = Color(0xB8C7D9) }
+    private val titleLabel = JLabel("检查网络").apply {
+        font = PcTheme.font(22f, bold = true)
+        foreground = PcTheme.textPrimary
+    }
+    private val bodyLabel = JLabel(" ").apply {
+        font = PcTheme.font(13f)
+        foreground = PcTheme.textSecondary
+    }
     private val backButton = JButton("上一步")
     private val nextButton = JButton("下一步")
     private val skipButton = JButton("先跳过，进入主界面")
 
-    private val networkStatus = JLabel("正在检查网络…")
-    private val networkDetail = JLabel(" ")
+    private val networkStatus = JLabel("正在检查网络…").apply {
+        font = PcTheme.font(14f, bold = true)
+        foreground = PcTheme.textPrimary
+    }
+    private val networkDetail = JLabel(" ").apply {
+        font = PcTheme.font(12f)
+        foreground = PcTheme.textSecondary
+    }
     private val networkBox = JComboBox<NetChoice>()
 
-    private val firewallStatus = JLabel("正在检查防火墙…")
-    private val firewallDetail = JLabel(" ")
+    private val firewallStatus = JLabel("正在检查防火墙…").apply {
+        font = PcTheme.font(14f, bold = true)
+        foreground = PcTheme.textPrimary
+    }
+    private val firewallDetail = JLabel(" ").apply {
+        font = PcTheme.font(12f)
+        foreground = PcTheme.textSecondary
+    }
     private val fixFirewallButton = JButton("以管理员运行修复")
     private val recheckFirewallButton = JButton("重新检查")
 
-    private val discoveryStatus = JLabel("正在同一网络里找电视…")
-    private val discoveryDetail = JLabel(" ")
+    private val discoveryStatus = JLabel("正在同一网络里找电视…").apply {
+        font = PcTheme.font(14f, bold = true)
+        foreground = PcTheme.textPrimary
+    }
+    private val discoveryDetail = JLabel(" ").apply {
+        font = PcTheme.font(12f)
+        foreground = PcTheme.textSecondary
+    }
     private val deviceBox = JComboBox<DeviceItem>()
     private val refreshDiscoveryButton = JButton("重试发现")
     private val manualHost = JTextField(16)
     private val manualPort = JTextField("41523", 7)
 
-    private val summaryLabel = JLabel(" ")
+    private val summaryLabel = JLabel(" ").apply {
+        font = PcTheme.font(14f)
+        foreground = PcTheme.textPrimary
+    }
     private val codeField = JTextField(8)
-    private val connectStatus = JLabel(" ")
+    private val connectStatus = JLabel(" ").apply {
+        font = PcTheme.font(12f)
+        foreground = PcTheme.textSecondary
+    }
     private val scanButton = JButton("扫码配对")
 
     private var discovery: MdnsDiscovery? = null
@@ -303,15 +334,24 @@ class OnboardingWizard(
 
     init {
         defaultCloseOperation = WindowConstants.DISPOSE_ON_CLOSE
-        layout = BorderLayout(0, 12)
-        (rootPane as javax.swing.JComponent).border = BorderFactory.createEmptyBorder(16, 20, 16, 20)
-        background = Color(0x0B1F3A)
+        layout = BorderLayout(0, PcTheme.scale(12))
+        (rootPane as javax.swing.JComponent).border = BorderFactory.createEmptyBorder(
+            PcTheme.scale(16),
+            PcTheme.scale(20),
+            PcTheme.scale(16),
+            PcTheme.scale(20),
+        )
+        background = PcTheme.surface
+        contentPane.background = PcTheme.surface
 
-        val header = JPanel(BorderLayout(0, 6)).apply {
+        // T08621：深色自绘改成与主窗口同一套亮色令牌；步骤用胶囊指示。
+        val header = JPanel(
+            MigLayout("insets 0, gapy ${PcTheme.scale(6)}, fillx, wrap 1", "[grow,fill]"),
+        ).apply {
             isOpaque = false
-            add(stepLabel, BorderLayout.NORTH)
-            add(titleLabel, BorderLayout.CENTER)
-            add(bodyLabel, BorderLayout.SOUTH)
+            add(stepsBar, "growx")
+            add(titleLabel, "growx")
+            add(bodyLabel, "growx")
         }
         add(header, BorderLayout.NORTH)
         add(cardPanel, BorderLayout.CENTER)
@@ -321,11 +361,20 @@ class OnboardingWizard(
         cardPanel.add(discoveryPanel(), "3")
         cardPanel.add(verifyPanel(), "4")
 
-        val footer = JPanel(FlowLayout(FlowLayout.RIGHT, 8, 0)).apply {
+        PcUi.primary(nextButton)
+        backButton.font = PcTheme.font(14f)
+        skipButton.font = PcTheme.font(14f)
+        val footer = JPanel(BorderLayout()).apply {
             isOpaque = false
-            add(skipButton)
-            add(backButton)
-            add(nextButton)
+            add(skipButton, BorderLayout.WEST)
+            add(
+                JPanel(FlowLayout(FlowLayout.RIGHT, PcTheme.scale(8), 0)).apply {
+                    isOpaque = false
+                    add(backButton)
+                    add(nextButton)
+                },
+                BorderLayout.EAST,
+            )
         }
         add(footer, BorderLayout.SOUTH)
 
@@ -346,97 +395,73 @@ class OnboardingWizard(
         })
         goTo(1)
         pack()
-        minimumSize = Dimension(700, 500)
+        setSize(maxOf(width, PcTheme.scale(760)), maxOf(height, PcTheme.scale(540)))
+        minimumSize = Dimension(PcTheme.scale(680), PcTheme.scale(460))
         setLocationRelativeTo(ownerFrame)
     }
 
     private fun networkPanel(): JPanel = formPanel().apply {
-        add(sectionTitle("网络检查"), constraints(0))
-        add(networkStatus, constraints(1))
-        add(networkDetail, constraints(2))
-        add(JLabel("用于投屏的网卡"), constraints(3))
-        add(networkBox, constraints(4))
-        add(
-            JLabel("只检查本机网卡，不访问外网；VPN 可能隔离局域网。"),
-            constraints(5),
-        )
+        add(PcUi.cardTitle("网络检查"), "growx")
+        add(networkStatus, "growx")
+        add(networkDetail, "growx")
+        add(PcUi.field("用于投屏的网卡", networkBox), "growx")
+        add(muted("只检查本机网卡，不访问外网；VPN 可能隔离局域网。"), "growx")
     }
 
     private fun firewallPanel(): JPanel = formPanel().apply {
-        add(sectionTitle("防火墙"), constraints(0))
-        add(firewallStatus, constraints(1))
-        add(firewallDetail, constraints(2))
-        val actions = JPanel(FlowLayout(FlowLayout.LEFT, 8, 0)).apply {
+        add(PcUi.cardTitle("防火墙"), "growx")
+        add(firewallStatus, "growx")
+        add(firewallDetail, "growx")
+        val actions = JPanel(
+            MigLayout("insets 0, gap ${PcTheme.scale(8)}, fillx", "[][]"),
+        ).apply {
             isOpaque = false
-            add(fixFirewallButton)
-            add(recheckFirewallButton)
+            add(fixFirewallButton, "")
+            add(recheckFirewallButton, "")
         }
-        add(actions, constraints(3))
-        add(
-            JLabel("只放行专用网络的 TCP 41523 与 UDP 41524-41525；不改公用网络。"),
-            constraints(4),
-        )
+        add(actions, "growx")
+        add(muted("只放行专用网络的 TCP 41523 与 UDP 41524-41525；不改公用网络。"), "growx")
     }
 
     private fun discoveryPanel(): JPanel = formPanel().apply {
-        add(sectionTitle("发现设备"), constraints(0))
-        add(discoveryStatus, constraints(1))
-        add(discoveryDetail, constraints(2))
-        val selectRow = JPanel(BorderLayout(8, 0)).apply {
-            isOpaque = false
-            add(deviceBox, BorderLayout.CENTER)
-            add(refreshDiscoveryButton, BorderLayout.EAST)
-        }
-        add(selectRow, constraints(3))
-        add(JLabel("找不到？可手动填写电视 IP"), constraints(4))
-        val manualRow = JPanel(FlowLayout(FlowLayout.LEFT, 8, 0)).apply {
-            isOpaque = false
-            add(manualHost)
-            add(JLabel("端口"))
-            add(manualPort)
-        }
-        add(manualRow, constraints(5))
+        add(PcUi.cardTitle("发现设备"), "growx")
+        add(discoveryStatus, "growx")
+        add(discoveryDetail, "growx")
+        add(PcUi.field("局域网设备", PcUi.inline(deviceBox, refreshDiscoveryButton)), "growx")
+        add(muted("找不到？可手动填写电视 IP"), "growx")
+
+        // 手动 IP 吃掉余量；端口只有 5 位数字，按内容定宽，不再拉满整行。
+        val manualRow = JPanel(MigLayout("insets 0, gap ${PcTheme.scale(12)}, fillx")).apply { isOpaque = false }
+        manualRow.add(PcUi.field("手动 IP", manualHost), "growx, pushx")
+        manualRow.add(PcUi.field("端口", manualPort, 96), "")
+        add(manualRow, "growx")
     }
 
     private fun verifyPanel(): JPanel = formPanel().apply {
-        add(sectionTitle("投屏验证"), constraints(0))
-        add(summaryLabel, constraints(1))
-        add(JLabel("在电视上打开 AirMirror，确认 6 位投屏码；也可直接扫电视二维码。"), constraints(2))
-        val codeRow = JPanel(FlowLayout(FlowLayout.LEFT, 8, 0)).apply {
-            isOpaque = false
-            add(JLabel("投屏码"))
-            add(codeField)
-            add(scanButton)
-        }
-        add(codeRow, constraints(3))
-        add(connectStatus, constraints(4))
-        add(JLabel("点击“开始投屏”后，首帧出现时才会把向导记为完成。"), constraints(5))
+        add(PcUi.cardTitle("投屏验证"), "growx")
+        add(summaryLabel, "growx")
+        add(muted("在电视上打开 AirMirror，确认 6 位投屏码；也可直接扫电视二维码。"), "growx")
+        val codeRow = JPanel(MigLayout("insets 0, gap ${PcTheme.scale(12)}, fillx")).apply { isOpaque = false }
+        codeRow.add(PcUi.field("投屏码", codeField, 96), "")
+        codeRow.add(scanButton, "")
+        add(codeRow, "growx")
+        add(connectStatus, "growx")
+        add(muted("点击“开始投屏”后，首帧出现时才会把向导记为完成。"), "growx")
     }
 
-    private fun formPanel(): JPanel = JPanel(GridBagLayout()).apply {
-        isOpaque = false
-        background = Color(0x12314F)
-        border = BorderFactory.createEmptyBorder(18, 20, 18, 20)
-    }
+    private fun formPanel(): PcCard = PcCard(
+        MigLayout("insets 0, gapy ${PcTheme.scale(10)}, fillx, wrap 1", "[grow,fill]"),
+    )
 
-    private fun sectionTitle(text: String): JLabel = JLabel(text).apply {
-        font = font.deriveFont(Font.BOLD, 17f)
-        foreground = Color(0xFFFFFF)
-    }
-
-    private fun constraints(row: Int): GridBagConstraints = GridBagConstraints().apply {
-        gridx = 0
-        gridy = row
-        weightx = 1.0
-        fill = GridBagConstraints.HORIZONTAL
-        anchor = GridBagConstraints.WEST
-        insets = Insets(4, 0, 4, 0)
+    private fun muted(text: String): JLabel = JLabel(text).apply {
+        font = PcTheme.font(12f)
+        foreground = PcTheme.textSecondary
     }
 
     private fun goTo(step: Int) {
         currentStep = step.coerceIn(1, 4)
         cards.show(cardPanel, currentStep.toString())
-        stepLabel.text = "第 $currentStep 步，共 4 步"
+        stepPills.forEachIndexed { index, pill -> pill.active = index + 1 == currentStep }
         backButton.isEnabled = currentStep > 1
         when (currentStep) {
             1 -> {

@@ -1,0 +1,238 @@
+package io.github.wangnan05563.airmirror.pc
+
+import java.awt.Dimension
+import javax.swing.BorderFactory
+import javax.swing.JButton
+import javax.swing.JCheckBox
+import javax.swing.JComponent
+import javax.swing.JLabel
+import javax.swing.JPanel
+import javax.swing.JScrollPane
+import javax.swing.JTextArea
+import net.miginfocom.swing.MigLayout
+
+/**
+ * 主窗口的全部可视控件。抽出来是为了让布局能在无桌面会话里离屏渲染成证据图；
+ * 行为监听仍由 [PcSenderFrame] 挂到这些同一个控件实例上，运行路径不变。
+ */
+internal class PcMainControls(
+    val updateBanner: JComponent,
+    val deviceBox: JComponent,
+    val refreshButton: JComponent,
+    val pairedBox: JComponent,
+    val forgetButton: JComponent,
+    val hostField: JComponent,
+    val portField: JComponent,
+    val codeField: JComponent,
+    val nameField: JComponent,
+    val presetBox: JComponent,
+    val audioBox: JCheckBox,
+    val volumeSlider: JComponent,
+    val volumeLabel: JComponent,
+    val rateBox: JComponent,
+    val channelBox: JComponent,
+    val bitRateBox: JComponent,
+    val allowControlBox: JCheckBox,
+    val allowTextInputBox: JCheckBox,
+    val allowClipboardSyncBox: JCheckBox,
+    val scanButton: JComponent,
+    val wizardButton: JComponent,
+    val fileButton: JComponent,
+    val startButton: JButton,
+    val stopButton: JComponent,
+    val statusLabel: JLabel,
+    val statsLabel: JLabel,
+    val logArea: JTextArea,
+)
+
+/**
+ * T08621 主窗口骨架：两栏卡片 + 授权分组 + 动作行 + 可伸缩日志 + 状态栏。
+ *
+ * 窄屏（<980dp）把连接/画质与授权四卡折成单列；只改列约束，
+ * 组件约束（growx/pushx）保留在 MigLayout 实例里，短字段不会被拉满。
+ */
+internal class PcMainLayout(private val controls: PcMainControls) {
+
+    val cardsRow = JPanel()
+    val authGrid = JPanel()
+    val panel: JPanel
+    private var narrowLayout: Boolean? = null
+
+    init {
+        controls.audioBox.isOpaque = false
+
+        cardsRow.layout = MigLayout(
+            "insets 0, gap ${PcTheme.scale(PcTheme.GAP_DP)}, fill, wrap 2",
+            "[grow,fill][grow,fill]",
+        )
+        cardsRow.isOpaque = false
+        cardsRow.add(buildConnectCard(), "growx, aligny top")
+        cardsRow.add(buildQualityCard(), "growx, aligny top")
+
+        authGrid.layout = MigLayout(
+            "insets 0, gap ${PcTheme.scale(10)}, fill, wrap 2",
+            "[grow,fill][grow,fill]",
+        )
+        authGrid.isOpaque = false
+        authGrid.add(
+            PcUi.checkCard(controls.allowControlBox, "默认关闭；开启后每次请求仍需人工允许，30 秒未操作自动拒绝"),
+            "growx",
+        )
+        authGrid.add(
+            PcUi.checkCard(controls.allowTextInputBox, "默认关闭；开启后手机发来的文本才会键入本机，中途关闭立即生效"),
+            "growx",
+        )
+        authGrid.add(
+            PcUi.checkCard(controls.allowClipboardSyncBox, "默认关闭；只写不读，不读取本机剪贴板"),
+            "growx",
+        )
+        authGrid.add(PcUi.infoCard("文件访问", "由手机侧授权决定，未连接时入口置灰"), "growx")
+
+        val authCard = PcCard(
+            MigLayout("insets 0, gapy ${PcTheme.scale(10)}, fillx, wrap 1", "[grow,fill]"),
+        )
+        authCard.add(PcUi.cardTitle("授权与安全", "各项互相独立，默认关闭"), "growx")
+        authCard.add(authGrid, "growx")
+
+        PcUi.primary(controls.startButton)
+        listOf(controls.scanButton, controls.wizardButton, controls.fileButton, controls.stopButton)
+            .forEach { (it as? JButton)?.font = PcTheme.font(14f) }
+        val actions = PcUi.actions(
+            controls.scanButton,
+            controls.wizardButton,
+            controls.fileButton,
+            controls.startButton,
+            controls.stopButton,
+        )
+
+        controls.statusLabel.font = PcTheme.font(12f)
+        controls.statusLabel.foreground = PcTheme.textSecondary
+        controls.statsLabel.font = PcTheme.font(12f)
+        controls.statsLabel.foreground = PcTheme.textSecondary
+        val statusBar = JPanel(
+            MigLayout("insets ${PcTheme.scale(8)} 0 0 0, gap ${PcTheme.scale(12)}, fillx", "[grow,fill][]"),
+        ).apply {
+            isOpaque = false
+            border = BorderFactory.createMatteBorder(PcTheme.scale(1), 0, 0, 0, PcTheme.line)
+            add(controls.statusLabel, "growx")
+            add(controls.statsLabel, "")
+        }
+
+        val logScroll = JScrollPane(controls.logArea).apply {
+            border = BorderFactory.createLineBorder(PcTheme.line, PcTheme.scale(1), true)
+            viewport.background = PcTheme.logBackground
+            minimumSize = Dimension(0, PcTheme.scale(120))
+        }
+
+        // 表单区可纵向滚动：窄屏两张卡与授权四卡折成单列后总高度会超过窗口，
+        // 不能让日志和状态栏被挤出可视区；宽屏无溢出时滚动条不出现。
+        val formBody = object : JPanel(
+            MigLayout("insets 0, gap ${PcTheme.scale(PcTheme.GAP_DP)}, fill, wrap 1", "[grow,fill]"),
+        ), javax.swing.Scrollable {
+            init {
+                isOpaque = false
+                // 更新条不可见时零高度，不占常态首屏
+                add(controls.updateBanner, "growx, hidemode 3")
+                add(cardsRow, "growx")
+                add(authCard, "growx")
+                add(actions, "growx")
+            }
+
+            override fun getPreferredScrollableViewportSize(): Dimension = preferredSize
+
+            override fun getScrollableUnitIncrement(
+                visibleRect: java.awt.Rectangle,
+                orientation: Int,
+                direction: Int,
+            ): Int = PcTheme.scale(16)
+
+            override fun getScrollableBlockIncrement(
+                visibleRect: java.awt.Rectangle,
+                orientation: Int,
+                direction: Int,
+            ): Int = visibleRect.height
+
+            override fun getScrollableTracksViewportWidth(): Boolean = true
+
+            override fun getScrollableTracksViewportHeight(): Boolean = false
+        }
+        val formScroll = JScrollPane(formBody).apply {
+            border = BorderFactory.createEmptyBorder()
+            viewport.background = PcTheme.surface
+            verticalScrollBarPolicy = JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED
+            horizontalScrollBarPolicy = JScrollPane.HORIZONTAL_SCROLLBAR_NEVER
+            minimumSize = Dimension(0, PcTheme.scale(160))
+        }
+
+        panel = JPanel(
+            MigLayout("insets 0, gap ${PcTheme.scale(PcTheme.GAP_DP)}, fill, wrap 1", "[grow,fill]"),
+        ).apply {
+            background = PcTheme.surface
+            add(formScroll, "growx, growy, pushy 0.25")
+            add(logScroll, "growx, growy, pushy 1")
+            add(statusBar, "growx")
+        }
+    }
+
+    /** 连接卡：短字段（端口/投屏码）按内容定宽，IP/设备名吃掉剩余宽度。 */
+    private fun buildConnectCard(): JPanel {
+        val card = PcCard(MigLayout("insets 0, gapy ${PcTheme.scale(10)}, fillx, wrap 1", "[grow,fill]"))
+        card.add(PcUi.cardTitle("连接", "目标接收端"), "growx")
+        card.add(PcUi.field("局域网设备", PcUi.inline(controls.deviceBox, controls.refreshButton)), "growx")
+        card.add(PcUi.field("最近设备", PcUi.inline(controls.pairedBox, controls.forgetButton)), "growx")
+
+        val ipRow = JPanel(MigLayout("insets 0, gap ${PcTheme.scale(12)}, fillx")).apply { isOpaque = false }
+        ipRow.add(PcUi.field("接收端 IP", controls.hostField), "growx, pushx")
+        ipRow.add(PcUi.field("端口", controls.portField, 96), "")
+        card.add(ipRow, "growx")
+
+        val identityRow = JPanel(MigLayout("insets 0, gap ${PcTheme.scale(12)}, fillx")).apply { isOpaque = false }
+        identityRow.add(PcUi.field("投屏码", controls.codeField, 96), "")
+        identityRow.add(PcUi.field("设备名", controls.nameField, 180), "")
+        card.add(identityRow, "growx")
+        return card
+    }
+
+    /** 画质与声音卡：画质、投送开关 + 增益、三个音频档位。 */
+    private fun buildQualityCard(): JPanel {
+        val card = PcCard(MigLayout("insets 0, gapy ${PcTheme.scale(10)}, fillx, wrap 1", "[grow,fill]"))
+        card.add(PcUi.cardTitle("画质与声音"), "growx")
+        card.add(PcUi.field("画质", controls.presetBox), "growx")
+
+        val soundRow = JPanel(MigLayout("insets 0, gap ${PcTheme.scale(12)}, fillx")).apply { isOpaque = false }
+        soundRow.add(controls.audioBox, "")
+        soundRow.add(
+            PcUi.field(
+                "发送增益（不改变本机与电视音量）",
+                PcUi.inline(controls.volumeSlider, controls.volumeLabel),
+            ),
+            "growx, pushx",
+        )
+        card.add(soundRow, "growx")
+        card.add(
+            PcUi.field(
+                "音频档位（下次投屏生效）",
+                PcUi.inlineEqual(controls.rateBox, controls.channelBox, controls.bitRateBox),
+            ),
+            "growx",
+        )
+        return card
+    }
+
+    fun applyResponsive(width: Int) {
+        if (width <= 0) return
+        val narrow = width < PcTheme.scale(980)
+        if (narrow == narrowLayout) return
+        narrowLayout = narrow
+        (cardsRow.layout as? MigLayout)?.apply {
+            setLayoutConstraints("insets 0, gap ${PcTheme.scale(PcTheme.GAP_DP)}, fill, wrap ${if (narrow) 1 else 2}")
+            setColumnConstraints(if (narrow) "[grow,fill]" else "[grow,fill][grow,fill]")
+        }
+        cardsRow.revalidate()
+        (authGrid.layout as? MigLayout)?.apply {
+            setLayoutConstraints("insets 0, gap ${PcTheme.scale(10)}, fill, wrap ${if (narrow) 1 else 2}")
+            setColumnConstraints(if (narrow) "[grow,fill]" else "[grow,fill][grow,fill]")
+        }
+        authGrid.revalidate()
+    }
+}
