@@ -32,14 +32,26 @@ object Handshake {
          */
         const val FILE_ACCESS = 1 shl 6
 
+        /**
+         * 文本输入能力位（FR-17）：表示本端**支持**接收对端文本注入，不代表已授权。
+         * 与控制位、文件位完全独立——控制已授权不会带出这个位。
+         */
+        const val TEXT_INPUT = 1 shl 7
+
+        /**
+         * 剪贴板同步能力位（FR-17）：表示本端**支持**接收对端剪贴板内容，不代表已授权。
+         * 授权位置是发送剪贴板内容的一端；被控端只写不读，不读取系统剪贴板。
+         */
+        const val CLIPBOARD_SYNC = 1 shl 8
+
         /** 旧版安全集合：不包含控制位，避免未实现注入链路的端误报“可被控制”。 */
         const val ALL = VIDEO_H264 or AUDIO_AAC or TOUCH_INPUT
 
         /** 控制位集合，便于按会话条件拼装声明。 */
         const val CONTROL = CONTROL_A2P or CONTROL_P2A
 
-        /** 本协议已定义的全部能力位（含控制位与文件位）；仅用于解析/测试，不要直接当生产声明。 */
-        const val KNOWN = ALL or CONTROL or FILE_TRANSFER or FILE_ACCESS
+        /** 本协议已定义的全部能力位（含控制位、文件位与文本/剪贴板位）；仅用于解析/测试，不要直接当生产声明。 */
+        const val KNOWN = ALL or CONTROL or FILE_TRANSFER or FILE_ACCESS or TEXT_INPUT or CLIPBOARD_SYNC
     }
 
     data class Hello(

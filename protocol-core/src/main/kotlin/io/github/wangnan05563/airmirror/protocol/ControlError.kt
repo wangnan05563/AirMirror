@@ -28,6 +28,11 @@ enum class ControlErrorCode(val wire: String, val reason: String, val action: St
     FOREGROUND_SERVICE_DENIED("foreground_service_denied", "系统拒绝前台服务启动", "允许通知权限后重试", "继续投屏，只读查看"),
     PROJECTION_REVOKED("projection_revoked", "屏幕共享授权已撤销", "重新发起屏幕共享", "继续投屏，只读查看"),
     ACCESSIBILITY_REVOKED("accessibility_revoked", "无障碍服务已关闭", "在系统设置中重新开启无障碍服务", "继续投屏，只读查看"),
+    TEXT_NOT_AUTHORIZED("text_not_authorized", "被控端未允许文本输入", "让被控端打开“允许文本输入”后重试", "继续投屏，只读查看"),
+    CLIPBOARD_NOT_AUTHORIZED("clipboard_not_authorized", "被控端未允许剪贴板同步", "让被控端打开“允许剪贴板同步”后重试", "继续投屏，只读查看"),
+    TEXT_TOO_LONG("text_too_long", "文本超过单次长度上限", "缩短文本后重试", "继续投屏，只读查看"),
+    CLIPBOARD_TOO_LONG("clipboard_too_long", "剪贴板内容超过单次长度上限", "缩短内容后重试", "继续投屏，只读查看"),
+    DUPLICATE_CONTENT("duplicate_content", "重复内容已忽略", "无需重复发送相同内容", "继续投屏，只读查看"),
     UNKNOWN("unknown", "控制失败", "停止控制后重新发起", "继续投屏，只读查看");
 
     companion object {

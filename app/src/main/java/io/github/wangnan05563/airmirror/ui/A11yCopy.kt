@@ -165,6 +165,15 @@ object A11yCopy {
 
     fun clearData(count: Int): String = "清除本地日志与缓存，共 $count 条，双击清除"
 
+    // ───────────────────────── 文本与剪贴板授权（FR-17） ─────────────────────────
+
+    /** 两项与控制授权完全独立，默认关闭；描述只说开关态，不复述能力位或错误码。 */
+    fun textInputRow(on: Boolean): String =
+        "发送文本输入，当前${if (on) "开" else "关"}，双击${if (on) "关闭" else "开启"}"
+
+    fun clipboardSyncRow(on: Boolean): String =
+        "发送剪贴板内容，当前${if (on) "开" else "关"}，双击${if (on) "关闭" else "开启"}"
+
     fun finish(): String = "完成，关闭显示设置"
 
     fun settingsOpened(): String = "显示设置已打开"

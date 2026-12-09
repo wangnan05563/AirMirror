@@ -69,6 +69,19 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
     private val allowControlBox = JCheckBox("允许被控制", false).apply {
         toolTipText = "默认关闭；开启后收到控制请求仍需逐次人工允许，30 秒未操作自动拒绝"
     }
+    /**
+     * FR-17：文本输入独立授权，默认关闭；「允许被控制」不会带出这一项。
+     * 勾选状态同步到原子量，读线程（逐帧判定）不直接碰 Swing 组件。
+     */
+    private val allowTextInputBox = JCheckBox("允许文本输入", false).apply {
+        toolTipText = "默认关闭；开启后手机发来的文本才会键入本机，会话中途关闭立即生效"
+    }
+    /** FR-17：剪贴板同步独立授权，默认关闭；PC 侧只写不读，不读取本机剪贴板。 */
+    private val allowClipboardSyncBox = JCheckBox("允许剪贴板同步", false).apply {
+        toolTipText = "默认关闭；开启后手机发来的内容才会写入本机剪贴板（只写不读）"
+    }
+    private val textInputAllowed = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val clipboardSyncAllowed = java.util.concurrent.atomic.AtomicBoolean(false)
     /** FR-16：文件任务独立入口；手机未允许文件访问时保持灰色并说明原因。 */
     private val fileButton = JButton("文件").apply {
         isEnabled = false
@@ -175,6 +188,8 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
             add(bitRateBox)
         })
         add("被控", allowControlBox)
+        add("文本输入", allowTextInputBox)
+        add("剪贴板同步", allowClipboardSyncBox)
 
         val actions = JPanel(FlowLayout(FlowLayout.LEFT, 8, 0))
         actions.add(scanButton)
@@ -210,6 +225,15 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
             discovery.queryNow()
         }
         audioBox.addActionListener { engine?.setAudioEnabled(audioBox.isSelected) }
+        allowTextInputBox.addActionListener {
+            textInputAllowed.set(allowTextInputBox.isSelected)
+            // 关开关即撤销：立即清空去重缓存与已写入的剪贴板，不等会话结束。
+            if (!allowTextInputBox.isSelected) engine?.revokeTextClipboard()
+        }
+        allowClipboardSyncBox.addActionListener {
+            clipboardSyncAllowed.set(allowClipboardSyncBox.isSelected)
+            if (!allowClipboardSyncBox.isSelected) engine?.revokeTextClipboard()
+        }
         volumeSlider.addChangeListener {
             volumeLabel.text = "音量 ${volumeSlider.value}%"
             engine?.setVolume(volumeSlider.value)
@@ -271,6 +295,12 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
     }
 
     internal fun allowControlEnabled(): Boolean = allowControlBox.isSelected
+
+    /** FR-17：文本输入授权实时读取；默认关闭，且与「允许被控制」互不隐含。 */
+    internal fun allowTextInputEnabled(): Boolean = textInputAllowed.get()
+
+    /** FR-17：剪贴板同步授权实时读取；默认关闭，且与「允许被控制」互不隐含。 */
+    internal fun allowClipboardSyncEnabled(): Boolean = clipboardSyncAllowed.get()
 
     /**
      * 收到 control_request 后的 UI 入口：先过本地硬门禁，再显示 30 秒模态弹窗。
@@ -448,6 +478,9 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
                 audioProfile = selectedAudioProfile(),
                 // 会话建立时取开关快照：中途切换只影响下一次握手，避免同一会话能力位反复变化。
                 allowControl = allowControlEnabled(),
+                // 文本/剪贴板授权逐帧实时读取：会话中途关掉立即拒绝后续请求。
+                allowTextInput = ::allowTextInputEnabled,
+                allowClipboardSync = ::allowClipboardSyncEnabled,
                 // 控制审计落用户目录，7 天/10MB 上限由 ControlAuditLog 维护。
                 auditDir = java.io.File(System.getProperty("user.home"), ".airmirror"),
             ),

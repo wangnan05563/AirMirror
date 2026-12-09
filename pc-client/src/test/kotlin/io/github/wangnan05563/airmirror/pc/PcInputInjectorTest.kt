@@ -1,5 +1,6 @@
 package io.github.wangnan05563.airmirror.pc
 
+import io.github.wangnan05563.airmirror.protocol.ControlErrorCode
 import io.github.wangnan05563.airmirror.protocol.ControlPacketCodec
 import io.github.wangnan05563.airmirror.protocol.ControlSessionStateMachine
 import org.junit.Assert.assertEquals
@@ -14,6 +15,8 @@ class PcInputInjectorTest {
     private class FakeBackend : PcInputInjector.Backend {
         val calls = mutableListOf<String>()
         var failPress = false
+        var failText = false
+        var failClipboard = false
 
         override fun move(x: Int, y: Int) {
             calls += "move:$x,$y"
@@ -30,6 +33,16 @@ class PcInputInjectorTest {
 
         override fun wheel(notches: Int) {
             calls += "wheel:$notches"
+        }
+
+        override fun typeText(text: String, allowClipboardFallback: Boolean): String {
+            calls += "typeText:${text.length}"
+            return if (failText) ControlErrorCode.INJECTION_FAILED.wire else ""
+        }
+
+        override fun setClipboard(text: String): String {
+            calls += "setClipboard:${text.length}"
+            return if (failClipboard) ControlErrorCode.INJECTION_FAILED.wire else ""
         }
     }
 
@@ -177,5 +190,38 @@ class PcInputInjectorTest {
     fun mvpExposesOnlyLeftAndRightButtons() {
         assertEquals(2, PcInputInjector.Button.values().size)
         assertFalse(PcInputInjector.Button.values().any { it.name == "MIDDLE" })
+    }
+
+    /** FR-17：文本/剪贴板注入不经过控制状态机——控制没授权也不该由这里拦，授权归独立开关。 */
+    @Test
+    fun textAndClipboardDoNotDependOnControlSessionState() {
+        val backend = FakeBackend()
+        val injector = PcInputInjector(ControlSessionStateMachine(), backend)
+        assertEquals("", injector.typeText("hi", allowClipboardFallback = false))
+        assertEquals("", injector.setClipboard("hi"))
+        assertEquals(listOf("typeText:2", "setClipboard:2"), backend.calls)
+    }
+
+    @Test
+    fun textInjectionFailureCollapsesToInjectionFailed() {
+        val backend = FakeBackend().apply { failText = true }
+        val injector = PcInputInjector(ControlSessionStateMachine(), backend)
+        assertEquals(ControlErrorCode.INJECTION_FAILED.wire, injector.typeText("hi", allowClipboardFallback = false))
+        assertEquals("", injector.setClipboard("hi"))
+    }
+
+    @Test
+    fun backendExceptionNeverLeaksTextAndMapsToInjectionFailed() {
+        val backend = object : PcInputInjector.Backend {
+            override fun move(x: Int, y: Int) = Unit
+            override fun press(button: PcInputInjector.Button) = Unit
+            override fun release(button: PcInputInjector.Button) = Unit
+            override fun wheel(notches: Int) = Unit
+            override fun typeText(text: String, allowClipboardFallback: Boolean): String = error("robot unavailable: $text")
+            override fun setClipboard(text: String): String = error("clipboard unavailable: $text")
+        }
+        val injector = PcInputInjector(ControlSessionStateMachine(), backend)
+        assertEquals(ControlErrorCode.INJECTION_FAILED.wire, injector.typeText("SECRET", allowClipboardFallback = false))
+        assertEquals(ControlErrorCode.INJECTION_FAILED.wire, injector.setClipboard("SECRET"))
     }
 }

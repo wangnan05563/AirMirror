@@ -47,6 +47,20 @@ class Pairing(
         store.saveFileAccessEnabled(enabled)
     }
 
+    /** 文本输入发送授权（FR-17），默认关闭；与 P2A 控制开关、文件访问都完全独立。 */
+    fun textInputEnabled(): Boolean = store.textInputEnabled()
+
+    fun saveTextInputEnabled(enabled: Boolean) {
+        store.saveTextInputEnabled(enabled)
+    }
+
+    /** 剪贴板发送授权（FR-17），默认关闭；授权位置是发送剪贴板内容的一端。 */
+    fun clipboardSyncEnabled(): Boolean = store.clipboardSyncEnabled()
+
+    fun saveClipboardSyncEnabled(enabled: Boolean) {
+        store.saveClipboardSyncEnabled(enabled)
+    }
+
     /** 明文兼容（不交换公钥的老发送端）是否放行，默认关（T06828）。 */
     fun plainLegacyEnabled(): Boolean = store.plainLegacyEnabled()
 

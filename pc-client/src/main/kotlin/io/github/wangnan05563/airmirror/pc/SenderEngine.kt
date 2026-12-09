@@ -4,11 +4,13 @@ import io.github.wangnan05563.airmirror.pc.audio.AudioProfile
 import io.github.wangnan05563.airmirror.pc.audio.AudioSender
 import io.github.wangnan05563.airmirror.pc.audio.WasapiLoopbackCapture
 import io.github.wangnan05563.airmirror.protocol.ControlAuditLog
+import io.github.wangnan05563.airmirror.protocol.ControlErrorCode
 import io.github.wangnan05563.airmirror.protocol.ControlPacketCodec
 import io.github.wangnan05563.airmirror.protocol.FileTransferSession
 import io.github.wangnan05563.airmirror.protocol.Handshake
 import io.github.wangnan05563.airmirror.protocol.Protocol
 import io.github.wangnan05563.airmirror.protocol.SessionControl
+import io.github.wangnan05563.airmirror.protocol.TextClipboardCodec
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -61,6 +63,16 @@ class SenderEngine(
         val allowControl: Boolean = false,
         /** 控制审计目录；null 表示不落盘（CLI 与单测不污染用户目录）。 */
         val auditDir: java.io.File? = null,
+        /**
+         * 「允许文本输入」实时开关（FR-17）。默认关闭，且每帧读取：
+         * 会话中途关掉立即拒绝后续文本注入；控制授权不会带出这一项。
+         */
+        val allowTextInput: () -> Boolean = { false },
+        /**
+         * 「允许剪贴板同步」实时开关（FR-17）。默认关闭，且每帧读取；
+         * PC 侧只写不读，从不读取本机剪贴板。
+         */
+        val allowClipboardSync: () -> Boolean = { false },
         /** 采集显示器索引；0 为主屏，-1 表示全部屏幕并集（仅兼容 CLI 旧行为）。 */
         val displayIndex: Int = 0,
         /** 手机下载文件的保存目录；null 走用户 Downloads/主目录。 */
@@ -98,6 +110,12 @@ class SenderEngine(
         const val RECONNECT_BASE_MS = 3_000L
         const val RECONNECT_MAX_MS = 15_000L
 
+        /** 文本/剪贴板审计的会话标识；只用于日志分列，不含任何正文。 */
+        private const val TEXT_AUDIT_SESSION = "text-clipboard"
+
+        /** 明文拒绝回执使用的占位标识（满足协议 id 长度约束，不含任何正文）。 */
+        private const val INSECURE_FALLBACK_ID = "insecure-frame"
+
         /** 被静默窗连续挡下第 [shedStreak] 次应当等多久；0 表示本轮不是限流形态。 */
         fun reconnectDelayMs(shedStreak: Int): Long =
             if (shedStreak <= 0) RECONNECT_BASE_MS
@@ -107,9 +125,13 @@ class SenderEngine(
          * PC 作发送端时的握手能力位。CONTROL_A2P 只在总开关打开时声明；
          * FILE_TRANSFER 表示支持文件任务（去访问手机文件），FILE_ACCESS 不声明：
          * PC 不开放自身文件，手机端因此不会出现浏览电脑的入口。
+         *
+         * TEXT_INPUT / CLIPBOARD_SYNC 表示 PC **支持接收**文本与剪贴板内容，不代表已授权：
+         * 授权由两个独立开关逐帧判定，默认关闭，控制授权不会带出这两项。
          */
         fun advertisedCapabilities(audioCapable: Boolean, allowControl: Boolean): Int {
-            var caps = Handshake.Capability.VIDEO_H264 or Handshake.Capability.FILE_TRANSFER
+            var caps = Handshake.Capability.VIDEO_H264 or Handshake.Capability.FILE_TRANSFER or
+                Handshake.Capability.TEXT_INPUT or Handshake.Capability.CLIPBOARD_SYNC
             if (audioCapable) caps = caps or Handshake.Capability.AUDIO_AAC
             if (allowControl) caps = caps or Handshake.Capability.CONTROL_A2P
             return caps
@@ -159,6 +181,15 @@ class SenderEngine(
     )
     /** 控制审计按需落盘，保留策略由 ControlAuditLog 统一处理。 */
     private val auditLog = config.auditDir?.let { ControlAuditLog(it) }
+
+    /**
+     * 文本/剪贴板被控会话（FR-17）。与控制授权完全独立：控制会话停止或断线都会
+     * [closeTextClipboardSession] 收口，下一帧 TEXT 到来时按需重建，
+     * 保证缓存与已写入的剪贴板都被清空。
+     */
+    @Volatile
+    private var textClipboardSession: PcTextClipboardSession? = null
+    private val textClipboardLock = Any()
 
     /** 当前会话的文件任务对象；连接收口时关闭并置空。 */
     @Volatile
@@ -387,6 +418,7 @@ class SenderEngine(
             sessionFailed.set(false)
             runCatching { fileTransfer?.close() }
             fileTransfer = null
+            closeTextClipboardSession()
             filePeerSupported = false
             filePeerAuthorized = false
             fileSessionSecure = false
@@ -702,6 +734,8 @@ class SenderEngine(
                         }
                         // 文件帧独立会话处理：不经过控制状态机，未协商文件能力的老端不会收到这类帧。
                         Protocol.Type.FILE -> fileTransfer?.onPayload(frame.payload)
+                        // 文本/剪贴板帧同样独立：不经过控制状态机，授权只看两个独立开关。
+                        Protocol.Type.TEXT -> handleTextPayload(conn, frame.payload)
                         Protocol.Type.BYE -> break
                         else -> Unit
                     }
@@ -795,6 +829,77 @@ class SenderEngine(
         }
     }
 
+    /**
+     * 文本/剪贴板帧入口（FR-17）。会话与控制状态机无关：控制已停止也不影响这里，
+     * 但任何停止/断线/撤销路径都会先 [closeTextClipboardSession] 收口。
+     */
+    private fun handleTextPayload(conn: PcConnection, payload: ByteArray) {
+        // 安全门（PRD §6.2）：文本/剪贴板属于控制类能力，明文会话一律拒绝——不建会话、不注入。
+        if (!conn.secure) {
+            rejectInsecureText(conn, payload)
+            return
+        }
+        val session = synchronized(textClipboardLock) {
+            textClipboardSession ?: newTextClipboardSession(conn).also { textClipboardSession = it }
+        }
+        session.onPayload(payload)
+    }
+
+    /** 明文会话拒绝：只回错误码与审计元数据，不回显任何正文。 */
+    private fun rejectInsecureText(conn: PcConnection, payload: ByteArray) {
+        val op: String
+        val id: String
+        when (val decoded = TextClipboardCodec.decode(payload)) {
+            is TextClipboardCodec.Decoded.Ok -> when (val frame = decoded.frame) {
+                is TextClipboardCodec.Frame.TextInput -> { op = TextClipboardCodec.OP_TEXT_INPUT; id = frame.id }
+                is TextClipboardCodec.Frame.ClipboardSet -> { op = TextClipboardCodec.OP_CLIPBOARD_SET; id = frame.id }
+                is TextClipboardCodec.Frame.Result -> { op = TextClipboardCodec.OP_RESULT; id = frame.id }
+                is TextClipboardCodec.Frame.Clear -> { op = TextClipboardCodec.OP_CLEAR; id = frame.id }
+            }
+            is TextClipboardCodec.Decoded.Rejected -> { op = decoded.op; id = decoded.id }
+            TextClipboardCodec.Decoded.Unknown -> { op = ""; id = "" }
+        }
+        val code = ControlErrorCode.INSECURE_SESSION.wire
+        val kind = if (op == TextClipboardCodec.OP_CLIPBOARD_SET) {
+            ControlAuditLog.Kind.CLIPBOARD_REJECTED
+        } else {
+            ControlAuditLog.Kind.TEXT_REJECTED
+        }
+        recordAudit(kind, TEXT_AUDIT_SESSION, "", code)
+        val reply = TextClipboardCodec.encode(
+            TextClipboardCodec.Frame.Result(id.ifEmpty { INSECURE_FALLBACK_ID }, false, code, 0)
+        )
+        runCatching { conn.send(Protocol.Frame(Protocol.Type.TEXT, payload = reply)) }
+    }
+
+    private fun newTextClipboardSession(conn: PcConnection): PcTextClipboardSession = PcTextClipboardSession(
+        // 逐帧读取：会话中途关开关立即生效，不依赖握手时的快照。
+        textAuthorized = { config.allowTextInput() },
+        clipboardAuthorized = { config.allowClipboardSync() },
+        send = { payload ->
+            runCatching { conn.send(Protocol.Frame(Protocol.Type.TEXT, payload = payload)) }.isSuccess
+        },
+        injector = controlInjector,
+        // 审计只带事件类型/计数/长度原因/结果码，正文与剪贴板内容不进日志。
+        audit = { kind, count, reason, code ->
+            recordAudit(kind, TEXT_AUDIT_SESSION, reason, code, count)
+        },
+    )
+
+    /** 停止、断线、退出统一收口：清空去重缓存、限频窗口与已写入的剪贴板。 */
+    private fun closeTextClipboardSession() {
+        val session = synchronized(textClipboardLock) {
+            textClipboardSession.also { textClipboardSession = null }
+        }
+        runCatching { session?.close() }
+    }
+
+    /** 用户关掉文本/剪贴板开关时调用：立即清空缓存与已写入的剪贴板。 */
+    fun revokeTextClipboard() {
+        val session = synchronized(textClipboardLock) { textClipboardSession }
+        runCatching { session?.revoke() }
+    }
+
     /** 归一化坐标直接交给注入器换算主屏像素，避免两端各算一遍。 */
     private fun injectInput(packet: ControlPacketCodec.Packet) {
         val direction = ControlPacketCodec.Direction.A2P
@@ -848,6 +953,7 @@ class SenderEngine(
         requestId: String,
         reason: String = "",
         errorCode: String = "",
+        count: Long = 1,
     ) {
         val log = auditLog ?: return
         log.append(
@@ -856,6 +962,7 @@ class SenderEngine(
                 sessionId = requestId,
                 direction = "a2p",
                 kind = kind,
+                count = count,
                 reason = reason,
                 errorCode = errorCode,
             ),
@@ -866,6 +973,8 @@ class SenderEngine(
     private fun releaseControl(reason: String) {
         val requestId = controlRouter.release(reason)
         controlInjector.releaseAll()
+        // 文本/剪贴板会话一并收口：缓存与已写入的剪贴板不得跨会话残留。
+        closeTextClipboardSession()
         if (requestId.isNotEmpty()) {
             recordAudit(ControlAuditLog.Kind.STOP, requestId, reason)
             controlStoppedHandler?.invoke(reason)

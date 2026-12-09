@@ -110,6 +110,10 @@ class PcDesktopLockWatchTest {
         }
 
         override fun wheel(notches: Int) = Unit
+
+        override fun typeText(text: String, allowClipboardFallback: Boolean): String = ""
+
+        override fun setClipboard(text: String): String = ""
     }
 
     @Test

@@ -1,6 +1,8 @@
 package io.github.wangnan05563.airmirror.ui
 
 import android.app.Activity
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Typeface
@@ -31,6 +33,9 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import io.github.wangnan05563.airmirror.protocol.ControlAuditLog
+import io.github.wangnan05563.airmirror.protocol.ControlErrorCatalog
+import io.github.wangnan05563.airmirror.protocol.ControlErrorCode
+import io.github.wangnan05563.airmirror.protocol.TextClipboardCodec
 import java.io.File
 import java.util.UUID
 import io.github.wangnan05563.airmirror.R
@@ -273,6 +278,15 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     /** FR-16：文件访问独立开关与任务入口；与控制授权互不影响。 */
     private lateinit var fileAccessRow: TextView
     private lateinit var fileTaskRow: TextView
+    /** FR-17：文本输入与剪贴板同步各自独立授权，默认关闭，与控制授权完全解耦。 */
+    private lateinit var textInputRow: TextView
+    private lateinit var clipboardSyncRow: TextView
+    /** 文本/剪贴板会话的审计会话标识；只进审计元数据，不带任何正文。 */
+    @Volatile
+    private var textSessionId = ""
+    /** 已发出、还没收到结果帧的请求 id：只用来区分审计事件类型，不保存内容。 */
+    private val textRequestIds: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
+    private val clipboardRequestIds: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
     private var a2pDisplayCount = 1
     private var a2pDisplayCurrent = 0
     private lateinit var controlAuditRow: TextView
@@ -446,6 +460,8 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             }
             onVirtualMouseToggle = { enabled -> setVirtualMouse(enabled) }
             onFineToggle = { fine -> setVirtualMouseFine(fine) }
+            onTextInput = { openTextInputDialog() }
+            onSendClipboard = { sendClipboardToPeer() }
         }
         root.addView(controlOverlay, fullScreen())
         registerControlListener()
@@ -1397,6 +1413,31 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             setOnClickListener { chooseA2PDisplay() }
         }
         settingsPanel.addView(a2pDisplayRow, matchWidth())
+        // FR-17：文本输入与剪贴板同步是两组独立授权，入口与控制分组同屏但各自独立，
+        // 避免被理解成“允许控制就等于允许发文本/发剪贴板”。默认关闭，与控制授权完全解耦。
+        settingsPanel.addView(sectionLabel("文本与剪贴板（独立授权）"))
+        textInputRow = TextView(this).apply {
+            textSize = FocusPolicy.bodySp(isTv)
+            setTextColor(Theme.TEXT_PRIMARY)
+            setPadding(0, Theme.dp(this@ReceiverActivity, 10), 0, Theme.dp(this@ReceiverActivity, 10))
+            UiKit.touchTarget(this)
+            setOnClickListener { toggleTextInput() }
+        }
+        settingsPanel.addView(textInputRow, matchWidth())
+        clipboardSyncRow = TextView(this).apply {
+            textSize = FocusPolicy.bodySp(isTv)
+            setTextColor(Theme.TEXT_PRIMARY)
+            setPadding(0, Theme.dp(this@ReceiverActivity, 10), 0, Theme.dp(this@ReceiverActivity, 10))
+            UiKit.touchTarget(this)
+            setOnClickListener { toggleClipboardSync() }
+        }
+        settingsPanel.addView(clipboardSyncRow, matchWidth())
+        settingsPanel.addView(TextView(this).apply {
+            text = "两项默认关闭；只发送本机内容，不读取电脑的剪贴板或窗口内容。关闭后立即停止发送。"
+            textSize = FocusPolicy.bodySp(isTv)
+            setTextColor(Theme.TEXT_SECONDARY)
+            setPadding(0, 0, 0, Theme.dp(this@ReceiverActivity, 10))
+        }, matchWidth())
         settingsPanel.addView(divider(), LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             Theme.dp(this@ReceiverActivity, 1),
@@ -1730,6 +1771,65 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         )
     }
 
+    /** FR-17：文本与剪贴板开关。授权实时生效；关闭时立刻请对端清空已写入的剪贴板与会话缓存。 */
+    private fun refreshTextRows() {
+        if (!::textInputRow.isInitialized) return
+        val textOn = store.textInputEnabled()
+        textInputRow.text = if (textOn) {
+            "发送文本输入：已开启\n入口只在控制电脑时出现；单次上限 ${TextClipboardCodec.MAX_TEXT_BYTES} 字节"
+        } else {
+            "发送文本输入：已关闭（默认）\n开启后才能把文本发给电脑；与「控制」授权无关"
+        }
+        textInputRow.setTextColor(if (textOn) Theme.ACCENT else Theme.TEXT_SECONDARY)
+        A11y.describe(textInputRow, A11yCopy.textInputRow(textOn))
+        A11y.switchRow(textInputRow, textOn)
+
+        val clipOn = store.clipboardSyncEnabled()
+        clipboardSyncRow.text = if (clipOn) {
+            "发送剪贴板内容：已开启\n入口只在控制电脑时出现；只读本机剪贴板，不读电脑的"
+        } else {
+            "发送剪贴板内容：已关闭（默认）\n开启后才能把本机剪贴板发给电脑；与「控制」授权无关"
+        }
+        clipboardSyncRow.setTextColor(if (clipOn) Theme.ACCENT else Theme.TEXT_SECONDARY)
+        A11y.describe(clipboardSyncRow, A11yCopy.clipboardSyncRow(clipOn))
+        A11y.switchRow(clipboardSyncRow, clipOn)
+    }
+
+    private fun toggleTextInput() {
+        val enable = !store.textInputEnabled()
+        store.saveTextInputEnabled(enable)
+        if (!enable) revokeTextClipboardOnPeer()
+        refreshSettings()
+        refreshControlOverlayAvailability()
+        Log.i(TAG, "text input -> $enable")
+        showCornerHint(if (enable) "已允许发送文本；控制电脑时入口才会出现" else "已关闭发送文本；后续发送立即拒绝")
+    }
+
+    private fun toggleClipboardSync() {
+        val enable = !store.clipboardSyncEnabled()
+        store.saveClipboardSyncEnabled(enable)
+        if (!enable) revokeTextClipboardOnPeer()
+        refreshSettings()
+        refreshControlOverlayAvailability()
+        Log.i(TAG, "clipboard sync -> $enable")
+        showCornerHint(if (enable) "已允许发送剪贴板；控制电脑时入口才会出现" else "已关闭发送剪贴板；已写入电脑的内容会被清空")
+    }
+
+    /** 权限撤销：本地立即清缓存，同时请对端清空会话缓存与已写入的剪贴板。 */
+    private fun revokeTextClipboardOnPeer() {
+        val session = host.session ?: return
+        runCatching { session.revokeTextClipboard() }
+        runCatching { session.clearTextClipboard(controlToken()) }
+        auditControl(ControlAuditLog.Kind.PERMISSION_REVOKED, textSessionId.ifEmpty { controlToken() }, "a2p")
+    }
+
+    /** 浮层入口随授权/对端能力实时变化；未授权或对端不支持时按钮直接不出现。 */
+    private fun refreshControlOverlayAvailability() {
+        if (!::controlOverlay.isInitialized) return
+        if (!a2p.active) return
+        renderControlState(a2pControlState(ControlUiPhase.ACTIVE))
+    }
+
     private fun openFileTasks() {
         val transfer = host.session?.fileTransfer
         if (transfer == null) {
@@ -1929,7 +2029,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         }
         a2p.begin(requestId, nonce)
         auditControl(ControlAuditLog.Kind.REQUEST, requestId, "a2p")
-        renderControlState(ControlUiState(ControlUiPhase.REQUESTED, direction = ControlDirection.PHONE_TO_PC))
+        renderControlState(a2pControlState(ControlUiPhase.REQUESTED))
         showCornerHint("已请求控制电脑")
         refreshSettings()
     }
@@ -1941,7 +2041,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             a2p.activate(packet.requestId)
             auditControl(ControlAuditLog.Kind.GRANT, packet.requestId, "a2p")
             installA2PTouch()
-            renderControlState(ControlUiState(ControlUiPhase.ACTIVE, direction = ControlDirection.PHONE_TO_PC))
+            renderControlState(a2pControlState(ControlUiPhase.ACTIVE))
             showCornerHint("已获得控制权")
         } else {
             auditControl(ControlAuditLog.Kind.DENY, packet.requestId, "a2p", packet.reason)
@@ -1950,6 +2050,23 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             showCornerHint(if (packet.reason == "timeout") "电脑未确认，已自动拒绝" else "电脑拒绝了控制请求")
         }
         refreshSettings()
+    }
+
+    /**
+     * A2P 浮层状态：文本/剪贴板入口只在「本机已授权 + 对端声明支持」时才置 true，
+     * 未授权或对端不支持时浮层不给可点击入口，改由设置页说明原因。
+     */
+    private fun a2pControlState(phase: ControlUiPhase, reason: String? = null): ControlUiState {
+        val session = host.session
+        val active = phase == ControlUiPhase.ACTIVE
+        return ControlUiState(
+            phase = phase,
+            deviceName = controlDeviceName,
+            direction = ControlDirection.PHONE_TO_PC,
+            reason = reason,
+            textEntryAvailable = active && session?.canSendText() == true,
+            clipboardSendAvailable = active && session?.canSendClipboard() == true,
+        )
     }
 
     private fun stopA2P(reason: String) {
@@ -1978,9 +2095,170 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         a2pRecognizer.reset()
         if (::virtualMouseCursor.isInitialized) virtualMouseCursor.hide()
         removeA2PTouch()
+        // T08577：控制结束即收口文本会话——先请对端清空已写入的剪贴板，再清本地缓存。
+        runCatching { host.session?.clearTextClipboard(textAuditSession()) }
+        textSessionId = ""
+        textRequestIds.clear()
+        clipboardRequestIds.clear()
         hideControlOverlay()
         refreshSettings()
         showCornerHint(if (reason == "user") "已停止控制电脑" else "控制已停止")
+    }
+
+    // ───────────────────────── T08577 / FR-17 文本与剪贴板发送 ─────────────────────────
+
+    /** 审计用的会话标识：只在真正用到时生成，只进元数据列。 */
+    private fun textAuditSession(): String {
+        if (textSessionId.isEmpty()) textSessionId = controlToken()
+        return textSessionId
+    }
+
+    /** 错误提示统一走 [ControlErrorCatalog] 的「原因 + 主操作」两段，不把 wire 码甩给用户。 */
+    private fun errorHint(code: String): String {
+        val copy = ControlErrorCatalog.copyOf(code)
+        return "${copy.reason}；${copy.action}"
+    }
+
+    /** 入口不可用时的说明：区分「本机没授权」与「对端不支持」，两者都不给可点击入口。 */
+    private fun textEntryBlockedHint(): String {
+        val session = host.session
+        return when {
+            session == null -> errorHint(ControlErrorCode.SESSION_ENDED.wire)
+            !store.textInputEnabled() -> ControlUiCopy.textEntryHiddenReason(authorized = false, peerSupported = true)
+            !session.peerTextInputSupported -> ControlUiCopy.textEntryHiddenReason(authorized = true, peerSupported = false)
+            else -> errorHint(ControlErrorCode.TEXT_NOT_AUTHORIZED.wire)
+        }
+    }
+
+    private fun clipboardEntryBlockedHint(): String {
+        val session = host.session
+        return when {
+            session == null -> errorHint(ControlErrorCode.SESSION_ENDED.wire)
+            !store.clipboardSyncEnabled() -> ControlUiCopy.clipboardEntryHiddenReason(authorized = false, peerSupported = true)
+            !session.peerClipboardSyncSupported -> ControlUiCopy.clipboardEntryHiddenReason(authorized = true, peerSupported = false)
+            else -> errorHint(ControlErrorCode.CLIPBOARD_NOT_AUTHORIZED.wire)
+        }
+    }
+
+    private fun openTextInputDialog() {
+        if (host.session?.canSendText() != true) {
+            showCornerHint(textEntryBlockedHint())
+            return
+        }
+        val input = EditText(this).apply {
+            hint = "输入要发送到电脑的文本"
+            textSize = FocusPolicy.bodySp(isTv)
+            setTextColor(Theme.TEXT_PRIMARY)
+            maxLines = 4
+            isSingleLine = false
+        }
+        UiKit.dialog(this)
+            .setTitle("发送文本到电脑")
+            .setView(input)
+            .setNegativeButton("取消", null)
+            .setPositiveButton("发送") { _, _ -> sendTextToPeer(input.text?.toString().orEmpty()) }
+            .show()
+    }
+
+    /** 发送文本；内容只走协议帧，绝不进日志、审计或诊断导出。 */
+    private fun sendTextToPeer(text: String) {
+        val session = host.session
+        if (session == null) {
+            showCornerHint(errorHint(ControlErrorCode.SESSION_ENDED.wire))
+            return
+        }
+        if (text.isEmpty()) {
+            showCornerHint("没有可发送的文本")
+            return
+        }
+        val id = controlToken()
+        val length = text.toByteArray(Charsets.UTF_8).size
+        val code = runCatching { session.sendTextInput(id, text) }
+            .getOrDefault(ControlErrorCode.SESSION_ENDED.wire)
+        if (code.isNotEmpty()) {
+            // 未授权 / 对端不支持 / 超长都在本地直接拒绝，一帧都没发出去。
+            auditControl(
+                ControlAuditLog.Kind.TEXT_REJECTED,
+                id,
+                "a2p",
+                if (length > 0) "len$length" else "",
+                code,
+            )
+            showCornerHint(errorHint(code))
+            return
+        }
+        textRequestIds += id
+        showCornerHint(ControlUiCopy.textSentAnnouncement())
+    }
+
+    /** 只读本机自己的剪贴板；从不读取被控端的剪贴板或窗口内容。 */
+    private fun sendClipboardToPeer() {
+        val session = host.session
+        if (session == null) {
+            showCornerHint(errorHint(ControlErrorCode.SESSION_ENDED.wire))
+            return
+        }
+        if (!session.canSendClipboard()) {
+            showCornerHint(clipboardEntryBlockedHint())
+            return
+        }
+        val manager = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        val text = runCatching {
+            val clip = manager?.primaryClip ?: return@runCatching ""
+            (0 until clip.itemCount)
+                .asSequence()
+                .mapNotNull { clip.getItemAt(it)?.coerceToText(this)?.toString() }
+                .firstOrNull { it.isNotEmpty() }
+                .orEmpty()
+        }.getOrDefault("")
+        if (text.isEmpty()) {
+            showCornerHint("本机剪贴板没有可发送的文本")
+            return
+        }
+        val id = controlToken()
+        val length = text.toByteArray(Charsets.UTF_8).size
+        val code = runCatching { session.sendClipboardContent(id, text) }
+            .getOrDefault(ControlErrorCode.SESSION_ENDED.wire)
+        if (code.isNotEmpty()) {
+            auditControl(
+                ControlAuditLog.Kind.CLIPBOARD_REJECTED,
+                id,
+                "a2p",
+                if (length > 0) "len$length" else "",
+                code,
+            )
+            showCornerHint(errorHint(code))
+            return
+        }
+        clipboardRequestIds += id
+        showCornerHint(ControlUiCopy.clipboardSentAnnouncement())
+    }
+
+    /** 对端结果帧：只写事件类型、长度与结果码，不带任何正文。 */
+    private fun onTextClipboardResult(id: String, ok: Boolean, code: String, length: Int) {
+        val isClipboard = clipboardRequestIds.remove(id)
+        val isText = if (isClipboard) false else textRequestIds.remove(id)
+        if (!isClipboard && !isText) return
+        val kind = when {
+            isClipboard && ok -> ControlAuditLog.Kind.CLIPBOARD_ACCEPTED
+            isClipboard -> ControlAuditLog.Kind.CLIPBOARD_REJECTED
+            ok -> ControlAuditLog.Kind.TEXT_ACCEPTED
+            else -> ControlAuditLog.Kind.TEXT_REJECTED
+        }
+        auditControl(kind, id, "a2p", if (length > 0) "len$length" else "", code)
+        showCornerHint(if (ok) "电脑已接收" else errorHint(code))
+    }
+
+    /** 把会话的审计与结果回调接到本页面：只写元数据，不写正文或剪贴板内容。 */
+    private fun wireTextClipboard(session: ReceiverSession?) {
+        if (session == null) return
+        session.textClipboardAudit = { kind, _, reason, code ->
+            auditControl(kind, textAuditSession(), "a2p", reason, code)
+        }
+        session.textClipboardListener = object : ReceiverSession.TextClipboardListener {
+            override fun onTextResult(id: String, ok: Boolean, code: String, length: Int) =
+                runOnUiThread { onTextClipboardResult(id, ok, code, length) }
+        }
     }
 
     private fun installA2PTouch() {
@@ -2203,6 +2481,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         refreshP2aRows()
         refreshA2pRows()
         refreshFileRows()
+        refreshTextRows()
         refreshPlainLegacyRow()
         refreshMaintenanceRows()
         refreshSettingsCards()
@@ -2225,7 +2504,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         settingsCards["access"]?.text =
             "连接与授权\n${store.accessMode().label} · ${if (store.pinState().isNotEmpty()) "PIN 已设置" else "PIN 未设置"}"
         settingsCards["remote"]?.text =
-            "远程控制\nP2A ${if (store.controlEnabled()) "开" else "关"} · A2P ${if (a2p.active) "控制中" else "未连接"}"
+            "远程控制\nP2A ${if (store.controlEnabled()) "开" else "关"} · A2P ${if (a2p.active) "控制中" else "未连接"} · 文本${if (store.textInputEnabled()) "开" else "关"}/剪贴板${if (store.clipboardSyncEnabled()) "开" else "关"}"
         settingsCards["files"]?.text =
             "文件与隐私\n文件访问${if (store.fileAccessEnabled()) "开" else "关"} · 诊断与清理"
     }
@@ -3680,6 +3959,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             if (!wasCasting) setSystemBarsHidden(true)
             // 会话对象在 host.start 后才有；每次投屏中补挂 A2P 监听，重连复用同一 session 也不丢。
             host.session?.a2pListener = a2pListener
+            wireTextClipboard(host.session)
             // 镜像投屏要整屏显示画面；DLNA 的图片层留在上面会把它挡住
             dlnaImageView.visibility = View.GONE
             // 本地媒体的画幅作废：镜像按自己的 CONFIG 尺寸摆放，不能被上一部推送的尺寸带偏

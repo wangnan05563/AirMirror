@@ -21,6 +21,13 @@ data class ControlUiState(
     val deviceName: String = "这台电脑",
     val direction: ControlDirection = ControlDirection.PHONE_TO_PC,
     val reason: String? = null,
+    /**
+     * T08577 / FR-17：文本输入入口是否可用。
+     * 只有「本机已授权发送文本」且「对端声明支持接收文本」才为 true；否则浮层不给可点击入口。
+     */
+    val textEntryAvailable: Boolean = false,
+    /** T08577 / FR-17：发送剪贴板入口是否可用；口径同 [textEntryAvailable]。 */
+    val clipboardSendAvailable: Boolean = false,
 )
 
 /**
@@ -111,6 +118,33 @@ object ControlUiCopy {
     fun exitControlDescription(): String = "退出控制，返回投屏画面"
 
     fun gestureHintDescription(): String = "查看手势提示：单指点击左键，拖拽移动，长按右键，双指上下滚动"
+
+    // ───────────────────────── T08577 / FR-17 文本与剪贴板 ─────────────────────────
+
+    fun textInputLabel(): String = "文本"
+
+    fun sendClipboardLabel(): String = "剪贴板"
+
+    fun textInputDescription(): String = "输入文本发送到电脑，单次上限 4096 字节"
+
+    fun sendClipboardDescription(): String = "把本机剪贴板内容发送到电脑"
+
+    /** 入口只在「本机已授权 + 对端支持」时出现；这里给出缺席原因，供设置页与提示统一口径。 */
+    fun textEntryHiddenReason(authorized: Boolean, peerSupported: Boolean): String = when {
+        !authorized -> "先在设置里打开「发送文本输入」"
+        !peerSupported -> "对端不支持文本输入"
+        else -> ""
+    }
+
+    fun clipboardEntryHiddenReason(authorized: Boolean, peerSupported: Boolean): String = when {
+        !authorized -> "先在设置里打开「发送剪贴板内容」"
+        !peerSupported -> "对端不支持剪贴板同步"
+        else -> ""
+    }
+
+    fun textSentAnnouncement(): String = "文本已发送"
+
+    fun clipboardSentAnnouncement(): String = "剪贴板内容已发送"
 
     /** 主动停止后的播报文案。 */
     fun stoppedAnnouncement(): String = "已停止控制"

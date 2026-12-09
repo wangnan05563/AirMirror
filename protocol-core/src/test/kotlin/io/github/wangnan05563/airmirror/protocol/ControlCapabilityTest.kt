@@ -18,12 +18,16 @@ class ControlCapabilityTest {
         val legacy = Handshake.Capability.ALL
         assertEquals(0, legacy and Handshake.Capability.CONTROL)
         assertEquals(0x07, legacy)
-        // T08576 新增文件任务位与文件访问位后 KNOWN 扩到 0x7F；三者仍是彼此独立的位。
-        assertEquals(0x7F, Handshake.Capability.KNOWN)
+        // T08576 新增文件任务位与文件访问位、T08577 新增文本与剪贴板位后 KNOWN 扩到 0x1FF；彼此仍是独立的位。
+        assertEquals(0x1FF, Handshake.Capability.KNOWN)
         assertEquals(0x20, Handshake.Capability.FILE_TRANSFER)
         assertEquals(0x40, Handshake.Capability.FILE_ACCESS)
+        assertEquals(0x80, Handshake.Capability.TEXT_INPUT)
+        assertEquals(0x100, Handshake.Capability.CLIPBOARD_SYNC)
         assertEquals(0, Handshake.Capability.FILE_TRANSFER and Handshake.Capability.CONTROL)
         assertEquals(0, Handshake.Capability.FILE_ACCESS and Handshake.Capability.CONTROL)
+        assertEquals(0, Handshake.Capability.TEXT_INPUT and Handshake.Capability.CONTROL)
+        assertEquals(0, Handshake.Capability.CLIPBOARD_SYNC and Handshake.Capability.CONTROL)
     }
 
     @Test

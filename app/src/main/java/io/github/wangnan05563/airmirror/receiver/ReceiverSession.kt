@@ -39,6 +39,8 @@ import io.github.wangnan05563.airmirror.perf.PerfLog
 import io.github.wangnan05563.airmirror.perf.PerfTrace
 import io.github.wangnan05563.airmirror.perf.VideoHold
 import io.github.wangnan05563.airmirror.protocol.Auth
+import io.github.wangnan05563.airmirror.protocol.ControlAuditLog
+import io.github.wangnan05563.airmirror.protocol.ControlErrorCode
 import io.github.wangnan05563.airmirror.protocol.ControlPacketCodec
 import io.github.wangnan05563.airmirror.protocol.DeviceIdentity
 import io.github.wangnan05563.airmirror.protocol.FileTransferSession
@@ -47,6 +49,9 @@ import io.github.wangnan05563.airmirror.protocol.Limit
 import io.github.wangnan05563.airmirror.protocol.Protocol
 import io.github.wangnan05563.airmirror.protocol.Resume
 import io.github.wangnan05563.airmirror.protocol.SessionControl
+import io.github.wangnan05563.airmirror.protocol.TextClipboardCodec
+import io.github.wangnan05563.airmirror.protocol.TextClipboardSession
+import io.github.wangnan05563.airmirror.text.TextSendGate
 import java.io.IOException
 import java.net.ServerSocket
 import java.net.Socket
@@ -217,6 +222,41 @@ class ReceiverSession(
     @Volatile
     var fileTransfer: FileTransferSession? = null
         private set
+
+    /**
+     * 当前连接的文本/剪贴板会话（T08577 / FR-17）。
+     * 本机本轮只做**发送端**：不声明 TEXT_INPUT / CLIPBOARD_SYNC 能力位，也不做被控端注入，
+     * 因此对端没声明对应能力位时根本不建这个会话——不会出现一个永远失败的假入口。
+     */
+    @Volatile
+    var textClipboard: TextClipboardSession? = null
+        private set
+
+    /** 发送侧门禁：授权实时读落盘值 + 对端能力位；任何一条不成立都不放行。 */
+    @Volatile
+    private var textGate: TextSendGate? = null
+
+    /** 对端握手是否声明了「支持接收文本」；只影响入口可见性，不等于已授权。 */
+    @Volatile
+    var peerTextInputSupported: Boolean = false
+        private set
+
+    /** 对端握手是否声明了「支持接收剪贴板内容」。 */
+    @Volatile
+    var peerClipboardSyncSupported: Boolean = false
+        private set
+
+    /** 文本/剪贴板结果帧回调：只带 id、是否成功、结果码与长度，绝不带正文。 */
+    interface TextClipboardListener {
+        fun onTextResult(id: String, ok: Boolean, code: String, length: Int)
+    }
+
+    @Volatile
+    var textClipboardListener: TextClipboardListener? = null
+
+    /** 审计回调：只写事件类型、计数、长度原因与结果码，不写任何正文或剪贴板内容。 */
+    @Volatile
+    var textClipboardAudit: ((ControlAuditLog.Kind, Long, String, String) -> Unit)? = null
 
     @Volatile
     private var activeDeviceId: String? = null
@@ -408,6 +448,48 @@ class ReceiverSession(
     }
 
     /**
+     * T08577 / FR-17：文本输入入口是否可用。
+     * 只有「本机已授权发送文本」且「对端握手声明支持接收文本」才为 true——
+     * 未授权或对端不支持时界面不得出现可点击入口。
+     */
+    fun canSendText(): Boolean = textGate?.canSendText() == true
+
+    /** T08577 / FR-17：发送剪贴板入口是否可用；口径同 [canSendText]。 */
+    fun canSendClipboard(): Boolean = textGate?.canSendClipboard() == true
+
+    /**
+     * 发送一段文本给对端；返回空串表示已发出，否则是 [ControlErrorCode] 的 wire 码。
+     * 未授权 / 对端不支持 / 超长都在本地直接拒绝，一帧都不会发出去。
+     */
+    fun sendTextInput(id: String, text: String): String {
+        val gate = textGate ?: return ControlErrorCode.SESSION_ENDED.wire
+        val blocked = gate.blockCodeForText()
+        if (blocked.isNotEmpty()) return blocked
+        val session = textClipboard ?: return ControlErrorCode.SESSION_ENDED.wire
+        return session.sendText(id, text)
+    }
+
+    /** 发送本机剪贴板内容给对端；口径同 [sendTextInput]。本机只读自己的剪贴板。 */
+    fun sendClipboardContent(id: String, text: String): String {
+        val gate = textGate ?: return ControlErrorCode.SESSION_ENDED.wire
+        val blocked = gate.blockCodeForClipboard()
+        if (blocked.isNotEmpty()) return blocked
+        val session = textClipboard ?: return ControlErrorCode.SESSION_ENDED.wire
+        return session.sendClipboard(id, text)
+    }
+
+    /** 请对端清空会话缓存与已写入的剪贴板；会话结束、权限撤销、断线都要走一次。 */
+    fun clearTextClipboard(id: String): String {
+        val session = textClipboard ?: return ControlErrorCode.SESSION_ENDED.wire
+        return session.sendClear(id)
+    }
+
+    /** 权限撤销：立即清空本地会话缓存；后续请求仍按实时授权判定。 */
+    fun revokeTextClipboard() {
+        textClipboard?.revoke()
+    }
+
+    /**
      * 发给对端的信令统一走一次性线程：挂 Surface、降档这类调用点来自主线程，
      * 而主线程收发网络会直接被系统拦掉——写在线程外的信令只会静默丢掉，
      * 表现成新解码器等不到 IDR、或降档通知发不出去。
@@ -555,6 +637,36 @@ class ReceiverSession(
         } else {
             null
         }
+        // T08577 / FR-17：文本与剪贴板会话按连接创建，且只有对端声明了对应能力位才建。
+        // 能力位含义是「本端支持接收」；本机本轮只做发送端，所以自己**不**声明这两个位，
+        // 也不做被控端注入——入站除结果帧外一律忽略，不回包、不读被控端剪贴板。
+        peerTextInputSupported = hello.capabilities and Handshake.Capability.TEXT_INPUT != 0
+        peerClipboardSyncSupported = hello.capabilities and Handshake.Capability.CLIPBOARD_SYNC != 0
+        textGate = TextSendGate(
+            textAuthorized = { pairing.textInputEnabled() },
+            clipboardAuthorized = { pairing.clipboardSyncEnabled() },
+            peerTextInput = { peerTextInputSupported },
+            peerClipboardSync = { peerClipboardSyncSupported },
+        )
+        val textSession = if (peerTextInputSupported || peerClipboardSyncSupported) {
+            TextClipboardSession(
+                textAuthorized = { pairing.textInputEnabled() },
+                clipboardAuthorized = { pairing.clipboardSyncEnabled() },
+                send = { payload ->
+                    // 与文件同口径：明文会话不发送文本/剪贴板内容。
+                    conn.secure && runCatching {
+                        conn.send(Protocol.Frame(Protocol.Type.TEXT, payload = payload))
+                    }.isSuccess
+                },
+                // 本轮 Android 只做发送端：注入回调恒定拒绝，绝不写被控端系统剪贴板或窗口内容。
+                injectText = { ControlErrorCode.UNSUPPORTED.wire },
+                injectClipboard = { ControlErrorCode.UNSUPPORTED.wire },
+                audit = { kind, count, reason, code -> textClipboardAudit?.invoke(kind, count, reason, code) },
+                direction = "a2p",
+            ).also { textClipboard = it }
+        } else {
+            null
+        }
         var byeReceived = false
         try {
             byeReceived = pumpFrames(conn, hello, stats)
@@ -565,6 +677,18 @@ class ReceiverSession(
             // 否则 close 后再发 cancel 只会把异常写进日志。
             fileSession?.close()
             if (fileTransfer === fileSession) fileTransfer = null
+            // 文本会话同理：先请对端清空会话缓存与已写入的剪贴板，再本地 close 清摘要与限频窗口。
+            textSession?.let { session ->
+                val cleared = runCatching { session.sendClear(TEXT_CLEAR_ID) }.getOrDefault("not_sent")
+                session.close()
+                if (cleared.isEmpty()) {
+                    textClipboardAudit?.invoke(ControlAuditLog.Kind.CLIPBOARD_CLEARED, 1, "", "")
+                }
+            }
+            if (textClipboard === textSession) textClipboard = null
+            textGate = null
+            peerTextInputSupported = false
+            peerClipboardSyncSupported = false
             perfEvent(
                 PerfTrace.Event.SESSION_END,
                 mapOf(
@@ -649,6 +773,7 @@ class ReceiverSession(
                 Protocol.Type.PING -> conn.send(Protocol.Frame(Protocol.Type.PONG, payload = frame.payload))
                 Protocol.Type.CONTROL -> onControl(frame, hello)
                 Protocol.Type.FILE -> fileTransfer?.onPayload(frame.payload)
+                Protocol.Type.TEXT -> onTextFrame(frame)
                 Protocol.Type.BYE -> return true
                 else -> Unit
             }
@@ -914,6 +1039,18 @@ class ReceiverSession(
         // 音频每 21ms 一拍，比画面还密：扣住的早到帧借这一拍放行，画面才不会卡在队列里
         decoder?.let { releaseHeld(it, stats, System.currentTimeMillis()) }
         if (stats.audioFrames % AV_SAMPLE_FRAMES == 0L) sampleAvSync(hello.deviceName)
+    }
+
+    /**
+     * T08577 / FR-17 入站文本帧：只认结果帧。
+     * 本轮 Android 不做被控端注入，因此文本/剪贴板/清空帧与非法帧一律忽略且不回包——
+     * 免得给一个不该收到的对端回一个它读不懂的帧。
+     */
+    private fun onTextFrame(frame: Protocol.Frame) {
+        val decoded = runCatching { TextClipboardCodec.decode(frame.payload) }.getOrNull() ?: return
+        val ok = decoded as? TextClipboardCodec.Decoded.Ok ?: return
+        val result = ok.frame as? TextClipboardCodec.Frame.Result ?: return
+        textClipboardListener?.onTextResult(result.id, result.ok, result.code, result.length)
     }
 
     /** 对端控制帧：暂停/恢复/接管答复/声音开关。 */
@@ -1742,6 +1879,12 @@ class ReceiverSession(
         takeoverAnswers.offer(false)
         recovery.close()
         endRequested = false
+        // T08577：会话收口时清掉文本/剪贴板缓存；连接此时可能已经关掉，发不出 clear 只记一笔。
+        runCatching { textClipboard?.close() }
+        textClipboard = null
+        textGate = null
+        peerTextInputSupported = false
+        peerClipboardSyncSupported = false
         runCatching { server.close() }
         clients.toList().forEach { socket -> runCatching { socket.close() } }
         clients.clear()
@@ -1763,6 +1906,9 @@ class ReceiverSession(
         const val TAG = "AirMirrorReceiver"
         /** 文件共享目录：应用专属外部目录下，卸载即清理，不触碰用户其他文件。 */
         const val FILE_SHARE_DIR = "AirMirrorShare"
+
+        /** 会话收口时请求对端清空的帧 id；满足 [TextClipboardCodec] 的 8..64 位 [A-Za-z0-9_-] 约束。 */
+        const val TEXT_CLEAR_ID = "airmirror-text-clear"
 
         /** 会话被占用时的统一拒绝文案：拒绝码路径与接管路径共用，避免两处写法漂移。 */
         const val SESSION_BUSY_TEXT = "已有设备在投屏"

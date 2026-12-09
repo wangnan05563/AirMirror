@@ -29,6 +29,11 @@ class ControlAuditLog(
         PERMISSION_REVOKED("permission_revoked"),
         DESKTOP_LOCKED("desktop_locked"),
         DIRECTION_CONFLICT("direction_conflict"),
+        TEXT_ACCEPTED("text_accepted"),
+        TEXT_REJECTED("text_rejected"),
+        CLIPBOARD_ACCEPTED("clipboard_accepted"),
+        CLIPBOARD_REJECTED("clipboard_rejected"),
+        CLIPBOARD_CLEARED("clipboard_cleared"),
     }
 
     data class Entry(

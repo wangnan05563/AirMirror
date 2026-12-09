@@ -203,6 +203,27 @@ class DeviceStore(
     }
 
     /**
+     * 文本输入发送授权（FR-17），默认关闭：打开后本机才能把文本发给电脑。
+     * 与控制授权、文件访问都完全独立——控制已授权不会带出这一项。
+     * 每次发送都实时读这一份，中途关掉立即生效，不等下一次握手。
+     */
+    fun textInputEnabled(): Boolean = prefs.getBoolean(KEY_TEXT_INPUT, false)
+
+    fun saveTextInputEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_TEXT_INPUT, enabled).apply()
+    }
+
+    /**
+     * 剪贴板发送授权（FR-17），默认关闭：打开后本机才能把**自己的**剪贴板内容发给电脑。
+     * 授权位置是发送内容的一端；本机只读自己的剪贴板，从不读取被控端剪贴板。
+     */
+    fun clipboardSyncEnabled(): Boolean = prefs.getBoolean(KEY_CLIPBOARD_SYNC, false)
+
+    fun saveClipboardSyncEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_CLIPBOARD_SYNC, enabled).apply()
+    }
+
+    /**
      * 明文兼容开关（T06828），默认关闭：老发送端不交换临时公钥，整段会话既不加密、AUTH 里的投屏码
      * 也走明文——同网段抓一次包就能同时拿到码和画面。要接老版本时由用户在大屏显式打开，
      * 每一次命中都会留一行告警，不静默降级。
@@ -365,6 +386,8 @@ class DeviceStore(
         const val KEY_ACCESS_MODE = "access_mode"
         const val KEY_CONTROL_ENABLED = "control_enabled"
         const val KEY_FILE_ACCESS = "file_access"
+        const val KEY_TEXT_INPUT = "text_input"
+        const val KEY_CLIPBOARD_SYNC = "clipboard_sync"
         const val KEY_PLAIN_LEGACY = "plain_legacy"
         const val KEY_PIN_STATE = "pin_state_v1"
         const val KEY_PIN_STATE_V2 = "pin_state_v2"

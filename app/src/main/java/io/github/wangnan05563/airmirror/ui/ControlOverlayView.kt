@@ -26,6 +26,12 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
     /** T08614：虚拟鼠标与精细模式只在本机开启，回调由页面接入输入层。 */
     var onVirtualMouseToggle: ((Boolean) -> Unit)? = null
     var onFineToggle: ((Boolean) -> Unit)? = null
+    /**
+     * T08577 / FR-17：文本输入与发送剪贴板入口。
+     * 两个入口都只在「本机已授权 + 对端声明支持」时出现，未授权或对端不支持时连按钮都不给。
+     */
+    var onTextInput: (() -> Unit)? = null
+    var onSendClipboard: (() -> Unit)? = null
 
     private val handler = Handler(Looper.getMainLooper())
     private val topBar: LinearLayout
@@ -38,6 +44,8 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
     private val hintButton: Button
     private val virtualMouseButton: Button
     private val fineButton: Button
+    private val textButton: Button
+    private val clipboardButton: Button
     private var state = ControlUiState()
     private var virtualMouseEnabled = false
     private var fineEnabled = false
@@ -125,8 +133,21 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
             A11y.describe(this, ControlUiCopy.gestureHintDescription())
             setOnClickListener { showGestureHint() }
         }
+        // T08577：默认 GONE——未授权或对端不支持时不得出现可点击入口。
+        textButton = compactActionButton(ControlUiCopy.textInputLabel()).apply {
+            visibility = View.GONE
+            A11y.describe(this, ControlUiCopy.textInputDescription())
+            setOnClickListener { onTextInput?.invoke() }
+        }
+        clipboardButton = compactActionButton(ControlUiCopy.sendClipboardLabel()).apply {
+            visibility = View.GONE
+            A11y.describe(this, ControlUiCopy.sendClipboardDescription())
+            setOnClickListener { onSendClipboard?.invoke() }
+        }
         bottomBar.addView(virtualMouseButton, toolLayout())
         bottomBar.addView(fineButton, toolLayout())
+        bottomBar.addView(textButton, toolLayout())
+        bottomBar.addView(clipboardButton, toolLayout())
         bottomBar.addView(hintButton)
         bottomBar.addView(exitButton)
         addView(bottomBar, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
@@ -166,6 +187,8 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
         }
         virtualMouseButton.visibility = if (next.phase == ControlUiPhase.ACTIVE) View.VISIBLE else View.GONE
         fineButton.visibility = if (next.phase == ControlUiPhase.ACTIVE && virtualMouseEnabled) View.VISIBLE else View.GONE
+        // T08577：文本/剪贴板入口额外要求「本机已授权 + 对端支持」，缺一即 GONE，不留假入口。
+        setContentToolsAvailable(next.phase == ControlUiPhase.ACTIVE, next.textEntryAvailable, next.clipboardSendAvailable)
         if (next.phase != ControlUiPhase.ACTIVE) setVirtualMouseState(false, false)
         if (next.phase == ControlUiPhase.ACTIVE && !hintShown) {
             hintShown = true
@@ -192,6 +215,12 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
     val isVirtualMouseEnabled: Boolean get() = virtualMouseEnabled
     val isFineEnabled: Boolean get() = fineEnabled
 
+    /** T08577：内容入口可见性唯一出口；不可用时按钮直接 GONE，不做「点了再拒绝」的假入口。 */
+    fun setContentToolsAvailable(active: Boolean, text: Boolean, clipboard: Boolean) {
+        textButton.visibility = if (active && text) View.VISIBLE else View.GONE
+        clipboardButton.visibility = if (active && clipboard) View.VISIBLE else View.GONE
+    }
+
     fun showGestureHint(durationMs: Long = 0L) {
         handler.removeCallbacks(hideHint)
         hintCard.visibility = View.VISIBLE
@@ -201,6 +230,7 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
     fun hide() {
         handler.removeCallbacks(hideHint)
         if (virtualMouseEnabled) setVirtualMouseState(false, false)
+        setContentToolsAvailable(false, false, false)
         visibility = View.GONE
     }
 
@@ -210,6 +240,8 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
     internal val hintAction: Button get() = hintButton
     internal val virtualMouseAction: Button get() = virtualMouseButton
     internal val fineAction: Button get() = fineButton
+    internal val textAction: Button get() = textButton
+    internal val clipboardAction: Button get() = clipboardButton
     internal val hintCardView: TextView get() = hintCard
 
     override fun onDetachedFromWindow() {

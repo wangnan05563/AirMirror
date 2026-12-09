@@ -42,7 +42,13 @@ object Protocol {
          * 文件任务帧（T08576 / FR-16）。只有双方在握手时都声明 FILE_TRANSFER 才会出现：
          * 老端不认这个 type code，收到会直接抛 unknown frame type 断链，所以能力位是唯一门禁。
          */
-        FILE(12);
+        FILE(12),
+
+        /**
+         * 文本与剪贴板帧（T08577 / FR-17）。只有双方握手都声明 TEXT_INPUT / CLIPBOARD_SYNC 才会出现：
+         * 老端不认这个 type code，能力位是唯一门禁。
+         */
+        TEXT(13);
 
         companion object {
             fun fromCode(code: Int): Type? = entries.firstOrNull { it.code == code }
