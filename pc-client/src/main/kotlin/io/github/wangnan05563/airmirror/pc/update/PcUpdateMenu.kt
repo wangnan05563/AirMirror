@@ -1,5 +1,6 @@
 package io.github.wangnan05563.airmirror.pc.update
 
+import io.github.wangnan05563.airmirror.pc.PcTheme
 import io.github.wangnan05563.airmirror.util.Json
 import java.awt.BorderLayout
 import java.awt.Dimension
@@ -182,7 +183,7 @@ class PcUpdateMenu(
                             wrapStyleWord = true
                             font = JLabel().font
                         },
-                    ).apply { preferredSize = Dimension(520, 180) },
+                    ).apply { preferredSize = Dimension(PcTheme.scale(520), PcTheme.scale(180)) },
                     BorderLayout.CENTER,
                 )
             }
@@ -220,11 +221,19 @@ class PcUpdateMenu(
         }
         val cancelButton = JButton("暂停")
         val dialog = JDialog(frame, "正在下载 ${release.asset.name}", false).apply {
-            layout = BorderLayout(0, 8)
+            layout = BorderLayout(0, PcTheme.scale(8))
+            background = PcTheme.surface
             add(progress, BorderLayout.CENTER)
             add(JPanel(FlowLayout(FlowLayout.RIGHT)).apply { add(cancelButton) }, BorderLayout.SOUTH)
-            (contentPane as javax.swing.JComponent).border = BorderFactory.createEmptyBorder(14, 14, 10, 14)
-            setSize(520, 110)
+            (contentPane as javax.swing.JComponent).border = BorderFactory.createEmptyBorder(
+                PcTheme.scale(14),
+                PcTheme.scale(14),
+                PcTheme.scale(10),
+                PcTheme.scale(14),
+            )
+            // T08621：不再写死 520×110，pack() 后只兜一个可用下限。
+            pack()
+            minimumSize = Dimension(PcTheme.scale(420), height)
             setLocationRelativeTo(frame)
         }
         val cancelled = AtomicBoolean(false)
@@ -304,7 +313,7 @@ class PcUpdateMenu(
         }
         JOptionPane.showMessageDialog(
             frame,
-            JScrollPane(area).apply { preferredSize = Dimension(560, 240) },
+            JScrollPane(area).apply { preferredSize = Dimension(PcTheme.scale(560), PcTheme.scale(240)) },
             "更新说明 ${release.tag}",
             JOptionPane.INFORMATION_MESSAGE,
         )

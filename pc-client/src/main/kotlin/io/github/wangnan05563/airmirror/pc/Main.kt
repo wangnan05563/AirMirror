@@ -9,21 +9,19 @@ import io.github.wangnan05563.airmirror.pc.update.PcUpdateMenu
 import io.github.wangnan05563.airmirror.pc.update.PcUpdateResult
 import io.github.wangnan05563.airmirror.pc.update.PcVersionFile
 import io.github.wangnan05563.airmirror.pc.update.UrlHttpText
-import java.awt.BorderLayout
 import java.awt.Dimension
-import java.awt.FlowLayout
 import java.awt.Font
-import java.awt.GridBagConstraints
-import java.awt.GridBagLayout
-import java.awt.Insets
+import java.awt.GraphicsEnvironment
+import java.awt.Point
+import java.awt.event.ComponentAdapter
+import java.awt.event.ComponentEvent
 import javax.swing.BorderFactory
 import javax.swing.JButton
 import javax.swing.JCheckBox
 import javax.swing.JComboBox
+import javax.swing.JComponent
 import javax.swing.JFrame
 import javax.swing.JLabel
-import javax.swing.JPanel
-import javax.swing.JScrollPane
 import javax.swing.JSlider
 import javax.swing.JTextArea
 import javax.swing.JTextField
@@ -96,7 +94,6 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         onLocked = { controlIndicator.stop("lock") },
     )
     private val volumeSlider = JSlider(0, 100, 100).apply {
-        preferredSize = Dimension(140, 20)
         toolTipText = "发送增益 0–100；不改变本机与电视的系统音量"
     }
     private val volumeLabel = JLabel("音量 100%")
@@ -106,9 +103,15 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
     private var audioRates = profileChoices(AudioProfile.SAMPLE_RATES, savedAudioProfile.sampleRate)
     private var audioChannelChoices = profileChoices(AudioProfile.CHANNEL_CHOICES, savedAudioProfile.channels)
     private var audioBitRates = profileChoices(AudioProfile.BIT_RATES, savedAudioProfile.bitRateKbps)
-    private val rateBox = JComboBox(audioRates.map { "${it} Hz" }.toTypedArray())
-    private val channelBox = JComboBox(audioChannelChoices.map { if (it == 1) "单声道" else "双声道" }.toTypedArray())
-    private val bitRateBox = JComboBox(audioBitRates.map { "${it} kbps" }.toTypedArray())
+    private val rateBox = JComboBox(audioRates.map { "${it} Hz" }.toTypedArray()).apply {
+        toolTipText = "音频档位，下次投屏生效"
+    }
+    private val channelBox = JComboBox(audioChannelChoices.map { if (it == 1) "单声道" else "双声道" }.toTypedArray()).apply {
+        toolTipText = "音频档位，下次投屏生效"
+    }
+    private val bitRateBox = JComboBox(audioBitRates.map { "${it} kbps" }.toTypedArray()).apply {
+        toolTipText = "音频档位，下次投屏生效"
+    }
     private val statusLabel = JLabel("未连接")
     private val statsLabel = JLabel(" ")
     /** 发现新版本时冒出来的顶部更新条：一键下载安装，不点菜单也能看到。 */
@@ -117,7 +120,45 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
     private val logArea = JTextArea(8, 48).apply {
         isEditable = false
         font = Font(Font.MONOSPACED, Font.PLAIN, 12)
+        background = PcTheme.logBackground
+        foreground = PcTheme.logText
+        caretColor = PcTheme.logText
+        border = javax.swing.border.EmptyBorder(
+            PcTheme.scale(8), PcTheme.scale(12), PcTheme.scale(8), PcTheme.scale(12),
+        )
     }
+    /** T08621：连接/画质与授权分组的可视骨架；行为仍由本类挂监听。 */
+    private val ui = PcMainLayout(
+        PcMainControls(
+            updateBanner = updateBanner,
+            deviceBox = deviceBox,
+            refreshButton = refreshButton,
+            pairedBox = pairedBox,
+            forgetButton = forgetButton,
+            hostField = hostField,
+            portField = portField,
+            codeField = codeField,
+            nameField = nameField,
+            presetBox = presetBox,
+            audioBox = audioBox,
+            volumeSlider = volumeSlider,
+            volumeLabel = volumeLabel,
+            rateBox = rateBox,
+            channelBox = channelBox,
+            bitRateBox = bitRateBox,
+            allowControlBox = allowControlBox,
+            allowTextInputBox = allowTextInputBox,
+            allowClipboardSyncBox = allowClipboardSyncBox,
+            scanButton = scanButton,
+            wizardButton = wizardButton,
+            fileButton = fileButton,
+            startButton = startButton,
+            stopButton = stopButton,
+            statusLabel = statusLabel,
+            statsLabel = statsLabel,
+            logArea = logArea,
+        ),
+    )
     private var engine: SenderEngine? = null
     private val foundDevices = LinkedHashMap<String, MdnsDiscovery.Device>()
     private var updatingDevices = false
@@ -148,73 +189,18 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         // PRD 通用需求「菜单新增在线更新」：仓库地址内置，入口在「帮助」菜单里；
         // 启动后还会静默查一次，发现新版本时顶部更新条自己冒出来（见 init 末尾）
         jMenuBar = updateMenu.build()
-        contentPane.layout = BorderLayout(10, 10)
-        (rootPane as javax.swing.JComponent).border =
-            BorderFactory.createEmptyBorder(12, 12, 12, 12)
+        (rootPane as JComponent).border = BorderFactory.createEmptyBorder(
+            PcTheme.scale(14),
+            PcTheme.scale(14),
+            PcTheme.scale(14),
+            PcTheme.scale(14),
+        )
         codeField.toolTipText = "运行中改码后按回车：不重启进程，下一轮重连即生效"
         codeField.addActionListener { engine?.updateCode(codeField.text.trim()) }
 
-        val form = JPanel(GridBagLayout())
-        var row = 0
-        fun add(label: String, field: java.awt.Component) {
-            val c = GridBagConstraints()
-            c.gridx = 0; c.gridy = row; c.anchor = GridBagConstraints.WEST
-            c.insets = Insets(4, 0, 4, 8)
-            form.add(JLabel(label), c)
-            c.gridx = 1; c.weightx = 1.0; c.fill = GridBagConstraints.HORIZONTAL
-            form.add(field, c)
-            row++
-        }
-        add("局域网设备", JPanel(BorderLayout(8, 0)).apply {
-            add(deviceBox, BorderLayout.CENTER)
-            add(refreshButton, BorderLayout.EAST)
-        })
-        add("最近设备", JPanel(BorderLayout(8, 0)).apply {
-            add(pairedBox, BorderLayout.CENTER)
-            add(forgetButton, BorderLayout.EAST)
-        })
-        add("接收端 IP", hostField)
-        add("端口", portField)
-        add("投屏码", codeField)
-        add("设备名", nameField)
-        add("画质", presetBox)
-        add("声音", JPanel(BorderLayout(8, 0)).apply {
-            add(audioBox, BorderLayout.WEST)
-            add(volumeSlider, BorderLayout.CENTER)
-            add(volumeLabel, BorderLayout.EAST)
-        })
-        add("音频档位", JPanel(FlowLayout(FlowLayout.LEFT, 6, 0)).apply {
-            add(rateBox)
-            add(channelBox)
-            add(bitRateBox)
-        })
-        add("被控", allowControlBox)
-        add("文本输入", allowTextInputBox)
-        add("剪贴板同步", allowClipboardSyncBox)
-
-        val actions = JPanel(FlowLayout(FlowLayout.LEFT, 8, 0))
-        actions.add(scanButton)
-        actions.add(wizardButton)
-        actions.add(fileButton)
-        actions.add(startButton)
-        actions.add(stopButton)
-
-        val top = JPanel(BorderLayout(0, 8))
-        top.add(form, BorderLayout.CENTER)
-        top.add(actions, BorderLayout.SOUTH)
-
-        val bottom = JPanel(BorderLayout())
-        bottom.add(statusLabel, BorderLayout.WEST)
-        bottom.add(statsLabel, BorderLayout.EAST)
-
-        // 更新条压在表单上方；不可见时不占高度，所以首屏与之前一致
-        val header = JPanel(BorderLayout(0, 8))
-        header.add(updateBanner, BorderLayout.NORTH)
-        header.add(top, BorderLayout.CENTER)
-
-        contentPane.add(header, BorderLayout.NORTH)
-        contentPane.add(JScrollPane(logArea), BorderLayout.CENTER)
-        contentPane.add(bottom, BorderLayout.SOUTH)
+        // T08621：主窗口由 12 行单列改为「连接 / 画质与声音」两栏 + 独立「授权与安全」分组。
+        // 布局随窗口宽度在双栏/单列之间重排，日志区吃掉多余高度，不再 pack() 定死。
+        contentPane = ui.panel
 
         startButton.addActionListener { start() }
         stopButton.addActionListener { stop() }
@@ -279,7 +265,29 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         rebuildDeviceChoices()
         rebuildPairedChoices()
         pack()
-        minimumSize = Dimension(600, 400)
+        // 首屏尺寸只决定观感；布局随后续 resize 重排（两栏↔单列、日志区吃掉多余高度）。
+        // pack() 的首选尺寸可能超过屏幕可用区（小屏/长文案时尤甚）；显式封顶到 1100×620
+        // 与 maximumWindowBounds，避免窗口顶出屏幕、底部按钮不可见。
+        val screen = GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
+        val maxWidth = screen.width
+        val maxHeight = screen.height
+        setSize(
+            minOf(PcTheme.scale(1100), maxWidth),
+            minOf(PcTheme.scale(620), maxHeight),
+        )
+        minimumSize = Dimension(
+            minOf(PcTheme.scale(720), maxWidth),
+            minOf(PcTheme.scale(480), maxHeight),
+        )
+        addComponentListener(object : ComponentAdapter() {
+            override fun componentResized(e: ComponentEvent) = ui.applyResponsive(width)
+
+            override fun componentShown(e: ComponentEvent) {
+                // 小屏单列时表单高于窗口，窗口显示后必须回到顶部；否则焦点/布局会把视口停在授权区。
+                SwingUtilities.invokeLater { ui.formScroll.viewport.viewPosition = Point(0, 0) }
+            }
+        })
+        ui.applyResponsive(width)
         setLocationRelativeTo(null)
         discovery.start()
         desktopLockWatch.start()
@@ -602,6 +610,8 @@ object Main {
             return
         }
         SwingUtilities.invokeLater {
+            // T08621：FlatLaf 必须先于任何 Swing 组件安装，否则已创建控件的 UI 委托不会切换。
+            PcTheme.install()
             val frame = PcSenderFrame()
             frame.isVisible = true
             frame.showOnboardingIfNeeded()

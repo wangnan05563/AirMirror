@@ -1,15 +1,14 @@
 package io.github.wangnan05563.airmirror.pc.update
 
-import java.awt.BorderLayout
-import java.awt.Color
+import io.github.wangnan05563.airmirror.pc.PcCard
+import io.github.wangnan05563.airmirror.pc.PcTheme
 import java.awt.Dimension
-import java.awt.FlowLayout
 import java.awt.Font
-import javax.swing.BorderFactory
 import javax.swing.JButton
 import javax.swing.JLabel
 import javax.swing.JPanel
 import javax.swing.JProgressBar
+import net.miginfocom.swing.MigLayout
 
 /** 人类可读的体积；两端提示文案与进度共用一处，免得「38.3 MB」与「38392795 B」同时出现。 */
 internal fun formatBytes(bytes: Long): String = when {
@@ -26,8 +25,10 @@ internal fun formatBytes(bytes: Long): String = when {
  *
  * 本类只有界面状态，不做任何网络与版本判断；状态切换都是幂等的，方便在
  * 检查 → 下载 → 暂停 → 重试之间来回切。
+ *
+ * T08621：改用统一主题的浅蓝提示卡，尺寸随内容与 DPI 缩放，不占常态高度。
  */
-class PcUpdateBanner : JPanel(BorderLayout(12, 6)) {
+class PcUpdateBanner : PcCard(MigLayout("insets 0, gap ${PcTheme.scale(10)}, fillx", "[grow,fill][]")) {
     /** 点「立即更新 / 继续下载 / 重试」，三种状态的按钮共用这一个回调。 */
     var onUpdate: (() -> Unit)? = null
 
@@ -38,22 +39,24 @@ class PcUpdateBanner : JPanel(BorderLayout(12, 6)) {
     var onDismiss: (() -> Unit)? = null
 
     private val titleLabel = JLabel(" ").apply {
-        font = font.deriveFont(Font.PLAIN, 12.5f)
-        foreground = Color(0x0F172A)
+        font = PcTheme.font(13f)
+        foreground = PcTheme.textPrimary
     }
 
     private val progressBar = JProgressBar(0, 100).apply {
         isStringPainted = true
         isVisible = false
-        preferredSize = Dimension(180, 16)
+        preferredSize = Dimension(PcTheme.scale(180), PcTheme.scale(16))
     }
 
     private val updateButton = JButton("立即更新").apply {
         addActionListener { onUpdate?.invoke() }
+        font = PcTheme.font(13f, bold = true)
     }
 
     private val notesButton = JButton("更新说明").apply {
         addActionListener { onNotes?.invoke() }
+        font = PcTheme.font(13f)
     }
 
     private val dismissButton = JButton("忽略此版本").apply {
@@ -63,25 +66,21 @@ class PcUpdateBanner : JPanel(BorderLayout(12, 6)) {
             this@PcUpdateBanner.isVisible = false
             onDismiss?.invoke()
         }
+        font = PcTheme.font(13f)
     }
 
     init {
-        // 与 Onboarding / P2AColors 的深青强调色同一支：不另起一套配色
-        background = Color(0xE8F7F5)
-        border = BorderFactory.createCompoundBorder(
-            BorderFactory.createMatteBorder(0, 0, 1, 0, Color(0x17C3B2)),
-            BorderFactory.createEmptyBorder(8, 10, 8, 10),
-        )
-        add(titleLabel, BorderLayout.CENTER)
+        style(background = PcTheme.accentSoft, borderColor = PcTheme.accentLine, paddingDp = 8)
+        add(titleLabel, "growx, pushx")
         add(
-            JPanel(FlowLayout(FlowLayout.RIGHT, 8, 0)).apply {
+            JPanel(MigLayout("insets 0, gap ${PcTheme.scale(8)}, fillx", "[][][][]")).apply {
                 isOpaque = false
-                add(progressBar)
-                add(updateButton)
-                add(notesButton)
-                add(dismissButton)
+                add(progressBar, "")
+                add(updateButton, "")
+                add(notesButton, "")
+                add(dismissButton, "")
             },
-            BorderLayout.EAST,
+            "align right",
         )
         isVisible = false
     }
