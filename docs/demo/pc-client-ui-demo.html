@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AirMirror PC 端 UI 升级 DEMO（T08621）</title>
+<style>
+:root{
+  --bg:#eef1f5; --card:#ffffff; --text:#1f2933; --muted:#6b7785; --line:#dfe4ea;
+  --accent:#2563eb; --accent-soft:#eaf1ff; --ok:#0f766e; --warn:#b45309;
+  --radius:10px; --gap:14px; --scale:1;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);
+  font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;font-size:14px;line-height:1.5}
+.toolbar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:16px;align-items:center;
+  padding:10px 18px;background:#111827;color:#e5e7eb}
+.toolbar h1{font-size:15px;margin:0 12px 0 0;font-weight:600}
+.toolbar .group{display:flex;align-items:center;gap:8px;font-size:13px}
+.toolbar input[type=range]{width:180px}
+.seg{display:inline-flex;border:1px solid #374151;border-radius:8px;overflow:hidden}
+.seg button{background:transparent;color:#e5e7eb;border:0;padding:5px 12px;font-size:13px;cursor:pointer}
+.seg button.on{background:var(--accent);color:#fff}
+main{padding:20px}
+.hint{color:var(--muted);font-size:13px;margin:0 0 12px}
+.window{margin:0 auto;background:var(--bg);border:1px solid var(--line);border-radius:12px;
+  box-shadow:0 8px 28px rgba(15,23,42,.12);overflow:hidden;zoom:var(--scale)}
+.titlebar{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#f8fafc;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted)}
+.titlebar .dot{width:10px;height:10px;border-radius:50%;background:#cbd5e1}
+.body{padding:var(--gap);display:flex;flex-direction:column;gap:var(--gap);min-height:520px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap)}
+.narrow .grid2{grid-template-columns:minmax(0,1fr)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+.card h2{margin:0 0 10px;font-size:14px;font-weight:600}
+.card h2 small{font-weight:400;color:var(--muted);margin-left:6px}
+.rows{display:flex;flex-direction:column;gap:10px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+.row>.field{align-self:flex-end}
+.field{display:flex;flex-direction:column;gap:4px}
+.field>span{font-size:12px;color:var(--muted)}
+input,select{height:32px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:14px;color:var(--text)}
+.w-short{width:96px}
+.w-mid{width:180px}
+.w-long{flex:1 1 220px;min-width:200px}
+.inline{display:flex;align-items:center;gap:8px;width:100%}
+.inline select{flex:1 1 0;min-width:0}
+.check{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fcfdff}
+.check input{margin-top:3px}
+.check b{font-weight:600}
+.check em{font-style:normal;color:var(--muted);font-size:12px;display:block}
+.off{border-color:#f1d7b5;background:#fffaf2}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+button.btn{height:32px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer;font-size:14px}
+button.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.btn[disabled]{opacity:.5;cursor:not-allowed}
+.log{flex:1 1 auto;min-height:140px;background:#0f172a;color:#cbd5e1;border-radius:var(--radius);padding:10px 12px;
+  font-family:Consolas,"Courier New",monospace;font-size:12px;overflow:auto;white-space:pre-wrap}
+.statusbar{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:var(--muted);border-top:1px solid var(--line);padding-top:8px}
+.banner{display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:var(--radius);background:var(--accent-soft);border:1px solid #c7d9fb}
+.banner b{font-size:13px}
+.steps{display:flex;gap:8px;flex-wrap:wrap}
+.steps span{padding:4px 10px;border-radius:999px;background:#f1f5f9;color:var(--muted);font-size:12px}
+.steps span.on{background:var(--accent);color:#fff}
+.dialog{max-width:440px;margin:24px auto}
+.indicator{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:12px;background:#111827;color:#e5e7eb}
+.indicator .stop{margin-left:auto;background:#dc2626;border:0;color:#fff;height:40px;padding:0 18px;border-radius:8px;font-size:14px}
+.filegrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:var(--gap)}
+.narrow .filegrid{grid-template-columns:minmax(0,1fr)}
+.list{border:1px solid var(--line);border-radius:8px;background:#fff;height:200px;overflow:auto;font-size:13px}
+.list div{padding:6px 10px;border-bottom:1px solid #f1f5f9}
+.before .field input,.before .field select{width:100%}
+.before .rows{gap:8px}
+.before .card{background:#f8fafc}
+.problem{color:var(--warn);font-size:12px;margin:6px 0 0}
+.page{display:none}
+.page.on{display:block}
+.note{font-size:12px;color:var(--muted);margin-top:6px}
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <h1>AirMirror PC 端 UI 升级 DEMO</h1>
+  <div class="group">视图
+    <span class="seg" id="modeSeg">
+      <button data-mode="after" class="on">改造后</button>
+      <button data-mode="before">改造前</button>
+    </span>
+  </div>
+  <div class="group">页面
+    <span class="seg" id="pageSeg">
+      <button data-page="main" class="on">主窗口</button>
+      <button data-page="wizard">设置向导</button>
+      <button data-page="dialog">授权弹窗</button>
+      <button data-page="file">文件传输</button>
+      <button data-page="indicator">被控指示条</button>
+    </span>
+  </div>
+  <div class="group">窗口宽度 <input type="range" id="widthRange" min="720" max="1600" value="1180"><span id="widthVal">1180px</span></div>
+  <div class="group">系统缩放
+    <select id="scaleSel">
+      <option value="1">100%</option>
+      <option value="1.25">125%</option>
+      <option value="1.5">150%</option>
+    </select>
+  </div>
+</div>
+
+<main>
+  <p class="hint">DEMO 为布局与视觉参考，不是可执行代码。拖动「窗口宽度」观察两栏重排与输入框不拉伸；切换「改造前」对比空白问题。</p>
+
+  <div class="window" id="win">
+    <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span id="winTitle">AirMirror PC 发送端</span></div>
+    <div class="body">
+
+      <!-- 主窗口 -->
+      <section class="page on" data-page="main">
+        <div class="banner"><b>发现新版本 v2.4.0</b><span class="note" style="margin:0">更新条只在发现新版本时出现，不占常态高度</span>
+          <span style="margin-left:auto" class="actions"><button class="btn">立即更新</button><button class="btn">更新说明</button><button class="btn">忽略</button></span></div>
+
+        <div class="after">
+          <div class="grid2">
+            <div class="card">
+              <h2>连接<small>目标接收端</small></h2>
+              <div class="rows">
+                <div class="row">
+                  <label class="field w-long"><span>局域网设备</span>
+                    <span class="inline"><select><option>SMG9980-46 · 10.208.113.84:41523</option><option>客厅电视 · 10.208.113.90:41523</option></select><button class="btn">刷新发现</button></span>
+                  </label>
+                </div>
+                <div class="row">
+                  <label class="field w-long"><span>最近设备</span>
+                    <span class="inline"><select><option>SMG9980-46（需重新输入投屏码）</option></select><button class="btn">忘记设备</button></span>
+                  </label>
+                </div>
+                <div class="row">
+                  <label class="field w-long"><span>接收端 IP</span><input value="10.208.113.84"></label>
+                  <label class="field"><span>端口</span><input class="w-short" value="41523"></label>
+                </div>
+                <div class="row">
+                  <label class="field"><span>投屏码</span><input class="w-short" value="482913"></label>
+                  <label class="field w-mid"><span>设备名</span><input value="AirMirror PC"></label>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <h2>画质与声音</h2>
+              <div class="rows">
+                <div class="row">
+                  <label class="field w-long"><span>画质</span>
+                    <select><option>1920x1080 @ 30fps</option><option>1280x720 @ 30fps</option><option>960x540 @ 15fps</option></select>
+                  </label>
+                </div>
+                <div class="row">
+                  <label class="check" style="flex:0 0 auto"><input type="checkbox" checked><span><b>投送系统声音</b></span></label>
+                  <label class="field w-long"><span>发送增益（不改变本机与电视音量）</span>
+                    <span class="inline"><input type="range" min="0" max="100" value="100" style="flex:1"><span>100%</span></span>
+                  </label>
+                </div>
+                <div class="row">
+                  <label class="field w-long"><span>音频档位（下次投屏生效）</span>
+                    <span class="inline">
+                      <select><option>48000 Hz</option><option>44100 Hz</option></select>
+                      <select><option>双声道</option><option>单声道</option></select>
+                      <select><option>128 kbps</option><option>96 kbps</option></select>
+                    </span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>授权与安全<small>各项互相独立，默认关闭</small></h2>
+            <div class="grid2">
+              <label class="check off"><input type="checkbox"><span><b>允许被控制</b><em>默认关闭；开启后每次请求仍需人工允许，30 秒未操作自动拒绝</em></span></label>
+              <label class="check off"><input type="checkbox"><span><b>允许文本输入</b><em>默认关闭；开启后手机发来的文本才会键入本机，中途关闭立即生效</em></span></label>
+              <label class="check off"><input type="checkbox"><span><b>允许剪贴板同步</b><em>默认关闭；只写不读，不读取本机剪贴板</em></span></label>
+              <label class="check off"><input type="checkbox"><span><b>文件访问</b><em>由手机侧授权决定，未连接时入口置灰</em></span></label>
+            </div>
+          </div>
+
+          <div class="actions">
+            <button class="btn">扫码配对</button>
+            <button class="btn">设置向导</button>
+            <button class="btn" disabled>文件</button>
+            <button class="btn primary">开始投屏</button>
+            <button class="btn" disabled>停止</button>
+          </div>
+
+          <div class="log">[stats] frames=634 fps≈31 1920x1080@30
+已选择最近设备 SMG9980-46，请输入当前投屏码或扫码
+握手 v1 加密成功</div>
+          <div class="statusbar"><span>未连接</span><span>fps≈31 · 1920x1080</span></div>
+        </div>
+
+        <div class="before" style="display:none">
+          <div class="card">
+            <h2>现状：12 行单列，字段全部拉满整行</h2>
+            <div class="rows">
+              <label class="field"><span>局域网设备</span><select><option>SMG9980-46 · 10.208.113.84:41523</option></select></label>
+              <label class="field"><span>最近设备</span><select><option>SMG9980-46</option></select></label>
+              <label class="field"><span>接收端 IP</span><input value="10.208.113.84"></label>
+              <label class="field"><span>端口</span><input value="41523"></label>
+              <label class="field"><span>投屏码</span><input value="482913"></label>
+              <label class="field"><span>设备名</span><input value="AirMirror PC"></label>
+              <label class="field"><span>画质</span><select><option>1920x1080 @ 30fps</option></select></label>
+              <label class="field"><span>声音</span><input value="投送系统声音 · 音量 100%"></label>
+              <label class="field"><span>音频档位</span><input value="48000 Hz / 双声道 / 128 kbps"></label>
+              <label class="field"><span>被控</span><input value="允许被控制（未勾选）"></label>
+              <label class="field"><span>文本输入</span><input value="允许文本输入（未勾选）"></label>
+              <label class="field"><span>剪贴板同步</span><input value="允许剪贴板同步（未勾选）"></label>
+            </div>
+            <p class="problem">问题：端口/投屏码只有 6 个字符，却被拉到整行宽度；窗口拉大后空白同比放大；12 行纵向堆叠首屏过高；授权开关与连接参数混排。</p>
+          </div>
+          <div class="log" style="min-height:120px">[stats] frames=634 fps≈31</div>
+          <div class="statusbar"><span>未连接</span><span>fps≈31</span></div>
+        </div>
+      </section>
+
+      <!-- 设置向导 -->
+      <section class="page" data-page="wizard">
+        <div class="after">
+          <div class="card">
+            <div class="steps"><span class="on">1 检查网络</span><span>2 放行防火墙</span><span>3 发现设备</span><span>4 完成首次投屏</span></div>
+            <h2 style="margin-top:12px">第 3 步：发现设备</h2>
+            <p class="note">优先 mDNS；3 秒内没结果就用手动地址。</p>
+            <div class="rows" style="margin-top:10px">
+              <div class="row">
+                <label class="field w-long"><span>局域网设备</span>
+                  <span class="inline"><select><option>SMG9980-46 · 10.208.113.84:41523</option></select><button class="btn">重试发现</button></span>
+                </label>
+              </div>
+              <div class="row">
+                <label class="field w-long"><span>手动 IP</span><input value="10.208.113.84"></label>
+                <label class="field"><span>端口</span><input class="w-short" value="41523"></label>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <h2>第 4 步：完成首次投屏</h2>
+            <div class="rows">
+              <div class="row">
+                <label class="field"><span>投屏码</span><input class="w-short" value="482913"></label>
+                <label class="field" style="flex:0 0 auto"><span>&nbsp;</span><button class="btn">扫码配对</button></label>
+                <label class="field" style="flex:0 0 auto"><span>&nbsp;</span><button class="btn primary">开始投屏</button></label>
+              </div>
+            </div>
+            <p class="note">首帧出现后向导自动记为完成。</p>
+          </div>
+        </div>
+        <div class="before" style="display:none">
+          <div class="card">
+            <h2>现状：向导深色自绘，与主窗口外观不一致</h2>
+            <div class="rows">
+              <label class="field"><span>局域网设备</span><select><option>SMG9980-46 · 10.208.113.84:41523</option></select></label>
+              <label class="field"><span>手动 IP</span><input value="10.208.113.84"></label>
+              <label class="field"><span>端口</span><input value="41523"></label>
+              <label class="field"><span>投屏码</span><input value="482913"></label>
+            </div>
+            <p class="problem">问题：手动 IP/端口/投屏码同样被拉满；底色 0x12314F 与主窗口系统外观混搭；内容区不随窗口高度伸缩。</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 授权弹窗 -->
+      <section class="page" data-page="dialog">
+        <div class="after">
+          <div class="card dialog">
+            <h2>允许「SMG9980-46」控制这台电脑？</h2>
+            <p class="note">来自 10.208.113.84 · 已加密会话 · 剩余 24 秒</p>
+            <div class="rows" style="margin-top:10px">
+              <div class="check"><span><b>可执行</b><em>移动鼠标、点击、拖拽、滚动</em></span></div>
+              <div class="check off"><span><b>不可执行</b><em>读取窗口文本、文件或剪贴板（需单独授权）</em></span></div>
+            </div>
+            <div class="actions" style="margin-top:14px;justify-content:flex-end">
+              <button class="btn">拒绝</button><button class="btn primary">允许</button>
+            </div>
+          </div>
+        </div>
+        <div class="before" style="display:none">
+          <div class="card dialog">
+            <h2>现状：固定 420x240</h2>
+            <p class="note">长设备名或长文案会挤压；无主题统一；倒计时与权限说明挤在同一行。</p>
+            <div class="actions" style="margin-top:14px;justify-content:flex-end">
+              <button class="btn">拒绝</button><button class="btn primary">允许</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 文件传输 -->
+      <section class="page" data-page="file">
+        <div class="after">
+          <div class="filegrid">
+            <div class="card">
+              <h2>本机<small>D:\code\AirMirror</small></h2>
+              <div class="list"><div>📁 docs</div><div>📁 pc-client</div><div>📄 README.md</div></div>
+              <div class="actions" style="margin-top:10px"><button class="btn">上一级</button><button class="btn">刷新</button><button class="btn primary">上传到手机 →</button></div>
+            </div>
+            <div class="card">
+              <h2>手机<small>/storage/emulated/0/AirMirrorShare</small></h2>
+              <div class="list"><div>📁 接收</div><div>📄 截图.png</div></div>
+              <div class="actions" style="margin-top:10px"><button class="btn">上一级</button><button class="btn">刷新</button><button class="btn">← 下载到本机</button></div>
+            </div>
+          </div>
+          <div class="card">
+            <h2>任务</h2>
+            <div class="log" style="min-height:110px">上传 README.md 100%
+等待手机授权文件访问…</div>
+          </div>
+        </div>
+        <div class="before" style="display:none">
+          <div class="card">
+            <h2>现状：固定 960x620，本机面板写死 400 宽</h2>
+            <p class="note">小屏或高分屏下不自适应；两栏宽度比例写死；任务区固定 6 行 60 列。</p>
+            <div class="list" style="height:160px"><div>本机列表（固定 400px）</div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 被控指示条 -->
+      <section class="page" data-page="indicator">
+        <div class="after">
+          <div class="indicator">
+            <span>● 正在被「SMG9980-46」控制</span>
+            <span class="note" style="color:#9ca3af;margin:0">锁屏或 UAC 出现时自动释放全部按键</span>
+            <button class="stop">停止控制</button>
+          </div>
+          <p class="note">改造后：按钮与字号跟随系统缩放，长设备名不再挤压停止按钮。</p>
+        </div>
+        <div class="before" style="display:none">
+          <div class="indicator">
+            <span>● 正在被控制</span>
+            <button class="stop" style="width:112px;height:48px">停止控制</button>
+          </div>
+          <p class="problem">问题：按钮尺寸写死 112x48，未跟随系统缩放；长设备名会挤压按钮。</p>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</main>
+
+<script>
+(function () {
+  var win = document.getElementById('win');
+  var range = document.getElementById('widthRange');
+  var widthVal = document.getElementById('widthVal');
+  var scaleSel = document.getElementById('scaleSel');
+  var titles = {
+    main: 'AirMirror PC 发送端',
+    wizard: 'AirMirror 设置向导',
+    dialog: '控制授权',
+    file: '文件传输',
+    indicator: '被控指示条'
+  };
+
+  function applyWidth() {
+    var w = parseInt(range.value, 10);
+    win.style.width = w + 'px';
+    widthVal.textContent = w + 'px';
+    win.classList.toggle('narrow', w < 980);
+  }
+
+  function applyMode(mode) {
+    var showAfter = mode === 'after';
+    win.querySelectorAll('.after').forEach(function (el) { el.style.display = showAfter ? '' : 'none'; });
+    win.querySelectorAll('.before').forEach(function (el) { el.style.display = showAfter ? 'none' : ''; });
+    win.classList.toggle('before', !showAfter);
+  }
+
+  function applyPage(page) {
+    win.querySelectorAll('.page').forEach(function (el) {
+      el.classList.toggle('on', el.dataset.page === page);
+    });
+    document.getElementById('winTitle').textContent = titles[page] || '';
+  }
+
+  function bindSeg(id, attr, handler) {
+    var seg = document.getElementById(id);
+    seg.addEventListener('click', function (e) {
+      var btn = e.target.closest('button');
+      if (!btn) return;
+      seg.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b === btn); });
+      handler(btn.dataset[attr]);
+    });
+  }
+
+  bindSeg('modeSeg', 'mode', applyMode);
+  bindSeg('pageSeg', 'page', applyPage);
+  range.addEventListener('input', applyWidth);
+  scaleSel.addEventListener('change', function () {
+    document.documentElement.style.setProperty('--scale', scaleSel.value);
+  });
+
+  applyWidth();
+  applyMode('after');
+  applyPage('main');
+
+  // 支持用 URL 参数直达某个状态，便于评审时截图与对比：?mode=before&page=file&w=760&scale=1.25
+  var q = new URLSearchParams(location.search);
+  if (q.get('w')) { range.value = q.get('w'); }
+  if (q.get('scale')) { scaleSel.value = q.get('scale'); document.documentElement.style.setProperty('--scale', scaleSel.value); }
+  applyWidth();
+  if (q.get('mode')) {
+    applyMode(q.get('mode'));
+    document.querySelectorAll('#modeSeg button').forEach(function (b) { b.classList.toggle('on', b.dataset.mode === q.get('mode')); });
+  }
+  if (q.get('page')) {
+    applyPage(q.get('page'));
+    document.querySelectorAll('#pageSeg button').forEach(function (b) { b.classList.toggle('on', b.dataset.page === q.get('page')); });
+  }
+})();
+</script>
+</body>
+</html>
