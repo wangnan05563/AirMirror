@@ -1,0 +1,414 @@
+package io.github.wangnan05563.airmirror.pc.receiver
+
+import io.github.wangnan05563.airmirror.pairing.PairingLink
+import io.github.wangnan05563.airmirror.pc.MdnsAdvertiser
+import io.github.wangnan05563.airmirror.pc.PairingQrPage
+import io.github.wangnan05563.airmirror.pc.QrPairing
+import io.github.wangnan05563.airmirror.pc.p2a.P2ADecoderFactory
+import io.github.wangnan05563.airmirror.pc.p2a.P2AVideoDecoder
+import io.github.wangnan05563.airmirror.pc.p2a.P2AVideoWindow
+import io.github.wangnan05563.airmirror.protocol.Handshake
+import io.github.wangnan05563.airmirror.protocol.Protocol
+import java.awt.image.BufferedImage
+import java.io.IOException
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
+import javax.swing.SwingUtilities
+
+/**
+ * PC 接收端引擎：监听端口 → 握手授权 → FFmpeg 解码 → 窗口渲染，并把可解析的统计行打到标准输出。
+ *
+ * 只做「画面到手」这一段：音频收帧计数但不播放，CONTROL 收帧计数但不注入，H.265 直接跳过并回退上限。
+ * 这三项都是已知缺口，各自有派生单，不在这里半途实现。
+ */
+class PcReceiveEngine(
+    private val port: Int = DEFAULT_PORT,
+    private val deviceName: String = defaultDeviceName(),
+    private val codes: PcPairingCode = PcPairingCode(),
+    private val ceiling: Ceiling = Ceiling(),
+    private val headless: Boolean = false,
+    private val advertise: Boolean = true,
+    private val statsEveryMs: Long = 2_000L,
+    private val onLine: (String) -> Unit = { println(it) },
+) : AutoCloseable {
+
+    data class Ceiling(
+        val width: Int = 1920,
+        val height: Int = 1080,
+        val fps: Int = 30,
+        val bitRateKbps: Int = 8_000,
+        val tierLabel: String = "FHD30",
+    )
+
+    /** 一次会话的观测值；验收口径（首帧耗时、帧率、丢帧、断流）全部由这里派生。 */
+    class SessionStats {
+        val received = AtomicLong()
+        val decoded = AtomicLong()
+        val rendered = AtomicLong()
+        val configFrames = AtomicLong()
+        val audioFrames = AtomicLong()
+        val audioBytes = AtomicLong()
+        val controlFrames = AtomicLong()
+        val hevcSkipped = AtomicLong()
+        val decodeFailed = AtomicLong()
+        val decodeWarmup = AtomicLong()
+        var firstConfigNs = 0L
+        var firstFrameNs = 0L
+        var lastFrameNs = 0L
+        var maxGapMs = 0L
+        var windowMaxGapMs = 0L
+        var lastWindowMaxGapMs = 0L
+        var startupMaxGapMs = 0L
+        var windowBaseDecoded = 0L
+        var windowStartNs = 0L
+        var authNs = 0L
+        @Volatile var decodedSize = ""
+        @Volatile var peerName = ""
+        @Volatile var deviceId = ""
+        @Volatile var protocolVersion = 0
+        @Volatile var secure = false
+        @Volatile var open = true
+
+        fun fps(nowNs: Long): Double {
+            val spanMs = (nowNs - authNs) / 1_000_000L
+            return if (spanMs <= 0L) 0.0 else decoded.get() * 1000.0 / spanMs
+        }
+
+        /** 每次 stats 打印一次的窗口帧率；首帧前的空窗（FFmpeg 预热）不计入分母。 */
+        fun sampleWindowFps(nowNs: Long): Double {
+            val base = windowBaseDecoded
+            val start = windowStartNs
+            windowBaseDecoded = decoded.get()
+            windowStartNs = nowNs
+            lastWindowMaxGapMs = windowMaxGapMs
+            windowMaxGapMs = 0L
+            if (start == 0L) return 0.0
+            val spanMs = (nowNs - start) / 1_000_000L
+            return if (spanMs <= 0L) 0.0 else (windowBaseDecoded - base) * 1000.0 / spanMs
+        }
+    }
+
+    private val running = AtomicBoolean(false)
+    private val sessions = java.util.concurrent.CopyOnWriteArrayList<SessionStats>()
+    @Volatile private var server: ServerSocket? = null
+    @Volatile private var window: P2AVideoWindow? = null
+    @Volatile private var advertiser: MdnsAdvertiser? = null
+    @Volatile private var qrPage: PairingQrPage? = null
+    private var acceptThread: Thread? = null
+    private var codeThread: Thread? = null
+    private var statsThread: Thread? = null
+    private var lastCodeShown = ""
+
+    val listeningPort: Int get() = server?.localPort ?: port
+
+    fun start() {
+        if (!running.compareAndSet(false, true)) return
+        val opened = try {
+            ServerSocket(port)
+        } catch (e: IOException) {
+            running.set(false)
+            throw IOException("PC 接收端无法监听 :$port（端口占用或权限不足）: ${e.message}", e)
+        }
+        server = opened
+        onLine("[listen] port=$port name=$deviceName cap=${codes.code()}")
+        if (advertise) startAdvertiser()
+        showCode(force = true)
+        acceptThread = Thread({ acceptLoop(opened) }, "airmirror-pc-accept").apply { isDaemon = true; start() }
+        codeThread = Thread({ codeLoop() }, "airmirror-pc-code").apply { isDaemon = true; start() }
+        statsThread = Thread({ statsLoop() }, "airmirror-pc-stats").apply { isDaemon = true; start() }
+    }
+
+    /** 只接一笔会话并跑完整个生命周期；供测试与单次验收使用。 */
+    fun acceptOnce(timeoutMs: Int = 30_000): SessionStats {
+        val srv = server ?: throw IllegalStateException("engine not started")
+        srv.soTimeout = timeoutMs
+        val socket = srv.accept()
+        return SessionStats().also { handle(socket, it) }
+    }
+
+    private fun acceptLoop(srv: ServerSocket) {
+        while (running.get()) {
+            val socket = try {
+                srv.accept()
+            } catch (_: IOException) {
+                break // close() 关监听套接字时走这里
+            }
+            val stats = SessionStats()
+            sessions += stats
+            Thread({ handle(socket, stats) }, "airmirror-pc-session").apply { isDaemon = true; start() }
+        }
+    }
+
+    /** 投屏码每 5 秒重新看一次：换码时打一行，操作者能在控制台读到当前码。 */
+    private fun codeLoop() {
+        while (running.get()) {
+            showCode(force = false)
+            sleep(5_000L)
+        }
+    }
+
+    private fun showCode(force: Boolean) {
+        val code = codes.code()
+        if (!force && code == lastCodeShown) return
+        lastCodeShown = code
+        val link = pairingLink(code)
+        onLine("[code] $code ttl=${codes.secondsUntilRotation()}s")
+        // 二维码载荷同时打一行，headless 脚本可以离线复算/比对，不必截图识别
+        onLine("[qr] ${PairingLink.build(link)}")
+        refreshQrPage(link)
+    }
+
+    /**
+     * 待连接页二维码：令牌位用当前投屏码，宿主地址取 mDNS 通告出去的 IPv4。
+     * 手机扫这个码等于「地址 + 码」一次给全，与手输走同一套校验。
+     */
+    private fun pairingLink(code: String): PairingLink.Link {
+        val advertised = advertiser?.advertisedHost.orEmpty()
+        val host = advertised.ifBlank {
+            MdnsAdvertiser.pickSiteLocal()?.joinToString(".") { (it.toInt() and 0xFF).toString() }.orEmpty()
+        }
+        return PairingLink.Link(
+            deviceId = fingerprint(deviceName),
+            name = deviceName,
+            token = code,
+            host = host,
+            port = listeningPort,
+        )
+    }
+
+    private fun refreshQrPage(link: PairingLink.Link) {
+        if (headless) return
+        val image = QrPairing.encode(link)
+        if (image == null) onLine("[warn] 二维码生成失败，仍可用投屏码连接")
+        val page = qrPage ?: runCatching {
+            PairingQrPage(deviceName).also { SwingUtilities.invokeLater { it.isVisible = true } }
+        }.getOrNull().also { qrPage = it }
+        page?.update(link, image)
+    }
+
+    private fun handle(socket: Socket, stats: SessionStats) {
+        val conn = PcReceiverConnection(socket)
+        var decoder: P2AVideoDecoder? = null
+        try {
+            val session = conn.acceptSession(
+                deviceName = deviceName,
+                codes = codes,
+                supportedCapabilities = Handshake.Capability.VIDEO_H264 or Handshake.Capability.AUDIO_AAC,
+            )
+            stats.authNs = System.nanoTime()
+            stats.peerName = session.peerName
+            stats.deviceId = session.deviceId
+            stats.protocolVersion = session.protocolVersion
+            stats.secure = session.anchored
+            onLine(
+                "[auth] peer=${session.peerName} device=${session.deviceId} " +
+                    "ver=${session.protocolVersion} caps=" + "0x%02X".format(session.capabilities) +
+                    " secure=${session.anchored}",
+            )
+            // 上限必须在发端 1.5 秒等待窗内到达，否则它按本机分级直推（可能是 4K）
+            conn.send(Protocol.Frame(Protocol.Type.CONTROL, payload = encode(ceiling)))
+            openWindow(session.peerName)
+            val dec = P2ADecoderFactory.create(preferFfmpeg = true)
+            decoder = dec
+            onLine("[decode] backend=${dec::class.java.simpleName}")
+            var config: ByteArray? = null
+            while (running.get()) {
+                val frame = conn.receive() ?: break
+                when (frame.type) {
+                    Protocol.Type.VIDEO -> {
+                        val newConfig = videoFrame(conn, dec, frame, config, stats)
+                        if (newConfig != null) config = newConfig
+                    }
+                    Protocol.Type.AUDIO -> {
+                        stats.audioFrames.incrementAndGet()
+                        stats.audioBytes.addAndGet(frame.payload.size.toLong())
+                    }
+                    Protocol.Type.CONTROL -> stats.controlFrames.incrementAndGet()
+                    Protocol.Type.PING -> conn.send(Protocol.Frame(Protocol.Type.PONG, payload = frame.payload))
+                    Protocol.Type.BYE -> {
+                        onLine("[bye] peer=${stats.peerName}")
+                        break
+                    }
+                    else -> Unit
+                }
+            }
+        } catch (e: Exception) {
+            onLine("[error] ${e.javaClass.simpleName}: ${e.message}")
+        } finally {
+            stats.open = false
+            runCatching { conn.send(Protocol.Frame(Protocol.Type.BYE)) }
+            runCatching { conn.close() }
+            runCatching { decoder?.close() }
+            onLine("[session] closed peer=${stats.peerName} decoded=${stats.decoded.get()} rendered=${stats.rendered.get()}")
+        }
+    }
+
+    /** 返回新的 config 帧载荷（只在收到 CONFIG 时），供后续切片带上 SPS/PPS。 */
+    private fun videoFrame(
+        conn: PcReceiverConnection,
+        decoder: P2AVideoDecoder,
+        frame: Protocol.Frame,
+        config: ByteArray?,
+        stats: SessionStats,
+    ): ByteArray? {
+        stats.received.incrementAndGet()
+        val now = System.nanoTime()
+        if (frame.flags and Protocol.Flags.CONFIG != 0) {
+            if (frame.flags and Protocol.Flags.CODEC_HEVC != 0) {
+                stats.hevcSkipped.incrementAndGet()
+                // PC 首版没有 H.265 硬解通道：把上限重发一次（不含 codec），逼发端切回 H.264
+                runCatching { conn.send(Protocol.Frame(Protocol.Type.CONTROL, payload = encode(ceiling))) }
+                return null
+            }
+            stats.configFrames.incrementAndGet()
+            if (stats.firstConfigNs == 0L) stats.firstConfigNs = now
+            return frame.payload
+        }
+        if (frame.flags and Protocol.Flags.CODEC_HEVC != 0) {
+            stats.hevcSkipped.incrementAndGet()
+            return null
+        }
+        if (config == null) return null
+        val image = try {
+            decoder.decode(config, frame.payload)
+        } catch (_: Exception) {
+            null
+        }
+        if (image == null) {
+            if (stats.decoded.get() < 240) stats.decodeWarmup.incrementAndGet() else stats.decodeFailed.incrementAndGet()
+            return null
+        }
+        stats.decoded.incrementAndGet()
+        if (stats.decodedSize.isEmpty()) stats.decodedSize = "${image.width}x${image.height}"
+        if (stats.firstFrameNs == 0L) stats.firstFrameNs = now
+        val gapMs = if (stats.lastFrameNs > 0L) (now - stats.lastFrameNs) / 1_000_000L else 0L
+        if (stats.decoded.get() < 240) {
+            if (gapMs > stats.startupMaxGapMs) stats.startupMaxGapMs = gapMs
+        } else if (gapMs > stats.maxGapMs) {
+            stats.maxGapMs = gapMs
+        }
+        if (gapMs > stats.windowMaxGapMs) stats.windowMaxGapMs = gapMs
+        stats.lastFrameNs = now
+        if (render(image, stats)) stats.rendered.incrementAndGet()
+        return null
+    }
+
+    @Volatile private var currentStats: SessionStats = SessionStats()
+
+    private fun render(image: BufferedImage, stats: SessionStats): Boolean {
+        val win = window ?: return false
+        return try {
+            win.showFrame(image, "已连接 · ${stats.peerName}")
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    /** 周期打印统计行，脚本按 `[stats]` 前缀解析；`[summary]` 在退出时给最终值。 */
+    fun statsLoop(stopAtNs: Long = Long.MAX_VALUE) {
+        while (running.get() && System.nanoTime() < stopAtNs) {
+            val s = sessions.lastOrNull()
+            if (s != null) {
+                val now = System.nanoTime()
+                val winFps = s.sampleWindowFps(now)
+                onLine(
+                    "[stats] recv=${s.received.get()} decoded=${s.decoded.get()} rendered=${s.rendered.get()} " +
+                        "fps=${"%.1f".format(s.fps(now))} winFps=${"%.1f".format(winFps)} " +
+                        "gapMax=${s.maxGapMs}ms gapWin=${s.lastWindowMaxGapMs}ms audio=${s.audioFrames.get()}(${s.audioBytes.get()}B) " +
+                        "ctrl=${s.controlFrames.get()} hevcSkip=${s.hevcSkipped.get()} decodeFail=${s.decodeFailed.get()} " +
+                        "warmup=${s.decodeWarmup.get()} size=${s.decodedSize.ifEmpty { "-" }} open=${s.open}",
+                )
+            } else {
+                onLine("[stats] idle code=${codes.code()} locked=${codes.isLocked()}")
+            }
+            sleep(statsEveryMs)
+        }
+    }
+
+    fun summary(): String {
+        val s = sessions.lastOrNull() ?: return "[summary] none"
+        val firstFrameMs = if (s.firstFrameNs > 0L && s.authNs > 0L) (s.firstFrameNs - s.authNs) / 1_000_000L else -1L
+        val configToFrameMs = if (s.firstFrameNs > 0L && s.firstConfigNs > 0L) (s.firstFrameNs - s.firstConfigNs) / 1_000_000L else -1L
+        return "[summary] peer=${s.peerName} secure=${s.secure} recv=${s.received.get()} config=${s.configFrames.get()} " +
+            "decoded=${s.decoded.get()} rendered=${s.rendered.get()} decodeFail=${s.decodeFailed.get()} " +
+            "warmup=${s.decodeWarmup.get()} size=${s.decodedSize.ifEmpty { "-" }} " +
+            "hevcSkip=${s.hevcSkipped.get()} audio=${s.audioFrames.get()} firstFrameMs=$firstFrameMs " +
+            "configToFrameMs=$configToFrameMs gapMaxMs=${s.maxGapMs} startupGapMaxMs=${s.startupMaxGapMs} gapWinMs=${s.lastWindowMaxGapMs}"
+    }
+
+    /** mDNS 通告失败不影响投屏本身：手机还能手输 IP + 码，这里只打一行原因。 */
+    private fun startAdvertiser() {
+        val adv = MdnsAdvertiser(
+            serviceName = deviceName,
+            port = listeningPort,
+            fingerprint = fingerprint(deviceName),
+            onLog = onLine,
+        )
+        advertiser = adv
+        runCatching { adv.start() }.onFailure { onLine("[warn] mDNS 通告异常：${it.javaClass.simpleName}") }
+        val host = adv.advertisedHost
+        if (host.isNotBlank()) onLine("[advertise] $host:$listeningPort")
+    }
+
+    fun openWindow(peerName: String) {
+        if (headless) return
+        if (window != null) return
+        window = try {
+            val win = P2AVideoWindow(peerName)
+            SwingUtilities.invokeLater { win.isVisible = true }
+            win
+        } catch (_: Throwable) {
+            onLine("[warn] 无法创建视频窗口（无图形界面？），改用 --headless 口径只统计")
+            null
+        }
+    }
+
+    override fun close() {
+        running.set(false)
+        runCatching { server?.close() }
+        runCatching { advertiser?.close() }
+        advertiser = null
+        runCatching { window?.dispose() }
+        window = null
+        qrPage?.closeQuietly()
+        qrPage = null
+        acceptThread?.interrupt()
+    }
+
+    private fun sleep(ms: Long) = runCatching { Thread.sleep(ms) }
+
+    companion object {
+        const val DEFAULT_PORT = 41523
+
+        /** 与 Android 侧 `Limit.encode` 同口径的 `k=v&k=v`；不带 `codec` 字段即「只支持 H.264」。 */
+        fun encode(ceiling: Ceiling): ByteArray = buildString {
+            append("w=").append(ceiling.width)
+            append("&h=").append(ceiling.height)
+            append("&fps=").append(ceiling.fps)
+            append("&br=").append(ceiling.bitRateKbps)
+            append("&tier=").append(ceiling.tierLabel)
+        }.toByteArray(Charsets.UTF_8)
+
+        fun defaultDeviceName(): String = try {
+            InetAddress.getLocalHost().hostName.ifBlank { "Windows PC" }
+        } catch (_: Throwable) {
+            "Windows PC"
+        }
+
+        /**
+         * mDNS TXT 里的 `fp`：与 Android 侧「接收端长期身份」同口径，由主机名派生而非随机，
+         * 所以同一台 PC 重启后手机看到的仍是同一条设备，不会在列表里堆重复项。
+         */
+        fun fingerprint(deviceName: String): String = try {
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(("AMRC-PC|" + deviceName.lowercase()).toByteArray(Charsets.UTF_8))
+            "pc-" + digest.take(8).joinToString("") { "%02x".format(it) }
+        } catch (_: Throwable) {
+            "pc-" + deviceName.hashCode().toString(16)
+        }
+    }
+}

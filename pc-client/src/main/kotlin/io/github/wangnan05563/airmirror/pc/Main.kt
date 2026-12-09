@@ -2,6 +2,7 @@ package io.github.wangnan05563.airmirror.pc
 
 import io.github.wangnan05563.airmirror.pc.audio.AudioProfile
 import io.github.wangnan05563.airmirror.pc.audio.AudioProfileStore
+import io.github.wangnan05563.airmirror.pc.receiver.PcReceiveEngine
 import io.github.wangnan05563.airmirror.pc.update.PcUpdateBanner
 import io.github.wangnan05563.airmirror.pc.update.PcUpdateChecker
 import io.github.wangnan05563.airmirror.pc.update.PcUpdateMenu
@@ -591,6 +592,11 @@ object Main {
             WindowCatalog.list().forEach { println(it.displayLine()) }
             return
         }
+        // T05762：PC 作为接收端（Android → PC）。headless 1 只收流统计，供 soak/脚本取证。
+        if (args.firstOrNull() == "--receive") {
+            runReceiver(args.drop(1))
+            return
+        }
         if (args.isNotEmpty()) {
             runCli(args)
             return
@@ -657,6 +663,42 @@ object Main {
             println("AIRMIRROR_PC_SELF_CHECK_FAIL ${t.javaClass.simpleName}: ${t.message}")
             kotlin.system.exitProcess(1)
         }
+    }
+
+    /**
+     * PC 作为接收端（T05762）：`java -jar airmirror-pc.jar --receive port 41523 seconds 120`。
+     * 投屏码打在 `[code]` 行，手机用手输 IP+码即可连；`headless 1` 只收流统计、不建窗口（供脚本用）。
+     */
+    private fun runReceiver(args: List<String>) {
+        val options = args.chunked(2).filter { it.size == 2 }.associate { it[0].removePrefix("--") to it[1] }
+        val seconds = options["seconds"]?.toLongOrNull() ?: 0L
+        val engine = PcReceiveEngine(
+            port = options["port"]?.toIntOrNull() ?: PcReceiveEngine.DEFAULT_PORT,
+            deviceName = options["name"]?.takeIf { it.isNotBlank() } ?: PcReceiveEngine.defaultDeviceName(),
+            ceiling = PcReceiveEngine.Ceiling(
+                width = options["width"]?.toIntOrNull() ?: 1920,
+                height = options["height"]?.toIntOrNull() ?: 1080,
+                fps = options["fps"]?.toIntOrNull() ?: 30,
+                bitRateKbps = options["bitrate"]?.toIntOrNull() ?: 8_000,
+            ),
+            headless = options["headless"] == "1" || options["headless"] == "true",
+            advertise = options["advertise"] != "0",
+        )
+        Runtime.getRuntime().addShutdownHook(Thread { println(engine.summary()); runCatching { engine.close() } })
+        try {
+            engine.start()
+        } catch (t: Throwable) {
+            println("[error] ${t.javaClass.simpleName}: ${t.message}")
+            println("提示：Windows 防火墙首次会弹窗询问，需要允许入站；被拦时可用手机 USB 走 adb reverse tcp:${engine.listeningPort} tcp:${engine.listeningPort}")
+            kotlin.system.exitProcess(1)
+        }
+        println("提示：手机「投屏到电脑」填本机 IPv4 与上面的码；首次连接需在防火墙弹窗点「允许访问」。")
+        val deadline = if (seconds <= 0L) Long.MAX_VALUE else System.currentTimeMillis() + seconds * 1000L
+        while (System.currentTimeMillis() < deadline) {
+            Thread.sleep(500L)
+        }
+        println(engine.summary())
+        engine.close()
     }
 
     private fun runDiscovery(args: List<String>) {

@@ -4,9 +4,12 @@ import com.github.sarxos.webcam.Webcam
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
+import com.google.zxing.EncodeHintType
 import com.google.zxing.MultiFormatReader
 import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.common.HybridBinarizer
+import com.google.zxing.qrcode.QRCodeWriter
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import io.github.wangnan05563.airmirror.pairing.PairingLink
 import java.awt.BorderLayout
 import java.awt.Dimension
@@ -38,6 +41,14 @@ object QrPairing {
 
     fun decode(file: File): PairingLink.Link? =
         runCatching { ImageIO.read(file) }.getOrNull()?.let(::decode)
+
+    /**
+     * 反向：接收端把自己「怎么被连上」画成二维码（T05762 验收「扫码可连接」）。
+     * 令牌位放当前投屏码，与 [io.github.wangnan05563.airmirror.pc.receiver.PcPairingCode] 同生命周期，
+     * 所以扫旧码一样会过期，不需要另发一套长期凭据。
+     */
+    fun encode(link: PairingLink.Link, size: Int = 320): BufferedImage? =
+        QrEncoder.encode(PairingLink.build(link), size)
 }
 
 /** ZXing 纯 Java 解码；不使用 javase 模块，避免再引入一层 AWT 依赖。 */
@@ -58,6 +69,39 @@ object QrDecoder {
         }
         return runCatching { reader.decode(bitmap).text }.getOrNull()
     }
+}
+
+/**
+ * ZXing 二维码编码：只用 core 里的 QRCodeWriter，不引 javase 模块（与解码侧同一口径）。
+ * 纯 Java 生成 BufferedImage，接收端待连接页可直接显示。
+ */
+object QrEncoder {
+    fun encode(text: String, size: Int = 320): BufferedImage? = runCatching {
+        require(size in MIN_SIZE..MAX_SIZE) { "qr size out of range: $size" }
+        val matrix = QRCodeWriter().encode(
+            text,
+            BarcodeFormat.QR_CODE,
+            size,
+            size,
+            mapOf(
+                EncodeHintType.MARGIN to 1,
+                EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M,
+                EncodeHintType.CHARACTER_SET to "UTF-8",
+            ),
+        )
+        val image = BufferedImage(matrix.width, matrix.height, BufferedImage.TYPE_INT_RGB)
+        for (x in 0 until matrix.width) {
+            for (y in 0 until matrix.height) {
+                image.setRGB(x, y, if (matrix.get(x, y)) BLACK else WHITE)
+            }
+        }
+        image
+    }.getOrNull()
+
+    private const val MIN_SIZE = 120
+    private const val MAX_SIZE = 2048
+    private const val BLACK = 0x000000
+    private const val WHITE = 0xFFFFFF
 }
 
 /**

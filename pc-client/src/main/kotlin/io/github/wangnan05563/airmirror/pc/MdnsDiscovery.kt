@@ -333,6 +333,78 @@ internal object MdnsPacket {
         out.write(value and 0xFF)
     }
 
+    /**
+     * 通告包（T05762 接收端：让手机在 mDNS 里发现这台 PC）。
+     * 只有 ANCOUNT=4 的四条资源记录（PTR/SRV/TXT/A 或 AAAA），不回答查询，查询侧仍走 [parse]。
+     */
+    fun announce(
+        serviceType: String,
+        instance: String,
+        host: String,
+        port: Int,
+        addressBytes: ByteArray,
+        txt: Map<String, String>,
+        ttlSeconds: Long = 120L,
+        unique: Boolean = true,
+    ): ByteArray {
+        require(addressBytes.size == 4 || addressBytes.size == 16) { "mDNS address must be 4 or 16 bytes" }
+        val out = ByteArrayOutputStream()
+        writeU16(out, 0) // ID：mDNS 响应固定 0
+        writeU16(out, 0x8400) // QR + AA
+        writeU16(out, 0) // QDCOUNT
+        writeU16(out, 4) // ANCOUNT
+        writeU16(out, 0)
+        writeU16(out, 0)
+        val type = serviceType.trim('.')
+        val classFlag = if (unique) 0x8001 else 1
+        writeRecord(out, type, TYPE_PTR, classFlag, ttlSeconds) { writeName(it, instance) }
+        writeRecord(out, instance, TYPE_SRV, classFlag, ttlSeconds) {
+            writeU16(it, 0); writeU16(it, 0); writeU16(it, port); writeName(it, host)
+        }
+        writeRecord(out, instance, TYPE_TXT, classFlag, ttlSeconds) { writeTxt(it, txt) }
+        writeRecord(out, host, if (addressBytes.size == 4) TYPE_A else TYPE_AAAA, classFlag, ttlSeconds) {
+            it.write(addressBytes)
+        }
+        return out.toByteArray()
+    }
+
+    /** 单条记录：长度前缀由 rdata 的实际字节数回填，避免手写偏移。 */
+    private fun writeRecord(
+        out: ByteArrayOutputStream,
+        name: String,
+        type: Int,
+        cls: Int,
+        ttlSeconds: Long,
+        rdata: (ByteArrayOutputStream) -> Unit,
+    ) {
+        writeName(out, name)
+        writeU16(out, type)
+        writeU16(out, cls)
+        writeU32(out, ttlSeconds)
+        val body = ByteArrayOutputStream()
+        rdata(body)
+        val bytes = body.toByteArray()
+        writeU16(out, bytes.size)
+        out.write(bytes)
+    }
+
+    /** TXT 是「长度字节 + `k=v`」的顺序拼接，空值也要留条目，否则对端按缺字段处理。 */
+    private fun writeTxt(out: ByteArrayOutputStream, txt: Map<String, String>) {
+        for ((key, value) in txt) {
+            val entry = "$key=$value".toByteArray(Charsets.UTF_8)
+            require(entry.size <= 255) { "mDNS TXT entry too long: $key" }
+            out.write(entry.size)
+            out.write(entry)
+        }
+    }
+
+    private fun writeU32(out: ByteArrayOutputStream, value: Long) {
+        out.write(((value ushr 24) and 0xFF).toInt())
+        out.write(((value ushr 16) and 0xFF).toInt())
+        out.write(((value ushr 8) and 0xFF).toInt())
+        out.write((value and 0xFF).toInt())
+    }
+
     private fun readU16(bytes: ByteArray, offset: Int): Int =
         ((bytes[offset].toInt() and 0xFF) shl 8) or (bytes[offset + 1].toInt() and 0xFF)
 
