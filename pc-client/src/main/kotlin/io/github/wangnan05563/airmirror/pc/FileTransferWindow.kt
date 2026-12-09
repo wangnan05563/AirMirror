@@ -127,12 +127,41 @@ class FileTransferWindow(
         }
         taskCard.add(bottom, "growx")
 
-        contentPane = JPanel(
+        val body = object : JPanel(
             MigLayout("insets 0, gap ${PcTheme.scale(12)}, fill, wrap 1", "[grow,fill]"),
-        ).apply {
-            background = PcTheme.surface
-            add(columns, "growx, growy, pushy")
-            add(taskCard, "growx")
+        ), javax.swing.Scrollable {
+            init {
+                isOpaque = false
+                add(columns, "growx, growy, pushy")
+                add(taskCard, "growx")
+            }
+
+            override fun getPreferredScrollableViewportSize(): Dimension = preferredSize
+
+            override fun getScrollableUnitIncrement(
+                visibleRect: java.awt.Rectangle,
+                orientation: Int,
+                direction: Int,
+            ): Int = PcTheme.scale(16)
+
+            override fun getScrollableBlockIncrement(
+                visibleRect: java.awt.Rectangle,
+                orientation: Int,
+                direction: Int,
+            ): Int = visibleRect.height
+
+            override fun getScrollableTracksViewportWidth(): Boolean = true
+
+            // 宽屏让内容直接填满视口，保留原有“任务卡始终可见”的首屏；
+            // 窄屏才允许纵向滚动，避免单列后任务卡被窗口底边裁掉。
+            override fun getScrollableTracksViewportHeight(): Boolean =
+                width >= PcTheme.scale(980)
+        }
+        contentPane = JScrollPane(body).apply {
+            border = BorderFactory.createEmptyBorder()
+            viewport.background = PcTheme.surface
+            verticalScrollBarPolicy = JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED
+            horizontalScrollBarPolicy = JScrollPane.HORIZONTAL_SCROLLBAR_NEVER
         }
 
         session.onListResult = { path, entries, code ->
@@ -260,12 +289,21 @@ class FileTransferWindow(
         val narrow = width < PcTheme.scale(980)
         if (narrow == narrowLayout) return
         narrowLayout = narrow
-        (columns.layout as? MigLayout)?.apply {
-            setLayoutConstraints("insets 0, gap ${PcTheme.scale(12)}, fill")
-            setColumnConstraints(if (narrow) "[grow,fill]" else "[grow,fill,45%][grow,fill,55%]")
-            setRowConstraints(if (narrow) "[grow,fill][grow,fill]" else "[grow,fill]")
-        }
+
+        // MigLayout 的 setColumnConstraints 只改约束缓存，不会把已添加的两栏组件
+        // 重新按新列数摆放；必须重建布局并把现有组件按新方向重新加入。
+        val localPanel = columns.getComponent(0)
+        val remotePanel = columns.getComponent(1)
+        columns.removeAll()
+        columns.layout = MigLayout(
+            "insets 0, gap ${PcTheme.scale(12)}, fill, wrap ${if (narrow) 1 else 2}",
+            if (narrow) "[grow,fill]" else "[grow,fill,45%][grow,fill,55%]",
+            if (narrow) "[grow,fill][grow,fill]" else "[grow,fill]",
+        )
+        columns.add(localPanel, "growx, growy, pushy")
+        columns.add(remotePanel, "growx, growy, pushy")
         columns.revalidate()
+        columns.repaint()
     }
 
     private fun refreshLocal() {
