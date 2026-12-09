@@ -765,6 +765,11 @@ object Main {
         val fps = options["fps"]?.toIntOrNull() ?: 30
         val bitrate = options["bitrate"]?.toIntOrNull() ?: 8000
         val name = options["name"] ?: DEFAULT_DEVICE_NAME
+        // T08698：无界面联调需要显式打开被控/文本/剪贴板授权，默认仍全关，与 GUI 口径一致。
+        val allowControl = options["allow-control"] == "1" || options["allow-control"] == "true"
+        val allowTextInput = options["allow-text-input"] == "1" || options["allow-text-input"] == "true"
+        val allowClipboardSync = options["allow-clipboard-sync"] == "1" || options["allow-clipboard-sync"] == "true"
+        val auditDir = options["audit-dir"]?.takeIf { it.isNotBlank() }?.let { path -> java.io.File(path) }
         val deviceIdOverride = options["device-id"]?.trim()?.takeIf { it.isNotEmpty() }
         val bindAddress = options["bind-address"]?.trim()?.takeIf { it.isNotEmpty() }
         val audio = options["audio"]?.toBooleanStrictOrNull() ?: true
@@ -822,11 +827,18 @@ object Main {
                 codeProvider = codeProvider,
                 deviceId = deviceIdOverride,
                 bindAddress = bindAddress,
+                allowControl = allowControl,
+                allowTextInput = { allowTextInput },
+                allowClipboardSync = { allowClipboardSync },
+                auditDir = auditDir,
             ),
             onStatus = { println("[status] $it") },
             onStats = { println("[stats] frames=${it.frames} fps=${"%.1f".format(it.fps)} req=$fps ${it.label()}") },
         )
         println("[status] 请求档 ${width}x$height@$fps 采集档 $captureMode（实际出帧率见 [stats] 的 fps=/req= 对照）")
+        if (allowControl && (options["auto-allow-control"] == "1" || options["auto-allow-control"] == "true")) {
+            sender.controlRequestHandler = { _, _, respond -> respond(PcControlDecision.ALLOW) }
+        }
         sender.start()
         Runtime.getRuntime().addShutdownHook(Thread { sender.stop() })
         Thread.sleep(Long.MAX_VALUE)
