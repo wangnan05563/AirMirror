@@ -3,6 +3,7 @@ package io.github.wangnan05563.airmirror.p2a
 import android.content.Context
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -149,6 +150,16 @@ class P2AControlOverlayView(context: Context) : FrameLayout(context) {
         val spoken = "${P2AControlOverlayCopy.requestTitle()}，${deviceText.text}，" +
             "${P2AControlOverlayCopy.requestScope()}，${countdownText.text}"
         A11y.describe(promptCard, spoken)
+        // 授权按钮的实际屏幕坐标：自动化/远程验收只能拿到日志，坐标落盘便于精确点击（仅 DEBUG 采集）。
+        post {
+            val allow = IntArray(2)
+            allowAction.getLocationOnScreen(allow)
+            Log.d(
+                "AirMirrorP2AOverlay",
+                "allowAt=${allow[0]},${allow[1]} size=${allowAction.width}x${allowAction.height} " +
+                    "denyAt=${denyAction.left},${denyAction.top}",
+            )
+        }
         denyAction.requestFocus()
         // 无障碍浮层刚挂载时窗口尚未拿到焦点，首帧 requestFocus 可能落空；窗口就绪后再兜底一次。
         post {

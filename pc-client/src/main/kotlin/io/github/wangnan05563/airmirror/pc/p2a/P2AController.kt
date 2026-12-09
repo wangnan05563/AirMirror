@@ -1,0 +1,155 @@
+package io.github.wangnan05563.airmirror.pc.p2a
+
+import io.github.wangnan05563.airmirror.protocol.ControlPacketCodec
+
+/**
+ * PC 端 P2A 控制器：发授权请求、按授权状态门禁输入、把 Android 的 result/stop 落回状态。
+ *
+ * 输入只走一条 seq 序列（鼠标与工具条共用），保证被控端看到单调递增；状态非 ACTIVE 时一个包都不发。
+ */
+class P2AController(
+    val requestId: String,
+    val nonce: String,
+    private val from: String,
+    private val sid: String,
+    private val send: (ByteArray) -> Unit,
+    private val metrics: P2AMetrics,
+    private val nowNs: () -> Long = System::nanoTime,
+    private val nowMs: () -> Long = System::currentTimeMillis,
+    private val onState: (State, String) -> Unit = { _, _ -> },
+) {
+    enum class State(val label: String) {
+        IDLE("idle"),
+        REQUESTING("requesting"),
+        ACTIVE("active"),
+        DENIED("denied"),
+        STOPPED("stopped"),
+        TIMEOUT("timeout"),
+    }
+
+    @Volatile
+    var state: State = State.IDLE
+        private set
+
+    private var seq = 0L
+    private var requestedAtMs = 0L
+
+    val isActive: Boolean get() = state == State.ACTIVE
+
+    /** 发 control_request；被拒/超时前输入一律不发。 */
+    fun start(): Boolean {
+        if (state != State.IDLE) return false
+        requestedAtMs = nowMs()
+        val sent = emit(P2AControlPackets.request(requestId, nonce, from, sid))
+        transition(if (sent) State.REQUESTING else State.DENIED, if (sent) "已发送控制请求" else "控制请求发送失败")
+        return sent
+    }
+
+    /**
+     * 处理对端 CONTROL 载荷；返回 true 表示是本请求的 P2A 事件（已消费）。
+     * 非 P2A / 非本 requestId 的载荷原样放行，不改变状态。
+     */
+    fun onControlPayload(payload: ByteArray): Boolean {
+        val packet = runCatching { ControlPacketCodec.decode(payload) }.getOrNull() ?: return false
+        if (packet.direction != ControlPacketCodec.Direction.P2A) return false
+        if (packet.requestId != requestId) return false
+        return when (packet.op) {
+            ControlPacketCodec.OP_RESULT -> {
+                if (packet.allow == true) {
+                    transition(State.ACTIVE, "已授权 · ${packet.reason.ifEmpty { "ok" }}")
+                } else {
+                    transition(State.DENIED, "被拒绝 · ${packet.reason.ifEmpty { "denied" }}")
+                }
+                true
+            }
+            ControlPacketCodec.OP_STOP -> {
+                transition(State.STOPPED, "被控端已停止 · ${packet.reason.ifEmpty { "user" }}")
+                true
+            }
+            ControlPacketCodec.OP_STATS -> true
+            else -> false
+        }
+    }
+
+    /** 请求超过 35 秒没有任何回应（Android 授权浮层 30 秒超时 + 链路余量）时收口，避免永久挂在 REQUESTING。 */
+    fun checkTimeout(nowMs: Long = this.nowMs()): Boolean {
+        if (state != State.REQUESTING) return false
+        if (nowMs - requestedAtMs < REQUEST_TIMEOUT_MS) return false
+        transition(State.TIMEOUT, "控制请求超时")
+        return true
+    }
+
+    fun tap(x: Double, y: Double, atNs: Long = nowNs()): Boolean {
+        if (!isActive) return false
+        val okDown = emitInput(ControlPacketCodec.InputKind.TAP, ControlPacketCodec.InputAction.DOWN, x, y, null, atNs)
+        return emitInput(ControlPacketCodec.InputKind.TAP, ControlPacketCodec.InputAction.UP, x, y, null, atNs) && okDown
+    }
+
+    /** 按下—移动—抬起；points 至少两个（起点与终点），中间点由窗口按采样率给。 */
+    fun drag(points: List<Pair<Double, Double>>, atNs: Long = nowNs()): Boolean {
+        if (!isActive || points.size < 2) return false
+        val (sx, sy) = points.first()
+        if (!emitInput(ControlPacketCodec.InputKind.DRAG, ControlPacketCodec.InputAction.DOWN, sx, sy, null, atNs)) return false
+        points.drop(1).dropLast(1).forEach { (x, y) ->
+            emitInput(ControlPacketCodec.InputKind.DRAG, ControlPacketCodec.InputAction.MOVE, x, y, null, atNs)
+        }
+        val (ex, ey) = points.last()
+        return emitInput(ControlPacketCodec.InputKind.DRAG, ControlPacketCodec.InputAction.UP, ex, ey, null, atNs)
+    }
+
+    /** 长按：DOWN + UP 两个事件，Android 侧按 600ms 手势落地。 */
+    fun longPress(x: Double, y: Double, atNs: Long = nowNs()): Boolean {
+        if (!isActive) return false
+        val okDown = emitInput(ControlPacketCodec.InputKind.LONG, ControlPacketCodec.InputAction.DOWN, x, y, null, atNs)
+        return emitInput(ControlPacketCodec.InputKind.LONG, ControlPacketCodec.InputAction.UP, x, y, null, atNs) && okDown
+    }
+
+    fun scroll(dy: Int, atNs: Long = nowNs()): Boolean {
+        if (!isActive || dy == 0) return false
+        return emitInput(ControlPacketCodec.InputKind.SCROLL, ControlPacketCodec.InputAction.UP, null, null, dy, atNs)
+    }
+
+    fun global(action: ControlPacketCodec.InputAction, atNs: Long = nowNs()): Boolean {
+        if (!isActive) return false
+        return emitInput(ControlPacketCodec.InputKind.GLOBAL, action, null, null, null, atNs)
+    }
+
+    /** 主动停止：只在已请求/已授权时发一次 control_stop，状态立刻收口。 */
+    fun stop(reason: String = "user"): Boolean {
+        if (state == State.IDLE || state == State.STOPPED || state == State.DENIED) return false
+        val sent = emit(P2AControlPackets.stop(requestId, reason))
+        transition(State.STOPPED, "已停止 · $reason")
+        return sent
+    }
+
+    private fun emitInput(
+        kind: ControlPacketCodec.InputKind,
+        action: ControlPacketCodec.InputAction,
+        x: Double?,
+        y: Double?,
+        dy: Int?,
+        atNs: Long,
+    ): Boolean {
+        synchronized(this) {
+            if (state != State.ACTIVE) return false
+            seq = (seq + 1).coerceAtMost(0xFFFFFFFFL)
+            val bytes = runCatching {
+                P2AControlPackets.input(requestId, seq, kind, action, x, y, dy, atMs = (atNs / 1_000_000L))
+            }.getOrNull() ?: return false
+            val sent = emit(bytes)
+            metrics.recordInputLatency(((nowNs() - atNs) / 1_000_000L).coerceAtLeast(0L))
+            return sent
+        }
+    }
+
+    private fun emit(bytes: ByteArray): Boolean = runCatching { send(bytes); true }.getOrDefault(false)
+
+    private fun transition(next: State, message: String) {
+        state = next
+        onState(next, message)
+    }
+
+    companion object {
+        const val REQUEST_TIMEOUT_MS = 35_000L
+    }
+}

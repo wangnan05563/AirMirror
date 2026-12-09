@@ -148,3 +148,6 @@ docs/**/.~lock.*
 # 截图统一输出到 release/evidence/，随 release/ 一并清理、不进版本库，故不再有例外。
 !docs/assets/**/*.log
 !docs/quality/*.log
+
+# ---- T08702 P2A soak 采样产物（本地证据，按需手动归档）----
+/docs/assets/t08702-p2a-metrics/

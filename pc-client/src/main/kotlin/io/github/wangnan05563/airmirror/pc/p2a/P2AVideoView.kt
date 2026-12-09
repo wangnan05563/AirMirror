@@ -21,6 +21,16 @@ data class P2AContentRect(val x: Int, val y: Int, val width: Int, val height: In
     val isEmpty: Boolean get() = width <= 0 || height <= 0
 }
 
+/** 窗口相机手势（坐标已按内容矩形归一化到 0..1）；由传输层翻译成 P2A 输入包。 */
+sealed class P2APointerGesture {
+    abstract val atNs: Long
+
+    data class Tap(val x: Double, val y: Double, override val atNs: Long) : P2APointerGesture()
+    data class Drag(val points: List<Pair<Double, Double>>, override val atNs: Long) : P2APointerGesture()
+    data class LongPress(val x: Double, val y: Double, override val atNs: Long) : P2APointerGesture()
+    data class Scroll(val dy: Int, override val atNs: Long) : P2APointerGesture()
+}
+
 /** 视频按内容矩形 FIT_CENTER；窗口变化只重算矩形，不拉伸像素。 */
 object P2ALetterbox {
     fun fit(imageWidth: Int, imageHeight: Int, viewWidth: Int, viewHeight: Int): P2AContentRect {
@@ -92,6 +102,7 @@ class P2AVideoWindow(private val deviceName: String) : JFrame("远程 Android ·
     }
     private var requestId = ""
     private var send: ((ByteArray) -> Unit)? = null
+    private var controller: P2AController? = null
     private var seq = 0L
     private var stopStartedNs = 0L
     private var stopLatencyMs: Long? = null
@@ -100,6 +111,14 @@ class P2AVideoWindow(private val deviceName: String) : JFrame("远程 Android ·
     var onNavigate: ((P2AControlAction) -> Unit)? = null
     var onStop: (() -> Unit)? = null
     var onExit: (() -> Unit)? = null
+
+    /** 画面手势回调；未绑定控制器时为空，鼠标只用于唤出工具条。 */
+    var onPointer: ((P2APointerGesture) -> Unit)? = null
+
+    private var pressPoint: Pair<Double, Double>? = null
+    private var pressNs = 0L
+    private var pressMaxDistance = 0.0
+    private val dragPoints = ArrayList<Pair<Double, Double>>()
 
     init {
         minimumSize = Dimension(1024, 720)
@@ -111,7 +130,53 @@ class P2AVideoWindow(private val deviceName: String) : JFrame("远程 Android ·
         contentPane.add(toolbarHost, BorderLayout.SOUTH)
         videoView.addMouseListener(object : MouseAdapter() {
             override fun mouseClicked(e: MouseEvent) = toolbar.reveal()
+
+            override fun mousePressed(e: MouseEvent) {
+                toolbar.reveal()
+                if (!SwingUtilities.isLeftMouseButton(e)) return
+                val point = videoView.normalizedPoint(e.x, e.y) ?: return
+                pressPoint = point
+                pressNs = System.nanoTime()
+                pressMaxDistance = 0.0
+                dragPoints.clear()
+                dragPoints += point
+            }
+
+            override fun mouseReleased(e: MouseEvent) {
+                val start = pressPoint ?: return
+                pressPoint = null
+                val end = videoView.normalizedPoint(e.x, e.y)
+                val sink = onPointer
+                if (end != null && pressMaxDistance > DRAG_THRESHOLD) {
+                    if (dragPoints.last() != end) dragPoints += end
+                    sink?.invoke(P2APointerGesture.Drag(dragPoints.toList(), pressNs))
+                    return
+                }
+                val target = end ?: start
+                val heldMs = (System.nanoTime() - pressNs) / 1_000_000L
+                val gesture = if (heldMs >= LONG_PRESS_MS) {
+                    P2APointerGesture.LongPress(target.first, target.second, pressNs)
+                } else {
+                    P2APointerGesture.Tap(target.first, target.second, pressNs)
+                }
+                sink?.invoke(gesture)
+            }
         })
+        videoView.addMouseMotionListener(object : MouseAdapter() {
+            override fun mouseDragged(e: MouseEvent) {
+                val start = pressPoint ?: return
+                val point = videoView.normalizedPoint(e.x, e.y) ?: return
+                pressMaxDistance = maxOf(pressMaxDistance, distance(start, point))
+                if (dragPoints.size < MAX_DRAG_POINTS && distance(dragPoints.last(), point) > DRAG_SAMPLE_STEP) {
+                    dragPoints += point
+                }
+            }
+        })
+        videoView.addMouseWheelListener { e ->
+            val sink = onPointer ?: return@addMouseWheelListener
+            val dy = e.wheelRotation
+            if (dy != 0) sink(P2APointerGesture.Scroll(dy, System.nanoTime()))
+        }
         toolbar.onAction = ::dispatch
         toolbar.onVisibilityChanged = { visible ->
             toolbarHost.isVisible = visible
@@ -134,9 +199,29 @@ class P2AVideoWindow(private val deviceName: String) : JFrame("远程 Android ·
     fun bindSession(requestId: String, send: (ByteArray) -> Unit) {
         this.requestId = requestId
         this.send = send
+        this.controller = null
         seq = 0L
         stopStartedNs = 0L
         stopLatencyMs = null
+    }
+
+    /** 生产入口：工具条与画面手势统一交给控制器编码，鼠标与按钮共用同一条 seq。 */
+    fun bindController(controller: P2AController) {
+        this.controller = controller
+        this.requestId = controller.requestId
+        this.send = null
+        seq = 0L
+        stopStartedNs = 0L
+        stopLatencyMs = null
+        onPointer = { gesture ->
+            when (gesture) {
+                is P2APointerGesture.Tap -> controller.tap(gesture.x, gesture.y, gesture.atNs)
+                is P2APointerGesture.Drag -> controller.drag(gesture.points, gesture.atNs)
+                is P2APointerGesture.LongPress -> controller.longPress(gesture.x, gesture.y, gesture.atNs)
+                is P2APointerGesture.Scroll -> controller.scroll(gesture.dy, gesture.atNs)
+            }
+            toolbar.reveal()
+        }
     }
 
     fun showFrame(image: BufferedImage, status: String = "已连接") {
@@ -203,6 +288,18 @@ class P2AVideoWindow(private val deviceName: String) : JFrame("远程 Android ·
     }
 
     private fun sendGlobal(action: P2AControlAction) {
+        val ctrl = controller
+        if (ctrl != null) {
+            val input = when (action) {
+                P2AControlAction.BACK -> io.github.wangnan05563.airmirror.protocol.ControlPacketCodec.InputAction.BACK
+                P2AControlAction.HOME -> io.github.wangnan05563.airmirror.protocol.ControlPacketCodec.InputAction.HOME
+                P2AControlAction.RECENTS -> io.github.wangnan05563.airmirror.protocol.ControlPacketCodec.InputAction.RECENTS
+                else -> return
+            }
+            val sent = ctrl.global(input)
+            setStatus(if (sent) "已发送${action.label}" else "未授权，无法发送${action.label}")
+            return
+        }
         val sink = send ?: run {
             setStatus("未绑定会话，无法发送${action.label}")
             return
@@ -223,6 +320,7 @@ class P2AVideoWindow(private val deviceName: String) : JFrame("远程 Android ·
     }
 
     private fun sendStop() {
+        controller?.stop("user")
         if (requestId.isBlank()) return
         val sink = send ?: return
         runCatching { P2AControlCommands.stop(requestId) }
@@ -245,5 +343,21 @@ class P2AVideoWindow(private val deviceName: String) : JFrame("远程 Android ·
     private fun clip(value: String): String {
         val safe = value.ifBlank { "Android 设备" }
         return if (safe.length <= 24) safe else safe.take(24)
+    }
+
+    private fun distance(a: Pair<Double, Double>, b: Pair<Double, Double>): Double {
+        val dx = a.first - b.first
+        val dy = a.second - b.second
+        return kotlin.math.sqrt(dx * dx + dy * dy)
+    }
+
+    private companion object {
+        /** 归一化坐标下的拖动判定：约 1% 画面宽度，低于它按单击处理，避免手抖变拖拽。 */
+        const val DRAG_THRESHOLD = 0.012
+
+        /** 拖动过程中相邻采样点的最小间距，限制 MOVE 包数量。 */
+        const val DRAG_SAMPLE_STEP = 0.01
+        const val MAX_DRAG_POINTS = 10
+        const val LONG_PRESS_MS = 600L
     }
 }

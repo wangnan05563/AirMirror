@@ -139,6 +139,7 @@ class CaptureService : Service() {
     /** 工作线程与主线程（ACTION_STOP / onDestroy）都会读写 */
     @Volatile
     private var connection: StreamConnection? = null
+    private var p2aSendExecutor: java.util.concurrent.ExecutorService? = null
 
     /** 对端读线程发现断链后置位，主循环据此进入 30 秒恢复流程（PRD FS-10） */
     @Volatile
@@ -451,6 +452,19 @@ class CaptureService : Service() {
             val conn = openConnection(host, port, deviceId, credential, tunnel)
             connection = conn
             sessionLocalIp = localIpv4().orEmpty()
+            if (p2a) {
+                // P2A 反向控制走同一条已加密的视频连接：授权结果/停止原因原路回 PC。
+                // 授权按钮在 UI 线程，socket 写必须挪到控制线程，否则 NetworkOnMainThreadException。
+                val executor = p2aSendExecutor ?: java.util.concurrent.Executors
+                    .newSingleThreadExecutor { r -> Thread(r, "airmirror-p2a-control").apply { isDaemon = true } }
+                    .also { p2aSendExecutor = it }
+                P2AControlInbox.sender = { payload ->
+                    executor.execute {
+                        runCatching { conn.send(Protocol.Frame(Protocol.Type.CONTROL, payload = payload)) }
+                            .onFailure { Log.w(TAG, "p2a control send failed: ${Redactor.throwable(it)}") }
+                    }
+                }
+            }
 
             val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             val mediaProjection = manager.getMediaProjection(grant.resultCode, grant.data)
@@ -869,7 +883,7 @@ class CaptureService : Service() {
         // 无超时的 read 会把这条采集线程永久挂住，用户点停止也收不回来。
         conn.setReadTimeout(HANDSHAKE_TIMEOUT_MS)
         val ack = try {
-            conn.connectAsClient(Build.MODEL, mirrorCapabilities(this))
+            conn.connectAsClient(Build.MODEL, mirrorCapabilities(this, p2a))
         } catch (e: Exception) {
             conn.close()
             // 锚校验失败的真实原因（码错/链路被替换）必须原样传给界面，不能落成一句「连不上」
@@ -1071,6 +1085,7 @@ class CaptureService : Service() {
                     Log.i(TAG, "no ceiling in time, using local grade")
                     return Limit.empty()
                 } ?: return Limit.empty()
+                Log.i(TAG, "ceiling wait frame=${frame.type}")
                 if (frame.type == Protocol.Type.CONTROL) return Limit.decode(frame.payload)
             }
             Limit.empty()
@@ -1085,6 +1100,7 @@ class CaptureService : Service() {
     /** 对端的控制帧在这里落地：降档指令换一个更低的档重开编码器 */
     private fun watchPeer(conn: StreamConnection) {
         peerReader = thread(name = "airmirror-sender-rx") {
+            Log.i(TAG, "peer reader started p2a=$p2a")
             try {
                 readPeerLoop(conn)
                 // 读不出来且没有收过 BYE：属于意外断链，交给主循环进入恢复流程
@@ -1102,6 +1118,7 @@ class CaptureService : Service() {
     private fun readPeerLoop(conn: StreamConnection) {
         while (running) {
             val frame = conn.receive() ?: break
+            Log.i(TAG, "peer frame ${frame.type}")
             when (frame.type) {
                 Protocol.Type.CONTROL -> handlePeerControl(frame)
                 Protocol.Type.BYE -> {
@@ -1115,6 +1132,32 @@ class CaptureService : Service() {
 
     /** 对端 CONTROL：接管请求、要求补关键帧、画质上限（没有 op 的 CONTROL 仍是本机上限，PRD 8.4）。 */
     private fun handlePeerControl(frame: Protocol.Frame) {
+        if (p2a) {
+            val control = runCatching { ControlPacketCodec.decode(frame.payload) }
+                .onFailure { Log.w(TAG, "p2a decode failed: ${it.javaClass.simpleName} ${it.message}") }
+                .getOrNull()
+            if (control != null && control.direction == ControlPacketCodec.Direction.P2A) {
+                val error = P2AControlInbox.receive(frame.payload)
+                Log.i(TAG, "p2a control op=${control.op} error=${error.ifEmpty { "none" }}")
+                if (error.isNotEmpty() && control.op == ControlPacketCodec.OP_REQUEST) {
+                    // 无障碍未连接/被撤销时必须立刻回拒绝，不能让 PC 等 35 秒超时
+                    val payload = runCatching {
+                        ControlPacketCodec.Packet(
+                            op = ControlPacketCodec.OP_RESULT,
+                            direction = ControlPacketCodec.Direction.P2A,
+                            requestId = control.requestId,
+                            nonce = control.nonce,
+                            allow = false,
+                            reason = error,
+                        ).encode()
+                    }.getOrNull()
+                    if (payload != null) {
+                        runCatching { connection?.send(Protocol.Frame(Protocol.Type.CONTROL, payload = payload)) }
+                    }
+                }
+                return
+            }
+        }
         val signal = SessionControl.decode(frame.payload)
         when (signal.op) {
             SessionControl.OP_TAKEOVER -> {
@@ -1326,6 +1369,11 @@ class CaptureService : Service() {
         SenderReport.quality = ""
         SenderControl.paused = false
         SenderControl.clearTakeover()
+        if (p2a) {
+            P2AControlInbox.sender = null
+            p2aSendExecutor?.shutdownNow()
+            p2aSendExecutor = null
+        }
         displayManager?.unregisterDisplayListener(displayListener)
         displayManager = null
         peerReader?.join(500)
@@ -1448,10 +1496,11 @@ class CaptureService : Service() {
 
         /**
          * P2A 被控能力按本机权限门实时计算：未开总开关、未开无障碍或 API 过低时一个位也不发。
+         * 只在本次会话确实按 P2A 口径采集（`p2a=true`）时才声明，避免普通投屏也招来控制请求。
          * 媒体位保持常量，避免能力声明反过来影响既有投屏协商。
          */
-        private fun mirrorCapabilities(context: android.content.Context): Int =
-            MIRROR_CAPABILITIES or P2APermissionWizard.state(context).capabilityBits
+        private fun mirrorCapabilities(context: android.content.Context, p2a: Boolean): Int =
+            MIRROR_CAPABILITIES or if (p2a) P2APermissionWizard.state(context).capabilityBits else 0
 
         /** 采不到样本超过这个时长判为「声音被占用」（PRD FS-06 异常表 1 秒） */
         private const val AUDIO_GAP_MS = AvSync.INTERRUPT_MS

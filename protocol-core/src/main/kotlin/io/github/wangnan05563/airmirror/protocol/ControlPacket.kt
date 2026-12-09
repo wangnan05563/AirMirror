@@ -14,7 +14,9 @@ import java.util.Locale
  * 已知 op 的任何非法字段整帧拒绝，不做部分注入。
  */
 object ControlPacketCodec {
-    const val MAX_PAYLOAD_BYTES = 200
+    // request 帧要带 from/sid/requestId/nonce/controllerType，真实设备名 + 96 字节 sid 上限时
+    // 200 字节装不下（P2A 实测 bad_payload: too_large），放宽到 384：仍然只是几帧控制载荷的量级。
+    const val MAX_PAYLOAD_BYTES = 384
     const val MAX_KEY_BYTES = 32
     const val MAX_VALUE_BYTES = 96
     const val MAX_REQUEST_ID_BYTES = 64

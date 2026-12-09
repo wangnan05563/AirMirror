@@ -668,6 +668,7 @@ object Main {
     /**
      * PC 作为接收端（T05762）：`java -jar airmirror-pc.jar --receive port 41523 seconds 120`。
      * 投屏码打在 `[code]` 行，手机用手输 IP+码即可连；`headless 1` 只收流统计、不建窗口（供脚本用）。
+     * `p2a 1` 额外承担 P2A 控制器（授权后窗口可反向控制），`metrics-file` 落机器可读指标供 soak 读取。
      */
     private fun runReceiver(args: List<String>) {
         val options = args.chunked(2).filter { it.size == 2 }.associate { it[0].removePrefix("--") to it[1] }
@@ -683,6 +684,9 @@ object Main {
             ),
             headless = options["headless"] == "1" || options["headless"] == "true",
             advertise = options["advertise"] != "0",
+            p2a = options["p2a"] == "1" || options["p2a"] == "true",
+            p2aHomeOnce = options["p2a-home"] == "1" || options["p2a-home"] == "true",
+            metricsFile = options["metrics-file"]?.takeIf { it.isNotBlank() },
         )
         Runtime.getRuntime().addShutdownHook(Thread { println(engine.summary()); runCatching { engine.close() } })
         try {

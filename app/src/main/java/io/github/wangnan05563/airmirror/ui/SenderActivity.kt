@@ -1627,6 +1627,11 @@ class SenderActivity : Activity() {
             putExtra(CaptureService.EXTRA_RESULT_DATA, data)
             putExtra(CaptureService.EXTRA_DEVICE_ID, store.deviceId())
             putExtra(CaptureService.EXTRA_CREDENTIAL, pendingCredential)
+            // 「允许被控制」开启时，本次投屏同时承担 P2A 被控端：PC 可请求反向控制（授权浮层仍逐次确认）
+            putExtra(
+                CaptureService.EXTRA_P2A,
+                io.github.wangnan05563.airmirror.p2a.P2AInjectionPolicy.isControlEnabled(this@SenderActivity),
+            )
             if (token != null) {
                 // 跨网没有可解析的 host/port：只带进程内 token，服务端按 token 取已打通的隧道
                 putExtra(CaptureService.EXTRA_CROSS_NET_TOKEN, token)

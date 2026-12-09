@@ -4,7 +4,10 @@ import io.github.wangnan05563.airmirror.pairing.PairingLink
 import io.github.wangnan05563.airmirror.pc.MdnsAdvertiser
 import io.github.wangnan05563.airmirror.pc.PairingQrPage
 import io.github.wangnan05563.airmirror.pc.QrPairing
+import io.github.wangnan05563.airmirror.pc.p2a.P2AController
+import io.github.wangnan05563.airmirror.pc.p2a.P2AControlPackets
 import io.github.wangnan05563.airmirror.pc.p2a.P2ADecoderFactory
+import io.github.wangnan05563.airmirror.pc.p2a.P2AMetrics
 import io.github.wangnan05563.airmirror.pc.p2a.P2AVideoDecoder
 import io.github.wangnan05563.airmirror.pc.p2a.P2AVideoWindow
 import io.github.wangnan05563.airmirror.protocol.Handshake
@@ -31,6 +34,9 @@ class PcReceiveEngine(
     private val ceiling: Ceiling = Ceiling(),
     private val headless: Boolean = false,
     private val advertise: Boolean = true,
+    private val p2a: Boolean = false,
+    private val p2aHomeOnce: Boolean = false,
+    private val metricsFile: String? = null,
     private val statsEveryMs: Long = 2_000L,
     private val onLine: (String) -> Unit = { println(it) },
 ) : AutoCloseable {
@@ -52,6 +58,7 @@ class PcReceiveEngine(
         val audioFrames = AtomicLong()
         val audioBytes = AtomicLong()
         val controlFrames = AtomicLong()
+        val controlIgnored = AtomicLong()
         val hevcSkipped = AtomicLong()
         val decodeFailed = AtomicLong()
         val decodeWarmup = AtomicLong()
@@ -93,8 +100,10 @@ class PcReceiveEngine(
 
     private val running = AtomicBoolean(false)
     private val sessions = java.util.concurrent.CopyOnWriteArrayList<SessionStats>()
+    private val metrics = P2AMetrics()
     @Volatile private var server: ServerSocket? = null
     @Volatile private var window: P2AVideoWindow? = null
+    @Volatile private var controller: P2AController? = null
     @Volatile private var advertiser: MdnsAdvertiser? = null
     @Volatile private var qrPage: PairingQrPage? = null
     private var acceptThread: Thread? = null
@@ -114,6 +123,10 @@ class PcReceiveEngine(
         }
         server = opened
         onLine("[listen] port=$port name=$deviceName cap=${codes.code()}")
+        if (p2a) {
+            metrics.start()
+            onLine("[p2a] mode=controller 等待 Android 声明 CONTROL_P2A（手机需开启「允许被控制」）")
+        }
         if (advertise) startAdvertiser()
         showCode(force = true)
         acceptThread = Thread({ acceptLoop(opened) }, "airmirror-pc-accept").apply { isDaemon = true; start() }
@@ -196,7 +209,8 @@ class PcReceiveEngine(
             val session = conn.acceptSession(
                 deviceName = deviceName,
                 codes = codes,
-                supportedCapabilities = Handshake.Capability.VIDEO_H264 or Handshake.Capability.AUDIO_AAC,
+                supportedCapabilities = Handshake.Capability.VIDEO_H264 or Handshake.Capability.AUDIO_AAC or
+                    if (p2a) Handshake.Capability.CONTROL_P2A else 0,
             )
             stats.authNs = System.nanoTime()
             stats.peerName = session.peerName
@@ -211,6 +225,7 @@ class PcReceiveEngine(
             // 上限必须在发端 1.5 秒等待窗内到达，否则它按本机分级直推（可能是 4K）
             conn.send(Protocol.Frame(Protocol.Type.CONTROL, payload = encode(ceiling)))
             openWindow(session.peerName)
+            if (p2a) startP2A(conn, session)
             val dec = P2ADecoderFactory.create(preferFfmpeg = true)
             decoder = dec
             onLine("[decode] backend=${dec::class.java.simpleName}")
@@ -226,7 +241,14 @@ class PcReceiveEngine(
                         stats.audioFrames.incrementAndGet()
                         stats.audioBytes.addAndGet(frame.payload.size.toLong())
                     }
-                    Protocol.Type.CONTROL -> stats.controlFrames.incrementAndGet()
+                    Protocol.Type.CONTROL -> {
+                        stats.controlFrames.incrementAndGet()
+                        val ctrl = controller
+                        if (ctrl == null || !ctrl.onControlPayload(frame.payload)) {
+                            // 投屏控制（接管/同步/画质上限）走原有分支；这里只记录未消费的 CONTROL
+                            stats.controlIgnored.incrementAndGet()
+                        }
+                    }
                     Protocol.Type.PING -> conn.send(Protocol.Frame(Protocol.Type.PONG, payload = frame.payload))
                     Protocol.Type.BYE -> {
                         onLine("[bye] peer=${stats.peerName}")
@@ -244,6 +266,43 @@ class PcReceiveEngine(
             runCatching { decoder?.close() }
             onLine("[session] closed peer=${stats.peerName} decoded=${stats.decoded.get()} rendered=${stats.rendered.get()}")
         }
+    }
+
+    /**
+     * P2A 生产入口：PC 作控制器，在视频这条已授权的连接上发 control_request，
+     * 授权后把窗口手势与工具条接到同一控制器。被控端未声明能力时只打一行原因，不影响看画面。
+     */
+    private fun startP2A(conn: PcReceiverConnection, session: PcReceiverConnection.Session) {
+        if (session.capabilities and Handshake.Capability.CONTROL_P2A == 0) {
+            onLine("[p2a] peer=${session.peerName} 未声明 CONTROL_P2A；检查手机「允许被控制」与无障碍服务")
+            return
+        }
+        lateinit var ctrl: P2AController
+        ctrl = P2AController(
+            requestId = P2AControlPackets.newRequestId(),
+            nonce = P2AControlPackets.newNonce(),
+            from = deviceName,
+            sid = "pc-" + fingerprint(deviceName),
+            send = { payload -> conn.send(Protocol.Frame(Protocol.Type.CONTROL, payload = payload)) },
+            metrics = metrics,
+            onState = { state, message ->
+                onLine("[p2a] state=${state.label} $message")
+                window?.setStatus(message)
+                if (state == P2AController.State.ACTIVE) {
+                    window?.bindController(ctrl)
+                    if (p2aHomeOnce) {
+                        // 无鼠标环境的端到端自检：授权后按一次 HOME，用前台应用变化证明注入真的落地
+                        Thread {
+                            sleep(800L)
+                            val sent = ctrl.global(io.github.wangnan05563.airmirror.protocol.ControlPacketCodec.InputAction.HOME)
+                            onLine("[p2a] selftest home sent=$sent")
+                        }.apply { isDaemon = true; start() }
+                    }
+                }
+            },
+        )
+        controller = ctrl
+        ctrl.start()
     }
 
     /** 返回新的 config 帧载荷（只在收到 CONFIG 时），供后续切片带上 SPS/PPS。 */
@@ -308,6 +367,29 @@ class PcReceiveEngine(
         }
     }
 
+    /** 三项验收指标的 PC 落点：CPU 增量、输入发送 P95、视频丢帧/解码失败；同时写机器可读 JSON。 */
+    private fun emitP2AMetrics(s: SessionStats?) {
+        controller?.checkTimeout()
+        val snap = metrics.snapshot(
+            received = s?.received?.get() ?: 0L,
+            decoded = s?.decoded?.get() ?: 0L,
+            decodeFail = s?.decodeFailed?.get() ?: 0L,
+            gapMaxMs = s?.maxGapMs ?: 0L,
+            warmupFail = s?.decodeWarmup?.get() ?: 0L,
+            state = controller?.state?.label ?: "none",
+            peer = s?.peerName.orEmpty(),
+        )
+        onLine(
+            "[p2a] cpu=${"%.1f".format(snap.cpuPercent)}% p95=${snap.inputP95Ms}ms n=${snap.inputCount} " +
+                "max=${snap.inputMaxMs}ms videoDrop=${snap.videoDrop} decodeFail=${snap.decodeFail} " +
+                "gapMax=${snap.gapMaxMs}ms state=${snap.p2aState} peer=${snap.peer}",
+        )
+        metricsFile?.let { path ->
+            runCatching { metrics.writeJson(java.io.File(path), snap) }
+                .onFailure { onLine("[warn] 指标文件写入失败：${it.javaClass.simpleName}") }
+        }
+    }
+
     /** 周期打印统计行，脚本按 `[stats]` 前缀解析；`[summary]` 在退出时给最终值。 */
     fun statsLoop(stopAtNs: Long = Long.MAX_VALUE) {
         while (running.get() && System.nanoTime() < stopAtNs) {
@@ -325,6 +407,7 @@ class PcReceiveEngine(
             } else {
                 onLine("[stats] idle code=${codes.code()} locked=${codes.isLocked()}")
             }
+            if (p2a) emitP2AMetrics(s)
             sleep(statsEveryMs)
         }
     }
@@ -333,11 +416,27 @@ class PcReceiveEngine(
         val s = sessions.lastOrNull() ?: return "[summary] none"
         val firstFrameMs = if (s.firstFrameNs > 0L && s.authNs > 0L) (s.firstFrameNs - s.authNs) / 1_000_000L else -1L
         val configToFrameMs = if (s.firstFrameNs > 0L && s.firstConfigNs > 0L) (s.firstFrameNs - s.firstConfigNs) / 1_000_000L else -1L
+        val p2aPart = if (p2a) {
+            val snap = metrics.snapshot(
+                received = s.received.get(),
+                decoded = s.decoded.get(),
+                decodeFail = s.decodeFailed.get(),
+                gapMaxMs = s.maxGapMs,
+                warmupFail = s.decodeWarmup.get(),
+                state = controller?.state?.label ?: "none",
+                peer = s.peerName,
+            )
+            " p2aState=${snap.p2aState} cpuPercent=${snap.cpuPercent} inputP95Ms=${snap.inputP95Ms} " +
+                "inputCount=${snap.inputCount} videoDrop=${snap.videoDrop}"
+        } else {
+            ""
+        }
         return "[summary] peer=${s.peerName} secure=${s.secure} recv=${s.received.get()} config=${s.configFrames.get()} " +
             "decoded=${s.decoded.get()} rendered=${s.rendered.get()} decodeFail=${s.decodeFailed.get()} " +
             "warmup=${s.decodeWarmup.get()} size=${s.decodedSize.ifEmpty { "-" }} " +
             "hevcSkip=${s.hevcSkipped.get()} audio=${s.audioFrames.get()} firstFrameMs=$firstFrameMs " +
-            "configToFrameMs=$configToFrameMs gapMaxMs=${s.maxGapMs} startupGapMaxMs=${s.startupMaxGapMs} gapWinMs=${s.lastWindowMaxGapMs}"
+            "configToFrameMs=$configToFrameMs gapMaxMs=${s.maxGapMs} startupGapMaxMs=${s.startupMaxGapMs} " +
+            "gapWinMs=${s.lastWindowMaxGapMs}$p2aPart"
     }
 
     /** mDNS 通告失败不影响投屏本身：手机还能手输 IP + 码，这里只打一行原因。 */
@@ -369,6 +468,9 @@ class PcReceiveEngine(
 
     override fun close() {
         running.set(false)
+        runCatching { controller?.stop("close") }
+        controller = null
+        if (p2a) emitP2AMetrics(sessions.lastOrNull())
         runCatching { server?.close() }
         runCatching { advertiser?.close() }
         advertiser = null

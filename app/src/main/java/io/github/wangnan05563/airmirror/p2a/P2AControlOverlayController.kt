@@ -44,6 +44,12 @@ class P2AControlOverlayController(private val service: AccessibilityService) {
     }
 
     fun showRequest(from: String, seconds: Int = P2AControlOverlayCopy.COUNTDOWN_SECONDS): Boolean {
+        // P2A 的 control_request 从 socket 读线程进来，addView 必须回主线程，否则
+        // ViewRootImpl 直接抛 CalledFromWrongThreadException（实测 attach failed: RuntimeException）。
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            handler.post { showRequest(from, seconds) }
+            return true
+        }
         if (!ensureView()) return false
         terminalHide?.let(handler::removeCallbacks)
         remaining = seconds
@@ -53,12 +59,20 @@ class P2AControlOverlayController(private val service: AccessibilityService) {
     }
 
     fun showActive(from: String) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            handler.post { showActive(from) }
+            return
+        }
         stopCountdown()
         if (!ensureView()) return
         view?.showActive(from)
     }
 
     fun showTerminal(reason: String, autoHideMs: Long = 2500L) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            handler.post { showTerminal(reason, autoHideMs) }
+            return
+        }
         stopCountdown()
         if (!ensureView()) return
         view?.showTerminal(reason)
@@ -112,7 +126,7 @@ class P2AControlOverlayController(private val service: AccessibilityService) {
             view = next
             true
         } catch (error: Throwable) {
-            Log.w(TAG, "p2a overlay attach failed: ${error.javaClass.simpleName}")
+            Log.w(TAG, "p2a overlay attach failed: ${error.javaClass.simpleName}: ${error.message}")
             false
         }
     }
