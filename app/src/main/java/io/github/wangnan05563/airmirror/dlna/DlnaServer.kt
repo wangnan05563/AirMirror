@@ -61,6 +61,13 @@ class DlnaServer(
      */
     private val clients: MutableSet<Socket> = java.util.Collections.synchronizedSet(HashSet())
 
+    /**
+     * 描述与 SCPD 是纯静态 XML：控制点每次发现都会重新拉取，重复拼接只是白烧 CPU。
+     * 描述按「本机地址 + 设备名」缓存，换网或改名自然落到新 key，不会返回旧 URLBase。
+     */
+    private val descriptionCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val scpdCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+
     @Volatile
     private var running = false
 
@@ -236,10 +243,11 @@ class DlnaServer(
                 if (running) Log.w(TAG, "accept failed: ${Redactor.throwable(e)}") else return
                 continue
             }
-            // 超限直接关掉、不起线程：控制点正常只会开描述/SOAP/媒体流三四个连接，16 足够
+            // 超限不起线程：控制点正常只会开描述/SOAP/媒体流三四个连接，16 足够。
+            // 回 503 而不是静默断连，让控制点能区分「设备忙」与「设备离线」。
             if (clients.size >= MAX_CLIENTS) {
                 Log.w(TAG, "request shed: ${clients.size} in flight")
-                runCatching { client.close() }
+                runCatching { rejectBusy(client) }
                 continue
             }
             clients.add(client)
@@ -250,6 +258,25 @@ class DlnaServer(
                 clients.remove(client)
             }
         }
+    }
+
+    /**
+     * 超限拒绝：先写出 503 再关连接。
+     *
+     * 为什么不是直接 close：控制点对「连接被重置」只能按设备不可达处理，
+     * 用户看到的是「投屏失败」；503 + Retry-After 才能表达「设备在，但忙」。
+     * 写完先排空残留请求再 close，避免内核回 RST 冲掉响应。
+     */
+    private fun rejectBusy(client: Socket) {
+        runCatching {
+            client.soTimeout = BUSY_DRAIN_TIMEOUT_MS
+            write(client, 503, "text/plain", "busy", extra = listOf("Retry-After: 1"))
+            client.shutdownOutput()
+            val input = client.getInputStream()
+            val buffer = ByteArray(1024)
+            while (input.read(buffer) > 0) Unit
+        }
+        runCatching { client.close() }
     }
 
     private fun serve(client: Socket, friendlyName: String, ip: String) {
@@ -299,8 +326,12 @@ class DlnaServer(
             method == "GET" && (clean == "/description.xml" || clean == "/root.xml" || clean == "/device.xml") -> {
                 // URLBase 必须按“请求这一刻”的本机地址生成。启动时缓存 IP 会让 Wi-Fi/有线换地址后
                 // 描述文件继续指向旧网段，控制点能搜到却打不开控制 URL，表现就是“投播总是失败”。
+                // 这里缓存的是「同一地址 + 设备名」下的 XML 字符串，换网或改名自然落到新 key。
                 val baseIp = localIpv4() ?: ip
-                Triple(200, MIME_XML, Upnp.deviceXml(Upnp.Device(uuid, friendlyName, "http://$baseIp:$httpPort/")))
+                val xml = descriptionCache.computeIfAbsent("$baseIp|$friendlyName") {
+                    Upnp.deviceXml(Upnp.Device(uuid, friendlyName, "http://$baseIp:$httpPort/"))
+                }
+                Triple(200, MIME_XML, xml)
             }
 
             method == "GET" && clean.startsWith("/scpd/") -> {
@@ -310,8 +341,11 @@ class DlnaServer(
                     "ConnectionManager" -> Upnp.ID_CONNECTION_MANAGER
                     else -> ""
                 }
-                val xml = Upnp.scpdXml(serviceId)
-                if (xml == null) null else Triple(200, MIME_XML, xml)
+                val cached = scpdCache[serviceId]
+                if (cached != null) return Triple(200, MIME_XML, cached)
+                val xml = Upnp.scpdXml(serviceId) ?: return null
+                scpdCache[serviceId] = xml
+                Triple(200, MIME_XML, xml)
             }
 
             method == "GET" && clean == "/" -> Triple(200, "text/html", page(friendlyName))
@@ -681,7 +715,13 @@ class DlnaServer(
         val bytes = payload.toByteArray(Charsets.UTF_8)
         val out = client.getOutputStream()
         val head = buildString {
-            append("HTTP/1.1 ").append(status).append(if (status == 200) " OK" else " Error").append("\r\n")
+            append("HTTP/1.1 ").append(status).append(
+                when (status) {
+                    200 -> " OK"
+                    503 -> " Service Unavailable"
+                    else -> " Error"
+                },
+            ).append("\r\n")
             append("Content-Type: ").append(contentType).append("; charset=\"utf-8\"\r\n")
             append("Content-Length: ").append(bytes.size).append("\r\n")
             append("Server: ").append(Ssdp.SERVER).append("\r\n")
@@ -787,9 +827,13 @@ class DlnaServer(
 
         /** 同时处理的 HTTP 请求上限（描述 / SOAP / 媒体流合计） */
         const val MAX_CLIENTS = 16
+
+        /** 超限拒绝时排空残留请求的窗口：只为避免 close 回 RST 冲掉 503，不承担完整请求体 */
+        private const val BUSY_DRAIN_TIMEOUT_MS = 100
         const val PREFS = "airmirror-dlna"
         const val PREF_UUID = "uuid"
         const val PREF_UUID_V2 = "uuid_v2"
+
         /**
          * T06954：SSDP uuid 也是可关联到本机长期身份的标识，不再明文落盘。
          * 旧 `uuid` 首次读取时迁到 AndroidKeyStore 密文并删除；密钥不可用时只返回本次进程内的随机值，

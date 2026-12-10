@@ -96,10 +96,12 @@ class BrowserCastServer(
                     continue
                 }
                 // 每个连接一条线程：只加读超时挡不住「开几千个连接、每个慢慢发」，
-                // 线程与栈内存会先被占满。与接收端私有通道同一口径，超出的当场断开、连线程都不起。
+                // 线程与栈内存会先被占满。与接收端私有通道同一口径，超出的不起线程处理。
                 // 浏览器投屏同时只会有几台设备，8 条足够。
                 if (clients.size >= MAX_CLIENTS) {
-                    runCatching { client.close() }
+                    // 直接 close 只会让浏览器看到「连接被重置」，用户分不清「服务忙」与「网络坏了」；
+                    // 回 503 + Retry-After，拒绝成本仍是一条静态响应，不新建线程。
+                    runCatching { rejectBusy(client) }
                     continue
                 }
                 clients.add(client)
@@ -125,6 +127,34 @@ class BrowserCastServer(
         synchronized(clients) { clients.toList() }.forEach { runCatching { it.close() } }
         synchronized(clients) { clients.clear() }
         dir.listFiles()?.forEach { runCatching { it.delete() } }
+    }
+
+    /**
+     * 超限拒绝：先写出 503 再关连接。
+     *
+     * 为什么不是直接 close：浏览器对「连接被重置」只能显示网络错误，用户无法知道是大屏忙。
+     * 为什么还要读掉残留请求：客户端可能正在发上传体，未读完就 close 会让内核回 RST，
+     * 把刚写出的 503 一起冲掉；只给很短的排空窗口，避免拖住 accept 循环。
+     */
+    private fun rejectBusy(client: Socket) {
+        runCatching {
+            client.soTimeout = BUSY_DRAIN_TIMEOUT_MS
+            val body = "busy".toByteArray(Charsets.UTF_8)
+            val head = "HTTP/1.1 503 Service Unavailable\r\n" +
+                "Content-Type: $MIME_TEXT_PLAIN\r\n" +
+                "Content-Length: ${body.size}\r\n" +
+                "Retry-After: 1\r\n" +
+                "Connection: close\r\n\r\n"
+            val out = client.getOutputStream()
+            out.write(head.toByteArray(Charsets.US_ASCII))
+            out.write(body)
+            out.flush()
+            client.shutdownOutput()
+            val input = client.getInputStream()
+            val buffer = ByteArray(1024)
+            while (input.read(buffer) > 0) Unit
+        }
+        runCatching { client.close() }
     }
 
     private fun serve(client: Socket) {
@@ -273,6 +303,9 @@ class BrowserCastServer(
 
         /** 请求头必须在这个时间内读完：正常浏览器几百毫秒就发完了 */
         const val DEFAULT_HEAD_TIMEOUT_MS = 10_000
+
+        /** 超限拒绝时排空残留请求的窗口：只为避免 close 回 RST 冲掉 503，不承担完整上传 */
+        private const val BUSY_DRAIN_TIMEOUT_MS = 100
 
         /**
          * 文件体的读超时。它约束的是「连续多久收不到字节」，不是整个上传的总时长：

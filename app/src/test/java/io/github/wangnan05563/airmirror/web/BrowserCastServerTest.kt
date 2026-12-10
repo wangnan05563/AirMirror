@@ -237,9 +237,10 @@ class BrowserCastServerTest {
     }
 
     @Test
-    fun `并发连接超过上限会被当场断开`() {
+    fun `并发连接超过上限会收到 503 而不是被静默断开`() {
         // 只加读超时挡不住「开几千个连接、每个慢慢发」：线程与栈内存会先被占满。
-        // 这里用 10 秒读超时，确保被拒的第 N+1 条不是靠超时退出，而是当场被服务端关闭。
+        // 这里用 10 秒读超时，确保被拒的第 N+1 条不是靠超时退出。
+        // 拒绝方式必须是 503：直接 close 只会让浏览器显示「连接被重置」，用户分不清服务忙与网络故障。
         server = BrowserCastServer(
             dir,
             BrowserCastServer.DEFAULT_MAX_BYTES,
@@ -261,7 +262,9 @@ class BrowserCastServerTest {
             Thread.sleep(800)
             Socket(InetAddress.getByName("127.0.0.1"), port).use { extra ->
                 extra.soTimeout = 3_000
-                assertEquals("超过上限的连接必须当场关闭", -1, extra.getInputStream().read())
+                val reply = String(extra.getInputStream().readBytes(), Charsets.US_ASCII)
+                assertTrue("超限必须返回 503，实际：$reply", reply.startsWith("HTTP/1.1 503"))
+                assertTrue("503 必须带 Retry-After，实际：$reply", reply.contains("Retry-After: 1"))
             }
         } finally {
             held.forEach { runCatching { it.close() } }
