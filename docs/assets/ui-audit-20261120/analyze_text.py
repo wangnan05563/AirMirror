@@ -1,6 +1,6 @@
 from PIL import Image
 
-p = r'D:\code\otherProjects\AirMirror\docs\assets\ui-audit-20261120\main-411.png'
+p = r'D:\code\AirMirror\docs\assets\ui-audit-20261120\main-411.png'
 im = Image.open(p).convert('RGB')
 regions = {
     'title': (63, 681, 1017, 793),

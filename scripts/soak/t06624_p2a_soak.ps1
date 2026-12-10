@@ -6,7 +6,7 @@ param(
     [string]$Serial = 'emulator-5554',
     [string]$Package = 'io.github.wangnan05563.airmirror',
     [string]$RequestId = 'req06624soak0002',
-    [string]$OutDir = 'D:\code\otherProjects\AirMirror\docs\assets\t06624-p2a-soak-20261128'
+    [string]$OutDir = 'D:\code\AirMirror\docs\assets\t06624-p2a-soak-20261128'
 )
 
 $ErrorActionPreference = 'Stop'
