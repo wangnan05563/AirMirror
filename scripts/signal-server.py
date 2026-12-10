@@ -7,7 +7,11 @@
 看不到投屏码原文、画面、音频或文件名。
 
 部署：默认监听 0.0.0.0:8787，Android 端在「跨网信令」设置里填 http://<主机>:8787。
-生产使用必须放在 TLS 反向代理之后，并对公网做限流；本文件是参考实现，不内置鉴权。
+生产使用必须放在 TLS 反向代理之后，并对公网做限流。
+
+鉴权：配对成功的 200 回执通过 X-AirMirror-Session-Token 下发 128 位一次性会话 token；
+候选上报必须带「本角色」的 token，候选查询/放弃可带任一角色 token，缺失或不匹配一律 403。
+访问日志只记方法+路由，不记 query/请求行，避免 sessionId 与候选地址进入日志。
 
 用法：python scripts/signal-server.py --host 0.0.0.0 --port 8787
 协议：与 app/src/main/java/.../crossnet/CrossNetProtocol.kt 保持一致。
@@ -16,10 +20,15 @@ import argparse
 import hashlib
 import hmac
 import json
+import logging
+import logging.handlers
 import os
+import queue
 import socketserver
+import sys
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 MAGIC = b"AMCX"
@@ -32,6 +41,32 @@ TYPE_ABORT = 5
 ROLE_SENDER = 1
 ROLE_RECEIVER = 2
 SESSION_TTL_SECONDS = 90
+
+# 定时清理间隔：请求路径不再做全量扫描，避免会话越多单请求固定成本越高
+PRUNE_INTERVAL_SECONDS = 5
+# 等待登记与活跃会话的硬上限：满了先清过期项，仍满则回 503，防止内存随 RPS×TTL 无界增长
+MAX_WAITING = 10000
+MAX_SESSIONS = 20000
+# 固定工作线程与排队上限：超过「池 + 队列」总容量的连接立即 503，不再无限建线程
+MAX_WORKERS = 64
+MAX_QUEUE = 128
+
+
+def setup_logging():
+    """访问日志由后台线程落盘，请求线程不再被同步 stdout 写入拖住。"""
+    log_queue = queue.Queue()
+    logger = logging.getLogger("airmirror.signal")
+    logger.setLevel(logging.INFO)
+    logger.propagate = False
+    logger.addHandler(logging.handlers.QueueHandler(log_queue))
+    stream = logging.StreamHandler(sys.stdout)
+    stream.setFormatter(logging.Formatter("%(message)s"))
+    listener = logging.handlers.QueueListener(log_queue, stream, respect_handler_level=True)
+    listener.start()
+    return logger, listener
+
+
+LOGGER, LOG_LISTENER = setup_logging()
 
 
 def now():
@@ -47,16 +82,34 @@ class Store:
         self.tokens = {}       # (session_id(hex), role) -> capability token
         self.auth_denied = 0
 
+    def _prune_locked(self, cutoff):
+        for key in [k for k, (_, created) in self.waiting.items() if created < cutoff]:
+            self.waiting.pop(key, None)
+        for key in [k for k, created in self.sessions.items() if created < cutoff]:
+            self.sessions.pop(key, None)
+            for role in (ROLE_SENDER, ROLE_RECEIVER):
+                self.candidates.pop((key, role), None)
+                self.tokens.pop((key, role), None)
+
     def prune(self):
-        cutoff = now() - SESSION_TTL_SECONDS
         with self.lock:
-            for key in [k for k, (_, created) in self.waiting.items() if created < cutoff]:
-                self.waiting.pop(key, None)
-            for key in [k for k, created in self.sessions.items() if created < cutoff]:
-                self.sessions.pop(key, None)
-                for role in (ROLE_SENDER, ROLE_RECEIVER):
-                    self.candidates.pop((key, role), None)
-                    self.tokens.pop((key, role), None)
+            self._prune_locked(now() - SESSION_TTL_SECONDS)
+
+    def register_receiver(self, key, session):
+        """登记接收端会话；容量满返回 False，由调用方回 503。
+
+        容量检查与过期清理放在同一次持锁内：否则队列里全是过期项时也会拒绝新登记。
+        """
+        created = now()
+        cutoff = created - SESSION_TTL_SECONDS
+        with self.lock:
+            if len(self.waiting) >= MAX_WAITING or len(self.sessions) >= MAX_SESSIONS:
+                self._prune_locked(cutoff)
+            if len(self.waiting) >= MAX_WAITING or len(self.sessions) >= MAX_SESSIONS:
+                return False
+            self.waiting[key] = (session, created)
+            self.sessions[session.hex()] = created
+            return True
 
     def issue_token(self, session, role):
         token = os.urandom(16).hex()
@@ -118,11 +171,44 @@ def new_session_id():
 
 
 class LocalThreadingHTTPServer(ThreadingHTTPServer):
-    """跳过 HTTPServer 默认的 getfqdn 反查。
+    """固定工作线程池 + 有界排队，替代「每请求一条线程」。
 
-    离线/受限网络里 getfqdn("127.0.0.1") 可能卡住几十秒，测试就表现为
-    「服务进程活着但一直没监听」。服务端不需要 FQDN，直接用绑定地址即可。
+    线程池保证并发上限可预期；「池 + 队列」也满时直接回 503，而不是继续 accept 后无限堆线程。
+    同时跳过 HTTPServer 默认的 getfqdn 反查：离线/受限网络里 getfqdn 可能卡住几十秒。
     """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._pool = ThreadPoolExecutor(max_workers=MAX_WORKERS, thread_name_prefix="signal")
+        self._slots = threading.BoundedSemaphore(MAX_WORKERS + MAX_QUEUE)
+
+    def process_request(self, request, client_address):
+        if not self._slots.acquire(blocking=False):
+            self._reject_overloaded(request)
+            return
+        self._pool.submit(self._serve, request, client_address)
+
+    def _serve(self, request, client_address):
+        try:
+            self.finish_request(request, client_address)
+        except Exception:
+            self.handle_error(request, client_address)
+        finally:
+            self.shutdown_request(request)
+            self._slots.release()
+
+    def _reject_overloaded(self, request):
+        try:
+            request.sendall(
+                b"HTTP/1.1 503 Service Unavailable\r\n"
+                b"Content-Length: 0\r\n"
+                b"Retry-After: 1\r\n"
+                b"Connection: close\r\n\r\n"
+            )
+        except OSError:
+            pass
+        finally:
+            self.shutdown_request(request)
 
     def server_bind(self):
         socketserver.TCPServer.server_bind(self)
@@ -130,9 +216,17 @@ class LocalThreadingHTTPServer(ThreadingHTTPServer):
         self.server_name = host
         self.server_port = port
 
+    def server_close(self):
+        self._pool.shutdown(wait=False)
+        super().server_close()
+
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "AirMirrorSignal/1"
+    # 客户端按 400ms 轮询；HTTP/1.0 的短连接会让每次轮询都付出一次 TCP 握手 +
+    # 一条服务端线程，实测 4 并发后吞吐就不再增长。HTTP/1.1 + 正确的 Content-Length
+    # 允许连接复用；空闲连接由 timeout 兜底回收，不会无限占线程。
+    protocol_version = "HTTP/1.1"
     # ThreadingHTTPServer 每个请求一条线程：连上不发字节的客户端会永久占住一条线程。
     # 信令请求体只有几百字节，15 秒足够；超时由 BaseHTTPRequestHandler 自行收口并关连接。
     timeout = 15
@@ -141,9 +235,11 @@ class Handler(BaseHTTPRequestHandler):
         # 只记方法/路径与错误原因，不记请求体；码哈希与候选地址也不进日志。
         # 读请求行就超时的连接没有 command/path，直接取值会抛 AttributeError 把日志本身弄挂。
         command = getattr(self, "command", None) or "-"
-        # 只记路由，不记 query/request-line：候选查询 URL 里带 sessionId，反代会长期留存
+        # 只记路由，不记 query：候选查询 URL 里曾带 sessionId，反代/访问日志会长期留存
         path = (getattr(self, "path", None) or "-").split("?", 1)[0]
-        print("[%s] %s" % (command, path), flush=True)
+        # 不落 fmt/args：BaseHTTPRequestHandler 的 args 含完整 request-line（带 query），
+        # 会把 sessionId 重新写回日志。
+        LOGGER.info("[%s] %s", command, path)
 
     def reply(self, code, body=b"", headers=None):
         self.send_response(code)
@@ -164,11 +260,10 @@ class Handler(BaseHTTPRequestHandler):
     def deny(self):
         with STORE.lock:
             STORE.auth_denied += 1
-        print("[AUTH] candidates rejected without session capability token", flush=True)
+        LOGGER.warning("[AUTH] candidates rejected without session capability token")
         return self.reply(403)
 
     def do_POST(self):
-        STORE.prune()
         path = self.path.split("?", 1)[0]
         body = self.read_body()
         message = parse_message(body)
@@ -205,10 +300,9 @@ class Handler(BaseHTTPRequestHandler):
             if not code_hash:
                 return self.reply(400)
             session = new_session_id()
-            key = code_hash.hex()
-            with STORE.lock:
-                STORE.waiting[key] = (session, now())
-                STORE.sessions[session.hex()] = now()
+            # 容量满时回 503：客户端按「连续失败」收口，比把内存撑爆或静默丢会话更可预期
+            if not STORE.register_receiver(code_hash.hex(), session):
+                return self.reply(503, headers={"Retry-After": "1"})
             token = STORE.issue_token(session.hex(), ROLE_RECEIVER)
             return self.reply(200, matched_message(session), {"X-AirMirror-Session-Token": token})
         if message["role"] == ROLE_SENDER:
@@ -225,7 +319,6 @@ class Handler(BaseHTTPRequestHandler):
         return self.reply(400)
 
     def do_GET(self):
-        STORE.prune()
         if not self.path.startswith("/v1/candidates"):
             return self.reply(404)
         from urllib.parse import parse_qs, urlparse
@@ -244,11 +337,22 @@ class Handler(BaseHTTPRequestHandler):
         return self.reply(200, found)
 
 
+def prune_loop():
+    """定时清理过期会话：把「随会话数增长的单请求成本」移出请求路径。"""
+    while True:
+        time.sleep(PRUNE_INTERVAL_SECONDS)
+        try:
+            STORE.prune()
+        except Exception:
+            LOGGER.exception("prune failed")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--host", default="0.0.0.0")
     parser.add_argument("--port", type=int, default=8787)
     args = parser.parse_args()
+    threading.Thread(target=prune_loop, name="signal-prune", daemon=True).start()
     server = LocalThreadingHTTPServer((args.host, args.port), Handler)
     server.daemon_threads = True
     print("AirMirror signaling on http://%s:%d (reference only)" % (args.host, args.port), flush=True)
@@ -258,7 +362,9 @@ def main():
         pass
     finally:
         server.server_close()
+        LOG_LISTENER.stop()
 
 
 if __name__ == "__main__":
     main()
+
