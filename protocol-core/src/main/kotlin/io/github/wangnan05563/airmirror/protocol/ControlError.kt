@@ -33,6 +33,7 @@ enum class ControlErrorCode(val wire: String, val reason: String, val action: St
     TEXT_TOO_LONG("text_too_long", "文本超过单次长度上限", "缩短文本后重试", "继续投屏，只读查看"),
     CLIPBOARD_TOO_LONG("clipboard_too_long", "剪贴板内容超过单次长度上限", "缩短内容后重试", "继续投屏，只读查看"),
     DUPLICATE_CONTENT("duplicate_content", "重复内容已忽略", "无需重复发送相同内容", "继续投屏，只读查看"),
+    SEND_FAILED("send_failed", "内容没能发到电脑", "确认电脑仍在线后重试", "继续投屏，只读查看"),
     UNKNOWN("unknown", "控制失败", "停止控制后重新发起", "继续投屏，只读查看");
 
     companion object {

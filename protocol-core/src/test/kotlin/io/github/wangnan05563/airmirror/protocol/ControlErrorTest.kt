@@ -10,8 +10,8 @@ class ControlErrorTest {
     @Test
     fun `all error codes have unique wire values and complete copy`() {
         val codes = ControlErrorCode.entries
-        // T08577 新增文本/剪贴板 5 个错误码后共 26 个。
-        assertEquals(26, codes.size)
+        // T08577 新增文本/剪贴板 5 个错误码后共 26 个；T08698 补 send_failed 后共 27 个。
+        assertEquals(27, codes.size)
         assertEquals(codes.size, codes.map { it.wire }.toSet().size)
         codes.forEach {
             assertTrue(it.wire.isNotBlank())

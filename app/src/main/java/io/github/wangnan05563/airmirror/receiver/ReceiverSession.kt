@@ -56,6 +56,8 @@ import java.io.IOException
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
@@ -440,6 +442,30 @@ class ReceiverSession(
     @Volatile
     var a2pListener: A2PListener? = null
 
+    /**
+     * T08698：文本/剪贴板帧的发送线程。
+     *
+     * 这三个入口过去从弹窗按钮里同步写 socket，Android 直接抛 NetworkOnMainThreadException；
+     * 异常被 send 闭包里的 runCatching 吞掉后统一退回 session_ended，界面上看起来像「会话已结束」，
+     * 实际上一帧都没发出去。发送必须离开主线程，结果用回调交还界面。
+     */
+    private val textSender: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "airmirror-a2p-text").apply { isDaemon = true }
+    }
+
+    /** 发送在工作线程跑；[onResult] 也在该线程回调，界面自己切回主线程。 */
+    private fun sendOffMain(onResult: (String) -> Unit, block: () -> String) {
+        runCatching {
+            textSender.execute {
+                val code = runCatching(block).getOrElse {
+                    Log.w(TAG, "a2p text send threw: ${it.javaClass.name} msg=${Redactor.throwable(it)}")
+                    ControlErrorCode.SEND_FAILED.wire
+                }
+                onResult(code)
+            }
+        }.onFailure { onResult(ControlErrorCode.SESSION_ENDED.wire) }
+    }
+
     /** 界面发起的 A2P 控制帧；没有活动连接时返回 false，由界面提示重连而不是静默丢弃。 */
     fun sendA2PControl(payload: ByteArray): Boolean {
         if (activeConn == null) return false
@@ -461,27 +487,33 @@ class ReceiverSession(
      * 发送一段文本给对端；返回空串表示已发出，否则是 [ControlErrorCode] 的 wire 码。
      * 未授权 / 对端不支持 / 超长都在本地直接拒绝，一帧都不会发出去。
      */
-    fun sendTextInput(id: String, text: String): String {
-        val gate = textGate ?: return ControlErrorCode.SESSION_ENDED.wire
-        val blocked = gate.blockCodeForText()
-        if (blocked.isNotEmpty()) return blocked
-        val session = textClipboard ?: return ControlErrorCode.SESSION_ENDED.wire
-        return session.sendText(id, text)
+    fun sendTextInput(id: String, text: String, onResult: (String) -> Unit) {
+        sendOffMain(onResult) {
+            val gate = textGate ?: return@sendOffMain ControlErrorCode.SESSION_ENDED.wire
+            val blocked = gate.blockCodeForText()
+            if (blocked.isNotEmpty()) return@sendOffMain blocked
+            val session = textClipboard ?: return@sendOffMain ControlErrorCode.SESSION_ENDED.wire
+            session.sendText(id, text)
+        }
     }
 
     /** 发送本机剪贴板内容给对端；口径同 [sendTextInput]。本机只读自己的剪贴板。 */
-    fun sendClipboardContent(id: String, text: String): String {
-        val gate = textGate ?: return ControlErrorCode.SESSION_ENDED.wire
-        val blocked = gate.blockCodeForClipboard()
-        if (blocked.isNotEmpty()) return blocked
-        val session = textClipboard ?: return ControlErrorCode.SESSION_ENDED.wire
-        return session.sendClipboard(id, text)
+    fun sendClipboardContent(id: String, text: String, onResult: (String) -> Unit) {
+        sendOffMain(onResult) {
+            val gate = textGate ?: return@sendOffMain ControlErrorCode.SESSION_ENDED.wire
+            val blocked = gate.blockCodeForClipboard()
+            if (blocked.isNotEmpty()) return@sendOffMain blocked
+            val session = textClipboard ?: return@sendOffMain ControlErrorCode.SESSION_ENDED.wire
+            session.sendClipboard(id, text)
+        }
     }
 
     /** 请对端清空会话缓存与已写入的剪贴板；会话结束、权限撤销、断线都要走一次。 */
-    fun clearTextClipboard(id: String): String {
-        val session = textClipboard ?: return ControlErrorCode.SESSION_ENDED.wire
-        return session.sendClear(id)
+    fun clearTextClipboard(id: String, onResult: (String) -> Unit = {}) {
+        sendOffMain(onResult) {
+            val session = textClipboard ?: return@sendOffMain ControlErrorCode.SESSION_ENDED.wire
+            session.sendClear(id)
+        }
     }
 
     /** 权限撤销：立即清空本地会话缓存；后续请求仍按实时授权判定。 */
@@ -654,9 +686,23 @@ class ReceiverSession(
                 clipboardAuthorized = { pairing.clipboardSyncEnabled() },
                 send = { payload ->
                     // 与文件同口径：明文会话不发送文本/剪贴板内容。
-                    conn.secure && runCatching {
-                        conn.send(Protocol.Frame(Protocol.Type.TEXT, payload = payload))
-                    }.isSuccess
+                    if (!conn.secure) {
+                        Log.w(TAG, "text frame send skipped: insecure session")
+                        false
+                    } else {
+                        runCatching { conn.send(Protocol.Frame(Protocol.Type.TEXT, payload = payload)) }
+                            // T08698：发送失败过去被 runCatching 吞掉，界面只能拿到一个 session_ended，
+                            // 现场没有任何线索。这里只记异常类型与栈，正文一律不进日志。
+                            .onFailure {
+                                Log.w(
+                                    TAG,
+                                    "text frame send failed: ${it.javaClass.name} " +
+                                        "msg=${Redactor.throwable(it)} size=${payload.size} secure=${conn.secure}",
+                                    it,
+                                )
+                            }
+                            .isSuccess
+                    }
                 },
                 // 本轮 Android 只做发送端：注入回调恒定拒绝，绝不写被控端系统剪贴板或窗口内容。
                 injectText = { ControlErrorCode.UNSUPPORTED.wire },
@@ -1883,6 +1929,8 @@ class ReceiverSession(
         runCatching { textClipboard?.close() }
         textClipboard = null
         textGate = null
+        // 发送线程随会话收口；shutdownNow 之后 sendOffMain 的 execute 会被拒，回调直接给会话结束。
+        runCatching { textSender.shutdownNow() }
         peerTextInputSupported = false
         peerClipboardSyncSupported = false
         runCatching { server.close() }

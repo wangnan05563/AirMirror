@@ -1134,7 +1134,7 @@ class CaptureService : Service() {
     private fun handlePeerControl(frame: Protocol.Frame) {
         if (p2a) {
             val control = runCatching { ControlPacketCodec.decode(frame.payload) }
-                .onFailure { Log.w(TAG, "p2a decode failed: ${it.javaClass.simpleName} ${it.message}") }
+                .onFailure { Log.w(TAG, "p2a decode failed: ${it.javaClass.simpleName} ${Redactor.throwable(it)}") }
                 .getOrNull()
             if (control != null && control.direction == ControlPacketCodec.Direction.P2A) {
                 val error = P2AControlInbox.receive(frame.payload)

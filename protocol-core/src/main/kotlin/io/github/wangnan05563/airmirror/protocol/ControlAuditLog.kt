@@ -51,19 +51,28 @@ class ControlAuditLog(
     private var appendsSincePrune = 0
 
     init {
-        if (!dir.exists()) dir.mkdirs()
-        prune()
+        // 审计目录可能被外部清理或磁盘只读（T08698 真机联调实录）：初始化失败不能让
+        // 构造方崩在启动路径上，真正写盘时还会再补一次目录。
+        runCatching {
+            if (!dir.exists()) dir.mkdirs()
+            prune()
+        }
     }
 
     fun append(entry: Entry) {
         synchronized(lock) {
             val line = format(entry) ?: return
-            file.appendText(line + "\n", Charsets.UTF_8)
-            appendsSincePrune++
-            // 每 32 次或明显超限才整文件清理，避免每个输入事件都重写审计文件。
-            if (file.length() > maxBytes || appendsSincePrune >= PRUNE_EVERY) {
-                appendsSincePrune = 0
-                compact()
+            // 写盘失败只丢这一条审计，绝不能把异常抛给调用线程：PC 端 reader 线程
+            // 一次 append 抛错会带着整条投屏/控制会话一起断开（T08698 真机联调实录）。
+            runCatching {
+                if (!dir.exists()) dir.mkdirs()
+                file.appendText(line + "\n", Charsets.UTF_8)
+                appendsSincePrune++
+                // 每 32 次或明显超限才整文件清理，避免每个输入事件都重写审计文件。
+                if (file.length() > maxBytes || appendsSincePrune >= PRUNE_EVERY) {
+                    appendsSincePrune = 0
+                    compact()
+                }
             }
         }
     }
@@ -97,7 +106,7 @@ class ControlAuditLog(
 
     /** 过期与超限清理；任何一次 append 都会间接触发。 */
     fun prune() {
-        synchronized(lock) { compact() }
+        synchronized(lock) { runCatching { compact() } }
     }
 
     private fun compact() {

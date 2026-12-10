@@ -2173,22 +2173,25 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         }
         val id = controlToken()
         val length = text.toByteArray(Charsets.UTF_8).size
-        val code = runCatching { session.sendTextInput(id, text) }
-            .getOrDefault(ControlErrorCode.SESSION_ENDED.wire)
-        if (code.isNotEmpty()) {
-            // 未授权 / 对端不支持 / 超长都在本地直接拒绝，一帧都没发出去。
-            auditControl(
-                ControlAuditLog.Kind.TEXT_REJECTED,
-                id,
-                "a2p",
-                if (length > 0) "len$length" else "",
-                code,
-            )
-            showCornerHint(errorHint(code))
-            return
+        // T08698：发送在会话的工作线程完成，结果切回主线程再提示；主线程写 socket 会被系统拦掉。
+        session.sendTextInput(id, text) { code ->
+            runOnUiThread {
+                if (code.isNotEmpty()) {
+                    // 未授权 / 对端不支持 / 超长 / 发送失败都在本地直接拒绝，一帧都没发出去。
+                    auditControl(
+                        ControlAuditLog.Kind.TEXT_REJECTED,
+                        id,
+                        "a2p",
+                        if (length > 0) "len$length" else "",
+                        code,
+                    )
+                    showCornerHint(errorHint(code))
+                } else {
+                    textRequestIds += id
+                    showCornerHint(ControlUiCopy.textSentAnnouncement())
+                }
+            }
         }
-        textRequestIds += id
-        showCornerHint(ControlUiCopy.textSentAnnouncement())
     }
 
     /** 只读本机自己的剪贴板；从不读取被控端的剪贴板或窗口内容。 */
@@ -2217,21 +2220,23 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         }
         val id = controlToken()
         val length = text.toByteArray(Charsets.UTF_8).size
-        val code = runCatching { session.sendClipboardContent(id, text) }
-            .getOrDefault(ControlErrorCode.SESSION_ENDED.wire)
-        if (code.isNotEmpty()) {
-            auditControl(
-                ControlAuditLog.Kind.CLIPBOARD_REJECTED,
-                id,
-                "a2p",
-                if (length > 0) "len$length" else "",
-                code,
-            )
-            showCornerHint(errorHint(code))
-            return
+        session.sendClipboardContent(id, text) { code ->
+            runOnUiThread {
+                if (code.isNotEmpty()) {
+                    auditControl(
+                        ControlAuditLog.Kind.CLIPBOARD_REJECTED,
+                        id,
+                        "a2p",
+                        if (length > 0) "len$length" else "",
+                        code,
+                    )
+                    showCornerHint(errorHint(code))
+                } else {
+                    clipboardRequestIds += id
+                    showCornerHint(ControlUiCopy.clipboardSentAnnouncement())
+                }
+            }
         }
-        clipboardRequestIds += id
-        showCornerHint(ControlUiCopy.clipboardSentAnnouncement())
     }
 
     /** 对端结果帧：只写事件类型、长度与结果码，不带任何正文。 */

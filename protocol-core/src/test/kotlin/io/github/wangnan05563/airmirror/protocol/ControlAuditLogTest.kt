@@ -110,4 +110,24 @@ class ControlAuditLogTest {
         assertEquals("input_rejected", columns[3])
         assertEquals("injection_failed", columns[6])
     }
+
+    @Test
+    fun `missing audit dir is created on append`() {
+        val nested = File(dir, "deep/child")
+        assertFalse(nested.exists())
+        val log = ControlAuditLog(nested, now = { 1_000_000_000L })
+        log.append(entry())
+        assertTrue(nested.isDirectory)
+        assertEquals(1, log.snapshot().size)
+    }
+
+    @Test
+    fun `unwritable audit dir never throws to caller`() {
+        // 目录位置被一个同名普通文件占住：createDirectory 必然失败，append 必须静默丢弃。
+        val blocker = File(dir, "blocked")
+        blocker.writeText("not a dir")
+        val log = ControlAuditLog(File(blocker, "child"), now = { 1_000_000_000L })
+        log.append(entry())
+        assertEquals(0, log.snapshot().size)
+    }
 }
