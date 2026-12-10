@@ -87,7 +87,7 @@ class PcReceiverConnectionTest {
             Socket("127.0.0.1", serverSocket.localPort).use { raw ->
                 val conn = PcConnection(raw)
                 val ack = conn.connectAsClient(
-                    deviceName = "SM-G9980",
+                    deviceName = "pixel-test",
                     capabilities = Handshake.Capability.VIDEO_H264 or Handshake.Capability.AUDIO_AAC,
                 )
                 assertEquals("PC-Test", ack.deviceName)
@@ -118,7 +118,7 @@ class PcReceiverConnectionTest {
             }
             server.close()
             val established = requireNotNull(server.session.get()) { "session should be established" }
-            assertEquals("SM-G9980", established.peerName)
+            assertEquals("pixel-test", established.peerName)
             assertEquals("device-1", established.deviceId)
             assertEquals(Version.CURRENT, established.protocolVersion)
             assertTrue("anchored session must be encrypted", established.anchored)
@@ -142,7 +142,7 @@ class PcReceiverConnectionTest {
             Socket("127.0.0.1", serverSocket.localPort).use { raw ->
                 raw.soTimeout = 3_000
                 val conn = PcConnection(raw)
-                conn.connectAsClient("SM-G9980", RECEIVING_CAPS)
+                conn.connectAsClient("pixel-test", RECEIVING_CAPS)
                 val result = conn.authorize("device-1", "000000", timeoutMs = 5_000)
                 assertFalse("wrong pairing code must not be accepted: ${result.reason}", result.accepted)
                 assertEquals("bad_code", result.reason)

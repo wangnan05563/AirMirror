@@ -1,6 +1,6 @@
 # T08730 / T08741 控制浮层真机回归证据（2026-12-10）
 
-设备：SM-G9980（Galaxy S21 Ultra），Android 15 / SDK35，物理 1440×3200，density 600，三键导航。
+设备：Galaxy S21 Ultra 档真机（型号按 SLO §04 记作档位代号 A2），Android 15 / SDK35，物理 1440×3200，density 600，三键导航。
 包：`AirMirror-0.1.0-m0-universal-debug.apk`（debug，含 `SecureWindowPolicy` 取证逃生开关）。
 连接：`adb forward tcp:41524 tcp:41523` + PC 客户端 `--host 127.0.0.1 --port 41524 --allow-control 1 --auto-allow-control 1`。
 取证：`airmirror_debug_secure_window_off=1` 解除 FLAG_SECURE 后 `screencap`，测试结束已恢复 0、字号恢复 1.0。
