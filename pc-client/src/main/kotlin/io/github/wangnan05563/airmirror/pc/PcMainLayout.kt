@@ -57,6 +57,8 @@ internal class PcMainLayout(private val controls: PcMainControls) {
     val authGrid = JPanel()
     val panel: JPanel
     val formScroll: JScrollPane
+    /** T08730：动作行单独暴露，供证据图测试单独渲染三态。 */
+    val actionsRow: JPanel
     private var narrowLayout: Boolean? = null
 
     init {
@@ -95,9 +97,22 @@ internal class PcMainLayout(private val controls: PcMainControls) {
         authCard.add(PcUi.cardTitle("授权与安全", "各项互相独立，默认关闭"), "growx")
         authCard.add(authGrid, "growx")
 
+        // T08730：动作行去掉文字，改「统一图标 + 悬浮提示 + 按压反馈」；
+        // 提示文案里的状态后缀由 Main 在连接/断开时用 setTooltip 覆写。
+        PcUi.iconAction(controls.startButton, PcIcon.PLAY, "开始投屏", "开始投屏（Enter）", sizeDp = 18)
         PcUi.primary(controls.startButton)
-        listOf(controls.scanButton, controls.wizardButton, controls.fileButton, controls.stopButton)
-            .forEach { (it as? JButton)?.font = PcTheme.font(14f) }
+        (controls.scanButton as? JButton)?.let {
+            PcUi.iconAction(it, PcIcon.QR, "扫码配对", "扫码配对：用手机扫码建立配对")
+        }
+        (controls.wizardButton as? JButton)?.let {
+            PcUi.iconAction(it, PcIcon.WIZARD, "设置向导", "设置向导：三步检查网络与权限")
+        }
+        (controls.fileButton as? JButton)?.let {
+            PcUi.iconAction(it, PcIcon.FOLDER, "文件", "文件：打开双栏文件传输")
+        }
+        (controls.stopButton as? JButton)?.let {
+            PcUi.iconAction(it, PcIcon.STOP, "停止投屏", "停止当前投屏")
+        }
         val actions = PcUi.actions(
             controls.scanButton,
             controls.wizardButton,
@@ -105,6 +120,7 @@ internal class PcMainLayout(private val controls: PcMainControls) {
             controls.startButton,
             controls.stopButton,
         )
+        actionsRow = actions
 
         controls.statusLabel.font = PcTheme.font(12f)
         controls.statusLabel.foreground = PcTheme.textSecondary
@@ -183,6 +199,13 @@ internal class PcMainLayout(private val controls: PcMainControls) {
             it.minimumSize = Dimension(PcTheme.scale(120), it.preferredSize.height)
         }
         card.add(PcUi.cardTitle("连接", "目标接收端"), "growx")
+        // T08730：字段右侧的两个短动作同样去文字，图标 + 悬浮提示说明「这一列是什么」。
+        (controls.refreshButton as? JButton)?.let {
+            PcUi.iconAction(it, PcIcon.REFRESH, "刷新发现", "刷新：重新搜索局域网接收端")
+        }
+        (controls.forgetButton as? JButton)?.let {
+            PcUi.iconAction(it, PcIcon.TRASH, "忘记设备", "忘记：从最近设备里移除当前选择")
+        }
         card.add(PcUi.field("局域网设备", PcUi.inline(controls.deviceBox, controls.refreshButton)), "growx")
         card.add(PcUi.field("最近设备", PcUi.inline(controls.pairedBox, controls.forgetButton)), "growx")
 

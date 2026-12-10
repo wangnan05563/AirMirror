@@ -93,23 +93,41 @@ class ControlOverlayUiTest {
     }
 
     @Test
-    fun `four toolbar actions fit the 360dp phone width`() {
+    fun `six toolbar actions fit the 360dp phone width`() {
         val overlay = layout(ControlUiState(ControlUiPhase.ACTIVE))
         overlay.virtualMouseAction.performClick()
+        // T08730：文本/剪贴板入口同时可见时，六个图标按钮也不能顶出屏幕。
+        overlay.setContentToolsAvailable(true, true, true)
         measure(overlay, context)
 
-        listOf(overlay.virtualMouseAction, overlay.fineAction, overlay.hintAction, overlay.exitAction).forEach {
+        val tools = listOf(
+            overlay.virtualMouseAction,
+            overlay.fineAction,
+            overlay.textAction,
+            overlay.clipboardAction,
+            overlay.hintAction,
+            overlay.exitAction,
+        )
+        tools.forEach {
             assertEquals(View.VISIBLE, it.visibility)
-            assertTrue("${it.text} 超出屏幕右缘", it.right <= overlay.width)
-            assertTrue("${it.text} 超出屏幕左缘", it.left >= 0)
+            assertTrue("${it.tooltipText} 超出屏幕右缘", it.right <= overlay.width)
+            assertTrue("${it.tooltipText} 超出屏幕左缘", it.left >= 0)
+            assertTrue("图标按钮触达不足 48dp", it.width >= Theme.dp(context, 48) && it.height >= Theme.dp(context, 48))
         }
     }
 
     @Test
     fun `toolbar only keeps exit and gesture hint`() {
         val overlay = layout(ControlUiState(ControlUiPhase.ACTIVE))
-        assertEquals("退出控制", overlay.exitAction.text.toString())
-        assertEquals("手势提示", overlay.hintAction.text.toString())
+        // T08730：底部工具条去文本化，名字移到长按提示与无障碍描述上。
+        assertEquals("", overlay.exitAction.text.toString())
+        assertEquals("", overlay.hintAction.text.toString())
+        assertEquals("退出控制", overlay.exitAction.tooltipText.toString())
+        assertEquals("手势提示", overlay.hintAction.tooltipText.toString())
+        assertNotNull("退出按钮缺图标", overlay.exitAction.compoundDrawables[0])
+        assertNotNull("手势提示缺图标", overlay.hintAction.compoundDrawables[0])
+        assertTrue(overlay.exitAction.contentDescription.toString().contains("退出控制"))
+        assertTrue(overlay.hintAction.contentDescription.toString().contains("手势提示"))
         assertTrue(overlay.exitAction.height >= Theme.dp(context, 48))
         assertTrue(overlay.hintAction.height >= Theme.dp(context, 48))
         assertFalse(overlay.hintCardView.text.contains("左键按钮"))
@@ -162,8 +180,9 @@ class ControlOverlayUiTest {
 
         assertEquals(View.VISIBLE, overlay.visibility)
         assertEquals(1, countText(overlay, "停止控制"))
-        assertEquals(1, countText(overlay, "退出控制"))
-        assertEquals(1, countText(overlay, "手势提示"))
+        // T08730：退出与手势提示已去文字，按可访问名去重计数。
+        assertEquals(1, countDescription(overlay, "退出控制"))
+        assertEquals(1, countDescription(overlay, "手势提示"))
     }
 
     private fun layout(state: ControlUiState): ControlOverlayView {
@@ -177,6 +196,14 @@ class ControlOverlayUiTest {
         if (view !is android.view.ViewGroup) return 0
         var count = 0
         for (index in 0 until view.childCount) count += countText(view.getChildAt(index), text)
+        return count
+    }
+
+    private fun countDescription(view: View, keyword: String): Int {
+        var count = if (view.contentDescription?.toString()?.contains(keyword) == true) 1 else 0
+        if (view is android.view.ViewGroup) {
+            for (index in 0 until view.childCount) count += countDescription(view.getChildAt(index), keyword)
+        }
         return count
     }
 

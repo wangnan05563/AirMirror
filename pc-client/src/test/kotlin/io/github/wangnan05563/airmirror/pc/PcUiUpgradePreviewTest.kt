@@ -37,6 +37,8 @@ class PcUiUpgradePreviewTest {
         SwingUtilities.invokeAndWait { PcTheme.install() }
 
         renderMainWindow()
+        // T08730：图标按钮的三态与 1440/1920 两档宽度。
+        renderActionStates()
         renderAuthorizationCard()
         renderIndicatorBar()
         renderUpdateBanner()
@@ -44,6 +46,11 @@ class PcUiUpgradePreviewTest {
         listOf(
             "t08621-main-wide.png",
             "t08621-main-narrow.png",
+            "t08730-main-1440.png",
+            "t08730-main-1920.png",
+            "t08730-actions-normal.png",
+            "t08730-actions-hover.png",
+            "t08730-actions-pressed.png",
             "t08621-auth-dialog.png",
             "t08621-indicator.png",
             "t08621-update-banner.png",
@@ -53,21 +60,127 @@ class PcUiUpgradePreviewTest {
         }
     }
 
-    private fun renderMainWindow() {
-        val layout = PcMainLayout(sampleControls())
+    /**
+     * T08730：去文本后，按钮的「名字」只剩无障碍名与悬浮提示两条线，任一为空都是可用性缺口。
+     */
+    @Test
+    fun `icon buttons keep accessible name and tooltip`() {
+        SwingUtilities.invokeAndWait { PcTheme.install() }
+        val controls = previewSampleControls()
+        val layout = PcMainLayout(controls)
+        val buttons = listOf(
+            controls.refreshButton,
+            controls.forgetButton,
+            controls.scanButton,
+            controls.wizardButton,
+            controls.fileButton,
+            controls.startButton,
+            controls.stopButton,
+        ).map { it as JButton }
+
+        buttons.forEach { button ->
+            org.junit.Assert.assertEquals("图标按钮不应再渲染文字", "", button.text)
+            org.junit.Assert.assertNotNull("${button.accessibleContext.accessibleName} 缺图标", button.icon)
+            assertTrue("缺悬浮提示：$button", !button.toolTipText.isNullOrBlank())
+            assertTrue("缺无障碍名：$button", !button.accessibleContext.accessibleName.isNullOrBlank())
+            assertTrue(
+                "点击区域应不小于 32×30dp：${button.preferredSize}",
+                button.preferredSize.width >= PcTheme.scale(32) && button.preferredSize.height >= PcTheme.scale(30),
+            )
+        }
+        org.junit.Assert.assertEquals("动作行应仍为 5 个按钮", 5, layout.actionsRow.componentCount)
+    }
+
+    /** 图标不是占位符：每个都要画出内容，且两两不同（防复制粘贴后忘了改几何）。 */
+    @Test
+    fun `each icon paints a distinct glyph`() {
+        val bitmaps = enumValues<PcIcon>().associateWith { kind ->
+            val icon = PcIcons.of(kind, 24, java.awt.Color.BLACK)
+            val image = BufferedImage(24, 24, BufferedImage.TYPE_INT_ARGB)
+            val g = image.createGraphics()
+            icon.paintIcon(null, g, 0, 0)
+            g.dispose()
+            image
+        }
+        bitmaps.forEach { (kind, image) ->
+            val painted = (0 until 24).sumOf { y ->
+                (0 until 24).count { x -> (image.getRGB(x, y) ushr 24) and 0xFF > 16 }
+            }
+            assertTrue("$kind 没有画出内容", painted > 20)
+        }
+        val signatures = bitmaps.values.map { image ->
+            (0 until 24).sumOf { y -> (0 until 24).sumOf { x -> image.getRGB(x, y).toLong() } }
+        }
+        org.junit.Assert.assertEquals("图标几何必须彼此不同", bitmaps.size, signatures.toSet().size)
+    }
+
+    private fun renderMainWindow() {        renderMainAt(1180, "t08621-main-wide.png")
+        renderMainAt(760, "t08621-main-narrow.png")
+        // 1440 / 1920 是任务里点名的两档桌面分辨率；两栏布局此宽度下不折列。
+        renderMainAt(1440, "t08730-main-1440.png")
+        renderMainAt(1920, "t08730-main-1920.png")
+    }
+
+    private fun renderMainAt(width: Int, name: String) {
+        val layout = PcMainLayout(previewSampleControls())
         val panel = layout.panel
         SwingUtilities.invokeAndWait {
-            panel.setSize(1180, 780)
+            layout.applyResponsive(width)
+            panel.setSize(width, 860)
             panel.validate()
-            write(panel, File(outDir, "t08621-main-wide.png"))
-        }
-        SwingUtilities.invokeAndWait {
-            layout.applyResponsive(760)
-            panel.setSize(760, 780)
-            panel.validate()
-            write(panel, File(outDir, "t08621-main-narrow.png"))
+            write(panel, File(outDir, name))
         }
     }
+
+    /** 动作行三态：悬停用真实 MouseEvent 触发 ButtonModel.rollover，按下用 isPressed 并等动画走完。 */
+    private fun renderActionStates() {
+        val states = listOf<Pair<String, (PcMainControls) -> Unit>>(
+            "t08730-actions-normal.png" to { _: PcMainControls -> },
+            "t08730-actions-hover.png" to { c: PcMainControls -> hover(c.fileButton as JButton, true) },
+            "t08730-actions-pressed.png" to { c: PcMainControls -> press(c.startButton) },
+        )
+        states.forEach { (name, apply) ->
+            val controls = previewSampleControls()
+            val layout = PcMainLayout(controls)
+            SwingUtilities.invokeAndWait { apply(controls) }
+            pumpEventQueue()
+            SwingUtilities.invokeAndWait {
+                val row = layout.actionsRow
+                row.setSize(row.preferredSize.width, row.preferredSize.height)
+                row.validate()
+                write(row, File(outDir, name))
+            }
+        }
+    }
+
+    private fun hover(button: JButton, on: Boolean) {
+        button.dispatchEvent(
+            java.awt.event.MouseEvent(
+                button,
+                if (on) java.awt.event.MouseEvent.MOUSE_ENTERED else java.awt.event.MouseEvent.MOUSE_EXITED,
+                System.currentTimeMillis(),
+                0,
+                0,
+                0,
+                0,
+                false,
+            ),
+        )
+    }
+
+    private fun press(button: JButton) {
+        button.model.isArmed = true
+        button.model.isPressed = true
+    }
+
+    /** 按下动画是 16ms 一跳的 Swing Timer，跑在 EDT 上；让测试线程空出让动画走完再截图。 */
+    private fun pumpEventQueue(rounds: Int = 24) {
+        repeat(rounds) {
+            Thread.sleep(12)
+            SwingUtilities.invokeAndWait {}
+        }
+    }
+
 
     private fun renderAuthorizationCard() {
         val countdownLabel = JLabel(PcControlCopy.countdown(30)).apply {
@@ -128,75 +241,6 @@ class PcUiUpgradePreviewTest {
             holder.validate()
             write(holder, File(outDir, "t08621-update-banner.png"))
         }
-    }
-
-    private fun sampleControls(): PcMainControls {
-        val deviceBox = JComboBox(arrayOf("客厅电视 · 192.168.1.20", "卧室电视 · 192.168.1.21"))
-        val pairedBox = JComboBox(arrayOf("客厅电视 · 192.168.1.20"))
-        val hostField = JTextField("192.168.1.20")
-        val portField = JTextField("41523")
-        val codeField = JTextField("628413")
-        val nameField = JTextField("AirMirror PC")
-        val presetBox = JComboBox(arrayOf("1920x1080 @ 30fps", "1280x720 @ 30fps"))
-        val audioBox = JCheckBox("投送系统声音", true).apply { isOpaque = false }
-        val volumeSlider = JSlider(0, 100, 100)
-        val volumeLabel = JLabel("音量 100%")
-        val rateBox = JComboBox(arrayOf("48000 Hz"))
-        val channelBox = JComboBox(arrayOf("双声道"))
-        val bitRateBox = JComboBox(arrayOf("128 kbps"))
-        val allowControlBox = JCheckBox("允许被控制", false)
-        val allowTextInputBox = JCheckBox("允许文本输入", false)
-        val allowClipboardSyncBox = JCheckBox("允许剪贴板同步", false)
-        val scanButton = JButton("扫码配对")
-        val wizardButton = JButton("设置向导")
-        val fileButton = JButton("文件")
-        val startButton = JButton("开始投屏")
-        val stopButton = JButton("停止").apply { isEnabled = false }
-        val statusLabel = JLabel("未连接")
-        val statsLabel = JLabel("已发现 2 台 · 最近设备 1 台")
-        val logArea = JTextArea(6, 40).apply {
-            isEditable = false
-            font = Font(Font.MONOSPACED, Font.PLAIN, 12)
-            background = PcTheme.logBackground
-            foreground = PcTheme.logText
-            caretColor = PcTheme.logText
-            border = EmptyBorder(
-                PcTheme.scale(8),
-                PcTheme.scale(12),
-                PcTheme.scale(8),
-                PcTheme.scale(12),
-            )
-            text = "等待手机连接…\n已发现 2 台设备：客厅电视、卧室电视"
-        }
-        return PcMainControls(
-            updateBanner = PcUpdateBanner(),
-            deviceBox = deviceBox,
-            refreshButton = JButton("刷新发现"),
-            pairedBox = pairedBox,
-            forgetButton = JButton("忘记设备"),
-            hostField = hostField,
-            portField = portField,
-            codeField = codeField,
-            nameField = nameField,
-            presetBox = presetBox,
-            audioBox = audioBox,
-            volumeSlider = volumeSlider,
-            volumeLabel = volumeLabel,
-            rateBox = rateBox,
-            channelBox = channelBox,
-            bitRateBox = bitRateBox,
-            allowControlBox = allowControlBox,
-            allowTextInputBox = allowTextInputBox,
-            allowClipboardSyncBox = allowClipboardSyncBox,
-            scanButton = scanButton,
-            wizardButton = wizardButton,
-            fileButton = fileButton,
-            startButton = startButton,
-            stopButton = stopButton,
-            statusLabel = statusLabel,
-            statsLabel = statsLabel,
-            logArea = logArea,
-        )
     }
 
     private fun write(component: Component, out: File) {

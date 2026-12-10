@@ -5,6 +5,7 @@ import com.formdev.flatlaf.util.UIScale
 import java.awt.BasicStroke
 import java.awt.Color
 import java.awt.Component
+import java.awt.Dimension
 import java.awt.Font
 import java.awt.Graphics
 import java.awt.Graphics2D
@@ -198,6 +199,38 @@ class PcPill(text: String) : JLabel(text) {
     }
 }
 
+/**
+ * T08730：主按钮自绘底色。
+ *
+ * FlatLaf 的 `Button.pressedBackground` 是浅蓝，作用在实心主色按钮上会把白图标吞掉；
+ * 这里自己画胶囊，悬停/按下走主色深浅，保证图标与底色始终有对比。
+ */
+class PcPrimaryButton(text: String = "") : javax.swing.JButton(text) {
+    init {
+        isContentAreaFilled = false
+        isOpaque = false
+        isFocusPainted = false
+        isRolloverEnabled = true
+    }
+
+    override fun paintComponent(g: Graphics) {
+        val g2 = g.create() as Graphics2D
+        try {
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+            g2.color = when {
+                !isEnabled -> Color(0xB9C6DA)
+                model.isPressed -> Color(0x1E40AF)
+                model.isRollover -> Color(0x1D4ED8)
+                else -> PcTheme.accent
+            }
+            g2.fillRoundRect(0, 0, width, height, height, height)
+        } finally {
+            g2.dispose()
+        }
+        super.paintComponent(g)
+    }
+}
+
 /** 表单/卡片组装小工具：所有窗口共用同一套字号、间距与短字段定宽口径。 */
 object PcUi {
     fun cardTitle(text: String, hint: String? = null): JPanel = JPanel(
@@ -320,6 +353,37 @@ object PcUi {
         background = PcTheme.accent
         foreground = Color.WHITE
         font = PcTheme.font(14f, bold = true)
+        // T08730：主按钮是实心主色，悬停/按下必须继续走主色深浅，不能落回 FlatLaf 的浅蓝默认值
+        // （浅底 + 白图标 = 图标看不见）。
+        putClientProperty("JButton.hoverBackground", Color(0x1D4ED8))
+        putClientProperty("JButton.pressedBackground", Color(0x1E40AF))
+    }
+
+    /**
+     * T08730：图标动作按钮——去文本、矢量图标跟随前景色、悬浮出提示、按下有 140ms 缩放反馈。
+     *
+     * 图标按钮失去可见文字后，「这个按钮是什么」只能靠两处兜住：
+     * 1. `toolTipText`（鼠标悬停 300ms 即出，含动态状态文案由调用方随时重写）；
+     * 2. `accessibleName`（读屏与自动化测试的唯一名字，禁止留空）。
+     */
+    fun iconAction(
+        button: javax.swing.JButton,
+        icon: PcIcon,
+        label: String,
+        tooltip: String = label,
+        sizeDp: Int = 17,
+    ): javax.swing.JButton = button.apply {
+        text = ""
+        iconTextGap = 0
+        attachPressAnimation(this, PressAnimatedIcon(PcIcons.of(icon, sizeDp)))
+        margin = Insets(PcTheme.scale(7), PcTheme.scale(9), PcTheme.scale(7), PcTheme.scale(9))
+        preferredSize = Dimension(PcTheme.scale(36), PcTheme.scale(34))
+        minimumSize = Dimension(PcTheme.scale(32), PcTheme.scale(30))
+        toolTipText = tooltip
+        accessibleContext.accessibleName = label
+        val tips = javax.swing.ToolTipManager.sharedInstance()
+        tips.initialDelay = 300
+        tips.dismissDelay = 8_000
     }
 
     /** 分隔线（状态栏上方）。 */

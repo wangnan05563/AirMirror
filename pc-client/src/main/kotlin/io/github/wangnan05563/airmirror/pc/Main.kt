@@ -61,7 +61,7 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
             Preset("960x540 @ 15fps", 960, 540, 15),
         ),
     )
-    private val startButton = JButton("开始投屏")
+    private val startButton = PcPrimaryButton("开始投屏")
     private val stopButton = JButton("停止").apply { isEnabled = false }
     private val audioBox = JCheckBox("投送系统声音", true)
     /** FR-07：被控总开关默认关闭；关闭时 Android 不显示控制入口，也不弹授权框。 */
@@ -468,7 +468,7 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         startButton.isEnabled = false
         stopButton.isEnabled = true
         fileButton.isEnabled = false
-        fileButton.toolTipText = "未连接"
+        fileButton.toolTipText = "文件：未连接"
         statusLabel.text = "连接中…"
         statsLabel.text = " "
         appendLog("开始：$host:$port  ${preset.label}  ${if (code.length == 6) "code=******" else "扫码令牌"}")
@@ -525,7 +525,7 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
                     // 这里用 engine 字段而不是构造中的局部 sender，避免在初始化表达式里自引用。
                     val fileReason = engine?.fileTransferUnavailableReason() ?: "未连接"
                     fileButton.isEnabled = fileReason.isEmpty()
-                    fileButton.toolTipText = fileReason.ifEmpty { "打开双栏文件传输" }
+                    fileButton.toolTipText = "文件：${fileReason.ifEmpty { "打开双栏文件传输" }}"
                     if (fileReason.isNotEmpty()) appendLog("文件传输不可用：$fileReason")
                 }
             },
@@ -558,7 +558,7 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         startButton.isEnabled = true
         stopButton.isEnabled = false
         fileButton.isEnabled = false
-        fileButton.toolTipText = "未连接"
+        fileButton.toolTipText = "文件：未连接"
         statusLabel.text = "已停止"
     }
 

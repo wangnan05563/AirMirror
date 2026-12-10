@@ -6,12 +6,17 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.appcompat.widget.TooltipCompat
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.DrawableCompat
+import io.github.wangnan05563.airmirror.R
 
 /**
  * Android 控制器浮层（PRD FR-06 / AC-08 / AC-11）：
@@ -107,49 +112,67 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
             setPadding(dp(6), dp(6), dp(6), dp(6))
             background = rounded(Theme.SCRIM, Theme.RADIUS_CARD_DP)
         }
-        virtualMouseButton = compactActionButton(ControlUiCopy.virtualMouseLabel()).apply {
-            A11y.describe(this, ControlUiCopy.virtualMouseDescription(false))
+        virtualMouseButton = iconToolButton(
+            R.drawable.ic_control_mouse,
+            ControlUiCopy.virtualMouseLabel(),
+            ControlUiCopy.virtualMouseDescription(false),
+        ).apply {
             setOnClickListener {
                 setVirtualMouseState(!virtualMouseEnabled, fineEnabled)
                 onVirtualMouseToggle?.invoke(virtualMouseEnabled)
             }
         }
-        fineButton = compactActionButton(ControlUiCopy.fineLabel()).apply {
+        fineButton = iconToolButton(
+            R.drawable.ic_control_fine,
+            ControlUiCopy.fineLabel(),
+            ControlUiCopy.fineDescription(false),
+        ).apply {
             visibility = View.GONE
-            A11y.describe(this, ControlUiCopy.fineDescription(false))
             setOnClickListener {
                 setVirtualMouseState(virtualMouseEnabled, !fineEnabled)
                 onFineToggle?.invoke(fineEnabled)
             }
         }
-        exitButton = actionButton("退出控制").apply {
-            A11y.describe(this, ControlUiCopy.exitControlDescription())
+        exitButton = iconToolButton(
+            R.drawable.ic_control_close,
+            "退出控制",
+            ControlUiCopy.exitControlDescription(),
+        ).apply {
             setOnClickListener {
                 this@ControlOverlayView.visibility = View.GONE
                 onExit?.invoke()
             }
         }
-        hintButton = actionButton("手势提示").apply {
-            A11y.describe(this, ControlUiCopy.gestureHintDescription())
+        hintButton = iconToolButton(
+            R.drawable.ic_control_gesture,
+            "手势提示",
+            ControlUiCopy.gestureHintDescription(),
+        ).apply {
             setOnClickListener { showGestureHint() }
         }
         // T08577：默认 GONE——未授权或对端不支持时不得出现可点击入口。
-        textButton = compactActionButton(ControlUiCopy.textInputLabel()).apply {
+        textButton = iconToolButton(
+            R.drawable.ic_control_text,
+            ControlUiCopy.textInputLabel(),
+            ControlUiCopy.textInputDescription(),
+        ).apply {
             visibility = View.GONE
-            A11y.describe(this, ControlUiCopy.textInputDescription())
             setOnClickListener { onTextInput?.invoke() }
         }
-        clipboardButton = compactActionButton(ControlUiCopy.sendClipboardLabel()).apply {
+        clipboardButton = iconToolButton(
+            R.drawable.ic_control_clipboard,
+            ControlUiCopy.sendClipboardLabel(),
+            ControlUiCopy.sendClipboardDescription(),
+        ).apply {
             visibility = View.GONE
-            A11y.describe(this, ControlUiCopy.sendClipboardDescription())
             setOnClickListener { onSendClipboard?.invoke() }
         }
         bottomBar.addView(virtualMouseButton, toolLayout())
         bottomBar.addView(fineButton, toolLayout())
         bottomBar.addView(textButton, toolLayout())
         bottomBar.addView(clipboardButton, toolLayout())
-        bottomBar.addView(hintButton)
-        bottomBar.addView(exitButton)
+        bottomBar.addView(hintButton, toolLayout())
+        bottomBar.addView(exitButton, toolLayout())
         addView(bottomBar, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
 
         hintCard = TextView(context).apply {
@@ -249,25 +272,60 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
         super.onDetachedFromWindow()
     }
 
-    private fun actionButton(label: String): Button = Button(context).apply {
-        text = label
-        minHeight = dp(48)
-        isAllCaps = false
-        textSize = controlTextSize(context)
-        setTextColor(Theme.TEXT_PRIMARY)
-        background = rounded(Theme.SURFACE_STROKE, Theme.RADIUS_BUTTON_DP)
-        setPadding(dp(14), 0, dp(14), 0)
+    /**
+     * T08730：底部工具条改为「图标 + 长按提示」。
+     *
+     * 触屏没有鼠标悬浮，悬浮提示在这里的等价物是长按 0.5 秒（API 26+ 走系统 tooltip，
+     * 更低版本由 AndroidX TooltipCompat 兜底）；读屏名仍走 [A11y.describe]，
+     * 描述里已包含动作与状态，去掉可见文字不会让 TalkBack 失去信息。
+     */
+    private fun iconToolButton(iconRes: Int, label: String, description: String): Button =
+        Button(context).apply {
+            text = ""
+            isAllCaps = false
+            minWidth = dp(48)
+            minHeight = dp(48)
+            setPadding(0, 0, 0, 0)
+            gravity = Gravity.CENTER
+            background = rounded(Theme.SURFACE_STROKE, Theme.RADIUS_BUTTON_DP)
+            A11y.describe(this, description)
+            TooltipCompat.setTooltipText(this, label)
+            installPressFeedback(this)
+            // 浮层底色在两种主题下都是深色：图标只能取恒白令牌，不能用语义正文色
+            // （T08601 踩过：浅色主题下 Theme.TEXT_PRIMARY 是深蓝黑，画在浮层上等于看不见）。
+            applyToolIcon(iconRes, StatusColors.overlayText())
+        }
+
+    /** 图标着色：矢量图统一填白，实际颜色由状态决定（普通白 / 选中主色底白 / 禁用降对比）。 */
+    private fun Button.applyToolIcon(iconRes: Int, tint: Int) {
+        val drawable = ContextCompat.getDrawable(context, iconRes)?.mutate() ?: return
+        DrawableCompat.setTint(drawable, tint)
+        setCompoundDrawablesWithIntrinsicBounds(drawable, null, null, null)
     }
 
-    private fun compactActionButton(label: String): Button = actionButton(label).apply {
-        minWidth = 0
-        textSize = if (TvFocus.isTvMode(context)) 20f else Theme.PHONE_BUTTON_COMPACT_SP
-        setPadding(dp(9), 0, dp(9), 0)
+    private fun Button.tintToolIcon(tint: Int) {
+        compoundDrawables.firstOrNull()?.let { DrawableCompat.setTint(it, tint) }
+    }
+
+    /** 按压缩放：90ms 缩到 90%，松手 160ms 回弹；只动缩放，不改布局尺寸。 */
+    private fun installPressFeedback(button: Button) {
+        button.setOnTouchListener { view, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN ->
+                    view.animate().scaleX(0.9f).scaleY(0.9f).setDuration(90L).start()
+
+                MotionEvent.ACTION_UP,
+                MotionEvent.ACTION_CANCEL,
+                MotionEvent.ACTION_POINTER_UP,
+                -> view.animate().scaleX(1f).scaleY(1f).setDuration(160L).start()
+            }
+            false
+        }
     }
 
     private fun toolLayout(): LinearLayout.LayoutParams = LinearLayout.LayoutParams(
-        LinearLayout.LayoutParams.WRAP_CONTENT,
-        LinearLayout.LayoutParams.WRAP_CONTENT,
+        dp(48),
+        dp(48),
     ).apply {
         marginStart = dp(4)
     }
@@ -277,7 +335,10 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
             if (enabled) Theme.ACCENT else Theme.SURFACE_STROKE,
             Theme.RADIUS_BUTTON_DP,
         )
-        button.setTextColor(if (enabled) Theme.TEXT_ON_DARK else Theme.TEXT_PRIMARY)
+        // 选中态是主色底，未选中是深色半透明底，两种底色都只接恒白图标。
+        val tint = StatusColors.overlayText()
+        button.setTextColor(tint)
+        button.tintToolIcon(tint)
     }
 
     private fun rounded(color: Int, radiusDp: Int): GradientDrawable = GradientDrawable().apply {
