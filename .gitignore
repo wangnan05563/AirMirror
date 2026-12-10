@@ -151,3 +151,9 @@ docs/**/.~lock.*
 
 # ---- T08702 P2A soak 采样产物（本地证据，按需手动归档）----
 /docs/assets/t08702-p2a-metrics/
+
+# ---- 真机联调临时取证（ADB 层级 dump / 截图 / 审计导出）----
+# 正式证据按任务归档到 docs/validation/evidence/<任务号>-<日期>/；
+# 运行期的 dump 与导出随时会重跑覆盖，留在本地即可，避免误提交。
+.device-work/
+*.uiautomator.xml
