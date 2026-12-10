@@ -101,8 +101,12 @@ class HttpSignalingTransport(
                 body,
                 connection.getHeaderField(TOKEN_HEADER)?.takeIf { it.isNotBlank() },
             )
-        } finally {
+        } catch (e: Exception) {
+            // 失败连接可能停在半包状态，主动关闭避免污染连接池；
+            // 成功路径不 disconnect：那会关掉底层 socket，服务端的 keep-alive 就完全失效，
+            // 400ms 一次的轮询会退化成「每次一轮 TCP 握手」。
             runCatching { connection.disconnect() }
+            throw e
         }
     }
 
