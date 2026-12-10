@@ -1,8 +1,10 @@
 package io.github.wangnan05563.airmirror.ui
 
 import android.content.Context
+import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
@@ -20,9 +22,12 @@ import io.github.wangnan05563.airmirror.R
 
 /**
  * Android 控制器浮层（PRD FR-06 / AC-08 / AC-11）：
- * 顶部常驻状态条 + 方向徽标 + 停止按钮；底部保留「虚拟鼠标 / 精细 / 手势提示 / 退出控制」。
+ * 顶部常驻状态条 + 停止按钮；底部保留「虚拟鼠标 / 精细 / 手势提示 / 退出控制」。
  * 虚拟鼠标默认关闭，只在控制会话内可选开启；不再放左/右键/滚动按钮。
  * 浮层本身不拦截视频触控：只有顶部与底部条消费触摸，中间空白继续落到 SurfaceView。
+ *
+ * 2026-12-11 用户口径：顶部条紧贴屏幕顶部、只与左右留边，字号缩小，停止按钮去文字改图标；
+ * 底部工具条收成居中的单胶囊，去掉每个按钮各自的大方块，减少对画面的遮挡。
  */
 class ControlOverlayView(context: Context) : FrameLayout(context) {
 
@@ -41,7 +46,6 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
     private val handler = Handler(Looper.getMainLooper())
     private val topBar: LinearLayout
     private val statusText: TextView
-    private val directionText: TextView
     private val stopButton: Button
     private val bottomBar: LinearLayout
     private val hintCard: TextView
@@ -55,6 +59,7 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
     private var virtualMouseEnabled = false
     private var fineEnabled = false
     private var hintShown = false
+    private var stopIconRes = 0
     private val hideHint = Runnable { hintCard.visibility = View.GONE }
 
     init {
@@ -65,52 +70,64 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
         topBar = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(8), dp(8), dp(8))
-            background = rounded(Theme.SCRIM_STRONG, Theme.RADIUS_CARD_DP)
+            // 2026-12-11 更正：紧贴屏幕顶部，只与左右留 10dp；内边距压到 4dp，尽量少遮挡画面。
+            setPadding(dp(12), dp(4), dp(4), dp(4))
+            background = rounded(Theme.SCRIM_STRONG, Theme.RADIUS_DIALOG_DP)
         }
         val statusBlock = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             isFocusable = false
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            // 不再用 weight 撑满：让横幅按文案收窄，只有长状态才向外扩。
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
         }
         statusText = TextView(context).apply {
             setTextColor(StatusColors.overlayText())
             textSize = controlTextSize(context)
             typeface = Typeface.DEFAULT_BOLD
+            // 只保留一句状态（最多两行）；设备名与方向交给读屏描述，避免横幅越铺越大。
+            maxLines = 2
             ellipsize = null
+            includeFontPadding = false
             isFocusable = true
         }
-        directionText = TextView(context).apply {
-            setTextColor(StatusColors.overlayText())
-            textSize = controlTextSize(context) - 2f
-            ellipsize = null
-        }
         statusBlock.addView(statusText)
-        statusBlock.addView(directionText)
         topBar.addView(statusBlock)
 
         stopButton = Button(context).apply {
-            minHeight = dp(48)
-            minWidth = dp(96)
+            minWidth = dp(36)
+            minHeight = dp(36)
+            minimumWidth = dp(36)
+            minimumHeight = dp(36)
             isAllCaps = false
-            textSize = controlTextSize(context)
-            setTextColor(StatusColors.overlayText())
-            background = rounded(Theme.DANGER, Theme.RADIUS_BUTTON_DP)
+            text = ""
+            setPadding(0, 0, 0, 0)
+            stateListAnimator = null
+            background = rounded(Theme.DANGER, 18)
             A11y.describe(this, ControlUiCopy.stopControlDescription())
+            TooltipCompat.setTooltipText(this, ControlUiCopy.stopLabel(state))
+            installPressFeedback(this)
             setOnClickListener {
                 A11y.announce(this, ControlUiCopy.stoppedAnnouncement())
                 render(state.copy(phase = ControlUiPhase.STOPPED))
                 onStop?.invoke()
             }
         }
-        topBar.addView(stopButton)
-        addView(topBar, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.TOP))
+        topBar.addView(stopButton, LinearLayout.LayoutParams(dp(36), dp(36)).apply {
+            marginStart = dp(8)
+        })
+        addView(topBar, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+            leftMargin = dp(10)
+            rightMargin = dp(10)
+        })
 
         bottomBar = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(6), dp(6), dp(6), dp(6))
-            background = rounded(Theme.SCRIM, Theme.RADIUS_CARD_DP)
+            gravity = Gravity.CENTER
+            setPadding(dp(1), dp(3), dp(3), dp(3))
+            background = rounded(Theme.SCRIM, 25)
         }
         virtualMouseButton = iconToolButton(
             R.drawable.ic_control_mouse,
@@ -179,14 +196,14 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
             visibility = View.GONE
             setTextColor(Theme.TEXT_PRIMARY)
             textSize = controlTextSize(context)
-            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setPadding(dp(12), dp(6), dp(12), dp(6))
             background = rounded(Theme.PANEL, Theme.RADIUS_CARD_DP)
             text = ControlUiCopy.gestureHint()
-            maxLines = 3
+            maxLines = 2
             ellipsize = null
         }
         addView(hintCard, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
-            bottomMargin = dp(64)
+            bottomMargin = dp(58)
         })
     }
 
@@ -199,10 +216,18 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
         // 状态描述允许为空（IDLE 已在上方 return），空串不接线，避免 A11y.describe 的 blank 断言。
         val statusDescription = ControlUiCopy.statusDescription(next)
         if (statusDescription.isNotBlank()) A11y.describe(statusText, statusDescription)
-        directionText.text = ControlUiCopy.direction(next)
-        directionText.visibility = if (directionText.text.isNullOrEmpty()) View.GONE else View.VISIBLE
-        stopButton.text = ControlUiCopy.stopLabel(next)
         stopButton.visibility = if (ControlUiCopy.canStop(next)) View.VISIBLE else View.GONE
+        stopButton.contentDescription = ControlUiCopy.stopActionDescription(next)
+        TooltipCompat.setTooltipText(stopButton, ControlUiCopy.stopLabel(next))
+        val nextStopIcon = if (next.phase == ControlUiPhase.REQUESTED) {
+            R.drawable.ic_control_close
+        } else {
+            R.drawable.ic_control_stop
+        }
+        if (nextStopIcon != stopIconRes) {
+            stopIconRes = nextStopIcon
+            stopButton.applyToolIcon(nextStopIcon, StatusColors.overlayText())
+        }
         bottomBar.visibility = if (next.phase == ControlUiPhase.ACTIVE || next.phase == ControlUiPhase.GRANTED) {
             View.VISIBLE
         } else {
@@ -283,11 +308,13 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
         Button(context).apply {
             text = ""
             isAllCaps = false
-            minWidth = dp(48)
-            minHeight = dp(48)
+            minWidth = dp(44)
+            minHeight = dp(44)
             setPadding(0, 0, 0, 0)
             gravity = Gravity.CENTER
-            background = rounded(Theme.SURFACE_STROKE, Theme.RADIUS_BUTTON_DP)
+            stateListAnimator = null
+            // 默认不画方块：工具条只是一条胶囊，选中态才在图标后面点一颗主色圆点。
+            background = toolBackground(false)
             A11y.describe(this, description)
             TooltipCompat.setTooltipText(this, label)
             installPressFeedback(this)
@@ -324,21 +351,27 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
     }
 
     private fun toolLayout(): LinearLayout.LayoutParams = LinearLayout.LayoutParams(
-        dp(48),
-        dp(48),
+        dp(44),
+        dp(44),
     ).apply {
-        marginStart = dp(4)
+        marginStart = dp(2)
     }
 
     private fun styleTool(button: Button, enabled: Boolean) {
-        button.background = rounded(
-            if (enabled) Theme.ACCENT else Theme.SURFACE_STROKE,
-            Theme.RADIUS_BUTTON_DP,
-        )
-        // 选中态是主色底，未选中是深色半透明底，两种底色都只接恒白图标。
+        button.background = toolBackground(enabled)
+        // 选中态是主色圆底，未选中完全透明，两种状态都只接恒白图标。
         val tint = StatusColors.overlayText()
         button.setTextColor(tint)
         button.tintToolIcon(tint)
+    }
+
+    /** 工具按钮底：44dp 触控区里内缩 2dp 的圆，未选中用全透明，避免整条工具条被方块塞满。 */
+    private fun toolBackground(selected: Boolean): InsetDrawable {
+        val circle = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(if (selected) Theme.ACCENT else Color.TRANSPARENT)
+        }
+        return InsetDrawable(circle, dp(2), dp(2), dp(2), dp(2))
     }
 
     private fun rounded(color: Int, radiusDp: Int): GradientDrawable = GradientDrawable().apply {
@@ -348,6 +381,7 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
 
     private fun dp(value: Int): Int = Theme.dp(context, value)
 
+    /** 浮层只做辅助提示，手机端降到 12sp，避免一条状态把画面顶掉；TV 保持大字号可读。 */
     private fun controlTextSize(context: Context): Float =
-        if (TvFocus.isTvMode(context)) 24f else Theme.PHONE_BODY_SP
+        if (TvFocus.isTvMode(context)) 24f else Theme.PHONE_BUTTON_COMPACT_SP
 }

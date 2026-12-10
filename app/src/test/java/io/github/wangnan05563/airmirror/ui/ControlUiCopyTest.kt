@@ -16,14 +16,16 @@ class ControlUiCopyTest {
     }
 
     @Test
-    fun `active status carries device and direction`() {
+    fun `active status stays terse and keeps device in a11y copy`() {
         val active = ControlUiState(ControlUiPhase.ACTIVE, "书房台式机", ControlDirection.PHONE_TO_PC)
-        assertEquals("正在控制电脑 · 书房台式机", ControlUiCopy.status(active))
+        // 2026-12-11：顶部横幅只留一句状态，设备名移到读屏描述，避免横幅越铺越大。
+        assertEquals("正在控制电脑", ControlUiCopy.status(active))
         assertEquals("手机控制电脑", ControlUiCopy.direction(active))
         assertEquals("停止控制", ControlUiCopy.stopLabel(active))
         assertTrue(ControlUiCopy.canStop(active))
         assertTrue(ControlUiCopy.statusDescription(active).contains("书房台式机"))
         assertTrue(ControlUiCopy.statusDescription(active).contains("点按停止控制"))
+        assertEquals("停止控制，立即释放鼠标并退出", ControlUiCopy.stopActionDescription(active))
     }
 
     @Test
@@ -55,11 +57,14 @@ class ControlUiCopyTest {
         assertEquals("电脑请求控制本机", ControlUiCopy.status(requested))
         assertEquals("拒绝控制", ControlUiCopy.stopLabel(requested))
         assertTrue(ControlUiCopy.statusDescription(requested).contains("30 秒"))
+        assertTrue(ControlUiCopy.stopActionDescription(requested).contains("拒绝"))
+        assertTrue(ControlUiCopy.stopActionDescription(ControlUiState(ControlUiPhase.REQUESTED)).contains("取消"))
 
         val active = ControlUiState(ControlUiPhase.ACTIVE, "书房电脑", ControlDirection.PC_TO_PHONE)
-        assertEquals("电脑正在控制本机 · 书房电脑", ControlUiCopy.status(active))
+        assertEquals("电脑正在控制本机", ControlUiCopy.status(active))
         assertEquals("电脑控制手机", ControlUiCopy.direction(active))
         assertTrue(ControlUiCopy.statusDescription(active).contains("正在控制本机"))
+        assertTrue(ControlUiCopy.statusDescription(active).contains("书房电脑"))
 
         val denied = ControlUiState(ControlUiPhase.DENIED, "书房电脑", ControlDirection.PC_TO_PHONE)
         assertEquals("本机已拒绝电脑控制", ControlUiCopy.status(denied))

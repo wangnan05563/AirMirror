@@ -20,16 +20,27 @@ class ControlOverlayUiTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     @Test
-    fun `active state shows persistent banner direction and 48dp stop`() {
+    fun `active state shows persistent banner direction and icon only stop`() {
         val overlay = layout(ControlUiState(ControlUiPhase.ACTIVE, "书房台式机"))
         assertEquals(View.VISIBLE, overlay.visibility)
-        assertTrue(overlay.statusTextView.text.toString().contains("正在控制电脑"))
-        assertTrue(overlay.statusTextView.text.toString().contains("书房台式机"))
-        assertTrue(overlay.stopAction.text.toString().contains("停止控制"))
+        // 2026-12-11：横幅只留一句状态，设备名与方向进入读屏描述。
+        assertEquals("正在控制电脑", overlay.statusTextView.text.toString())
+        assertEquals("", overlay.stopAction.text.toString())
         assertEquals(View.VISIBLE, overlay.stopAction.visibility)
-        assertTrue("停止按钮需 >=48dp", overlay.stopAction.height >= Theme.dp(context, 48))
+        assertTrue("停止按钮触控区不小于 36dp", overlay.stopAction.height >= Theme.dp(context, 36))
         assertTrue(overlay.stopAction.contentDescription.toString().contains("停止控制"))
         assertTrue(overlay.statusTextView.contentDescription.toString().contains("书房台式机"))
+        assertNotNull("停止按钮缺图标", overlay.stopAction.compoundDrawables[0])
+    }
+
+    @Test
+    fun `top banner hugs top edge and keeps side gaps`() {
+        val overlay = layout(ControlUiState(ControlUiPhase.ACTIVE))
+        val banner = overlay.statusTextView.parent.parent as View
+        assertEquals("顶部提示条应紧贴屏幕顶部", 0, banner.top)
+        assertTrue("左侧留白不足", banner.left >= Theme.dp(context, 10))
+        assertTrue("右侧留白不足", overlay.width - banner.right >= Theme.dp(context, 10))
+        assertTrue("提示框仍铺满整行：w=${banner.width}/${overlay.width}", banner.width <= overlay.width * 0.7f)
     }
 
     @Test
@@ -48,11 +59,13 @@ class ControlOverlayUiTest {
     @Test
     fun `requested offers cancel while granted and active offer stop`() {
         val requested = layout(ControlUiState(ControlUiPhase.REQUESTED))
-        assertEquals("取消请求", requested.stopAction.text.toString())
+        assertEquals("取消请求", requested.stopAction.tooltipText.toString())
+        assertTrue(requested.stopAction.contentDescription.toString().contains("取消请求"))
         assertFalse(ControlUiCopy.canStop(ControlUiState(ControlUiPhase.DENIED)))
 
         val active = layout(ControlUiState(ControlUiPhase.ACTIVE))
-        assertEquals("停止控制", active.stopAction.text.toString())
+        assertEquals("停止控制", active.stopAction.tooltipText.toString())
+        assertTrue(active.stopAction.contentDescription.toString().contains("停止控制"))
     }
 
     @Test
@@ -112,8 +125,13 @@ class ControlOverlayUiTest {
             assertEquals(View.VISIBLE, it.visibility)
             assertTrue("${it.tooltipText} 超出屏幕右缘", it.right <= overlay.width)
             assertTrue("${it.tooltipText} 超出屏幕左缘", it.left >= 0)
-            assertTrue("图标按钮触达不足 48dp", it.width >= Theme.dp(context, 48) && it.height >= Theme.dp(context, 48))
+            assertTrue("图标按钮触达不足 44dp", it.width >= Theme.dp(context, 44) && it.height >= Theme.dp(context, 44))
         }
+        // 工具条整体水平居中：左右留白差不超过 2dp，避免出现「偏到一边」的观感。
+        val bar = tools.first().parent as android.view.View
+        val leftGap = bar.left
+        val rightGap = overlay.width - bar.right
+        assertTrue("工具条未居中：左 $leftGap / 右 $rightGap", kotlin.math.abs(leftGap - rightGap) <= Theme.dp(context, 2))
     }
 
     @Test
@@ -128,8 +146,8 @@ class ControlOverlayUiTest {
         assertNotNull("手势提示缺图标", overlay.hintAction.compoundDrawables[0])
         assertTrue(overlay.exitAction.contentDescription.toString().contains("退出控制"))
         assertTrue(overlay.hintAction.contentDescription.toString().contains("手势提示"))
-        assertTrue(overlay.exitAction.height >= Theme.dp(context, 48))
-        assertTrue(overlay.hintAction.height >= Theme.dp(context, 48))
+        assertTrue(overlay.exitAction.height >= Theme.dp(context, 44))
+        assertTrue(overlay.hintAction.height >= Theme.dp(context, 44))
         assertFalse(overlay.hintCardView.text.contains("左键按钮"))
         assertFalse(overlay.hintCardView.text.contains("右键按钮"))
         assertFalse(overlay.hintCardView.text.contains("滚动按钮"))
@@ -159,7 +177,7 @@ class ControlOverlayUiTest {
         val status = overlay.statusTextView
         assertNotNull(status.layout)
         assertTrue("字体放大后状态条必须有高度", status.height > 0)
-        assertEquals("正在控制电脑 · 书房里的台式电脑", status.text.toString())
+        assertEquals("正在控制电脑", status.text.toString())
         assertTrue("200% 字号不得省略", status.ellipsize == null)
         repeat(status.layout.lineCount) { line ->
             assertEquals("第 $line 行被省略", 0, status.layout.getEllipsisCount(line))
@@ -179,7 +197,8 @@ class ControlOverlayUiTest {
         measure(overlay, context)
 
         assertEquals(View.VISIBLE, overlay.visibility)
-        assertEquals(1, countText(overlay, "停止控制"))
+        // 图标化的停止按钮不再有可见文字，按可访问名去重（状态条描述里也含「停止控制」，这里用完整动作名区分）。
+        assertEquals(1, countDescription(overlay, ControlUiCopy.stopControlDescription()))
         // T08730：退出与手势提示已去文字，按可访问名去重计数。
         assertEquals(1, countDescription(overlay, "退出控制"))
         assertEquals(1, countDescription(overlay, "手势提示"))
@@ -189,14 +208,6 @@ class ControlOverlayUiTest {
         val overlay = ControlOverlayView(context).apply { render(state) }
         measure(overlay, context)
         return overlay
-    }
-
-    private fun countText(view: View, text: String): Int {
-        if (view is android.widget.TextView && view.text.toString() == text) return 1
-        if (view !is android.view.ViewGroup) return 0
-        var count = 0
-        for (index in 0 until view.childCount) count += countText(view.getChildAt(index), text)
-        return count
     }
 
     private fun countDescription(view: View, keyword: String): Int {

@@ -39,13 +39,12 @@ object ControlUiCopy {
     fun visible(state: ControlUiState): Boolean = state.phase != ControlUiPhase.IDLE
 
     fun status(state: ControlUiState): String {
-        val name = clip(state.deviceName.ifBlank { "这台电脑" }, 14)
         val p2a = state.direction == ControlDirection.PC_TO_PHONE
         return when (state.phase) {
             ControlUiPhase.IDLE -> ""
             ControlUiPhase.REQUESTED -> if (p2a) "电脑请求控制本机" else "等待电脑授权"
             ControlUiPhase.GRANTED -> "已授权，正在建立控制"
-            ControlUiPhase.ACTIVE -> if (p2a) "电脑正在控制本机 · $name" else "正在控制电脑 · $name"
+            ControlUiPhase.ACTIVE -> if (p2a) "电脑正在控制本机" else "正在控制电脑"
             ControlUiPhase.STOPPED -> "已停止${reasonSuffix(state.reason)}"
             ControlUiPhase.DENIED -> if (p2a) "本机已拒绝电脑控制" else "电脑已拒绝控制"
             ControlUiPhase.ERROR -> "控制失败${reasonSuffix(state.reason)}"
@@ -95,7 +94,7 @@ object ControlUiCopy {
         }
     }
 
-    fun gestureHint(): String = "单指点击是左键，拖拽是移动，长按是右键，双指上下滑是滚动"
+    fun gestureHint(): String = "单指点击左键 · 拖拽移动 · 长按右键 · 双指滚动"
 
     fun virtualMouseLabel(): String = "虚拟鼠标"
 
@@ -114,6 +113,15 @@ object ControlUiCopy {
 
     /** 浮层动作按钮的可访问名：文案层唯一出口，界面层只经 A11y.describe 接线。 */
     fun stopControlDescription(): String = "停止控制，立即释放鼠标并退出"
+
+    /** 图标化的顶部按钮没有可见文字，读屏名字必须随状态说清「停止 / 取消 / 拒绝」。 */
+    fun stopActionDescription(state: ControlUiState): String = when {
+        state.phase == ControlUiPhase.REQUESTED && state.direction == ControlDirection.PC_TO_PHONE ->
+            "拒绝控制，立即拒绝电脑的控制请求"
+
+        state.phase == ControlUiPhase.REQUESTED -> "取消请求，撤回本次控制请求"
+        else -> stopControlDescription()
+    }
 
     fun exitControlDescription(): String = "退出控制，返回投屏画面"
 

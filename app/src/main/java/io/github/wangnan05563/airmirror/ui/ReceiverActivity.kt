@@ -4,9 +4,11 @@ import android.app.Activity
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -27,11 +29,13 @@ import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.widget.TooltipCompat
 import io.github.wangnan05563.airmirror.protocol.ControlAuditLog
 import io.github.wangnan05563.airmirror.protocol.ControlErrorCatalog
 import io.github.wangnan05563.airmirror.protocol.ControlErrorCode
@@ -163,7 +167,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private val settingsCards = LinkedHashMap<String, TextView>()
     private val sheetContents = LinkedHashMap<String, LinearLayout>()
     private var openSheetId: String? = null
-    private lateinit var settingsEntry: TextView
+    private lateinit var settingsEntry: ImageButton
     /** 投屏中盖在画面上接长按：ScrollView 会吃掉落在画面上的触摸，根布局收不到长按。 */
     private lateinit var longPressCatcher: View
     private lateinit var promptBar: LinearLayout
@@ -1029,20 +1033,32 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         perfHud.visibility = View.VISIBLE
     }
 
-    /** 待连接页右上角的显示设置入口；投屏中收起，长按画面仍可唤出。 */
-    private fun buildSettingsEntry(): TextView {
-        settingsEntry = TextView(this).apply {
-            text = "显示设置"
-            textSize = FocusPolicy.bodySp(isTv)
-            setTextColor(Theme.ACCENT)
-            UiKit.inset(this, color = Theme.component.cardElevated)
-            setPadding(
-                Theme.dp(this@ReceiverActivity, Theme.SPACE_LG_DP), Theme.dp(this@ReceiverActivity, 10),
-                Theme.dp(this@ReceiverActivity, Theme.SPACE_LG_DP), Theme.dp(this@ReceiverActivity, 10),
+    /** 待连接页右上角的显示设置入口；投屏中收起，长按画面仍可唤出。2026-12-11：改为齿轮图标，不再显示文字。 */
+    private fun buildSettingsEntry(): ImageButton {
+        val size = if (isTv) 52 else 44
+        settingsEntry = ImageButton(this).apply {
+            setImageResource(R.drawable.ic_settings_gear)
+            imageTintList = ColorStateList.valueOf(Theme.ACCENT)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setPadding(Theme.dp(this@ReceiverActivity, 10), Theme.dp(this@ReceiverActivity, 10), Theme.dp(this@ReceiverActivity, 10), Theme.dp(this@ReceiverActivity, 10))
+            stateListAnimator = null
+            // 画面可能是任意内容：图标自带深色半透明圆底，不靠画面本身保证对比度。
+            val circle = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Theme.SCRIM)
+                setStroke(Theme.dp(this@ReceiverActivity, 1), Theme.component.cardStroke)
+            }
+            background = RippleDrawable(
+                ColorStateList.valueOf(Theme.FOCUS_FILL),
+                circle,
+                // mask 只看 alpha：用不透明令牌把水波纹裁在圆内。
+                GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Theme.TEXT_ON_DARK) },
             )
+            minimumWidth = Theme.dp(this@ReceiverActivity, size)
+            minimumHeight = Theme.dp(this@ReceiverActivity, size)
             setOnClickListener { showSettings() }
-            UiKit.touchTarget(this)
             A11y.describe(this, A11yCopy.settingsEntry(false))
+            TooltipCompat.setTooltipText(this, "显示设置")
         }
         return settingsEntry
     }
