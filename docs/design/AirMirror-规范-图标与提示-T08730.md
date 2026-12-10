@@ -83,7 +83,7 @@ T08730 原文按 Web 前端描述（扫描 `<button>`、CSS `transition`、浏�
 | `t08730-actions-normal.png` | 动作行正常态 | 同上 |
 | `t08730-actions-hover.png` | 动作行悬停态（真实 `MOUSE_ENTERED` 置 rollover） | 同上 |
 | `t08730-actions-pressed.png` | 动作行按下态（`isPressed` + 等动画收敛） | 同上 |
-| `t08730-hover-tooltip.png` | 真实 Swing 窗口 + 鼠标悬停「文件」按钮后的 Tooltip | 独立 JVM 运行 `release/build/t08730-tooltip/TooltipShot.java` |
+| `t08730-hover-tooltip.png` | 真实 Swing 窗口 + 鼠标悬停「文件」按钮后的 Tooltip | `tools/ui-hover-tooltip-shot/`（见该目录 README） |
 | `t08730-overlay-*.png` | Android 控制浮层工具条（Robolectric NATIVE 渲染） | `ControlOverlayPreviewTest` |
 
 复现命令（JDK 17）：
@@ -91,9 +91,7 @@ T08730 原文按 Web 前端描述（扫描 `<button>`、CSS `transition`、浏�
 ```
 .\gradlew.bat :pc-client:test --tests "*PcUiUpgradePreviewTest" -x checkDevicePii
 .\gradlew.bat :pc-client:installDist -x checkDevicePii
-# 悬浮提示（需要真实桌面会话，不能用 headless）：
-javac -cp "release\build\pc-client\install\pc-client\lib\*" -d release\build\t08730-tooltip release\build\t08730-tooltip\TooltipShot.java
-java -cp "release\build\pc-client\install\pc-client\lib\*;release\build\t08730-tooltip" TooltipShot docs\assets\t08730-icon-buttons-20261210\t08730-hover-tooltip.png
+# 悬浮提示（需要真实桌面会话，不能用 headless）：见 tools/ui-hover-tooltip-shot/README.md
 .\gradlew.bat :app:testDebugUnitTest --tests "*ControlOverlay*" -x checkDevicePii
 ```
 

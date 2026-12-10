@@ -11,7 +11,7 @@
 | `t08730-actions-normal.png` | 动作行正常态 | 同上，测试内用 `MOUSE_ENTERED`/`isPressed` 触发真实 ButtonModel 状态 |
 | `t08730-actions-hover.png` | 动作行悬停态（「文件」按钮） | 同上 |
 | `t08730-actions-pressed.png` | 动作行按下态（主按钮，动画收敛后取帧） | 同上 |
-| `t08730-hover-tooltip.png` | 真实 Swing 窗口 + 鼠标悬停「文件」按钮后的 Tooltip | 独立 JVM 运行 `release/build/t08730-tooltip/TooltipShot.java`（需要真实桌面会话，headless 出不来 Tooltip 窗口） |
+| `t08730-hover-tooltip.png` | 真实 Swing 窗口 + 鼠标悬停「文件」按钮后的 Tooltip | `tools/ui-hover-tooltip-shot/`（需要真实桌面会话，headless 出不来 Tooltip 窗口） |
 | `t08730-overlay-*.png` | Android 控制浮层工具条：普通 / 选中（虚拟鼠标+精细）/ 按下 | `:app:testDebugUnitTest --tests "*ControlOverlayPreviewTest"`，Robolectric `@GraphicsMode(NATIVE)` 真实绘制 |
 
 ## 说明
