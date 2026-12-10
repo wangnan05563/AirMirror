@@ -217,7 +217,9 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
         val statusDescription = ControlUiCopy.statusDescription(next)
         if (statusDescription.isNotBlank()) A11y.describe(statusText, statusDescription)
         stopButton.visibility = if (ControlUiCopy.canStop(next)) View.VISIBLE else View.GONE
-        stopButton.contentDescription = ControlUiCopy.stopActionDescription(next)
+        // 可访问名统一走 A11y.describe：界面层直写 contentDescription 会被
+        // AccessibilityManifestTest 的源码守卫拦截（空串也会在开发期直接抛出）。
+        A11y.describe(stopButton, ControlUiCopy.stopActionDescription(next))
         TooltipCompat.setTooltipText(stopButton, ControlUiCopy.stopLabel(next))
         val nextStopIcon = if (next.phase == ControlUiPhase.REQUESTED) {
             R.drawable.ic_control_close
