@@ -42,6 +42,10 @@ class FileTransferWindow(
     peerName: String,
 ) : JFrame("文件传输 - $peerName") {
 
+    init {
+        BrandIcon.install(this)
+    }
+
     private val localPathLabel = JLabel().apply {
         font = PcTheme.font(12f)
         foreground = PcTheme.textSecondary

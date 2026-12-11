@@ -44,6 +44,10 @@ private data class PairedChoice(val device: PairedDeviceStore.Device?, val label
 }
 
 class PcSenderFrame : JFrame("AirMirror PC 发送端") {
+    init {
+        BrandIcon.install(this)
+    }
+
     private val hostField = JTextField("127.0.0.1", 14)
     private val portField = JTextField("41523", 6)
     private val codeField = JTextField(6)
