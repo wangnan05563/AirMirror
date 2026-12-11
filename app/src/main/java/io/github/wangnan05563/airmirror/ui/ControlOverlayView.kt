@@ -228,7 +228,8 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
         }
         if (nextStopIcon != stopIconRes) {
             stopIconRes = nextStopIcon
-            stopButton.applyToolIcon(nextStopIcon, StatusColors.overlayText())
+            // 顶部停止钮是 36dp 小圆，居中补偿要按它的边长算，不能套用底栏 44dp。
+            stopButton.applyToolIcon(nextStopIcon, StatusColors.overlayText(), boxDp = 36)
         }
         bottomBar.visibility = if (next.phase == ControlUiPhase.ACTIVE || next.phase == ControlUiPhase.GRANTED) {
             View.VISIBLE
@@ -326,14 +327,19 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
         }
 
     /** 图标着色：矢量图统一填白，实际颜色由状态决定（普通白 / 选中主色底白 / 禁用降对比）。 */
-    private fun Button.applyToolIcon(iconRes: Int, tint: Int) {
+    private fun Button.applyToolIcon(iconRes: Int, tint: Int, boxDp: Int = 44) {
         val drawable = ContextCompat.getDrawable(context, iconRes)?.mutate() ?: return
         DrawableCompat.setTint(drawable, tint)
-        setCompoundDrawablesWithIntrinsicBounds(drawable, null, null, null)
+        // TextView 的 compound drawable 在空文本时不跟 gravity 走，会贴内容区左侧（实测偏左约 14dp）。
+        // 用 InsetDrawable 把图标撑到与按钮同宽，图标自然落在正中；compoundDrawables 仍非空，测试与旧行为不受影响。
+        val inset = ((dp(boxDp) - drawable.intrinsicWidth) / 2).coerceAtLeast(0)
+        setCompoundDrawablesWithIntrinsicBounds(InsetDrawable(drawable, inset, 0, inset, 0), null, null, null)
     }
 
     private fun Button.tintToolIcon(tint: Int) {
-        compoundDrawables.firstOrNull()?.let { DrawableCompat.setTint(it, tint) }
+        val compound = compoundDrawables.firstOrNull() ?: return
+        // applyToolIcon 包了一层 InsetDrawable，着色要落到里面的矢量图，否则颜色不生效。
+        DrawableCompat.setTint((compound as? InsetDrawable)?.drawable ?: compound, tint)
     }
 
     /** 按压缩放：90ms 缩到 90%，松手 160ms 回弹；只动缩放，不改布局尺寸。 */
