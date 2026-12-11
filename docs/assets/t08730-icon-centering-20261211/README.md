@@ -4,7 +4,7 @@
 底部工具条与顶部停止钮的图标用 `TextView` 的 compound drawable 承载。空文本时 compound drawable
 不跟随 `gravity = CENTER`，实际贴在内容区左侧，选中态圆底看起来"图标偏左"。
 
-真机（SM-G9980，1440×3200）截图量测：选中态青绿圆中心 x=109.5px，箭头图标包围盒中心 x=58.5px，
+真机（型号脱敏，1440×3200）截图量测：选中态青绿圆中心 x=109.5px，箭头图标包围盒中心 x=58.5px，
 **偏左 51px（约 14dp）**。见 `before-left-aligned.png`。
 
 ## 修复
@@ -19,7 +19,7 @@
 ## 验证
 - 单测：`:app:testDebugUnitTest --tests '*ControlOverlay*'`、随后全量
   `:app:testDebugUnitTest :protocol-core:test` 均 BUILD SUCCESSFUL。
-- 真机（SM-G9980，debug 包，commit d5268b0）：开启虚拟鼠标后截 `after-centered.png`，
+- 真机（型号脱敏，debug 包，commit d5268b0）：开启虚拟鼠标后截 `after-centered.png`，
   青绿圆质心 x=109.2px，箭头白色像素质心 x=106.3px，**残差 2.9px（约 0.8dp）**，
   属箭头形状本身的视觉重心差，肉眼已居中；修复前同口径偏左 51px。
 - 全屏原图见 `after-fullscreen.png`。
