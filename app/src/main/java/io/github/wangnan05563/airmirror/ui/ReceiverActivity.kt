@@ -277,6 +277,8 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private lateinit var a2pStatusRow: TextView
     private lateinit var a2pRequestRow: TextView
     private lateinit var a2pDisplayRow: TextView
+    /** T08745：X 现在只隐藏工具栏，设置页保留重新显示入口，避免隐藏后无从恢复。 */
+    private lateinit var a2pShowRow: TextView
     /** T08614：虚拟鼠标只在本次控制会话内启用，默认关闭；关闭后立即回到原触摸手势。 */
     private val virtualMouse = VirtualMouseController()
     /** FR-16：文件访问独立开关与任务入口；与控制授权互不影响。 */
@@ -459,8 +461,14 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
                 if (a2p.active || a2p.requestId.isNotEmpty()) stopA2P("user") else stopControlFromOverlay()
             }
             onExit = {
+                // T08745 裁决：X 只隐藏工具栏，不结束控制；鼠标指针一并收起，避免无入口可关。
                 setVirtualMouse(false, announce = false)
-                hideControlOverlay()
+                showCornerHint(ControlUiCopy.hideToolbarAnnouncement())
+                A11y.announce(root, ControlUiCopy.hideToolbarAnnouncement(), "toolbar-hidden")
+            }
+            onRestore = {
+                showCornerHint(ControlUiCopy.toolbarShownAnnouncement())
+                A11y.announce(controlOverlay, ControlUiCopy.toolbarShownAnnouncement(), "toolbar-shown")
             }
             onVirtualMouseToggle = { enabled -> setVirtualMouse(enabled) }
             onFineToggle = { fine -> setVirtualMouseFine(fine) }
@@ -1429,6 +1437,19 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             setOnClickListener { chooseA2PDisplay() }
         }
         settingsPanel.addView(a2pDisplayRow, matchWidth())
+        a2pShowRow = TextView(this).apply {
+            textSize = FocusPolicy.bodySp(isTv)
+            setTextColor(Theme.TEXT_PRIMARY)
+            setPadding(0, Theme.dp(this@ReceiverActivity, 10), 0, Theme.dp(this@ReceiverActivity, 10))
+            visibility = View.GONE
+            UiKit.touchTarget(this)
+            setOnClickListener {
+                hideSettings()
+                controlOverlay.showToolbar()
+                showCornerHint(ControlUiCopy.toolbarShownAnnouncement())
+            }
+        }
+        settingsPanel.addView(a2pShowRow, matchWidth())
         // FR-17：文本输入与剪贴板同步是两组独立授权，入口与控制分组同屏但各自独立，
         // 避免被理解成“允许控制就等于允许发文本/发剪贴板”。默认关闭，与控制授权完全解耦。
         settingsPanel.addView(sectionLabel("文本与剪贴板（独立授权）"))
@@ -1749,6 +1770,11 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         }
         a2pRequestRow.text = if (a2p.active || a2p.requestId.isNotEmpty()) "停止控制电脑" else "请求控制电脑"
         A11y.describe(a2pRequestRow, a2pRequestRow.text.toString())
+        if (::a2pShowRow.isInitialized) {
+            a2pShowRow.visibility = if (a2p.active) View.VISIBLE else View.GONE
+            a2pShowRow.text = "重新显示控制工具栏"
+            A11y.describe(a2pShowRow, "重新显示控制工具栏；控制连接保持不变")
+        }
         refreshA2pDisplayRow()
     }
 

@@ -140,21 +140,24 @@ class ControlOverlayUiTest {
         // T08730：底部工具条去文本化，名字移到长按提示与无障碍描述上。
         assertEquals("", overlay.exitAction.text.toString())
         assertEquals("", overlay.hintAction.text.toString())
-        assertEquals("退出控制", overlay.exitAction.tooltipText.toString())
+        assertEquals(ControlUiCopy.hideToolbarLabel(), overlay.exitAction.tooltipText.toString())
         assertEquals("手势提示", overlay.hintAction.tooltipText.toString())
         assertNotNull("退出按钮缺图标", overlay.exitAction.compoundDrawables[0])
         assertNotNull("手势提示缺图标", overlay.hintAction.compoundDrawables[0])
-        assertTrue(overlay.exitAction.contentDescription.toString().contains("退出控制"))
+        assertTrue(overlay.exitAction.contentDescription.toString().contains("隐藏工具栏"))
+        assertTrue(overlay.exitAction.contentDescription.toString().contains("控制保持连接"))
         assertTrue(overlay.hintAction.contentDescription.toString().contains("手势提示"))
         assertTrue(overlay.exitAction.height >= Theme.dp(context, 44))
         assertTrue(overlay.hintAction.height >= Theme.dp(context, 44))
+        // 正常态不显示恢复浮标，只有隐藏工具栏后才出现。
+        assertEquals(View.GONE, overlay.restoreAction.visibility)
         assertFalse(overlay.hintCardView.text.contains("左键按钮"))
         assertFalse(overlay.hintCardView.text.contains("右键按钮"))
         assertFalse(overlay.hintCardView.text.contains("滚动按钮"))
     }
 
     @Test
-    fun `exit hides overlay and reports once`() {
+    fun `exit hides toolbar but keeps control and restore chip`() {
         val overlay = layout(ControlUiState(ControlUiPhase.ACTIVE))
         var exits = 0
         overlay.onExit = { exits++ }
@@ -162,7 +165,14 @@ class ControlOverlayUiTest {
         overlay.exitAction.performClick()
 
         assertEquals(1, exits)
-        assertEquals(View.GONE, overlay.visibility)
+        // T08745 裁决：X 只隐藏工具栏，控制会话还在，浮层必须留一个可恢复入口。
+        assertEquals(View.VISIBLE, overlay.visibility)
+        assertEquals(View.VISIBLE, overlay.restoreAction.visibility)
+
+        overlay.restoreAction.performClick()
+
+        assertEquals(View.GONE, overlay.restoreAction.visibility)
+        assertEquals(View.VISIBLE, (overlay.exitAction.parent as View).visibility)
     }
 
     @Test
@@ -199,8 +209,8 @@ class ControlOverlayUiTest {
         assertEquals(View.VISIBLE, overlay.visibility)
         // 图标化的停止按钮不再有可见文字，按可访问名去重（状态条描述里也含「停止控制」，这里用完整动作名区分）。
         assertEquals(1, countDescription(overlay, ControlUiCopy.stopControlDescription()))
-        // T08730：退出与手势提示已去文字，按可访问名去重计数。
-        assertEquals(1, countDescription(overlay, "退出控制"))
+        // T08730：退出与手势提示已去文字，按可访问名去重计数；T08745 起改名为「隐藏工具栏」。
+        assertEquals(1, countDescription(overlay, ControlUiCopy.hideToolbarLabel()))
         assertEquals(1, countDescription(overlay, "手势提示"))
     }
 

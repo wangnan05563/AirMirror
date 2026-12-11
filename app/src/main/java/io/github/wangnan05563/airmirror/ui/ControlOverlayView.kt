@@ -18,21 +18,26 @@ import android.widget.TextView
 import androidx.appcompat.widget.TooltipCompat
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.DrawableCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import io.github.wangnan05563.airmirror.R
 
 /**
  * Android 控制器浮层（PRD FR-06 / AC-08 / AC-11）：
- * 顶部常驻状态条 + 停止按钮；底部保留「虚拟鼠标 / 精细 / 手势提示 / 退出控制」。
+ * 顶部常驻状态条 + 停止按钮；底部保留「虚拟鼠标 / 精细 / 手势提示 / 隐藏工具栏」。
  * 虚拟鼠标默认关闭，只在控制会话内可选开启；不再放左/右键/滚动按钮。
  * 浮层本身不拦截视频触控：只有顶部与底部条消费触摸，中间空白继续落到 SurfaceView。
  *
  * 2026-12-11 用户口径：顶部条紧贴屏幕顶部、只与左右留边，字号缩小，停止按钮去文字改图标；
  * 底部工具条收成居中的单胶囊，去掉每个按钮各自的大方块，减少对画面的遮挡。
+ * T08745：底栏按系统导航/手势 insets 上移，避免按钮下缘落进系统导航热区。
  */
 class ControlOverlayView(context: Context) : FrameLayout(context) {
 
     var onStop: (() -> Unit)? = null
     var onExit: (() -> Unit)? = null
+    /** 隐藏后从浮标恢复工具栏时回调，页面只负责提示，不再改可见性。 */
+    var onRestore: (() -> Unit)? = null
     /** T08614：虚拟鼠标与精细模式只在本机开启，回调由页面接入输入层。 */
     var onVirtualMouseToggle: ((Boolean) -> Unit)? = null
     var onFineToggle: ((Boolean) -> Unit)? = null
@@ -48,7 +53,11 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
     private val statusText: TextView
     private val stopButton: Button
     private val bottomBar: LinearLayout
+    private val bottomBarParams: LayoutParams
+    private val hintCardParams: LayoutParams
     private val hintCard: TextView
+    private val restoreChip: TextView
+    private val restoreChipParams: LayoutParams
     private val exitButton: Button
     private val hintButton: Button
     private val virtualMouseButton: Button
@@ -60,6 +69,9 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
     private var fineEnabled = false
     private var hintShown = false
     private var stopIconRes = 0
+    private var bottomInset = 0
+    private var topInset = 0
+    private var toolbarHidden = false
     private val hideHint = Runnable { hintCard.visibility = View.GONE }
 
     init {
@@ -152,11 +164,11 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
         }
         exitButton = iconToolButton(
             R.drawable.ic_control_close,
-            "退出控制",
-            ControlUiCopy.exitControlDescription(),
+            ControlUiCopy.hideToolbarLabel(),
+            ControlUiCopy.hideToolbarDescription(),
         ).apply {
             setOnClickListener {
-                this@ControlOverlayView.visibility = View.GONE
+                setToolbarHidden(true)
                 onExit?.invoke()
             }
         }
@@ -190,7 +202,12 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
         bottomBar.addView(clipboardButton, toolLayout())
         bottomBar.addView(hintButton, toolLayout())
         bottomBar.addView(exitButton, toolLayout())
-        addView(bottomBar, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
+        bottomBarParams = LayoutParams(
+            LayoutParams.WRAP_CONTENT,
+            LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
+        ).apply { bottomMargin = dp(6) }
+        addView(bottomBar, bottomBarParams)
 
         hintCard = TextView(context).apply {
             visibility = View.GONE
@@ -202,15 +219,69 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
             maxLines = 2
             ellipsize = null
         }
-        addView(hintCard, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
-            bottomMargin = dp(58)
-        })
+        hintCardParams = LayoutParams(
+            LayoutParams.WRAP_CONTENT,
+            LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
+        ).apply { bottomMargin = dp(58) }
+        addView(hintCard, hintCardParams)
+
+        // T08745：隐藏工具栏后必须留一个可见入口。控制中轻触画面会被 A2P 手势吃掉，
+        // 设置齿轮也会随系统栏一起藏起来；没有这颗浮标就只能断开重连才能找回工具栏。
+        restoreChip = TextView(context).apply {
+            text = ControlUiCopy.showToolbarLabel()
+            textSize = controlTextSize(context)
+            setTextColor(StatusColors.overlayText())
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = rounded(Theme.SCRIM_STRONG, Theme.RADIUS_DIALOG_DP)
+            A11y.describe(this, ControlUiCopy.showToolbarDescription())
+            setOnClickListener {
+                setToolbarHidden(false)
+                onRestore?.invoke()
+            }
+            visibility = View.GONE
+        }
+        restoreChipParams = LayoutParams(
+            LayoutParams.WRAP_CONTENT,
+            LayoutParams.WRAP_CONTENT,
+            Gravity.TOP or Gravity.END,
+        ).apply {
+            topMargin = dp(8)
+            rightMargin = dp(8)
+        }
+        addView(restoreChip, restoreChipParams)
+
+        // T08745：三键导航/手势条会把底栏按钮下缘吞进系统热区（实测 y≈3088 触发「最近任务」）。
+        // 以 navigationBars 与 systemGestures 的较大值上移底栏，提示卡跟着抬，避免互相压住。
+        ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
+            val navigation = insets.getInsets(
+                WindowInsetsCompat.Type.navigationBars() or WindowInsetsCompat.Type.systemGestures(),
+            )
+            if (navigation.bottom != bottomInset) {
+                bottomInset = navigation.bottom
+                bottomBarParams.bottomMargin = bottomInset + dp(6)
+                hintCardParams.bottomMargin = bottomInset + dp(58)
+                bottomBar.layoutParams = bottomBarParams
+                hintCard.layoutParams = hintCardParams
+            }
+            val status = insets.getInsets(WindowInsetsCompat.Type.statusBars())
+            if (status.top != topInset) {
+                topInset = status.top
+                restoreChipParams.topMargin = topInset + dp(8)
+                restoreChip.layoutParams = restoreChipParams
+            }
+            insets
+        }
     }
 
     fun render(next: ControlUiState) {
         state = next
         visibility = if (ControlUiCopy.visible(next)) View.VISIBLE else View.GONE
-        if (!ControlUiCopy.visible(next)) return
+        if (!ControlUiCopy.visible(next)) {
+            toolbarHidden = false
+            restoreChip.visibility = View.GONE
+            return
+        }
 
         statusText.text = ControlUiCopy.status(next)
         // 状态描述允许为空（IDLE 已在上方 return），空串不接线，避免 A11y.describe 的 blank 断言。
@@ -249,7 +320,36 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
             handler.removeCallbacks(hideHint)
             hintCard.visibility = View.GONE
         }
+        applyToolbarVisibility()
         A11y.liveStatus(statusText)
+    }
+
+    /** T08745：X 只收起顶栏/底栏，保留一颗「显示工具栏」浮标，控制会话不中断。 */
+    fun setToolbarHidden(hidden: Boolean) {
+        toolbarHidden = hidden
+        if (hidden) {
+            handler.removeCallbacks(hideHint)
+            hintCard.visibility = View.GONE
+        }
+        applyToolbarVisibility()
+    }
+
+    /** 设置页恢复工具栏时调用；与浮标点击同一收口。 */
+    fun showToolbar() = setToolbarHidden(false)
+
+    private fun applyToolbarVisibility() {
+        if (!ControlUiCopy.visible(state)) {
+            restoreChip.visibility = View.GONE
+            return
+        }
+        topBar.visibility = if (toolbarHidden) View.GONE else View.VISIBLE
+        val phase = state.phase
+        bottomBar.visibility = if (!toolbarHidden && (phase == ControlUiPhase.ACTIVE || phase == ControlUiPhase.GRANTED)) {
+            View.VISIBLE
+        } else {
+            View.GONE
+        }
+        restoreChip.visibility = if (toolbarHidden) View.VISIBLE else View.GONE
     }
 
     /** 页面在停止/断线/退出时同步工具状态；不触发回调，避免与页面收口互相递归。 */
@@ -282,6 +382,8 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
         handler.removeCallbacks(hideHint)
         if (virtualMouseEnabled) setVirtualMouseState(false, false)
         setContentToolsAvailable(false, false, false)
+        toolbarHidden = false
+        restoreChip.visibility = View.GONE
         visibility = View.GONE
     }
 
@@ -294,6 +396,7 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
     internal val textAction: Button get() = textButton
     internal val clipboardAction: Button get() = clipboardButton
     internal val hintCardView: TextView get() = hintCard
+    internal val restoreAction: TextView get() = restoreChip
 
     override fun onDetachedFromWindow() {
         handler.removeCallbacks(hideHint)

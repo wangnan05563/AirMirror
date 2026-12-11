@@ -123,7 +123,21 @@ object ControlUiCopy {
         else -> stopControlDescription()
     }
 
-    fun exitControlDescription(): String = "退出控制，返回投屏画面"
+    /**
+     * T08745 裁决：X 只隐藏工具栏，不结束控制会话。
+     * 读屏名必须说清「控制仍在」，避免用户以为已经断开。
+     */
+    fun hideToolbarLabel(): String = "隐藏工具栏"
+
+    fun hideToolbarDescription(): String = "隐藏工具栏，控制保持连接；可在设置页重新显示"
+
+    fun hideToolbarAnnouncement(): String = "工具栏已隐藏，控制仍在连接"
+
+    fun showToolbarLabel(): String = "显示工具栏"
+
+    fun showToolbarDescription(): String = "显示控制工具栏，控制连接保持不变"
+
+    fun toolbarShownAnnouncement(): String = "工具栏已显示"
 
     fun gestureHintDescription(): String = "查看手势提示：单指点击左键，拖拽移动，长按右键，双指上下滚动"
 

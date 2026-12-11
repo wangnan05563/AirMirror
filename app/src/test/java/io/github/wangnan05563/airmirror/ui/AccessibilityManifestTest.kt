@@ -65,12 +65,14 @@ class AccessibilityManifestTest {
      * T08577（FR-17）再加 +2：设置页「发送文本输入」「发送剪贴板内容」两行独立授权开关（45→47），
      * 两行都经 A11y.describe + A11y.switchRow 配名并上报开关态；浮层里的文本/剪贴板入口
      * 属于 ControlOverlayView，不在本文件计数。
+     * T08745 再 +1（47→48）：A2P 控制中「重新显示控制工具栏」行，承接 X 只隐藏工具栏后的恢复路径，
+     * 行本身经 A11y.describe 配名；隐藏后的浮标在 ControlOverlayView，不在此文件计数。
      */
     @Test
     fun `点击接线点数量与无障碍决策表一致`() {
         assertEquals(4, clickSites(source("MainActivity.kt")))
         assertEquals(14, clickSites(source("SenderActivity.kt")))
-        assertEquals(47, clickSites(source("ReceiverActivity.kt")))
+        assertEquals(48, clickSites(source("ReceiverActivity.kt")))
         assertEquals(3, clickSites(source("AboutActivity.kt")))
         assertEquals(1, countOf(source("ReceiverActivity.kt"), "setOnLongClickListener"))
         assertEquals(1, clickSites(source("ErrorStateCard.kt")))
@@ -82,7 +84,7 @@ class AccessibilityManifestTest {
         mapOf(
             "MainActivity.kt" to 4,
             "SenderActivity.kt" to 14,
-            "ReceiverActivity.kt" to 47,
+            "ReceiverActivity.kt" to 48,
             "AboutActivity.kt" to 3,
             "ErrorStateCard.kt" to 1,
             "LoadingStateCard.kt" to 1,
