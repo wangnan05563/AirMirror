@@ -4,7 +4,7 @@
 
 ## 环境
 
-- Android：SM-G9980（Galaxy S21 Ultra），Android 15 / SDK 35，1440×3200，density override 640，三键导航；设备序列号 R5CR716VVEM。
+- Android：SM-G9***0（Galaxy S21 Ultra），Android 15 / SDK 35，1440×3200，density override 640，三键导航；设备序列号 R5C****VEM。
 - PC：Windows，`pc-client` 安装版（HEAD `f15f8e2`），窗口 1100×620 逻辑像素，系统缩放 150%。
 - 连接：`adb forward tcp:41524 tcp:41523`；真机与 PC 不同网段，直连 41523 超时，走 adb 端口转发。
 - 取证开关：`airmirror_debug_secure_window_off=1` 解除 debug 包 FLAG_SECURE；测试结束已恢复 `font_scale=1.0`、`airmirror_debug_secure_window_off=0`、无障碍服务仅保留原 sreminder。
@@ -65,7 +65,7 @@ X 的提示已按 T08745 产品裁决从「退出控制」改为「隐藏工具�
 
 ### 开始 / 停止点击
 
-- 首次点击「开始投屏」使用旧投屏码，日志出现「握手成功 v1，对方=SM-G9980，已加密」后「投屏码被拒：投屏码不正确；3 秒后重连」，说明按钮点击与连接流程已触发。
+- 首次点击「开始投屏」使用旧投屏码，日志出现「握手成功 v1，对方=SM-G9***0，已加密」后「投屏码被拒：投屏码不正确；3 秒后重连」，说明按钮点击与连接流程已触发。
 - 重启接收端取得新投屏码后再次点击「开始投屏」：日志出现「档位对照 请求 1920x1080@30 8000kbps → 生效 1920x1080@30 12000kbps」「FFmpeg 采集 DDAGrab，编码器=h264_qsv」「首帧已送达，首次设置完成」，状态栏出现实时帧率与帧数（帧=216 27.2fps）。见 `t08741-pc-start-connected.png`。
 - 点击「停止投屏」：日志追加「已停止」，状态栏变为「已停止」，开始按钮恢复可用、停止按钮置灰，帧数停在 2455。见 `t08741-pc-stop-confirmed.png`。
 

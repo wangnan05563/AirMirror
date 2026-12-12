@@ -1,0 +1,27 @@
+== share dir ==
+total 205021
+drwxrws--- 3 u0_a454 ext_data_rw      3452 2026-12-13 02:37 .
+drwxrws--- 3 u0_a454 ext_data_rw      3452 2026-12-11 10:17 ..
+drwxrws--- 2 u0_a454 ext_data_rw      3452 2026-12-13 02:39 .airmirror-tmp
+-rw-rw---- 1 u0_a454 ext_data_rw 104857600 2026-12-13 02:36 T08590-100MB.bin
+-rw-rw---- 1 u0_a454 ext_data_rw 104857600 2026-12-13 02:37 T08590-DISABLE.bin
+-rw-rw---- 1 shell   ext_data_rw        24 2026-12-13 02:06 t08590-from-phone.txt
+== sha256 100MB ==
+20492a4d0d84f8beb1767f6616229f85d44c2827b64bdbfb260ee12fa1109e0e  /sdcard/Android/data/io.github.wangnan05563.airmirror/files/AirMirrorShare/T08590-100MB.bin
+== sha256 phone sample ==
+ad1f60ec3e95e6bd0e06f4a762b5dfa73c49964979e106c4f08f5a7f53090fb1  /sdcard/Android/data/io.github.wangnan05563.airmirror/files/AirMirrorShare/t08590-from-phone.txt
+== stat 100MB ==
+/sdcard/Android/data/io.github.wangnan05563.airmirror/files/AirMirrorShare/T08590-100MB.bin 104857600
+== tmp dir ==
+total 6
+drwxrws--- 2 u0_a454 ext_data_rw 3452 2026-12-13 02:39 .
+drwxrws--- 3 u0_a454 ext_data_rw 3452 2026-12-13 02:37 ..
+== prefs ==
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <boolean name="text_input" value="true" />
+    <boolean name="first_launch" value="false" />
+    <boolean name="clipboard_sync" value="true" />
+    <boolean name="file_access" value="false" />
+</map>
+

@@ -1,0 +1,23 @@
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8
+HARNESS status=连接 127.0.0.1:41523 …
+HARNESS status=握手成功 v1，对方=SM-G9***0，已加密
+HARNESS status=已授权，开始采集 1280x720@30
+HARNESS authorized=SM-G9***0@127.0.0.1:41523
+HARNESS status=系统声音：WASAPI 回环 + AAC 48000 Hz · 双声道 · 128 kbps
+HARNESS status=接收端画质上限 1280x720@30 12000kbps（降档来源=接收端上限），重建编码器
+HARNESS status=FFmpeg 原生采集：D:\UserData\Data_ffmpeg\ffmpeg\bin\ffmpeg.exe
+HARNESS status=FFmpeg 采集 1280x720@30 12000kbps（上限代次 1）
+HARNESS status=档位对照 请求 1280x720@30 8000kbps → 生效 1280x720@30 12000kbps（被上调，压制方=无，上限代次 1）
+HARNESS status=FFmpeg 等待首帧，最多 30 秒
+HARNESS status=FFmpeg 采集 DDAGRAB，编码器=h264_qsv
+HARNESS fileReason=
+HARNESS readyReason=
+HARNESS downloadTask=07ded2940ca3433ab982bb724ec1a2db
+HARNESS progress=0% bytes=0/0 status=WAITING
+HARNESS progress=100% bytes=24/24 status=COMPLETED
+HARNESS terminal status=COMPLETED bytes=24/24 code= text=
+HARNESS saved=C:\Users\hspcadmin\AppData\Local\Temp\t08590-downloads\t08590-from-phone.txt exists=true size=24 sha256=ad1f60ec3e95e6bd0e06f4a762b5dfa73c49964979e106c4f08f5a7f53090fb1
+HARNESS expectedSize=24
+HARNESS status=已停止
+

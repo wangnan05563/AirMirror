@@ -141,6 +141,28 @@ class ProtocolTest {
     }
 
     @Test
+    fun helloAckKeepsServerCapabilitiesWhenProofIsAbsent() {
+        val ack = Handshake.HelloAck(
+            chosenVersion = Version.CURRENT,
+            capabilities = Handshake.Capability.VIDEO_H264,
+            deviceName = "phone",
+            keyShare = byteArrayOf(1, 2, 3, 4),
+            proof = null,
+            serverCapabilities = Handshake.Capability.VIDEO_H264 or Handshake.Capability.FILE_ACCESS,
+        )
+        val decoded = Handshake.HelloAck.decode(ack.encode())
+        assertEquals(ack, decoded)
+        assertEquals(Handshake.Capability.FILE_ACCESS, decoded.serverCapabilities and Handshake.Capability.FILE_ACCESS)
+    }
+
+    @Test
+    fun legacyHelloAckWithoutServerCapabilitiesStillDecodes() {
+        val ack = Handshake.HelloAck(Version.CURRENT, Handshake.Capability.VIDEO_H264, "old-tv")
+        assertEquals(ack, Handshake.HelloAck.decode(ack.encode()))
+        assertEquals(0, Handshake.HelloAck.decode(ack.encode()).serverCapabilities)
+    }
+
+    @Test
     fun handshakeRejectsIncompatibleClient() {
         val hello = Handshake.Hello(Version.CURRENT + 1, Version.CURRENT + 2, Handshake.Capability.ALL, "future")
         assertThrows(IOException::class.java) {

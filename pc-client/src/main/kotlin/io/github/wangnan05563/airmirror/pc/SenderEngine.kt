@@ -389,7 +389,8 @@ class SenderEngine(
                 },
             )
             filePeerSupported = ack.capabilities and Handshake.Capability.FILE_TRANSFER != 0
-            filePeerAuthorized = ack.capabilities and Handshake.Capability.FILE_ACCESS != 0
+            // FILE_ACCESS 是手机单方面授权，不能在交集里找；老端不带该字段时为 0。
+            filePeerAuthorized = ack.serverCapabilities and Handshake.Capability.FILE_ACCESS != 0
             fileSessionSecure = conn.secure
             // 文件会话就绪后再通知 UI，保证「授权成功」那一刻文件入口能读到真实能力状态。
             onAuthorized(Session(ack.deviceName, cfg.host, cfg.port))

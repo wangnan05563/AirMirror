@@ -1,0 +1,20 @@
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8
+HARNESS status=连接 127.0.0.1:41523 …
+HARNESS status=握手成功 v1，对方=SM-G9***0，已加密
+HARNESS status=已授权，开始采集 1280x720@30
+HARNESS authorized=SM-G9***0@127.0.0.1:41523
+HARNESS status=系统声音：WASAPI 回环 + AAC 48000 Hz · 双声道 · 128 kbps
+HARNESS status=接收端画质上限 1280x720@30 12000kbps（降档来源=接收端上限），重建编码器
+HARNESS status=FFmpeg 原生采集：D:\UserData\Data_ffmpeg\ffmpeg\bin\ffmpeg.exe
+HARNESS status=FFmpeg 采集 1280x720@30 12000kbps（上限代次 1）
+HARNESS status=档位对照 请求 1280x720@30 8000kbps → 生效 1280x720@30 12000kbps（被上调，压制方=无，上限代次 1）
+HARNESS status=FFmpeg 等待首帧，最多 30 秒
+HARNESS status=FFmpeg 采集 DDAGRAB，编码器=h264_qsv
+HARNESS fileReason=
+HARNESS readyReason=
+HARNESS uploadTask=e6548cd5949c46c697b492a7329055c2
+HARNESS progress=0% bytes=0/1073741824 status=WAITING
+HARNESS terminal status=FAILED bytes=10616832/1073741824 code=not_authorized text=对方未允许文件访问
+HARNESS status=已停止
+

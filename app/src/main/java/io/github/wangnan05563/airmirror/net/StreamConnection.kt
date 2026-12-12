@@ -139,6 +139,9 @@ class StreamConnection private constructor(private val channel: FrameChannel) : 
             } else {
                 null
             },
+            // 交集能力用于双方共同支持的媒体/控制；FILE_ACCESS 是服务端单方面授权，
+            // 必须把服务端原始能力一并带回，否则访问方永远看不到授权位。
+            serverCapabilities = capabilities,
         )
         Protocol.write(output, Protocol.Frame(Protocol.Type.HELLO_ACK, payload = ackFrame.encode()))
         val peerKey = peerKeyShare

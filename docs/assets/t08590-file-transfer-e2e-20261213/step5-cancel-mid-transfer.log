@@ -1,0 +1,22 @@
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8
+HARNESS status=连接 127.0.0.1:41523 …
+HARNESS status=握手成功 v1，对方=SM-G9***0，已加密
+HARNESS status=已授权，开始采集 1280x720@30
+HARNESS authorized=SM-G9***0@127.0.0.1:41523
+HARNESS status=系统声音：WASAPI 回环 + AAC 48000 Hz · 双声道 · 128 kbps
+HARNESS status=接收端画质上限 1280x720@30 12000kbps（降档来源=接收端上限），重建编码器
+HARNESS status=FFmpeg 原生采集：D:\UserData\Data_ffmpeg\ffmpeg\bin\ffmpeg.exe
+HARNESS status=FFmpeg 采集 1280x720@30 12000kbps（上限代次 1）
+HARNESS status=档位对照 请求 1280x720@30 8000kbps → 生效 1280x720@30 12000kbps（被上调，压制方=无，上限代次 1）
+HARNESS status=FFmpeg 等待首帧，最多 30 秒
+HARNESS status=FFmpeg 采集 DDAGRAB，编码器=h264_qsv
+HARNESS fileReason=
+HARNESS readyReason=
+HARNESS uploadTask=7c3f96ff45d14c9c90988cfdd94c9b3b
+HARNESS beforeCancel status=RUNNING bytes=3801088
+HARNESS progress=3% bytes=3801088/104857600 status=CANCELLED
+HARNESS terminal status=CANCELLED bytes=3801088/104857600 code=cancelled text=传输已取消
+HARNESS afterCancel status=CANCELLED bytes=3801088 code=cancelled
+HARNESS status=已停止
+

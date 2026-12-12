@@ -6,7 +6,7 @@ T08614 此前只完成单测、编译与 AVD 启动冒烟，缺「手机 AVD/真
 
 ## 环境
 
-- 手机：R5CR716VVEM（SM-G9980 / Android 15 / 1440×3200）。
+- 手机：R5C****VEM（SM-G9***0 / Android 15 / 1440×3200）。
 - PC：Windows，`pc-client` 安装版 HEAD `f15f8e2`，屏幕 1280×800。
 - 连接：`adb forward tcp:41524 tcp:41523`；PC CLI `--host 127.0.0.1 --port 41524 --allow-control 1 --auto-allow-control 1 --width 1280 --height 720 --fps 30`。
 - 手机进入接收端 → 长按画面 → 显示设置 → 远程控制 → 请求控制电脑；PC 自动授权，状态显示「正在控制电脑」。

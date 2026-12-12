@@ -147,13 +147,21 @@ object Handshake {
         val keyShare: ByteArray? = null,
         /** 用同一个投屏码对双方公钥的签名（[CodeAnchor]）；不带表示大屏没有可对的码或对面是老端 */
         val proof: ByteArray? = null,
+        /**
+         * 服务端自身的完整能力位（不与客户端 HELLO 求交）。
+         *
+         * [capabilities] 是双方交集，适合判断“双方都支持”的媒体/控制能力；但 FILE_ACCESS
+         * 表示服务端单方面的文件访问授权，PC 作为访问方不会声明它，求交后永远为 0。
+         * 该字段单独携带服务端原始能力，供访问方判断文件授权。老端不发送时为 0。
+         */
+        val serverCapabilities: Int = 0,
     ) {
         override fun equals(other: Any?): Boolean {
             if (this === other) return true
             if (other !is HelloAck) return false
             return chosenVersion == other.chosenVersion && capabilities == other.capabilities &&
                 deviceName == other.deviceName && sameKeyShare(keyShare, other.keyShare) &&
-                sameKeyShare(proof, other.proof)
+                sameKeyShare(proof, other.proof) && serverCapabilities == other.serverCapabilities
         }
 
         override fun hashCode(): Int {
@@ -162,6 +170,7 @@ object Handshake {
             result = 31 * result + deviceName.hashCode()
             result = 31 * result + (keyShare?.contentHashCode() ?: 0)
             result = 31 * result + (proof?.contentHashCode() ?: 0)
+            result = 31 * result + serverCapabilities
             return result
         }
 
@@ -175,11 +184,18 @@ object Handshake {
             keyShare?.let {
                 out.writeShort(it.size)
                 out.write(it)
-                proof?.let { tag ->
+                // 即使没有码锚签名也要写零长度占位：否则解码端会把后面的
+                // serverCapabilities 头两字节误读成 proof 长度。
+                val tag = proof
+                if (tag == null) {
+                    out.writeShort(0)
+                } else {
                     out.writeShort(tag.size)
                     out.write(tag)
                 }
             }
+            // 老端不认这个尾部字段会直接忽略；只有非零才写，保持老会话字节不变。
+            if (serverCapabilities != 0) out.writeInt(serverCapabilities)
             out.flush()
             bytes.toByteArray()
         }
@@ -194,12 +210,15 @@ object Handshake {
                 val nameBytes = ByteArray(nameLength)
                 input.readFully(nameBytes)
                 val share = keyShare(input)
+                val proof = if (share == null) null else anchorProof(input)
+                val serverCaps = if (input.available() >= 4) input.readInt() else 0
                 return HelloAck(
                     version,
                     caps,
                     String(nameBytes, Charsets.UTF_8),
                     share,
-                    if (share == null) null else anchorProof(input),
+                    proof,
+                    serverCaps,
                 )
             }
         }
