@@ -17,7 +17,8 @@ HARNESS downloadTask=07ded2940ca3433ab982bb724ec1a2db
 HARNESS progress=0% bytes=0/0 status=WAITING
 HARNESS progress=100% bytes=24/24 status=COMPLETED
 HARNESS terminal status=COMPLETED bytes=24/24 code= text=
-HARNESS saved=C:\Users\hspcadmin\AppData\Local\Temp\t08590-downloads\t08590-from-phone.txt exists=true size=24 sha256=ad1f60ec3e95e6bd0e06f4a762b5dfa73c49964979e106c4f08f5a7f53090fb1
+HARNESS saved=C:\Users\<USER>\AppData\Local\Temp\t08590-downloads\t08590-from-phone.txt exists=true size=24 sha256=ad1f60ec3e95e6bd0e06f4a762b5dfa73c49964979e106c4f08f5a7f53090fb1
 HARNESS expectedSize=24
 HARNESS status=已停止
+
 

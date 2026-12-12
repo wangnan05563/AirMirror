@@ -1,5 +1,6 @@
 Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8
 Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8
 HARNESS mainFileEnabled=false tooltip=文件：手机未允许文件访问
-HARNESS screenshot=C:\Users\hspcadmin\AppData\Local\Temp\t08590-mainwindow-off4.png size=1100x760
+HARNESS screenshot=C:\Users\<USER>\AppData\Local\Temp\t08590-mainwindow-off4.png size=1100x760
+
 
