@@ -1,0 +1,92 @@
+TRY code=908628 mode=timeout
+STATUS ���� 127.0.0.1:41523 ��
+STATUS ���ֳɹ� v1���Է�=SM-G9980���Ѽ���
+STATUS �����жϣ�Ͷ���뱻�ܣ�Ͷ���벻��ȷ��3 �������
+STATUS ���� 127.0.0.1:41523 ��
+STATUS ���ֳɹ� v1���Է�=SM-G9980���Ѽ���
+STATUS �����жϣ�Ͷ���뱻�ܣ�Ͷ���벻��ȷ��3 �������
+STATUS ���� 127.0.0.1:41523 ��
+STATUS ���ֳɹ� v1���Է�=SM-G9980���Ѽ���
+STATUS �����жϣ�Ͷ���뱻�ܣ�Ͷ���벻��ȷ��3 �������
+STATUS ���� 127.0.0.1:41523 ��
+STATUS ���ֳɹ� v1���Է�=SM-G9980���Ѽ���
+STATUS �����жϣ�Ͷ���뱻�ܣ�Ͷ���벻��ȷ��3 �������
+NOT AUTHORIZED, retry with next code
+STATUS ��ֹͣ
+TRY code=908628 mode=timeout
+STATUS ���� 127.0.0.1:41523 ��
+STATUS ���ֳɹ� v1���Է�=SM-G9980���Ѽ���
+STATUS �����жϣ�Ͷ���뱻�ܣ�Ͷ�������������ࣻ3 �������
+STATUS ���� 127.0.0.1:41523 ��
+STATUS ���ֳɹ� v1���Է�=SM-G9980���Ѽ���
+STATUS �����жϣ�Ͷ���뱻�ܣ�Ͷ�������������ࣻ3 �������
+STATUS ���� 127.0.0.1:41523 ��
+STATUS �����жϣ�connection closed during handshake��3 �������
+STATUS ���� 127.0.0.1:41523 ��
+STATUS �����жϣ�connection closed during handshake��6 �������
+NOT AUTHORIZED, retry with next code
+STATUS ��ֹͣ
+TRY code=225933 mode=timeout
+STATUS ���� 127.0.0.1:41523 ��
+STATUS �����жϣ�connection closed during handshake��3 �������
+STATUS ���� 127.0.0.1:41523 ��
+STATUS �����жϣ�connection closed during handshake��6 �������
+STATUS ���� 127.0.0.1:41523 ��
+STATUS �����жϣ�connection closed during handshake��12 ������������Ʊ����ն����������˱ܵ� 12s
+NOT AUTHORIZED, retry with next code
+STATUS ��ֹͣ
+TRY code=225933 mode=timeout
+STATUS ���� 127.0.0.1:41523 ��
+STATUS �����жϣ�connection closed during handshake��3 �������
+STATUS ���� 127.0.0.1:41523 ��
+STATUS �����жϣ�connection closed during handshake��6 �������
+STATUS ���� 127.0.0.1:41523 ��
+STATUS �����жϣ�connection closed during handshake��12 ������������Ʊ����ն����������˱ܵ� 12s
+NOT AUTHORIZED, retry with next code
+STATUS ��ֹͣ
+TRY code=225933 mode=timeout
+STATUS ���� 127.0.0.1:41523 ��
+STATUS �����жϣ�connection closed during handshake��3 �������
+STATUS ���� 127.0.0.1:41523 ��
+STATUS �����жϣ�connection closed during handshake��6 �������
+STATUS ���� 127.0.0.1:41523 ��
+STATUS �����жϣ�connection closed during handshake��12 ������������Ʊ����ն����������˱ܵ� 12s
+NOT AUTHORIZED, retry with next code
+STATUS ��ֹͣ
+TRY code=225933 mode=timeout
+STATUS ���� 127.0.0.1:41523 ��
+STATUS �����жϣ�connection closed during handshake��3 �������
+STATUS ���� 127.0.0.1:41523 ��
+STATUS �����жϣ�connection closed during handshake��6 �������
+STATUS ���� 127.0.0.1:41523 ��
+STATUS ���ֳɹ� v1���Է�=SM-G9980���Ѽ���
+STATUS �����жϣ�Ͷ���뱻�ܣ�Ͷ���벻��ȷ��3 �������
+STATUS ���� 127.0.0.1:41523 ��
+STATUS ���ֳɹ� v1���Է�=SM-G9980���Ѽ���
+STATUS �����жϣ�Ͷ���뱻�ܣ�Ͷ���벻��ȷ��3 �������
+NOT AUTHORIZED, retry with next code
+STATUS ��ֹͣ
+TRY code=522738 mode=timeout
+STATUS ���� 127.0.0.1:41523 ��
+STATUS ���ֳɹ� v1���Է�=SM-G9980���Ѽ���
+STATUS ����Ȩ����ʼ�ɼ� 1280x720@30
+AUTH SM-G9980
+STATUS ���ն˻������� 1280x720@30 12000kbps��������Դ=���ն����ޣ����ؽ�������
+STATUS ϵͳ������WASAPI �ػ� + AAC 48000 Hz �� ˫���� �� 128 kbps
+STATUS FFmpeg ԭ���ɼ���D:\UserData\Data_ffmpeg\ffmpeg\bin\ffmpeg.exe
+STATUS FFmpeg �ɼ� 1280x720@30 12000kbps�����޴��� 1��
+STATUS ��λ���� ���� 1280x720@30 4000kbps �� ��Ч 1280x720@30 12000kbps�����ϵ���ѹ�Ʒ�=�ޣ����޴��� 1��
+STATUS FFmpeg �ȴ���֡����� 30 ��
+STATUS FFmpeg �ɼ� DDAGRAB��������=h264_qsv
+STATUS ���ն˻������� 1280x720@30 5000kbps��������Դ=���ն����ޣ����ؽ�������
+STATUS FFmpeg �ɼ� 1280x720@30 5000kbps�����޴��� 2��
+STATUS ��λ���� ���� 1280x720@30 4000kbps �� ��Ч 1280x720@30 5000kbps�����ϵ���ѹ�Ʒ�=�ޣ����޴��� 2��
+STATUS FFmpeg �ȴ���֡����� 30 ��
+STATUS FFmpeg �ɼ� DDAGRAB��������=h264_qsv
+REQ id=e8b8cfa02170487394a04a6c from=SMG9980-90 secure=true
+WAIT 30s then TIMEOUT
+DECIDE TIMEOUT
+REQ id=851124e26a434d47826333da from=SMG9980-90 secure=true
+WAIT 30s then TIMEOUT
+STOPPED id=user
+DECIDE TIMEOUT
