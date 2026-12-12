@@ -1,0 +1,534 @@
+[status] 请求档 1280x720@30 采集档 AUTO（实际出帧率见 [stats] 的 fps=/req= 对照）
+[status] 连接 127.0.0.1:41524 …
+[status] 握手成功 v1，对方=SM-G9980，已加密
+[status] 已授权，开始采集 1280x720@30
+[status] 系统声音：WASAPI 回环 + AAC 48000 Hz · 双声道 · 128 kbps
+[status] 接收端画质上限 1280x720@30 12000kbps（降档来源=接收端上限），重建编码器
+[status] FFmpeg 原生采集：D:\UserData\Data_ffmpeg\ffmpeg\bin\ffmpeg.exe
+[status] FFmpeg 采集 1280x720@30 12000kbps（上限代次 1）
+[status] 档位对照 请求 1280x720@30 8000kbps → 生效 1280x720@30 12000kbps（被上调，压制方=无，上限代次 1）
+[status] FFmpeg 等待首帧，最多 30 秒
+[status] FFmpeg 采集 DDAGRAB，编码器=h264_qsv
+[status] 按请求重启编码器以生成 IDR
+[status] FFmpeg 采集 DDAGRAB，编码器=h264_qsv
+[stats] frames=1 fps=0.4 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=56 fps=53.7 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=85 fps=28.8 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=118 fps=31.4 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=151 fps=31.7 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=178 fps=26.8 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=213 fps=33.3 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[status] 按请求重启编码器以生成 IDR
+[status] FFmpeg 采集 DDAGRAB，编码器=h264_qsv
+[stats] frames=221 fps=4.1 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=277 fps=54.1 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=310 fps=32.1 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=338 fps=27.6 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=367 fps=28.0 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=398 fps=30.2 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=429 fps=30.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=460 fps=30.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=493 fps=31.4 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=520 fps=27.0 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=552 fps=31.8 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=580 fps=27.8 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=610 fps=29.8 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=640 fps=29.3 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=672 fps=30.7 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=703 fps=30.4 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=734 fps=30.6 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=764 fps=29.2 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=795 fps=30.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=826 fps=29.3 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=856 fps=29.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[status] 连接中断：接收端连接已断开；3 秒后重连
+[status] 连接 127.0.0.1:41524 …
+[status] 握手成功 v1，对方=SM-G9980，已加密
+[status] 连接中断：投屏码被拒：投屏码不正确；3 秒后重连
+[status] 连接 127.0.0.1:41524 …
+[status] 握手成功 v1，对方=SM-G9980，已加密
+[status] 连接中断：投屏码被拒：投屏码不正确；3 秒后重连
+[status] 连接 127.0.0.1:41524 …
+[status] 握手成功 v1，对方=SM-G9980，已加密
+[status] 已授权，开始采集 1280x720@30
+[status] 系统声音：WASAPI 回环 + AAC 48000 Hz · 双声道 · 128 kbps
+[status] FFmpeg 原生采集：D:\UserData\Data_ffmpeg\ffmpeg\bin\ffmpeg.exe
+[status] FFmpeg 采集 1280x720@30 12000kbps（上限代次 1）
+[status] 档位对照 请求 1280x720@30 8000kbps → 生效 1280x720@30 12000kbps（被上调，压制方=无，上限代次 1）
+[status] FFmpeg 等待首帧，最多 30 秒
+[status] FFmpeg 采集 DDAGRAB，编码器=h264_qsv
+[stats] frames=857 fps=0.6 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=910 fps=51.8 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=941 fps=30.7 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=971 fps=29.1 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=1002 fps=30.3 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=1033 fps=30.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=1063 fps=29.0 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=1094 fps=30.7 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=1126 fps=29.0 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=1169 fps=42.6 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=1195 fps=25.8 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=1217 fps=21.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=1247 fps=29.7 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=1284 fps=36.8 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=1321 fps=35.7 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=1352 fps=30.0 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=1383 fps=29.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=1414 fps=30.5 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=1444 fps=29.7 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=1475 fps=30.1 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=1506 fps=29.8 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=1537 fps=29.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=1568 fps=30.5 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=1598 fps=29.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=1628 fps=29.4 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=1659 fps=30.5 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=1689 fps=29.8 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=1719 fps=29.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=1747 fps=26.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=1778 fps=29.8 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=1813 fps=33.6 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=1842 fps=27.6 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=1866 fps=23.7 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=1894 fps=27.2 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=1935 fps=37.5 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=1969 fps=33.4 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=1997 fps=27.7 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=2024 fps=26.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=2059 fps=34.7 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=2086 fps=26.7 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=2118 fps=32.0 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=2151 fps=32.0 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=2179 fps=27.6 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=2212 fps=32.5 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=2240 fps=27.6 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=2268 fps=27.7 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=2303 fps=34.0 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=2334 fps=30.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=2352 fps=18.0 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=2389 fps=35.4 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=2400 fps=10.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=2420 fps=19.8 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=2427 fps=7.0 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=2494 fps=65.1 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=2532 fps=24.3 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=2576 fps=44.0 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=2614 fps=37.7 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=2642 fps=27.2 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=2669 fps=26.0 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=2689 fps=18.4 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=2696 fps=4.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=2751 fps=54.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=2818 fps=66.3 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=2851 fps=32.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=2877 fps=25.8 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=2910 fps=32.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=2941 fps=29.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=2971 fps=29.8 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3001 fps=28.4 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3033 fps=31.8 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3052 fps=18.6 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3072 fps=19.2 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3121 fps=48.7 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3139 fps=17.6 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3156 fps=16.7 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3179 fps=22.0 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3194 fps=14.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3219 fps=24.1 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3249 fps=29.7 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3272 fps=22.5 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3277 fps=4.1 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3280 fps=2.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3285 fps=4.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3291 fps=4.1 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3295 fps=2.6 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3297 fps=1.5 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3300 fps=1.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3307 fps=5.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3310 fps=2.5 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3332 fps=21.3 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3346 fps=12.5 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3364 fps=17.5 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3397 fps=32.5 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3452 fps=53.0 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3496 fps=43.8 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3518 fps=18.6 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3530 fps=11.7 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3550 fps=19.5 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3582 fps=31.0 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3605 fps=21.7 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3616 fps=11.0 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3643 fps=24.2 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3673 fps=23.8 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3698 fps=24.7 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3720 fps=21.7 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3729 fps=8.7 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3745 fps=15.6 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3809 fps=63.4 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3894 fps=83.4 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=3968 fps=74.0 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=4039 fps=69.8 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=4111 fps=71.7 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=4164 fps=52.4 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=4237 fps=72.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=4314 fps=77.0 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=4400 fps=85.2 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=4478 fps=77.5 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=4532 fps=53.6 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=4602 fps=69.0 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=4643 fps=40.6 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=4678 fps=34.1 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=4705 fps=26.4 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=4737 fps=31.6 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=4766 fps=29.0 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=4796 fps=28.7 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=4827 fps=30.2 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=4863 fps=32.3 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=4891 fps=27.4 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=4912 fps=20.4 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=4946 fps=32.8 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=4970 fps=23.4 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=5004 fps=33.4 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=5015 fps=10.6 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=5019 fps=4.0 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=5029 fps=9.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=5033 fps=3.7 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=5038 fps=4.2 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=5049 fps=9.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=5058 fps=8.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=5073 fps=15.0 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=5094 fps=15.1 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=5096 fps=1.1 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=5100 fps=3.4 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=5118 fps=17.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=5129 fps=10.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=5134 fps=3.6 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=5137 fps=2.4 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=5174 fps=36.6 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=5239 fps=63.5 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=5316 fps=76.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=5408 fps=90.4 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=5475 fps=67.0 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=5545 fps=69.5 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=5593 fps=47.7 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=5650 fps=56.7 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=5720 fps=69.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=5778 fps=58.0 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=5845 fps=66.2 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=5896 fps=50.8 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=5927 fps=30.1 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=5943 fps=15.7 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=5964 fps=20.1 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=5983 fps=18.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=6018 fps=34.5 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=6062 fps=44.0 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=6110 fps=47.8 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=6147 fps=36.7 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=6178 fps=29.8 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=6209 fps=29.4 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=6240 fps=30.1 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=6270 fps=29.3 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=6302 fps=31.7 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=6332 fps=28.5 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=6362 fps=29.4 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=6391 fps=28.6 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=6421 fps=29.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=6452 fps=30.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=6481 fps=28.8 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=6498 fps=16.6 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[stats] frames=6517 fps=17.1 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=raised
+[status] 接收端画质上限 1280x720@30 5000kbps（降档来源=接收端上限），重建编码器
+[status] FFmpeg 采集 1280x720@30 5000kbps（上限代次 2）
+[status] 档位对照 请求 1280x720@30 8000kbps → 生效 1280x720@30 5000kbps（已夹住，压制方=接收端上限，上限代次 2）
+[status] FFmpeg 等待首帧，最多 30 秒
+[status] FFmpeg 采集 DDAGRAB，编码器=h264_qsv
+[stats] frames=6522 fps=1.1 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=6584 fps=60.8 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=6614 fps=29.9 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=6644 fps=29.2 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=6676 fps=30.6 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=6706 fps=29.2 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=6737 fps=30.8 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=6768 fps=30.3 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=6798 fps=29.7 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=6829 fps=30.3 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=6860 fps=30.0 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=6891 fps=29.5 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=6922 fps=30.5 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=6936 fps=13.4 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=6955 fps=18.3 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=6981 fps=25.5 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=7004 fps=22.6 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=7029 fps=24.6 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=7044 fps=13.4 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=7058 fps=13.4 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=7065 fps=5.9 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=7087 fps=21.4 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=7113 fps=25.5 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=7123 fps=8.2 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=7127 fps=2.1 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=7133 fps=4.4 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=7138 fps=3.3 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=7144 fps=5.1 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=7146 fps=1.6 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=7165 fps=18.6 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=7202 fps=36.5 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=7234 fps=25.6 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=7239 fps=3.2 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=7248 fps=8.9 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=7267 fps=15.4 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=7291 fps=16.6 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=7298 fps=5.6 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=7315 fps=16.9 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=7348 fps=32.5 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=7381 fps=32.8 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=7483 fps=101.8 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=7575 fps=91.3 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=7654 fps=77.9 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=7736 fps=81.1 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=7802 fps=65.6 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=7874 fps=71.2 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=7917 fps=42.1 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=7987 fps=69.9 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=8060 fps=71.9 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=8123 fps=62.7 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=8182 fps=57.6 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=8233 fps=49.7 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=8263 fps=28.8 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=8294 fps=30.5 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=8316 fps=21.9 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=8349 fps=32.9 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=8381 fps=31.9 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=8410 fps=29.0 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=8445 fps=34.0 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=8477 fps=30.5 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=8509 fps=31.1 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=8543 fps=32.1 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=8571 fps=27.7 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=8600 fps=28.9 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=8637 fps=37.0 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=8666 fps=28.7 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=8697 fps=29.9 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=8728 fps=30.5 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=8758 fps=29.8 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=8788 fps=29.6 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=8818 fps=29.8 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=8849 fps=30.5 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=8879 fps=30.0 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=8909 fps=29.4 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=8940 fps=30.2 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=8970 fps=29.8 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=9000 fps=29.9 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=9031 fps=30.5 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=9062 fps=30.0 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=9092 fps=30.0 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=9122 fps=29.5 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=9153 fps=30.5 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=9183 fps=30.0 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=9213 fps=29.9 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=9244 fps=30.2 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=9275 fps=30.0 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=9305 fps=29.7 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=9336 fps=30.2 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=9367 fps=30.4 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=9397 fps=29.8 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=9427 fps=29.8 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=9456 fps=28.7 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=9488 fps=31.4 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=9518 fps=29.9 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=9548 fps=29.9 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=9579 fps=30.4 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=9606 fps=26.2 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=9634 fps=27.7 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=9658 fps=23.7 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=9700 fps=41.8 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=9731 fps=30.8 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=9761 fps=29.6 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=9792 fps=30.2 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=9822 fps=29.9 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=9852 fps=28.4 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=9885 fps=31.8 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=9916 fps=30.4 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=9946 fps=29.6 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=9976 fps=30.0 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=10007 fps=30.3 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=10037 fps=29.9 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=10067 fps=29.6 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=10097 fps=30.0 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=10128 fps=29.9 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=10159 fps=30.5 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=10189 fps=29.6 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=10220 fps=30.3 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=10251 fps=30.1 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=10281 fps=29.8 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=10312 fps=29.8 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=10342 fps=29.8 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=10373 fps=30.6 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=10401 fps=27.8 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[stats] frames=10434 fps=31.9 req=30 backend=ffmpeg gen=2 encode=n/a gear=req=1280x720@30 eff=1280x720@30 by=receiver
+[status] 接收端画质上限 854x480@30 2000kbps（降档来源=接收端上限），重建编码器
+[status] FFmpeg 采集 854x480@30 2000kbps（上限代次 3）
+[status] 档位对照 请求 1280x720@30 8000kbps → 生效 854x480@30 2000kbps（已夹住，压制方=接收端上限，上限代次 3）
+[status] FFmpeg 等待首帧，最多 30 秒
+[status] FFmpeg 采集 DDAGRAB，编码器=h264_qsv
+[stats] frames=10460 fps=1.2 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=10526 fps=63.8 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=10553 fps=26.6 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=10587 fps=33.3 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=10618 fps=29.5 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=10649 fps=30.5 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=10680 fps=29.6 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=10711 fps=29.7 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=10742 fps=30.8 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=10773 fps=30.3 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=10803 fps=30.0 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=10833 fps=28.9 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=10865 fps=30.7 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=10896 fps=29.3 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=10927 fps=30.7 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=10957 fps=29.9 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=10987 fps=29.8 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=11018 fps=29.9 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=11049 fps=30.3 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=11080 fps=30.1 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=11111 fps=30.4 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=11141 fps=29.1 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=11172 fps=30.5 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=11203 fps=30.0 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=11234 fps=29.9 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=11264 fps=30.0 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=11295 fps=30.1 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=11325 fps=29.9 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=11356 fps=30.4 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=11386 fps=29.7 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=11417 fps=28.8 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=11449 fps=31.3 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=11479 fps=29.7 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=11510 fps=30.5 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=11541 fps=29.4 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=11571 fps=29.6 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=11602 fps=30.4 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=11633 fps=30.7 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=11663 fps=29.1 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=11694 fps=30.6 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=11725 fps=30.3 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=11755 fps=29.6 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=11786 fps=30.3 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=11816 fps=29.7 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=11845 fps=28.3 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=11877 fps=31.0 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=11908 fps=31.0 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=11938 fps=28.9 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=11969 fps=30.6 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=11999 fps=29.9 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=12029 fps=30.0 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=12060 fps=30.2 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=12090 fps=30.0 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=12121 fps=30.1 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=12151 fps=29.9 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=12180 fps=28.9 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=12212 fps=30.4 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=12243 fps=30.8 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=12274 fps=29.9 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=12305 fps=30.5 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=12335 fps=29.7 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=12364 fps=28.6 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=12396 fps=31.3 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=12427 fps=30.0 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=12458 fps=29.8 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=12489 fps=30.6 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=12519 fps=29.5 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=12550 fps=30.2 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=12581 fps=30.0 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=12611 fps=29.9 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=12642 fps=30.5 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=12672 fps=29.7 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=12703 fps=30.4 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=12733 fps=29.8 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=12763 fps=29.4 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=12794 fps=30.7 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=12824 fps=29.6 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=12855 fps=30.4 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=12885 fps=29.5 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=12915 fps=29.8 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=12946 fps=30.4 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=12976 fps=29.8 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=13007 fps=30.4 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=13037 fps=29.8 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=13067 fps=30.0 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=13098 fps=30.0 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=13129 fps=30.2 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=13159 fps=29.2 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=13190 fps=30.0 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=13217 fps=26.7 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=13252 fps=34.2 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=13282 fps=29.7 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=13313 fps=30.0 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=13343 fps=29.8 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=13373 fps=29.7 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[stats] frames=13400 fps=27.0 req=30 backend=ffmpeg gen=3 encode=n/a gear=req=1280x720@30 eff=854x480@30 by=receiver
+[status] 连接中断：接收端连接已断开；3 秒后重连
+[status] 连接 127.0.0.1:41524 …
+[status] 握手成功 v1，对方=SM-G9980，已加密
+[status] 连接中断：投屏码被拒：投屏码不正确；3 秒后重连
+[status] 连接 127.0.0.1:41524 …
+[status] 握手成功 v1，对方=SM-G9980，已加密
+[status] 连接中断：投屏码被拒：投屏码不正确；3 秒后重连
+[status] 连接 127.0.0.1:41524 …
+[status] 握手成功 v1，对方=SM-G9980，已加密
+[status] 连接中断：投屏码被拒：投屏码已用过；3 秒后重连
+[status] 连接 127.0.0.1:41524 …
+[status] 握手成功 v1，对方=SM-G9980，已加密
+[status] 连接中断：投屏码被拒：投屏码已用过；3 秒后重连
+[status] 连接 127.0.0.1:41524 …
+[status] 握手成功 v1，对方=SM-G9980，已加密
+[status] 连接中断：投屏码被拒：投屏码已用过；3 秒后重连
+[status] 连接 127.0.0.1:41524 …
+[status] 握手成功 v1，对方=SM-G9980，已加密
+[status] 连接中断：投屏码被拒：投屏码已用过；3 秒后重连
+[status] 连接 127.0.0.1:41524 …
+[status] 握手成功 v1，对方=SM-G9980，已加密
+[status] 连接中断：投屏码被拒：投屏码已用过；3 秒后重连
+[status] 连接 127.0.0.1:41524 …
+[status] 握手成功 v1，对方=SM-G9980，已加密
+[status] 连接中断：投屏码被拒：投屏码已用过；3 秒后重连
+[status] 连接 127.0.0.1:41524 …
+[status] 连接中断：connection closed during handshake；3 秒后重连
+[status] 连接 127.0.0.1:41524 …
+[status] 连接中断：connection closed during handshake；6 秒后重连
+[status] 连接 127.0.0.1:41524 …
+[status] 连接中断：connection closed during handshake；12 秒后重连；疑似被接收端限流，已退避到 12s
+[status] 连接 127.0.0.1:41524 …
+[status] 连接中断：connection closed during handshake；15 秒后重连；疑似被接收端限流，已退避到 15s
+[status] 连接 127.0.0.1:41524 …
+[status] 连接中断：connection closed during handshake；15 秒后重连；疑似被接收端限流，已退避到 15s
+[status] 连接 127.0.0.1:41524 …
+[status] 连接中断：connection closed during handshake；15 秒后重连；疑似被接收端限流，已退避到 15s
+[status] 连接 127.0.0.1:41524 …
+[status] 握手成功 v1，对方=SM-G9980，已加密
+[status] 连接中断：投屏码被拒：投屏码不正确；3 秒后重连
+[status] 连接 127.0.0.1:41524 …
+[status] 握手成功 v1，对方=SM-G9980，已加密
+[status] 连接中断：投屏码被拒：投屏码不正确；3 秒后重连
+[status] 连接 127.0.0.1:41524 …
+[status] 握手成功 v1，对方=SM-G9980，已加密
+[status] 连接中断：投屏码被拒：投屏码不正确；3 秒后重连
+[status] 连接 127.0.0.1:41524 …
+[status] 握手成功 v1，对方=SM-G9980，已加密
+[status] 连接中断：投屏码被拒：投屏码不正确；3 秒后重连
+[status] 连接 127.0.0.1:41524 …
+[status] 握手成功 v1，对方=SM-G9980，已加密
+[status] 连接中断：投屏码被拒：投屏码错误次数过多；3 秒后重连
+[status] 连接 127.0.0.1:41524 …
+[status] 握手成功 v1，对方=SM-G9980，已加密
+[status] 连接中断：投屏码被拒：投屏码错误次数过多；3 秒后重连
+[status] 连接 127.0.0.1:41524 …
+[status] 连接中断：connection closed during handshake；3 秒后重连
+[status] 连接 127.0.0.1:41524 …
+[status] 连接中断：connection closed during handshake；6 秒后重连
+[status] 连接 127.0.0.1:41524 …
+[status] 连接中断：connection closed during handshake；12 秒后重连；疑似被接收端限流，已退避到 12s
+[status] 连接 127.0.0.1:41524 …
+[status] 连接中断：connection closed during handshake；15 秒后重连；疑似被接收端限流，已退避到 15s
+[status] 连接 127.0.0.1:41524 …
+[status] 连接中断：connection closed during handshake；15 秒后重连；疑似被接收端限流，已退避到 15s

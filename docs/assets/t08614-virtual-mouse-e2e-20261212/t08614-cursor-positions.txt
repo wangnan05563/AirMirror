@@ -1,0 +1,6 @@
+before=415,179
+after_standard_swipe=886,400
+before_fine=886,400
+after_fine=972,400
+standard_delta=471,221
+fine_delta=86,0
