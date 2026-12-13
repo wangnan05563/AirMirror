@@ -1,0 +1,6 @@
+point	phone_x	phone_y	expected_pc_x	expected_pc_y	actual_pc_x	actual_pc_y	error_px
+top_left	371	1	1	1	1	1	0
+top_right	2929	1	1278	1	1278	1	0
+bottom_left	371	1438	1	798	1	798	0
+bottom_right	2929	1438	1278	798	1278	798	0
+center	1650	720	640	400	640	400	0

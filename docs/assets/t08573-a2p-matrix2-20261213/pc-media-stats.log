@@ -1,0 +1,12 @@
+[stats] frames=2967 fps=29.1 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x800@30 eff=1280x720@30 by=receiver
+[stats] frames=2999 fps=32.0 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x800@30 eff=1280x720@30 by=receiver
+[stats] frames=3028 fps=28.2 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x800@30 eff=1280x720@30 by=receiver
+[stats] frames=3060 fps=30.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x800@30 eff=1280x720@30 by=receiver
+[stats] frames=3091 fps=30.8 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x800@30 eff=1280x720@30 by=receiver
+[stats] frames=3120 fps=28.9 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x800@30 eff=1280x720@30 by=receiver
+[stats] frames=3150 fps=29.1 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x800@30 eff=1280x720@30 by=receiver
+[stats] frames=3180 fps=29.6 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x800@30 eff=1280x720@30 by=receiver
+[stats] frames=3211 fps=30.7 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x800@30 eff=1280x720@30 by=receiver
+[stats] frames=3241 fps=29.2 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x800@30 eff=1280x720@30 by=receiver
+[stats] frames=3268 fps=26.6 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x800@30 eff=1280x720@30 by=receiver
+[stats] frames=3302 fps=33.8 req=30 backend=ffmpeg gen=1 encode=n/a gear=req=1280x800@30 eff=1280x720@30 by=receiver

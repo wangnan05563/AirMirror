@@ -1,0 +1,5 @@
+gesture	phone_start	phone_end	duration_ms	pc_observed
+tap_center	(1650,720)	(1650,720)	short	down/up Left at (640,400)
+long_press_right	(1900,500)	(1900,500)	800	down/up Right at (764,277)
+drag	(800,400)	(1200,600)	1000	down Left (215,222), 30 moves, up Left (414,332)
+two_finger_scroll	(1500,950)+(1800,950)	(1500,450)+(1800,450)	~500	14 wheel events delta=-120, cursor unchanged
