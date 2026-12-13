@@ -103,6 +103,25 @@ class PcUpdateMenuTest {
         }
     }
 
+    @Test
+    fun `installer wait script waits for the old pid before launching`() {
+        val script = PcInstaller.waitScript(4321, "AirMirror-PC-0.1.0-win-x64-setup.exe")
+        assertTrue("必须按 PID 轮询旧进程", script.contains("tasklist /FI \"PID eq 4321\" /NH"))
+        assertTrue("进程还在时必须回到等待标签", script.contains("goto wait"))
+        assertTrue(
+            "必须从脚本所在目录拉起安装器，避免中文临时目录被 cmd 代码页破坏",
+            script.contains("start \"\" \"%~dp0AirMirror-PC-0.1.0-win-x64-setup.exe\""),
+        )
+        assertTrue("等待逻辑必须在启动安装器之前", script.indexOf(":wait") < script.indexOf("start \"\""))
+        assertTrue("cmd 批处理需要 CRLF", script.contains("\r\n"))
+    }
+
+    @Test
+    fun `installer wait script escapes percent signs in the file name`() {
+        val script = PcInstaller.waitScript(7, "100%-setup.exe")
+        assertTrue(script.contains("start \"\" \"%~dp0100%%-setup.exe\""))
+    }
+
     private fun menuWith(
         frame: JFrame,
         banner: PcUpdateBanner,

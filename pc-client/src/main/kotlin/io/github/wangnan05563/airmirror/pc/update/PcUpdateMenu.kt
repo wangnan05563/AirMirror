@@ -350,16 +350,12 @@ class PcUpdateMenu(
     }
 
     /**
-     * 先退出自己，再让安装器覆盖 `app\lib` 下的 jar。
-     *
-     * NSIS 脚本没有「关闭正在运行的程序」逻辑，jar 被占用时 `SetOverwrite on` 会直接失败；
-     * 所以不能同步启动安装器，要留 2 秒让本进程退干净。`ping` 是本机没有 `timeout`
-     * 权限时的稳妥延时（`timeout` 在无控制台的 detached 进程里会报「输入重定向错误」）。
+     * 不能同步启动安装器：NSIS 遇到被占用的 `app/lib` 会静默保留旧文件并返回 0。
+     * 交给 [PcInstaller] 轮询当前 PID，确认本进程真正退出后再拉起安装器，避免用 2 秒延时赌 JVM 的退出速度。
      */
     private fun launchInstaller(file: Path) {
-        val command = "ping -n 3 127.0.0.1 >nul & start \"\" \"${file.toAbsolutePath()}\""
         val started = runCatching {
-            ProcessBuilder("cmd.exe", "/c", command).start()
+            PcInstaller.launchAfterExit(file)
         }.isSuccess
         if (!started) {
             showError("无法启动安装器。请手动运行：${file.toAbsolutePath()}")
