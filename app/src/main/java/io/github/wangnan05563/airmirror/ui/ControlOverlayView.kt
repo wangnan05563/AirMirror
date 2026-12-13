@@ -287,10 +287,12 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
         // 状态描述允许为空（IDLE 已在上方 return），空串不接线，避免 A11y.describe 的 blank 断言。
         val statusDescription = ControlUiCopy.statusDescription(next)
         if (statusDescription.isNotBlank()) A11y.describe(statusText, statusDescription)
-        stopButton.visibility = if (ControlUiCopy.canStop(next)) View.VISIBLE else View.GONE
+        val canStop = ControlUiCopy.canStop(next)
+        stopButton.visibility = if (canStop) View.VISIBLE else View.GONE
         // 可访问名统一走 A11y.describe：界面层直写 contentDescription 会被
         // AccessibilityManifestTest 的源码守卫拦截（空串也会在开发期直接抛出）。
-        A11y.describe(stopButton, ControlUiCopy.stopActionDescription(next))
+        // 只在按钮真的可见时接线：GONE 的按钮对读屏没有意义，也避免文案表将来允许空串时踩断言。
+        if (canStop) A11y.describe(stopButton, ControlUiCopy.stopActionDescription(next))
         TooltipCompat.setTooltipText(stopButton, ControlUiCopy.stopLabel(next))
         val nextStopIcon = if (next.phase == ControlUiPhase.REQUESTED) {
             R.drawable.ic_control_close

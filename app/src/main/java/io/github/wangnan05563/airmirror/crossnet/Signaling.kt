@@ -92,6 +92,11 @@ class HttpSignalingTransport(
             // 信令消息都是几百字节的控制消息：读总量必须封顶，readTimeout 只管单次等待，
             // 服务器（或中间人）持续回字节就能把堆撑爆
             val body = stream?.use { it.readAtMost(MAX_RESPONSE_BYTES) } ?: ByteArray(0)
+            if (body.size >= MAX_RESPONSE_BYTES) {
+                // 读到上限说明响应体没读完：这条连接不能回池，否则残留字节会被
+                // 下一次请求读到（串包或直接 IOException）。成功路径不断连的前提是“读干净了”。
+                connection.disconnect()
+            }
             if (code !in 200..299) {
                 // 5xx/4xx 也算信令不可用：让上层按「连续失败」收口，而不是把 500 当成「还没匹配上」
                 throw IOException("signaling http $code")

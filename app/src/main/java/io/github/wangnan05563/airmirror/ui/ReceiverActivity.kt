@@ -292,16 +292,27 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private lateinit var textInputRow: TextView
     private lateinit var clipboardSyncRow: TextView
     /** 文本/剪贴板会话的审计会话标识；只进审计元数据，不带任何正文。 */
+    // 这个字段在 reader 线程（审计回调）与主线程之间读写，Kotlin 的普通字段不保证跨线程可见性；
+    // 判空/复用一旦读到旧值，会把同一次控制拆成两段会话 id，故显式 @Volatile。
     @Volatile
     private var textSessionId = ""
-    /** 已发出、还没收到结果帧的请求 id：只用来区分审计事件类型，不保存内容。 */
-    private val textRequestIds: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
-    private val clipboardRequestIds: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
+    /**
+     * 已发出、还没收到结果帧的请求：id -> 本地登记的发送类型（TEXT_SENT / CLIPBOARD_SENT）。
+     * 只用来区分审计事件类型，不保存任何内容；两套内容共用一个 map，
+     * 避免 id 在两套集合间串号（过去先查 clipboard，撞号时 text 那条永远对不上）。
+     */
+    private val pendingTextResults: MutableMap<String, ControlAuditLog.Kind> =
+        java.util.Collections.synchronizedMap(HashMap())
     private var a2pDisplayCount = 1
     private var a2pDisplayCurrent = 0
     private lateinit var controlAuditRow: TextView
     /** 控制审计落私有目录；懒加载避免主线程在首帧前做文件清理。 */
-    private val controlAudit by lazy { ControlAuditLog(File(filesDir, "control-audit")) }
+    private val controlAudit by lazy {
+        ControlAuditLog(File(filesDir, "control-audit")) { stage, error ->
+            // 审计写盘/压缩失败过去完全静默：磁盘满时只会表现为“审计不再增长”。限流后仍留一条现场。
+            Log.w(TAG, "control audit $stage failed: ${Redactor.throwable(error)}")
+        }
+    }
     private val a2pRecognizer = ControlGestureRecognizer()
     private val a2pHandler = Handler(Looper.getMainLooper())
     private val a2pLongPress = Runnable {
@@ -1883,9 +1894,19 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     /** 权限撤销：本地立即清缓存，同时请对端清空会话缓存与已写入的剪贴板。 */
     private fun revokeTextClipboardOnPeer() {
         val session = host.session ?: return
+        val auditId = textSessionId.ifEmpty { controlToken() }
         runCatching { session.revokeTextClipboard() }
-        runCatching { session.clearTextClipboard(controlToken()) }
-        auditControl(ControlAuditLog.Kind.PERMISSION_REVOKED, textSessionId.ifEmpty { controlToken() }, "a2p")
+        // clear 的结果过去被默认空回调丢掉，审计里却照样记“已撤销”，与事实不符；
+        // 这里把是否真的发出去写进同一条审计的 reason/errorCode。
+        session.clearTextClipboard(auditId) { code ->
+            auditControl(
+                ControlAuditLog.Kind.PERMISSION_REVOKED,
+                auditId,
+                "a2p",
+                if (code.isEmpty()) "cleared" else "clear_failed",
+                code,
+            )
+        }
     }
 
     /** 浮层入口随授权/对端能力实时变化；未授权或对端不支持时按钮直接不出现。 */
@@ -2173,11 +2194,15 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         a2pRecognizer.reset()
         if (::virtualMouseCursor.isInitialized) virtualMouseCursor.hide()
         removeA2PTouch()
-        // T08577：控制结束即收口文本会话——先请对端清空已写入的剪贴板，再清本地缓存。
-        runCatching { host.session?.clearTextClipboard(textAuditSession()) }
+        // T08577：控制结束即收口文本会话。
+        // 顺序很重要：先作废还在排队的文本/剪贴板帧（避免“停止控制”之后内容仍被发出），
+        // 再投递 clear（clear 走非守卫路径，一定会发出去做清理），最后清本地登记与缓存。
+        val session = host.session
+        session?.endTextSending()
+        session?.clearTextClipboard(textAuditSession())
+        session?.revokeTextClipboard()
         textSessionId = ""
-        textRequestIds.clear()
-        clipboardRequestIds.clear()
+        pendingTextResults.clear()
         hideControlOverlay()
         refreshSettings()
         showCornerHint(if (reason == "user") "已停止控制电脑" else "控制已停止")
@@ -2251,23 +2276,23 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         }
         val id = controlToken()
         val length = text.toByteArray(Charsets.UTF_8).size
-        // T08698：发送在会话的工作线程完成，结果切回主线程再提示；主线程写 socket 会被系统拦掉。
+        val reason = if (length > 0) "len$length" else ""
+        // 先登记再发：对端回帧可能在成功回调落地之前就到，晚登记会让结果帧被当成陌生 id 丢掉。
+        // 结果回调已由 ReceiverSession 统一 post 回主线程，这里不再套 runOnUiThread。
+        pendingTextResults[id] = ControlAuditLog.Kind.TEXT_SENT
         session.sendTextInput(id, text) { code ->
-            runOnUiThread {
-                if (code.isNotEmpty()) {
-                    // 未授权 / 对端不支持 / 超长 / 发送失败都在本地直接拒绝，一帧都没发出去。
-                    auditControl(
-                        ControlAuditLog.Kind.TEXT_REJECTED,
-                        id,
-                        "a2p",
-                        if (length > 0) "len$length" else "",
-                        code,
-                    )
-                    showCornerHint(errorHint(code))
-                } else {
-                    textRequestIds += id
-                    showCornerHint(ControlUiCopy.textSentAnnouncement())
-                }
+            if (code.isNotEmpty()) {
+                // 未授权 / 对端不支持 / 超长 / 发送失败都在本地直接拒绝，一帧都没发出去。
+                pendingTextResults.remove(id)
+                auditControl(ControlAuditLog.Kind.TEXT_REJECTED, id, "a2p", reason, code)
+                showCornerHint(errorHint(code))
+            } else if (!a2p.active) {
+                // 停止控制之后才落地的“成功”：不再提示、不再记账，只撤掉登记。
+                pendingTextResults.remove(id)
+            } else {
+                // 本地先把“已发出”记下来：对端不回复时，审计里仍有这次发送，不会整段消失。
+                auditControl(ControlAuditLog.Kind.TEXT_SENT, id, "a2p", reason)
+                showCornerHint(ControlUiCopy.textSentAnnouncement())
             }
         }
     }
@@ -2298,30 +2323,27 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         }
         val id = controlToken()
         val length = text.toByteArray(Charsets.UTF_8).size
+        val reason = if (length > 0) "len$length" else ""
+        pendingTextResults[id] = ControlAuditLog.Kind.CLIPBOARD_SENT
         session.sendClipboardContent(id, text) { code ->
-            runOnUiThread {
-                if (code.isNotEmpty()) {
-                    auditControl(
-                        ControlAuditLog.Kind.CLIPBOARD_REJECTED,
-                        id,
-                        "a2p",
-                        if (length > 0) "len$length" else "",
-                        code,
-                    )
-                    showCornerHint(errorHint(code))
-                } else {
-                    clipboardRequestIds += id
-                    showCornerHint(ControlUiCopy.clipboardSentAnnouncement())
-                }
+            if (code.isNotEmpty()) {
+                pendingTextResults.remove(id)
+                auditControl(ControlAuditLog.Kind.CLIPBOARD_REJECTED, id, "a2p", reason, code)
+                showCornerHint(errorHint(code))
+            } else if (!a2p.active) {
+                pendingTextResults.remove(id)
+            } else {
+                auditControl(ControlAuditLog.Kind.CLIPBOARD_SENT, id, "a2p", reason)
+                showCornerHint(ControlUiCopy.clipboardSentAnnouncement())
             }
         }
     }
 
     /** 对端结果帧：只写事件类型、长度与结果码，不带任何正文。 */
     private fun onTextClipboardResult(id: String, ok: Boolean, code: String, length: Int) {
-        val isClipboard = clipboardRequestIds.remove(id)
-        val isText = if (isClipboard) false else textRequestIds.remove(id)
-        if (!isClipboard && !isText) return
+        // 先按登记的类型判，再移除：id 不存在说明这一帧不在我们的待确认窗口里（已结束控制或重复回帧）。
+        val sent = pendingTextResults.remove(id) ?: return
+        val isClipboard = sent == ControlAuditLog.Kind.CLIPBOARD_SENT
         val kind = when {
             isClipboard && ok -> ControlAuditLog.Kind.CLIPBOARD_ACCEPTED
             isClipboard -> ControlAuditLog.Kind.CLIPBOARD_REJECTED

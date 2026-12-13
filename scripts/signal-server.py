@@ -47,9 +47,15 @@ PRUNE_INTERVAL_SECONDS = 5
 # 等待登记与活跃会话的硬上限：满了先清过期项，仍满则回 503，防止内存随 RPS×TTL 无界增长
 MAX_WAITING = 10000
 MAX_SESSIONS = 20000
-# 固定工作线程与排队上限：超过「池 + 队列」总容量的连接立即 503，不再无限建线程
-MAX_WORKERS = 64
-MAX_QUEUE = 128
+# 固定工作线程：HTTP/1.1 keep-alive 下每条连接会长期独占一个 worker（不是每个请求一个），
+# 所以这个数就是「同时在线客户端」的上限——必须按预期并发规模配，而不是随手给个小值。
+# 因此不再设排队：排队中的连接既不服务又占着 socket，不如立刻 503 让客户端退避重试。
+MAX_WORKERS = 128
+# 兼容开关：旧客户端不带 X-AirMirror-Session-Token 时，默认仍按「会话存在」放行，
+# 避免服务端先上线就把老 APK 的整条跨网链路打成 403。需要严格时用 --require-token 打开。
+STRICT_TOKEN = False
+# 请求体硬上限：信令消息本身只有几十字节，超过它的一律按超限关连接（见 read_body）。
+MAX_BODY_BYTES = 4096
 
 
 def setup_logging():
@@ -81,6 +87,16 @@ class Store:
         self.candidates = {}   # (session_id(hex), role) -> raw body
         self.tokens = {}       # (session_id(hex), role) -> capability token
         self.auth_denied = 0
+        self.legacy_auth = 0   # 无 token 但会话存在（旧客户端）的放行次数
+
+    def has_session(self, session):
+        with self.lock:
+            return session in self.sessions
+
+    def note_legacy_auth(self):
+        """兼容放行只计数：用来判断旧客户端还有多少，方便决定何时开严格模式。"""
+        with self.lock:
+            self.legacy_auth += 1
 
     def _prune_locked(self, cutoff):
         for key in [k for k, (_, created) in self.waiting.items() if created < cutoff]:
@@ -171,22 +187,28 @@ def new_session_id():
 
 
 class LocalThreadingHTTPServer(ThreadingHTTPServer):
-    """固定工作线程池 + 有界排队，替代「每请求一条线程」。
+    """固定工作线程池，替代「每请求一条线程」。
 
-    线程池保证并发上限可预期；「池 + 队列」也满时直接回 503，而不是继续 accept 后无限堆线程。
+    HTTP/1.1 keep-alive 让一条连接长期占用一个 worker，所以「worker 数 == 同时在线连接数上限」：
+    超过就直接回 503，不做排队——排队的连接既不服务又占着 fd，客户端等 2s 只会白超时。
     同时跳过 HTTPServer 默认的 getfqdn 反查：离线/受限网络里 getfqdn 可能卡住几十秒。
     """
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._pool = ThreadPoolExecutor(max_workers=MAX_WORKERS, thread_name_prefix="signal")
-        self._slots = threading.BoundedSemaphore(MAX_WORKERS + MAX_QUEUE)
+        self._slots = threading.BoundedSemaphore(MAX_WORKERS)
 
     def process_request(self, request, client_address):
         if not self._slots.acquire(blocking=False):
             self._reject_overloaded(request)
             return
-        self._pool.submit(self._serve, request, client_address)
+        try:
+            self._pool.submit(self._serve, request, client_address)
+        except RuntimeError:
+            # 池已在收尾（进程退出中）：不再对外承诺，直接收口并归还名额
+            self._slots.release()
+            self.shutdown_request(request)
 
     def _serve(self, request, client_address):
         try:
@@ -225,11 +247,12 @@ class Handler(BaseHTTPRequestHandler):
     server_version = "AirMirrorSignal/1"
     # 客户端按 400ms 轮询；HTTP/1.0 的短连接会让每次轮询都付出一次 TCP 握手 +
     # 一条服务端线程，实测 4 并发后吞吐就不再增长。HTTP/1.1 + 正确的 Content-Length
-    # 允许连接复用；空闲连接由 timeout 兜底回收，不会无限占线程。
+    # 允许连接复用。
     protocol_version = "HTTP/1.1"
-    # ThreadingHTTPServer 每个请求一条线程：连上不发字节的客户端会永久占住一条线程。
-    # 信令请求体只有几百字节，15 秒足够；超时由 BaseHTTPRequestHandler 自行收口并关连接。
-    timeout = 15
+    # 关键：keep-alive 期间这条连接会一直占用 worker，所以 idle 超时必须短。
+    # 过去沿用 15s，等于「客户端停投 15s 才释放线程」，64 个 worker 很容易被占满。
+    # 5s 足够覆盖 400ms 轮询的正常抖动，也能在进程退出时迅速收口。
+    timeout = 5
 
     def log_message(self, fmt, *args):
         # 只记方法/路径与错误原因，不记请求体；码哈希与候选地址也不进日志。
@@ -252,9 +275,24 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(body)
 
     def read_body(self):
-        length = int(self.headers.get("Content-Length", "0") or "0")
-        if length <= 0 or length > 4096:
+        """读请求体；超限或头部非法时返回 None 表示「这条连接必须关掉」。
+
+        不能像旧实现那样「超限就返回 b''」：HTTP/1.1 keep-alive 下未消费的 body 会留在
+        socket 里，被当成本连接的下一条请求首行（轻则 400，反代场景可被拼成请求走私）。
+        """
+        try:
+            length = int(self.headers.get("Content-Length", "0") or "0")
+        except ValueError:
+            self.close_connection = True
+            return None
+        if length < 0:
+            self.close_connection = True
+            return None
+        if length == 0:
             return b""
+        if length > MAX_BODY_BYTES:
+            self.close_connection = True
+            return None
         return self.rfile.read(length)
 
     def deny(self):
@@ -263,9 +301,31 @@ class Handler(BaseHTTPRequestHandler):
         LOGGER.warning("[AUTH] candidates rejected without session capability token")
         return self.reply(403)
 
+    def _legacy_ok(self, session, token):
+        """旧客户端不带 token 时按「会话存在」放行——与本次加固之前的语义一致。
+
+        会话 id 是 16 字节随机值，知道它就等于持有凭据；严格模式用 --require-token 打开。
+        放行次数单独计数，便于判断什么时候可以要求全量升级。
+        """
+        if STRICT_TOKEN or token or not session:
+            return False
+        if not STORE.has_session(session):
+            return False
+        STORE.note_legacy_auth()
+        return True
+
+    def auth_candidates(self, session, role, token):
+        return STORE.check_token(session, role, token) or self._legacy_ok(session, token)
+
+    def auth_session(self, session, token):
+        return STORE.check_session_token(session, token) or self._legacy_ok(session, token)
+
     def do_POST(self):
         path = self.path.split("?", 1)[0]
         body = self.read_body()
+        if body is None:
+            # 超限/畸形 body：这条连接已标记为关，回 413 并带 Connection: close 明说原因
+            return self.reply(413, headers={"Connection": "close"})
         message = parse_message(body)
         if path == "/v1/match":
             if message is None:
@@ -275,7 +335,8 @@ class Handler(BaseHTTPRequestHandler):
             if message is None or message["type"] != TYPE_CANDIDATES:
                 return self.reply(400)
             session = message["session"].hex()
-            if not STORE.check_token(session, message["role"], self.headers.get("X-AirMirror-Session-Token")):
+            token = self.headers.get("X-AirMirror-Session-Token")
+            if not self.auth_candidates(session, message["role"], token):
                 return self.deny()
             with STORE.lock:
                 if session not in STORE.sessions:
@@ -285,12 +346,15 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/v1/abort":
             if message is not None:
                 session = message["session"].hex()
-                if not STORE.check_session_token(session, self.headers.get("X-AirMirror-Session-Token")):
+                if not self.auth_session(session, self.headers.get("X-AirMirror-Session-Token")):
                     return self.deny()
                 with STORE.lock:
                     STORE.sessions.pop(session, None)
                     for role in (ROLE_SENDER, ROLE_RECEIVER):
                         STORE.candidates.pop((session, role), None)
+                        # token 必须一起回收：只删会话会让 tokens 永久残留，
+                        # 而且已放弃会话的 token 仍会被 check_session_token 认作合法。
+                        STORE.tokens.pop((session, role), None)
             return self.reply(200)
         return self.reply(404)
 
@@ -328,7 +392,7 @@ class Handler(BaseHTTPRequestHandler):
             role = int((query.get("role") or ["0"])[0])
         except ValueError:
             return self.reply(400)
-        if not STORE.check_session_token(session, self.headers.get("X-AirMirror-Session-Token")):
+        if not self.auth_session(session, self.headers.get("X-AirMirror-Session-Token")):
             return self.deny()
         with STORE.lock:
             found = STORE.candidates.get((session, role))
@@ -348,14 +412,39 @@ def prune_loop():
 
 
 def main():
+    global MAX_WORKERS, STRICT_TOKEN
     parser = argparse.ArgumentParser()
     parser.add_argument("--host", default="0.0.0.0")
     parser.add_argument("--port", type=int, default=8787)
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=MAX_WORKERS,
+        help="并发连接上限（HTTP/1.1 下一条 keep-alive 连接独占一个线程，按在线客户端规模配）",
+    )
+    parser.add_argument(
+        "--idle-timeout",
+        type=int,
+        default=Handler.timeout,
+        help="keep-alive 空闲多少秒后释放连接（必须显著小于客户端重连周期造成的堆积）",
+    )
+    parser.add_argument(
+        "--require-token",
+        action="store_true",
+        help="严格模式：候选上报/查询必须带会话 token，不再兼容旧客户端",
+    )
     args = parser.parse_args()
+    MAX_WORKERS = max(1, args.workers)
+    STRICT_TOKEN = args.require_token
+    Handler.timeout = max(1, args.idle_timeout)
     threading.Thread(target=prune_loop, name="signal-prune", daemon=True).start()
     server = LocalThreadingHTTPServer((args.host, args.port), Handler)
     server.daemon_threads = True
-    print("AirMirror signaling on http://%s:%d (reference only)" % (args.host, args.port), flush=True)
+    print(
+        "AirMirror signaling on http://%s:%d (reference only, workers=%d, idle=%ss, strict_token=%s)"
+        % (args.host, args.port, MAX_WORKERS, Handler.timeout, STRICT_TOKEN),
+        flush=True,
+    )
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -186,7 +186,13 @@ class SenderEngine(
         screenBounds = { PcDisplayCatalog.resolve(displayIndex) },
     )
     /** 控制审计按需落盘，保留策略由 ControlAuditLog 统一处理。 */
-    private val auditLog = config.auditDir?.let { ControlAuditLog(it) }
+    private val auditLog = config.auditDir?.let { dir ->
+        ControlAuditLog(dir) { stage, error ->
+            // 审计失败过去完全静默（只有“文件不再变长”这一条线索）；库内已按 60s 限流，
+            // 这里把它落到 stderr，方便现场排查磁盘/权限问题。
+            System.err.println("control audit $stage failed: ${error.javaClass.simpleName}: ${error.message}")
+        }
+    }
 
     /**
      * 文本/剪贴板被控会话（FR-17）。与控制授权完全独立：控制会话停止或断线都会

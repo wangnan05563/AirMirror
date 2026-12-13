@@ -1,6 +1,9 @@
+from pathlib import Path
+
 from PIL import Image
 
-p = r'D:\code\AirMirror\docs\assets\ui-audit-20261120\main-411.png'
+# 按脚本自身位置定位截图：换机器、换仓库目录都能直接跑
+p = str(Path(__file__).with_name('main-411.png'))
 im = Image.open(p).convert('RGB')
 W, H = im.size
 pts = {

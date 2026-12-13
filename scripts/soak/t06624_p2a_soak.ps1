@@ -6,10 +6,15 @@ param(
     [string]$Serial = 'emulator-5554',
     [string]$Package = 'io.github.wangnan05563.airmirror',
     [string]$RequestId = 'req06624soak0002',
-    [string]$OutDir = 'D:\code\AirMirror\docs\assets\t06624-p2a-soak-20261128'
+    [string]$OutDir = ''
 )
 
 $ErrorActionPreference = 'Stop'
+# 输出目录默认按脚本位置推导（scripts/soak -> 仓库根/docs/assets/...），不写死盘符和仓库名
+if ([string]::IsNullOrWhiteSpace($OutDir)) {
+    $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+    $OutDir = Join-Path $repoRoot 'docs\assets\t06624-p2a-soak-20261128'
+}
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $csv = Join-Path $OutDir 't06624-p2a-soak.csv'
 $log = Join-Path $OutDir 't06624-p2a-soak.log'

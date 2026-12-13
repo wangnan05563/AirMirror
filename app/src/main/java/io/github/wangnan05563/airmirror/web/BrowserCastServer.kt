@@ -135,10 +135,15 @@ class BrowserCastServer(
      * 为什么不是直接 close：浏览器对「连接被重置」只能显示网络错误，用户无法知道是大屏忙。
      * 为什么还要读掉残留请求：客户端可能正在发上传体，未读完就 close 会让内核回 RST，
      * 把刚写出的 503 一起冲掉；只给很短的排空窗口，避免拖住 accept 循环。
+     *
+     * 这段在 accept 线程里同步执行，排空必须同时受「单次读超时 + 总时长」两道约束：
+     * 只设 soTimeout 时，慢速滴流客户端每次都赶在超时前送回 1 字节，read 永远为正，
+     * 一个被拒连接就能把接入永久拖死。
      */
     private fun rejectBusy(client: Socket) {
+        val deadline = System.currentTimeMillis() + BUSY_DRAIN_TIMEOUT_MS
         runCatching {
-            client.soTimeout = BUSY_DRAIN_TIMEOUT_MS
+            client.soTimeout = BUSY_DRAIN_READ_TIMEOUT_MS
             val body = "busy".toByteArray(Charsets.UTF_8)
             val head = "HTTP/1.1 503 Service Unavailable\r\n" +
                 "Content-Type: $MIME_TEXT_PLAIN\r\n" +
@@ -152,7 +157,7 @@ class BrowserCastServer(
             client.shutdownOutput()
             val input = client.getInputStream()
             val buffer = ByteArray(1024)
-            while (input.read(buffer) > 0) Unit
+            while (System.currentTimeMillis() < deadline && input.read(buffer) > 0) Unit
         }
         runCatching { client.close() }
     }
@@ -304,8 +309,12 @@ class BrowserCastServer(
         /** 请求头必须在这个时间内读完：正常浏览器几百毫秒就发完了 */
         const val DEFAULT_HEAD_TIMEOUT_MS = 10_000
 
-        /** 超限拒绝时排空残留请求的窗口：只为避免 close 回 RST 冲掉 503，不承担完整上传 */
-        private const val BUSY_DRAIN_TIMEOUT_MS = 100
+        /**
+         * 超限拒绝时排空残留请求的**总**窗口：只为避免 close 回 RST 冲掉 503，不承担完整上传。
+         * 单次 read 超时必须远小于总窗口，否则慢速滴流能把 accept 线程拖住（见 rejectBusy）。
+         */
+        private const val BUSY_DRAIN_TIMEOUT_MS = 100L
+        private const val BUSY_DRAIN_READ_TIMEOUT_MS = 20
 
         /**
          * 文件体的读超时。它约束的是「连续多久收不到字节」，不是整个上传的总时长：

@@ -266,15 +266,20 @@ class DlnaServer(
      * 为什么不是直接 close：控制点对「连接被重置」只能按设备不可达处理，
      * 用户看到的是「投屏失败」；503 + Retry-After 才能表达「设备在，但忙」。
      * 写完先排空残留请求再 close，避免内核回 RST 冲掉响应。
+     *
+     * 这段跑在 accept 线程里，所以排空必须受「总时长」约束：只设 soTimeout 的话，
+     * 慢速滴流的客户端每次都能在超时前送回 1 字节，read 永远返回正数，accept 循环
+     * 会被一个被拒连接无限期拖住（DLNA 发现/描述/媒体流全部停止接入）。
      */
     private fun rejectBusy(client: Socket) {
+        val deadline = System.currentTimeMillis() + BUSY_DRAIN_TIMEOUT_MS
         runCatching {
-            client.soTimeout = BUSY_DRAIN_TIMEOUT_MS
+            client.soTimeout = BUSY_DRAIN_READ_TIMEOUT_MS
             write(client, 503, "text/plain", "busy", extra = listOf("Retry-After: 1"))
             client.shutdownOutput()
             val input = client.getInputStream()
             val buffer = ByteArray(1024)
-            while (input.read(buffer) > 0) Unit
+            while (System.currentTimeMillis() < deadline && input.read(buffer) > 0) Unit
         }
         runCatching { client.close() }
     }
@@ -828,8 +833,12 @@ class DlnaServer(
         /** 同时处理的 HTTP 请求上限（描述 / SOAP / 媒体流合计） */
         const val MAX_CLIENTS = 16
 
-        /** 超限拒绝时排空残留请求的窗口：只为避免 close 回 RST 冲掉 503，不承担完整请求体 */
-        private const val BUSY_DRAIN_TIMEOUT_MS = 100
+        /**
+         * 超限拒绝时排空残留请求的**总**窗口：只为避免 close 回 RST 冲掉 503，不承担完整请求体。
+         * 单次 read 的超时必须远小于总窗口，否则慢速滴流会把 accept 线程拖住（见 rejectBusy）。
+         */
+        private const val BUSY_DRAIN_TIMEOUT_MS = 100L
+        private const val BUSY_DRAIN_READ_TIMEOUT_MS = 20
         const val PREFS = "airmirror-dlna"
         const val PREF_UUID = "uuid"
         const val PREF_UUID_V2 = "uuid_v2"

@@ -16,6 +16,8 @@ class ControlAuditLog(
     private val now: () -> Long = System::currentTimeMillis,
     private val retentionMs: Long = DEFAULT_RETENTION_MS,
     private val maxBytes: Long = DEFAULT_MAX_BYTES,
+    /** 写盘/压缩失败时的上报口：调用方接自己的日志，缺省静默（不能抛给调用线程）。 */
+    private val onFailure: ((stage: String, error: Throwable) -> Unit)? = null,
 ) {
 
     enum class Kind(val wire: String) {
@@ -29,8 +31,10 @@ class ControlAuditLog(
         PERMISSION_REVOKED("permission_revoked"),
         DESKTOP_LOCKED("desktop_locked"),
         DIRECTION_CONFLICT("direction_conflict"),
+        TEXT_SENT("text_sent"),
         TEXT_ACCEPTED("text_accepted"),
         TEXT_REJECTED("text_rejected"),
+        CLIPBOARD_SENT("clipboard_sent"),
         CLIPBOARD_ACCEPTED("clipboard_accepted"),
         CLIPBOARD_REJECTED("clipboard_rejected"),
         CLIPBOARD_CLEARED("clipboard_cleared"),
@@ -50,11 +54,17 @@ class ControlAuditLog(
     private val lock = Any()
     private var appendsSincePrune = 0
 
+    /** 累计失败次数：审计不可用时诊断导出能据此说实话，而不是“看起来没事件”。 */
+    private val failures = java.util.concurrent.atomic.AtomicLong()
+    private var failuresSinceReport = 0
+    private var lastReportMs = 0L
+
     init {
         // 审计目录可能被外部清理或磁盘只读（T08698 真机联调实录）：初始化失败不能让
         // 构造方崩在启动路径上，真正写盘时还会再补一次目录。
         runCatching {
             if (!dir.exists()) dir.mkdirs()
+            recoverBackup()
             prune()
         }
     }
@@ -64,15 +74,21 @@ class ControlAuditLog(
             val line = format(entry) ?: return
             // 写盘失败只丢这一条审计，绝不能把异常抛给调用线程：PC 端 reader 线程
             // 一次 append 抛错会带着整条投屏/控制会话一起断开（T08698 真机联调实录）。
-            runCatching {
+            try {
                 if (!dir.exists()) dir.mkdirs()
+                recoverBackup()
                 file.appendText(line + "\n", Charsets.UTF_8)
-                appendsSincePrune++
-                // 每 32 次或明显超限才整文件清理，避免每个输入事件都重写审计文件。
-                if (file.length() > maxBytes || appendsSincePrune >= PRUNE_EVERY) {
-                    appendsSincePrune = 0
-                    compact()
-                }
+            } catch (e: Exception) {
+                reportFailure("append", e)
+                return
+            }
+            appendsSincePrune++
+            // 每 32 次或明显超限才整文件清理，避免每个输入事件都重写审计文件。
+            if (file.length() > maxBytes || appendsSincePrune >= PRUNE_EVERY) {
+                appendsSincePrune = 0
+                // 压缩失败不影响当条已写入的审计，单独上报：否则磁盘满时只会看到
+                // “文件不再变长”，没有任何线索。
+                runCatching { compact() }.onFailure { reportFailure("compact", it) }
             }
         }
     }
@@ -104,9 +120,25 @@ class ControlAuditLog(
 
     fun fileSize(): Long = if (file.exists()) file.length() else 0L
 
+    /** 累计写盘/压缩失败次数（含被限流合并掉的次数）。 */
+    fun failureCount(): Long = failures.get()
+
     /** 过期与超限清理；任何一次 append 都会间接触发。 */
     fun prune() {
-        synchronized(lock) { runCatching { compact() } }
+        synchronized(lock) { runCatching { compact() }.onFailure { reportFailure("prune", it) } }
+    }
+
+    private fun reportFailure(stage: String, error: Throwable) {
+        failures.incrementAndGet()
+        failuresSinceReport++
+        val nowMs = now()
+        // 第一条立刻报，之后每 REPORT_INTERVAL_MS 最多一条：磁盘满时不会刷爆日志，
+        // 但也不会像过去那样彻底静默。
+        if (failuresSinceReport == 1 || nowMs - lastReportMs >= REPORT_INTERVAL_MS) {
+            lastReportMs = nowMs
+            failuresSinceReport = 0
+            onFailure?.invoke(stage, error)
+        }
     }
 
     private fun compact() {
@@ -123,14 +155,45 @@ class ControlAuditLog(
             total -= removed.toByteArray(Charsets.UTF_8).size + 1L
         }
 
+        val text = kept.joinToString("\n").let { if (it.isEmpty()) "" else "$it\n" }
         val tmp = File(dir, "$FILE_NAME.tmp")
-        tmp.writeText(kept.joinToString("\n").let { if (it.isEmpty()) "" else "$it\n" }, Charsets.UTF_8)
-        if (!tmp.renameTo(file)) {
-            file.delete()
-            if (!tmp.renameTo(file)) {
-                tmp.copyTo(file, overwrite = true)
-                tmp.delete()
-            }
+        tmp.writeText(text, Charsets.UTF_8)
+        replaceWith(tmp)
+    }
+
+    /**
+     * 用 [tmp] 替换审计文件。
+     *
+     * Android/Linux 上 `renameTo` 本身就是原子替换；Windows 上它不能覆盖已存在目标，
+     * 于是先把旧文件转存成 `.bak` 再改名——中途崩掉也会留下 `.bak`，下次启动能还原。
+     * 绝不走「先删旧文件、再改名」的空窗写法：进程在两步之间被杀，整份审计就消失了。
+     */
+    private fun replaceWith(tmp: File) {
+        if (tmp.renameTo(file)) {
+            File(dir, BACKUP_NAME).delete()
+            return
+        }
+        val backup = File(dir, BACKUP_NAME)
+        backup.delete()
+        val moved = file.renameTo(backup)
+        if (moved && tmp.renameTo(file)) {
+            backup.delete()
+            return
+        }
+        // 改名不可用时的兜底：直接覆盖写，保证目标文件始终存在（最坏是半份，不会整份丢失）
+        tmp.copyTo(file, overwrite = true)
+        tmp.delete()
+        if (moved && file.length() > 0) backup.delete()
+    }
+
+    /** 上次压缩（或崩溃）留下的 .bak：只在目标缺失/为空时还原，否则清掉。 */
+    private fun recoverBackup() {
+        val backup = File(dir, BACKUP_NAME)
+        if (!backup.exists()) return
+        if (!file.exists() || file.length() == 0L) {
+            backup.renameTo(file)
+        } else {
+            backup.delete()
         }
     }
 
@@ -181,10 +244,12 @@ class ControlAuditLog(
 
     companion object {
         const val FILE_NAME = "control-audit.tsv"
+        const val BACKUP_NAME = "control-audit.tsv.bak"
         const val DEFAULT_RETENTION_MS = 7L * 24 * 60 * 60 * 1000
         const val DEFAULT_MAX_BYTES = 10L * 1024 * 1024
         private const val PRUNE_EVERY = 32
         private const val SESSION_MAX = 32
         private const val REASON_MAX = 32
+        private const val REPORT_INTERVAL_MS = 60_000L
     }
 }

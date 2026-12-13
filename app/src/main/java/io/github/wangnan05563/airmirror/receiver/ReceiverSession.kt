@@ -57,7 +57,6 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
@@ -448,22 +447,66 @@ class ReceiverSession(
      * 这三个入口过去从弹窗按钮里同步写 socket，Android 直接抛 NetworkOnMainThreadException；
      * 异常被 send 闭包里的 runCatching 吞掉后统一退回 session_ended，界面上看起来像「会话已结束」，
      * 实际上一帧都没发出去。发送必须离开主线程，结果用回调交还界面。
+     *
+     * 队列有界：对端卡死时 socket 写会长时间不返回，无界队列会把待发内容一直堆在内存里。
+     * 满了直接按「会话忙」拒绝，比静默爆内存更可预期。
      */
-    private val textSender: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
-        Thread(runnable, "airmirror-a2p-text").apply { isDaemon = true }
-    }
+    private val textSender: ExecutorService = java.util.concurrent.ThreadPoolExecutor(
+        1,
+        1,
+        0L,
+        TimeUnit.MILLISECONDS,
+        java.util.concurrent.ArrayBlockingQueue<Runnable>(TEXT_SEND_QUEUE),
+        { runnable -> Thread(runnable, "airmirror-a2p-text").apply { isDaemon = true } },
+        java.util.concurrent.ThreadPoolExecutor.AbortPolicy(),
+    )
 
-    /** 发送在工作线程跑；[onResult] 也在该线程回调，界面自己切回主线程。 */
-    private fun sendOffMain(onResult: (String) -> Unit, block: () -> String) {
-        runCatching {
-            textSender.execute {
-                val code = runCatching(block).getOrElse {
+    /** 结果统一回主线程的落点：界面不必再自己切，提交被拒时也不会在调用线程里跑业务。 */
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    /** 发送批次：结束控制时自增，排队中的帧据此作废（clear 不参与，见 [clearTextClipboard]）。 */
+    @Volatile
+    private var textEpoch = 0
+
+    /**
+     * 发送在工作线程跑；[onResult] 统一回主线程。
+     *
+     * [guarded] 为 true 的帧会在执行前比对批次：结束控制时自增的 [endTextSending] 能让
+     * 还排在队列里的文本/剪贴板帧一帧都不发出去。clear 必须传 false——它就是结束控制时
+     * 要发给对端做清理的那一帧。
+     */
+    private fun sendOffMain(
+        onResult: (String) -> Unit,
+        guarded: Boolean = true,
+        block: () -> String,
+    ) {
+        val epoch = textEpoch
+        val deliver: (String) -> Unit = { code -> mainHandler.post { runCatching { onResult(code) } } }
+        val task = Runnable {
+            val code = if (guarded && epoch != textEpoch) {
+                ControlErrorCode.SESSION_ENDED.wire
+            } else {
+                runCatching(block).getOrElse {
                     Log.w(TAG, "a2p text send threw: ${it.javaClass.name} msg=${Redactor.throwable(it)}")
                     ControlErrorCode.SEND_FAILED.wire
                 }
-                onResult(code)
             }
-        }.onFailure { onResult(ControlErrorCode.SESSION_ENDED.wire) }
+            deliver(code)
+        }
+        try {
+            textSender.execute(task)
+        } catch (e: java.util.concurrent.RejectedExecutionException) {
+            Log.w(TAG, "a2p text send rejected: queue full or session stopped")
+            deliver(ControlErrorCode.SESSION_ENDED.wire)
+        }
+    }
+
+    /**
+     * 结束控制：作废所有还在排队的文本/剪贴板帧。
+     * 必须在投递 clear 之前调用——clear 走 [clearTextClipboard] 的非 guard 路径，不受影响。
+     */
+    fun endTextSending() {
+        textEpoch++
     }
 
     /** 界面发起的 A2P 控制帧；没有活动连接时返回 false，由界面提示重连而不是静默丢弃。 */
@@ -508,9 +551,12 @@ class ReceiverSession(
         }
     }
 
-    /** 请对端清空会话缓存与已写入的剪贴板；会话结束、权限撤销、断线都要走一次。 */
+    /**
+     * 请对端清空会话缓存与已写入的剪贴板；会话结束、权限撤销、断线都要走一次。
+     * 与文本帧不同，这一帧不受 [endTextSending] 的批次作废影响：它正是收口时要发出去的那一帧。
+     */
     fun clearTextClipboard(id: String, onResult: (String) -> Unit = {}) {
-        sendOffMain(onResult) {
+        sendOffMain(onResult, guarded = false) {
             val session = textClipboard ?: return@sendOffMain ControlErrorCode.SESSION_ENDED.wire
             session.sendClear(id)
         }
@@ -1929,7 +1975,10 @@ class ReceiverSession(
         runCatching { textClipboard?.close() }
         textClipboard = null
         textGate = null
-        // 发送线程随会话收口；shutdownNow 之后 sendOffMain 的 execute 会被拒，回调直接给会话结束。
+        // 发送线程只随显式 stop() 收口；shutdownNow 之后 sendOffMain 一律按队列满/收口拒绝。
+        // 注意：应用代码目前只在测试与显式 teardown 走到这里，ReceiverHost.shutdown() 刻意不动会话，
+        // 所以实际运行时这条线程与进程同寿（daemon，单线程，不阻塞退出）。
+        endTextSending()
         runCatching { textSender.shutdownNow() }
         peerTextInputSupported = false
         peerClipboardSyncSupported = false
@@ -1952,6 +2001,9 @@ class ReceiverSession(
 
     private companion object {
         const val TAG = "AirMirrorReceiver"
+
+        /** 文本/剪贴板发送的排队上限：对端卡死时宁可拒绝，也不无限占内存。 */
+        const val TEXT_SEND_QUEUE = 16
         /** 文件共享目录：应用专属外部目录下，卸载即清理，不触碰用户其他文件。 */
         const val FILE_SHARE_DIR = "AirMirrorShare"
 

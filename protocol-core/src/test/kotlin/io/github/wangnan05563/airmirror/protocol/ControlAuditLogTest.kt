@@ -130,4 +130,34 @@ class ControlAuditLogTest {
         log.append(entry())
         assertEquals(0, log.snapshot().size)
     }
+
+    @Test
+    fun `write failure is reported through the callback instead of staying silent`() {
+        val blocker = File(dir, "blocked2")
+        blocker.writeText("not a dir")
+        val stages = mutableListOf<String>()
+        val log = ControlAuditLog(
+            File(blocker, "child"),
+            now = { 1_000_000_000L },
+            onFailure = { stage, _ -> stages += stage },
+        )
+        log.append(entry())
+        assertTrue("写盘失败必须上报，实际 $stages", stages.contains("append"))
+        assertEquals(1L, log.failureCount())
+    }
+
+    @Test
+    fun `leftover backup is recovered when the main file is gone`() {
+        // 模拟「改名到一半被进程杀掉」：目标文件缺失，只剩 .bak。
+        File(dir, ControlAuditLog.BACKUP_NAME)
+            .writeText("1000000000\tsess-0123456789abcdef\ta2p\trequest\t1\tuser\t\n", Charsets.UTF_8)
+        assertFalse(File(dir, ControlAuditLog.FILE_NAME).exists())
+
+        val log = ControlAuditLog(dir, now = { 1_000_000_000L })
+        assertEquals("备份必须还原成正式审计文件", 1, log.snapshot().size)
+        assertFalse(File(dir, ControlAuditLog.BACKUP_NAME).exists())
+
+        log.append(entry(kind = ControlAuditLog.Kind.GRANT))
+        assertEquals(2, log.snapshot().size)
+    }
 }
