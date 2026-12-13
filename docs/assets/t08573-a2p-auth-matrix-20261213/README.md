@@ -2,7 +2,7 @@
 
 ## 环境
 
-- 手机：Samsung SM-G9980（R5CR716VVEM），Android 15，横屏 3200×1440。
+- 手机：Samsung <MODEL>（<SERIAL>），Android 15，横屏 3200×1440。
 - App：`io.github.wangnan05563.airmirror` `0.1.0-m0`，`versionCode=261211009`，安装时间 2026-12-13 02:35:18。
 - PC：Windows，仓库 `D:\code\AirMirror`，基线提交 `7d98b34`；本轮只加临时授权夹具，未改产品代码。
 - 连接：USB + `adb forward tcp:41523 tcp:41523`，生产 `SenderEngine` 走本机回环连接手机。
