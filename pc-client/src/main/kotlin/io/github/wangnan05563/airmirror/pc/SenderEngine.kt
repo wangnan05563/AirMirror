@@ -145,14 +145,16 @@ class SenderEngine(
     private var worker: Thread? = null
     private var reader: Thread? = null
     private var controlWatchdog: Thread? = null
+    private var controlHeartbeat: Thread? = null
     @Volatile
     private var connection: PcConnection? = null
     private var capture: ScreenCapture? = null
     private var encoder: H264VideoEncoder? = null
     private var ffmpegEncoder: FfmpegCaptureEncoder? = null
     private var audioSender: AudioSender? = null
-    /** 控制期间最后一帧成功写出的时刻；断线时由 watchdog 兜底释放按键。 */
-    private val lastFrameSentAt = AtomicLong(0L)
+    /** 控制期间最后一次收到 PONG 的时刻；TCP 写缓冲会掩盖断网，必须用应用层往返判活。 */
+    private val lastControlPongAt = AtomicLong(0L)
+    private val controlHeartbeatSeq = AtomicLong(0L)
     /** 接收端下发画质上限后的动态采集参数；0 表示沿用 Config。 */
     @Volatile
     private var limitWidth = 0
@@ -227,14 +229,35 @@ class SenderEngine(
     fun start() {
         if (!running.compareAndSet(false, true)) return
         worker = Thread({ runSender() }, "airmirror-pc-sender").apply { isDaemon = true; start() }
+        controlHeartbeat = Thread({
+            while (running.get()) {
+                if (controlRouter.hasActiveControl()) {
+                    val conn = connection
+                    if (conn != null) {
+                        val seq = controlHeartbeatSeq.incrementAndGet().toString().toByteArray(Charsets.UTF_8)
+                        val sent = runCatching {
+                            conn.send(Protocol.Frame(Protocol.Type.PING, payload = seq))
+                        }.isSuccess
+                        if (!sent) {
+                            lastControlPongAt.set(0L)
+                            runCatching { conn.close() }
+                        }
+                    }
+                }
+                Thread.sleep(300)
+            }
+        }, "airmirror-control-heartbeat").apply { isDaemon = true; start() }
         controlWatchdog = Thread({
             while (running.get()) {
-                if (controlRouter.hasActiveControl() && !paused.get() &&
-                    ControlLinkWatchdog.shouldRelease(System.nanoTime(), lastFrameSentAt.get())
-                ) {
-                    onStatus("控制链路 1 秒无成功帧，释放按键")
-                    releaseControl("error")
-                    runCatching { connection?.close() }
+                if (controlRouter.hasActiveControl()) {
+                    val now = System.nanoTime()
+                    if (ControlLinkWatchdog.shouldRelease(now, lastControlPongAt.get())) {
+                        onStatus("控制链路 1 秒无心跳应答，释放按键")
+                        releaseControl("error")
+                        runCatching { connection?.close() }
+                    }
+                } else {
+                    lastControlPongAt.set(0L)
                 }
                 Thread.sleep(100)
             }
@@ -289,6 +312,7 @@ class SenderEngine(
         runCatching { connection?.close() }
         runCatching { worker?.join(1500) }
         runCatching { reader?.join(800) }
+        runCatching { controlHeartbeat?.join(500) }
         runCatching { controlWatchdog?.join(500) }
         capture?.close()
         onStatus("已停止")
@@ -637,7 +661,6 @@ class SenderEngine(
             )
             afterFrameSent()
             byteCount.addAndGet(encoded.payload.size.toLong())
-            lastFrameSentAt.set(System.nanoTime())
             return true
         } catch (e: IOException) {
             releaseControl("error")
@@ -686,7 +709,6 @@ class SenderEngine(
                 val ptsUs = (System.nanoTime() - start) / 1000
                 conn.send(Protocol.Frame(Protocol.Type.VIDEO, flags = flags, ptsUs = ptsUs, payload = encoded.payload))
                 afterFrameSent()
-                lastFrameSentAt.set(System.nanoTime())
                 bytes += encoded.payload.size
                 statFrames++
             }
@@ -725,7 +747,7 @@ class SenderEngine(
                     val frame = conn.receive() ?: break
                     when (frame.type) {
                         Protocol.Type.PING -> conn.send(Protocol.Frame(Protocol.Type.PONG, payload = frame.payload))
-                        Protocol.Type.PONG -> lastFrameSentAt.set(System.nanoTime())
+                        Protocol.Type.PONG -> lastControlPongAt.set(System.nanoTime())
                         Protocol.Type.CONTROL -> {
                             // 接收端画质上限与暂停/恢复共用 CONTROL；上限载荷以 w= 开头，
                             // 不能先按 SessionControl 解，否则会被当成未知操作静默丢弃。
@@ -833,7 +855,7 @@ class SenderEngine(
                         )
                         sendControl(conn, completed.reply)
                         if (completed.activated) {
-                            lastFrameSentAt.set(System.nanoTime())
+                            lastControlPongAt.set(System.nanoTime())
                             controlActiveHandler?.invoke(decision.requestId, request.requesterName)
                             // 授权后立即下发显示器列表，接收端据此决定是否展示切换入口。
                             sendDisplayList(conn, decision.requestId)

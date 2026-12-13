@@ -6,10 +6,10 @@ import org.junit.Test
 
 class ControlLinkWatchdogTest {
     @Test
-    fun releasesOnlyAfterOneSecondWithoutSuccessfulFrame() {
+    fun releasesOnlyAfterEightHundredMillisecondsWithoutLivenessResponse() {
         val last = 10_000_000_000L
-        assertFalse(ControlLinkWatchdog.shouldRelease(last + 999_000_000L, last))
-        assertTrue(ControlLinkWatchdog.shouldRelease(last + 1_000_000_000L, last))
+        assertFalse(ControlLinkWatchdog.shouldRelease(last + 799_000_000L, last))
+        assertTrue(ControlLinkWatchdog.shouldRelease(last + 800_000_000L, last))
         assertTrue(ControlLinkWatchdog.shouldRelease(last + 3_000_000_000L, last))
     }
 

@@ -1,19 +1,19 @@
 package io.github.wangnan05563.airmirror.pc
 
 /**
- * A2P 控制链路的存活判据：视频帧持续成功写出即视为链路存活。
+ * A2P 控制链路的存活判据：控制期间定时发 PING，收到 PONG 才刷新存活时间。
  *
- * 断网时 TCP 写可能先失败，也可能把数据压进发送缓冲后长时间不报错；只看异常会让
- * 按键释放拖到 3 秒重连窗之后。这里用「最后一帧成功写出的时间」做硬上限，保证
- * 控制期间 1 秒没有成功写出就主动释放注入器。
+ * 断网时 TCP 写缓冲会继续接受视频帧，单看写异常或写成功都会把释放拖到 3 秒重连窗之后；
+ * 应用层往返应答消失超过 800ms 即视为断线，主动释放注入器；留 200ms 给线程调度，
+ * 保证从断网到释放控制在 1 秒验收线内。
  */
 internal object ControlLinkWatchdog {
-    const val RELEASE_AFTER_MS = 1_000L
+    const val RELEASE_AFTER_MS = 800L
     private const val NANOS_PER_MS = 1_000_000L
 
-    fun shouldRelease(nowNanos: Long, lastFrameNanos: Long): Boolean {
-        if (lastFrameNanos <= 0L) return false
-        val elapsed = nowNanos - lastFrameNanos
+    fun shouldRelease(nowNanos: Long, lastLivenessNanos: Long): Boolean {
+        if (lastLivenessNanos <= 0L) return false
+        val elapsed = nowNanos - lastLivenessNanos
         return elapsed >= RELEASE_AFTER_MS * NANOS_PER_MS
     }
 }
