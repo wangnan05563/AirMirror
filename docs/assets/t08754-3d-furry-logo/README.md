@@ -54,3 +54,15 @@
 - `installer-welcome-preview.png` / `installer-header-preview.png`：安装界面素材放大核对。
 - `pc-window-icon.png`：运行中的 PC 窗口实际图标（WM_GETICON 句柄导出）。
 
+## 2026-12-13 图案居中修正
+
+- 反馈：内部青绿屏、白屏与箭头在深蓝毛发底框内整体偏左上，右侧留白明显大于左侧，小尺寸下更明显。
+- 处理：以母版方形底框中心为基准，把内部图案整体向右、向下微移后重新出图；未改品牌色、双屏构图和箭头方向。
+- 量化（按青绿/白色像素包围盒与底框包围盒比较）：
+  - 1536² 母版：修正前图案中心相对底框中心偏移约 `(-37.5, -29.5)` px；修正后约 `(-13.5, -14.0)` px。
+  - 432px adaptive 前景：修正后偏移约 `(-5.5, -1.0)` px；192px 桌面图标约 `(-3.5, -1.0)` px；48px 启动图标目视左右留白已平衡。
+- 重新生成：`scripts/gen-branding.py` 一次派生 Android 各密度 `ic_launcher*`、`brand_mark_furry.png`、`logo.ico`、NSIS 安装图、PC `logo-192.png` 与社交预览。
+- 构建：`:app:assembleDebug` 与 `:pc-client:installDist` 均 BUILD SUCCESSFUL；`scripts/package-pc.ps1 -SkipBuild` 重新产出 ZIP 与未签名安装包。
+- 证据：`logo-centering-before-after.png`（左：修正前，右：修正后）。
+- 未闭环：仍需产品/设计在真机与 Windows 桌面上做最终视觉签收；本单保持 `verified=false`。
+
