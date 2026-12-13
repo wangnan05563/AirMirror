@@ -9,6 +9,7 @@ import android.view.View
 import android.widget.TextView
 import android.widget.LinearLayout
 import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.widget.TooltipCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.github.wangnan05563.airmirror.R
@@ -75,6 +76,33 @@ object UiKit {
                     setTextColor(Theme.component.buttonGhostFg)
                 }
             }
+        }
+    }
+
+    /**
+     * T08742：仅图标按钮。可见文字为空，但长按提示与读屏描述必须完整。
+     * 触控区域不小于 48dp，图标 24dp；图标颜色默认跟随按钮文字色。
+     */
+    fun iconButton(
+        context: Context,
+        iconRes: Int,
+        label: String,
+        description: String,
+        kind: Kind = Kind.Secondary,
+        tint: Int? = null,
+    ): MaterialButton {
+        val px = { dp: Int -> Theme.dp(context, dp) }
+        return button(context, text = "", kind = kind).apply {
+            setIconResource(iconRes)
+            iconGravity = MaterialButton.ICON_GRAVITY_TEXT_START
+            iconPadding = 0
+            iconSize = px(24)
+            setPadding(0, 0, 0, 0)
+            minWidth = px(TOUCH_TARGET_DP)
+            minimumWidth = px(TOUCH_TARGET_DP)
+            iconTint = ColorStateList.valueOf(tint ?: currentTextColor)
+            TooltipCompat.setTooltipText(this, label)
+            A11y.describe(this, description)
         }
     }
 

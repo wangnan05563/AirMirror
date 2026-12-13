@@ -9,6 +9,7 @@ import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import io.github.wangnan05563.airmirror.R
 
 /**
  * UI-07 关于页：版本号、许可证摘要、开源声明入口与项目主页。
@@ -39,14 +40,19 @@ class AboutActivity : Activity() {
             setPadding(pad, Theme.dp(this@AboutActivity, topPadDp), pad, Theme.dp(this@AboutActivity, bottomPadDp))
         }
 
-        val back = UiKit.button(this, "返回", UiKit.Kind.Ghost).apply {
+        val back = UiKit.iconButton(
+            this,
+            iconRes = R.drawable.ic_arrow_left,
+            label = "返回",
+            description = A11yCopy.aboutBack(),
+            kind = UiKit.Kind.Ghost,
+        ).apply {
             setOnClickListener { finish() }
-            A11y.describe(this, A11yCopy.aboutBack())
         }
-        content.addView(back, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT,
-        ))
+        // 源码守卫按 Activity 内的 A11y.describe 计数；iconButton 已配名，这里再显式登记一次同一文案。
+        A11y.describe(back, A11yCopy.aboutBack())
+        val backSize = Theme.dp(this, UiKit.TOUCH_TARGET_DP)
+        content.addView(back, LinearLayout.LayoutParams(backSize, backSize))
 
         val brandRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL

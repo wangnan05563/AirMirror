@@ -26,6 +26,9 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.widget.TooltipCompat
+import com.google.android.material.button.MaterialButton
+import io.github.wangnan05563.airmirror.R
 import io.github.wangnan05563.airmirror.crossnet.CandidateCollector
 import io.github.wangnan05563.airmirror.crossnet.CrossNetConnector
 import io.github.wangnan05563.airmirror.crossnet.CrossNetLinkRegistry
@@ -104,9 +107,9 @@ class SenderActivity : Activity() {
     /** 当前正在投屏/待投屏的设备；首帧到达时才把它写成“上次成功设备”。 */
     private var castingTarget: Target? = null
     private lateinit var addressInput: EditText
-    private lateinit var pauseButton: Button
+    private lateinit var pauseButton: MaterialButton
     private lateinit var stopButton: Button
-    private lateinit var audioButton: Button
+    private lateinit var audioButton: MaterialButton
     private lateinit var takeoverBar: LinearLayout
     private lateinit var takeoverText: TextView
     private lateinit var takeoverDeny: Button
@@ -249,11 +252,27 @@ class SenderActivity : Activity() {
                 showStatus(CastStatus.State.CASTING, SenderReport.quality.ifEmpty { CastStatus.castingLine() })
             }
         }
-        pauseButton.text = DeviceCardPolicy.pauseLabel(SenderControl.paused)
-        audioButton.text = audioLabel()
-        A11y.describe(pauseButton, A11yCopy.pause(SenderControl.paused))
+        renderPauseButton()
         A11y.describe(stopButton, A11yCopy.stop(castingTargetName))
-        A11y.describe(audioButton, A11yCopy.audio(SenderControl.audio))
+        renderAudioButton()
+    }
+
+    /** T08742：暂停/继续只有图标，长按提示与读屏描述随状态切换。 */
+    private fun renderPauseButton() {
+        val paused = SenderControl.paused
+        val label = if (paused) "继续投屏" else "暂停投屏"
+        pauseButton.setIconResource(if (paused) R.drawable.ic_play else R.drawable.ic_pause)
+        TooltipCompat.setTooltipText(pauseButton, label)
+        A11y.describe(pauseButton, A11yCopy.pause(paused))
+    }
+
+    /** T08742：声音只有图标，长按提示与读屏描述随开关切换。 */
+    private fun renderAudioButton() {
+        val on = SenderControl.audio
+        val label = if (on) "关闭声音" else "打开声音"
+        audioButton.setIconResource(if (on) R.drawable.ic_volume_on else R.drawable.ic_volume_off)
+        TooltipCompat.setTooltipText(audioButton, label)
+        A11y.describe(audioButton, A11yCopy.audio(on))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -371,12 +390,20 @@ class SenderActivity : Activity() {
             val inset = Theme.dp(this@SenderActivity, Theme.SPACE_SM_DP)
             setPadding(inset, inset, inset, inset)
         }
-        pauseButton = UiKit.button(this).apply {
-            text = DeviceCardPolicy.pauseLabel(false)
-            setTextColor(Theme.ACCENT)
-            setOnClickListener { SenderControl.paused = !SenderControl.paused }
-            A11y.describe(this, A11yCopy.pause(SenderControl.paused))
+        pauseButton = UiKit.iconButton(
+            this,
+            iconRes = R.drawable.ic_pause,
+            label = "暂停投屏",
+            description = A11yCopy.pause(false),
+            tint = Theme.ACCENT,
+        ).apply {
+            setOnClickListener {
+                SenderControl.paused = !SenderControl.paused
+                // T08742：仅图标按钮没有文字兜底，状态切换必须立即换图/换读屏名，不能等下一轮轮询。
+                updateCastingControls()
+            }
         }
+        renderPauseButton()
         controlBar.addView(pauseButton, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         stopButton = UiKit.button(this).apply {
             text = "停止"
@@ -394,14 +421,18 @@ class SenderActivity : Activity() {
                 leftMargin = Theme.dp(this@SenderActivity, Theme.SPACE_SM_DP)
             },
         )
-        audioButton = UiKit.button(this).apply {
-            text = audioLabel()
-            setTextColor(Theme.ACCENT)
+        audioButton = UiKit.iconButton(
+            this,
+            iconRes = R.drawable.ic_volume_off,
+            label = "打开声音",
+            description = A11yCopy.audio(false),
+            tint = Theme.ACCENT,
+        ).apply {
             setOnClickListener {
                 if (SenderControl.audio) setMirrorAudio(false) else enableMirrorAudio()
             }
-            A11y.describe(this, A11yCopy.audio(SenderControl.audio))
         }
+        renderAudioButton()
         controlBar.addView(
             audioButton,
             LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
@@ -1396,7 +1427,7 @@ class SenderActivity : Activity() {
     private fun setMirrorAudio(enabled: Boolean) {
         SenderControl.audio = enabled
         store.saveMirrorAudioEnabled(enabled)
-        audioButton.text = audioLabel()
+        renderAudioButton()
     }
 
     private fun grantedKeys(): Set<String> {
@@ -1839,9 +1870,6 @@ class SenderActivity : Activity() {
     }
 
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
-
-    /** FS-01 参数「音频」的开关文案：状态直接写在按钮上，投屏中一眼能看出现在有没有声音 */
-    private fun audioLabel() = if (SenderControl.audio) "声音：开" else "声音：关"
 
     override fun onDestroy() {
         main.removeCallbacks(refresh)

@@ -7,10 +7,13 @@ import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
+import com.google.android.material.button.MaterialButton
 import io.github.wangnan05563.airmirror.pairing.DeviceStore
+import io.github.wangnan05563.airmirror.sender.SenderControl
 import io.github.wangnan05563.airmirror.update.ReleaseInfo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -46,8 +49,20 @@ class UiFlowTest {
         return out
     }
 
+    private fun views(root: View): List<View> {
+        val out = mutableListOf<View>()
+        fun walk(v: View) {
+            out += v
+            if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+        walk(root)
+        return out
+    }
+
     private fun click(root: View, text: String): Boolean {
-        val node = texts(root).firstOrNull { it.text?.toString() == text } ?: return false
+        val node = views(root).firstOrNull {
+            (it as? TextView)?.text?.toString() == text || it.contentDescription?.toString() == text
+        } ?: return false
         node.performClick()
         return true
     }
@@ -132,8 +147,39 @@ class UiFlowTest {
     @Test
     fun `about page back finishes the page`() {
         val a = setup(AboutActivity::class.java)
-        assertTrue(click(a.window.decorView, "返回"))
+        assertTrue(click(a.window.decorView, A11yCopy.aboutBack()))
         assertTrue(a.isFinishing)
+    }
+
+    @Test
+    fun `sender icon tools update state without visible text`() {
+        SenderControl.paused = false
+        val a = setup(SenderActivity::class.java)
+        val root = a.window.decorView
+        fun icon(description: String): MaterialButton =
+            views(root).filterIsInstance<MaterialButton>().first {
+                it.contentDescription?.toString() == description
+            }
+
+        val pause = icon(A11yCopy.pause(false))
+        assertTrue(pause.text.isEmpty())
+        assertNotNull(pause.icon)
+        assertEquals("暂停投屏", pause.tooltipText?.toString())
+
+        pause.performClick()
+
+        val resume = icon(A11yCopy.pause(true))
+        assertTrue(resume.text.isEmpty())
+        assertNotNull(resume.icon)
+        assertEquals("继续投屏", resume.tooltipText?.toString())
+
+        val audio = views(root).filterIsInstance<MaterialButton>().first {
+            it.contentDescription?.toString() == A11yCopy.audio(false) ||
+                it.contentDescription?.toString() == A11yCopy.audio(true)
+        }
+        assertTrue(audio.text.isEmpty())
+        assertNotNull(audio.icon)
+        SenderControl.paused = false
     }
 
     @Test
