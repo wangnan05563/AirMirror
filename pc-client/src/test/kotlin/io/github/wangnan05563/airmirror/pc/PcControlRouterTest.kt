@@ -1,5 +1,6 @@
 package io.github.wangnan05563.airmirror.pc
 
+import io.github.wangnan05563.airmirror.protocol.ControlCooldown
 import io.github.wangnan05563.airmirror.protocol.ControlPacketCodec
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -8,6 +9,11 @@ import org.junit.Test
 
 /** T08579：A2P 被控路由的状态迁移、拒绝原因与注入门禁。 */
 class PcControlRouterTest {
+
+    private var now = 1_000_000L
+
+    private fun cooldownRouter(): PcControlRouter =
+        PcControlRouter(cooldown = ControlCooldown(clock = { now }))
 
     private fun request(
         requestId: String = "req-0123456789abcdef",
@@ -118,6 +124,72 @@ class PcControlRouterTest {
         val replay = router.onRequest(request(), secure = true)
         assertTrue(replay is PcControlRouter.Decision.Rejected)
         assertEquals("stale_request", (replay as PcControlRouter.Decision.Rejected).reply.reason)
+    }
+
+    @Test
+    fun `deny starts cooldown and rejects a new request with retry seconds`() {
+        now = 2_000_000L
+        val router = cooldownRouter()
+        val first = router.onRequest(
+            request("req-1111111111111111", "nonce-111111111111"),
+            secure = true,
+        ) as PcControlRouter.Decision.Prompt
+        router.complete(first.requestId, first.nonce, allow = false)
+        assertEquals(60, router.cooldownRemainingSeconds())
+
+        val second = router.onRequest(
+            request("req-2222222222222222", "nonce-222222222222"),
+            secure = true,
+        )
+        assertTrue(second is PcControlRouter.Decision.Rejected)
+        assertEquals(
+            "rate_limited:60",
+            (second as PcControlRouter.Decision.Rejected).reply.reason,
+        )
+
+        now += 60_001
+        val third = router.onRequest(
+            request("req-3333333333333333", "nonce-333333333333"),
+            secure = true,
+        )
+        assertTrue(third is PcControlRouter.Decision.Prompt)
+    }
+
+    @Test
+    fun `third consecutive denial extends cooldown to ten minutes`() {
+        now = 3_000_000L
+        val router = cooldownRouter()
+        repeat(3) { index ->
+            val prompt = router.onRequest(
+                request(
+                    "req-${(index + 4).toString().repeat(16)}",
+                    "nonce-${(index + 4).toString().repeat(12)}",
+                ),
+                secure = true,
+            ) as PcControlRouter.Decision.Prompt
+            router.complete(prompt.requestId, prompt.nonce, allow = false)
+            if (index < 2) now += 60_001
+        }
+        assertEquals(600, router.cooldownRemainingSeconds())
+    }
+
+    @Test
+    fun `allow clears prior denial cooldown`() {
+        now = 4_000_000L
+        val router = cooldownRouter()
+        val first = router.onRequest(
+            request("req-aaaaaaaaaaaaaaaa", "nonce-aaaaaaaaaaaa"),
+            secure = true,
+        ) as PcControlRouter.Decision.Prompt
+        router.complete(first.requestId, first.nonce, allow = false)
+        now += 60_001
+
+        val second = router.onRequest(
+            request("req-bbbbbbbbbbbbbbbb", "nonce-bbbbbbbbbbbb"),
+            secure = true,
+        ) as PcControlRouter.Decision.Prompt
+        router.complete(second.requestId, second.nonce, allow = true)
+        assertEquals(0, router.cooldownRemainingSeconds())
     }
 
     @Test

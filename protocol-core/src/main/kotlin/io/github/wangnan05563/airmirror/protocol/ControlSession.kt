@@ -48,6 +48,10 @@ class ControlSessionStateMachine {
 
     fun snapshot(): Snapshot = current
 
+    /** 只读查询：用于在冷却拦截前区分「重放」与「新请求」。 */
+    fun isKnown(requestId: String, nonce: String): Boolean =
+        requestId in usedRequestIds || nonce in usedNonces
+
     fun request(
         direction: ControlPacketCodec.Direction,
         requestId: String,

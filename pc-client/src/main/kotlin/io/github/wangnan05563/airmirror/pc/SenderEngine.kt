@@ -770,8 +770,21 @@ class SenderEngine(
                     recordAudit(ControlAuditLog.Kind.REQUEST, decision.requestId)
                     val handler = controlRequestHandler
                     if (handler == null) {
-                        recordAudit(ControlAuditLog.Kind.DENY, decision.requestId, "denied", "denied")
-                        sendControl(conn, controlRouter.reject(decision.requestId, decision.nonce, "denied"))
+                        // 无授权处理器（CLI/headless）也必须走状态机：否则会话会停在 REQUESTED，
+                        // 后续请求变成 control_busy，且拒绝冷却不会生效。
+                        val completed = controlRouter.complete(
+                            decision.requestId,
+                            decision.nonce,
+                            allow = false,
+                            reason = "denied",
+                        )
+                        recordAudit(
+                            ControlAuditLog.Kind.DENY,
+                            decision.requestId,
+                            completed.reply.reason.orEmpty(),
+                            completed.reply.reason.orEmpty(),
+                        )
+                        sendControl(conn, completed.reply)
                         return
                     }
                     val request = PcControlRequest(

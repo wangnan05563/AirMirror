@@ -1,5 +1,6 @@
 package io.github.wangnan05563.airmirror.pc
 
+import io.github.wangnan05563.airmirror.protocol.ControlCooldown
 import io.github.wangnan05563.airmirror.protocol.ControlPacketCodec
 import io.github.wangnan05563.airmirror.protocol.ControlSessionStateMachine
 
@@ -11,6 +12,7 @@ import io.github.wangnan05563.airmirror.protocol.ControlSessionStateMachine
  */
 class PcControlRouter(
     val session: ControlSessionStateMachine = ControlSessionStateMachine(),
+    private val cooldown: ControlCooldown = ControlCooldown(),
 ) {
 
     sealed class Decision {
@@ -41,6 +43,17 @@ class PcControlRouter(
         if (!secure) {
             return Decision.Rejected(result(packet.requestId, packet.nonce, false, "insecure_session"))
         }
+        // 重放的单号仍按 stale_request 处理；只有新的请求才受拒绝冷却拦截。
+        if (cooldown.isCoolingDown() && !session.isKnown(packet.requestId, packet.nonce)) {
+            return Decision.Rejected(
+                result(
+                    packet.requestId,
+                    packet.nonce,
+                    false,
+                    ControlCooldown.rateLimitedReason(cooldown.remainingSeconds()),
+                ),
+            )
+        }
         val outcome = session.request(
             ControlPacketCodec.Direction.A2P,
             packet.requestId,
@@ -65,7 +78,7 @@ class PcControlRouter(
      */
     fun complete(requestId: String, nonce: String, allow: Boolean, reason: String = ""): Completed {
         if (!allow) {
-            session.deny(requestId)
+            if (session.deny(requestId).ok) cooldown.recordDenied()
             return Completed(
                 reply = result(requestId, nonce, false, reason.ifEmpty { "denied" }),
                 activated = false,
@@ -75,8 +88,12 @@ class PcControlRouter(
             return Completed(reply = result(requestId, nonce, false, "stale_request"), activated = false)
         }
         session.activate(requestId)
+        cooldown.recordAllowed()
         return Completed(reply = result(requestId, nonce, true, "ok"), activated = true)
     }
+
+    /** 当前拒绝冷却剩余秒数；0 表示可以再次弹窗。 */
+    fun cooldownRemainingSeconds(): Int = cooldown.remainingSeconds()
 
     /** 只有 ACTIVE 且 requestId 匹配才放行；其余帧由调用方丢弃，不注入。 */
     fun acceptInput(packet: ControlPacketCodec.Packet): Boolean =

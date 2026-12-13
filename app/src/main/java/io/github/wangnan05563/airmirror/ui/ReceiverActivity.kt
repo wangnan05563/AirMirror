@@ -37,6 +37,7 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.TooltipCompat
 import io.github.wangnan05563.airmirror.protocol.ControlAuditLog
+import io.github.wangnan05563.airmirror.protocol.ControlCooldown
 import io.github.wangnan05563.airmirror.protocol.ControlErrorCatalog
 import io.github.wangnan05563.airmirror.protocol.ControlErrorCode
 import io.github.wangnan05563.airmirror.protocol.TextClipboardCodec
@@ -274,6 +275,9 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private var endConfirmUntil = 0L
     /** A2P 控制态：requestId/active/seq 由它统一持有，断线 reset 后旧请求不可复用。 */
     private val a2p = A2PControlSession()
+    /** T08769：拒绝后冷却；与 PC 同口径，本地先禁用入口并显示剩余秒数。 */
+    private val a2pCooldown = ControlCooldown()
+    private val a2pCooldownTicker = Runnable { refreshA2pRows() }
     private lateinit var a2pStatusRow: TextView
     private lateinit var a2pRequestRow: TextView
     private lateinit var a2pDisplayRow: TextView
@@ -1761,14 +1765,24 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     }
 
     /** A2P 控制电脑：入口与状态都收在设置页，避免投屏画面被常驻按钮占位。 */
-    private fun refreshA2pRows() {        if (!::a2pStatusRow.isInitialized) return
+    private fun refreshA2pRows() {
+        if (!::a2pStatusRow.isInitialized) return
+        val coolingSeconds = if (a2pCooldown.isCoolingDown()) a2pCooldown.remainingSeconds() else 0
         a2pStatusRow.text = when {
             a2p.active -> "正在控制电脑；点击下方可立即停止"
             a2p.requestId.isNotEmpty() -> "等待电脑授权（30 秒内未确认将自动拒绝）"
             !isCasting -> "连接电脑画面后，可从这里请求控制"
+            coolingSeconds > 0 -> "请求过于频繁；$coolingSeconds 秒后可再次请求"
             else -> "未控制；每次请求都需要电脑端确认"
         }
-        a2pRequestRow.text = if (a2p.active || a2p.requestId.isNotEmpty()) "停止控制电脑" else "请求控制电脑"
+        val coolingBlocked = coolingSeconds > 0 && !a2p.active && a2p.requestId.isEmpty()
+        a2pRequestRow.text = when {
+            a2p.active || a2p.requestId.isNotEmpty() -> "停止控制电脑"
+            coolingBlocked -> "冷却中（$coolingSeconds 秒）"
+            else -> "请求控制电脑"
+        }
+        a2pRequestRow.isEnabled = !coolingBlocked
+        a2pRequestRow.setTextColor(if (coolingBlocked) Theme.TEXT_SECONDARY else Theme.TEXT_PRIMARY)
         A11y.describe(a2pRequestRow, a2pRequestRow.text.toString())
         if (::a2pShowRow.isInitialized) {
             a2pShowRow.visibility = if (a2p.active) View.VISIBLE else View.GONE
@@ -1776,6 +1790,15 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             A11y.describe(a2pShowRow, "重新显示控制工具栏；控制连接保持不变")
         }
         refreshA2pDisplayRow()
+        scheduleA2PCooldownTick()
+    }
+
+    /** 冷却只驱动一处 1 秒心跳；归零后 refreshA2pRows 不再续约。 */
+    private fun scheduleA2PCooldownTick() {
+        a2pHandler.removeCallbacks(a2pCooldownTicker)
+        if (a2pCooldown.isCoolingDown()) {
+            a2pHandler.postDelayed(a2pCooldownTicker, 1_000L)
+        }
     }
 
     /** FR-16：文件开关与任务入口。能力位只在下次握手生效，运行期请求按落盘值实时判定。 */
@@ -2034,6 +2057,11 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             stopA2P("user")
             return
         }
+        if (a2pCooldown.isCoolingDown()) {
+            showCornerHint("请求过于频繁，${a2pCooldown.remainingSeconds()} 秒后可重试")
+            refreshA2pRows()
+            return
+        }
         if (!isCasting) {
             showCornerHint("先连接电脑画面，再请求控制")
             return
@@ -2080,6 +2108,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         // 旧会话迟到的结果不能改当前状态：重连后必须重新请求。
         if (!a2p.accept(packet.requestId)) return
         if (packet.allow == true) {
+            a2pCooldown.recordAllowed()
             a2p.activate(packet.requestId)
             auditControl(ControlAuditLog.Kind.GRANT, packet.requestId, "a2p")
             installA2PTouch()
@@ -2089,7 +2118,14 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             auditControl(ControlAuditLog.Kind.DENY, packet.requestId, "a2p", packet.reason)
             a2p.reset()
             hideControlOverlay()
-            showCornerHint(if (packet.reason == "timeout") "电脑未确认，已自动拒绝" else "电脑拒绝了控制请求")
+            if (packet.reason.startsWith(ControlCooldown.RATE_LIMITED_PREFIX)) {
+                val retryMs = ControlCooldown.parseRetryAfterMs(packet.reason) ?: 60_000L
+                a2pCooldown.recordRateLimited(retryMs)
+                showCornerHint("请求过于频繁，${a2pCooldown.remainingSeconds()} 秒后可重试")
+            } else {
+                a2pCooldown.recordDenied()
+                showCornerHint(if (packet.reason == "timeout") "电脑未确认，已自动拒绝" else "电脑拒绝了控制请求")
+            }
         }
         refreshSettings()
     }
@@ -4090,6 +4126,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         main.removeCallbacks(hideOverlay)
         main.removeCallbacks(hideNotice)
         main.removeCallbacks(hideCornerHint)
+        a2pHandler.removeCallbacks(a2pCooldownTicker)
         if (controlListener != null && P2AControlInbox.listener === controlListener) {
             P2AControlInbox.listener = null
         }
