@@ -13,7 +13,7 @@ import os
 import struct
 import sys
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 BG = (11, 31, 58, 255)          # Theme.BACKGROUND #0B1F3A
 SURFACE = (18, 49, 79, 255)     # Theme.SURFACE #12314F
@@ -55,14 +55,72 @@ def furry_tile(size: int, margin: float = 0.04) -> Image.Image:
     return canvas
 
 
+def _screen_boxes(tile: Image.Image) -> list:
+    """在毛发图标里找两块屏幕：按亮度做连通域，取面积最大的两块。
+
+    主题图标（Android 13+）会被系统整体着色，只剩一层 alpha。若直接拿外轮廓，
+    就是一坨无细节的圆角方块；把这两块屏幕挖掉，着色后仍能看出双屏结构。
+    """
+    alpha = tile.getchannel("A").load()
+    lum = tile.convert("L").load()
+    w, h = tile.size
+    mask = bytearray(w * h)
+    for y in range(h):
+        for x in range(w):
+            if alpha[x, y] > 200 and lum[x, y] >= 165:
+                mask[y * w + x] = 1
+    seen = bytearray(w * h)
+    boxes = []
+    for y in range(h):
+        for x in range(w):
+            idx = y * w + x
+            if not mask[idx] or seen[idx]:
+                continue
+            stack = [(x, y)]
+            seen[idx] = 1
+            area = 0
+            min_x = max_x = x
+            min_y = max_y = y
+            while stack:
+                cx, cy = stack.pop()
+                area += 1
+                min_x, max_x = min(min_x, cx), max(max_x, cx)
+                min_y, max_y = min(min_y, cy), max(max_y, cy)
+                for nx, ny in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)):
+                    if 0 <= nx < w and 0 <= ny < h:
+                        nidx = ny * w + nx
+                        if mask[nidx] and not seen[nidx]:
+                            seen[nidx] = 1
+                            stack.append((nx, ny))
+            if area >= 40:
+                boxes.append((area, (min_x, min_y, max_x, max_y)))
+    boxes.sort(reverse=True)
+    return [box for _, box in boxes[:2]]
+
+
 def furry_adaptive(size_px: int, mono: bool = False) -> Image.Image:
     """自适应图标图层：108dp 画布里放 72dp 主体，四周留系统裁切余量。"""
     canvas = Image.new("RGBA", (size_px, size_px), (0, 0, 0, 0))
     inner = int(size_px * 72 / 108)
     tile = furry_tile(inner, margin=0.0)
     if mono:
+        silhouette_alpha = tile.getchannel("A").copy()
+        screens = _screen_boxes(tile)
+        if len(screens) >= 2:
+            draw = ImageDraw.Draw(silhouette_alpha)
+            for box in screens:
+                grow = max(1, int(inner * 0.008))
+                draw.rounded_rectangle(
+                    (box[0] - grow, box[1] - grow, box[2] + grow, box[3] + grow),
+                    radius=max(2, int(min(box[2] - box[0], box[3] - box[1]) * 0.16)),
+                    fill=0,
+                )
+        else:
+            # 检测失败时退回亮度挖空，至少不会退化成纯实心
+            holes = tile.convert("L").point(lambda v: 255 if v >= 200 else 0)
+            silhouette_alpha = ImageChops.subtract(silhouette_alpha, holes)
         white = Image.new("RGBA", tile.size, (255, 255, 255, 255))
-        white.putalpha(tile.getchannel("A"))
+        white.putalpha(silhouette_alpha)
         tile = white
     offset = (size_px - inner) // 2
     canvas.paste(tile, (offset, offset), tile)

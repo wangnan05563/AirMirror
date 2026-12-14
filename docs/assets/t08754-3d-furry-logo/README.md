@@ -66,3 +66,10 @@
 - 证据：`logo-centering-before-after.png`（左：修正前，右：修正后）。
 - 未闭环：仍需产品/设计在真机与 Windows 桌面上做最终视觉签收；本单保持 `verified=false`。
 
+## 2026-12-14 代码走查后的补修
+
+- 母版再做一次像素级居中：整体右移 1px、下移 6px，透明像素包围盒中心由 `(767.0, 761.5)` 收到 `(768.0, 767.5)`，相对 1536² 画布中心偏差 ≤0.5px；各密度派生图标随之重出。
+- Android 13+ 主题图标不再是一块实心剪影：`scripts/gen-branding.py` 按亮度连通域找出两块屏幕并在 alpha 上挖空，系统单色着色后仍能读出「双屏镜像」结构。预览：`app/src/main/res/mipmap-xxxhdpi/ic_launcher_monochrome.png`。
+- 重新运行 `scripts/gen-branding.py`（furry 模式）覆盖 Android、PC、NSIS 与社交预览资产；`:app:testDebugUnitTest` 1210 项全绿。
+- 安装器预览（`installer-*-preview.png`）经目视复核：文字、图标边缘清晰，此前的体积变化来自纯色块 PNG 压缩，不是降质。
+
