@@ -15,6 +15,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -27,6 +29,22 @@ import org.robolectric.shadows.ShadowToast
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-420dpi")
 class UiFlowTest {
+
+    /** SenderControl 是全局对象：任一用例改过状态都要复位，避免同 JVM 内的执行顺序影响别人。 */
+    @Before
+    fun resetSenderControl() = resetControl()
+
+    @After
+    fun restoreSenderControl() = resetControl()
+
+    private fun resetControl() {
+        SenderControl.paused = false
+        SenderControl.audio = true
+        // 偏好也复位，避免「声音默认关闭」那条用例污染后续页面的初始状态。
+        runCatching {
+            DeviceStore(ApplicationProvider.getApplicationContext<Context>()).saveMirrorAudioEnabled(true)
+        }
+    }
 
     private fun setup(clazz: Class<out Activity>): Activity {
         val a = Robolectric.buildActivity(clazz).setup().get()
@@ -153,7 +171,6 @@ class UiFlowTest {
 
     @Test
     fun `sender icon tools update state without visible text`() {
-        SenderControl.paused = false
         val a = setup(SenderActivity::class.java)
         val root = a.window.decorView
         fun icon(description: String): MaterialButton =
@@ -164,14 +181,14 @@ class UiFlowTest {
         val pause = icon(A11yCopy.pause(false))
         assertTrue(pause.text.isEmpty())
         assertNotNull(pause.icon)
-        assertEquals("暂停投屏", pause.tooltipText?.toString())
+        assertEquals(DeviceCardPolicy.pauseLabel(false), pause.tooltipText?.toString())
 
         pause.performClick()
 
         val resume = icon(A11yCopy.pause(true))
         assertTrue(resume.text.isEmpty())
         assertNotNull(resume.icon)
-        assertEquals("继续投屏", resume.tooltipText?.toString())
+        assertEquals(DeviceCardPolicy.pauseLabel(true), resume.tooltipText?.toString())
 
         val audio = views(root).filterIsInstance<MaterialButton>().first {
             it.contentDescription?.toString() == A11yCopy.audio(false) ||
@@ -179,7 +196,44 @@ class UiFlowTest {
         }
         assertTrue(audio.text.isEmpty())
         assertNotNull(audio.icon)
-        SenderControl.paused = false
+    }
+
+    @Test
+    fun `sender audio icon starts from the persisted preference`() {
+        // 用户上次关掉声音：进页面时按钮必须直接是「无声」，不能先显示成有声再等操作纠正。
+        DeviceStore(ApplicationProvider.getApplicationContext()).saveMirrorAudioEnabled(false)
+        SenderControl.audio = true // 模拟进程内残留的上一次状态，验证页面会按偏好重渲染
+        val a = setup(SenderActivity::class.java)
+        val audio = views(a.window.decorView).filterIsInstance<MaterialButton>().first {
+            it.contentDescription?.toString() == A11yCopy.audio(false) ||
+                it.contentDescription?.toString() == A11yCopy.audio(true)
+        }
+        assertEquals(A11yCopy.audio(false), audio.contentDescription?.toString())
+        assertEquals(A11yCopy.audioAction(false), audio.tooltipText?.toString())
+    }
+
+    @Test
+    fun `icon button keeps its icon centered at any width`() {
+        val a = setup(SenderActivity::class.java)
+        val pause = views(a.window.decorView).filterIsInstance<MaterialButton>().first {
+            it.contentDescription?.toString() == A11yCopy.pause(false)
+        }
+        fun assertCentered(width: Int) {
+            pause.measure(
+                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(126, View.MeasureSpec.EXACTLY),
+            )
+            pause.layout(0, 0, width, 126)
+            val icon = requireNotNull(pause.icon) { "图标按钮必须带 drawable" }
+            assertEquals(
+                "图标中心应落在按钮中线（宽 $width）",
+                width / 2f,
+                icon.bounds.exactCenterX(),
+                2f,
+            )
+        }
+        assertCentered(126) // 固定 48dp 方形时
+        assertCentered(400) // 控制条 weight=1 拉宽时
     }
 
     @Test

@@ -100,7 +100,8 @@ object UiKit {
             setPadding(0, 0, 0, 0)
             minWidth = px(TOUCH_TARGET_DP)
             minimumWidth = px(TOUCH_TARGET_DP)
-            iconTint = ColorStateList.valueOf(tint ?: currentTextColor)
+            // 只在显式传色时固定 tint；不传则保留矢量自带颜色（送给 Material 的默认色素仍可用于禁用态）。
+            iconTint = tint?.let { ColorStateList.valueOf(it) }
             TooltipCompat.setTooltipText(this, label)
             A11y.describe(this, description)
         }

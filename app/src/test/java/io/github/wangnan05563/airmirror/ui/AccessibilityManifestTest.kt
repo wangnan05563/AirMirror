@@ -89,7 +89,9 @@ class AccessibilityManifestTest {
             "ErrorStateCard.kt" to 1,
             "LoadingStateCard.kt" to 1,
         ).forEach { (file, sites) ->
-            val describes = countOf(source(file), "A11y.describe(")
+            val src = source(file)
+            // 图标按钮的可访问名在 UiKit.iconButton 内部统一登记，Activity 不必再写一遍同一文案。
+            val describes = countOf(src, "A11y.describe(") + countOf(src, "UiKit.iconButton(")
             assertTrue("$file 描述接线 $describes < 接线点 $sites", describes >= sites)
         }
     }

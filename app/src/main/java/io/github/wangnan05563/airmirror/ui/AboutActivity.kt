@@ -49,10 +49,11 @@ class AboutActivity : Activity() {
         ).apply {
             setOnClickListener { finish() }
         }
-        // 源码守卫按 Activity 内的 A11y.describe 计数；iconButton 已配名，这里再显式登记一次同一文案。
-        A11y.describe(back, A11yCopy.aboutBack())
-        val backSize = Theme.dp(this, UiKit.TOUCH_TARGET_DP)
-        content.addView(back, LinearLayout.LayoutParams(backSize, backSize))
+        // iconButton 内部已通过 A11y.describe 配名；源码守卫同时统计 UiKit.iconButton 调用，不再重复登记。
+        val backWidth = Theme.dp(this, UiKit.TOUCH_TARGET_DP)
+        // TV 上普通按钮最低 56dp；返回键若固定 48dp 会比同页其它控件矮一截，遥控焦点也偏小。
+        val backHeight = Theme.dp(this, if (isTv) 56 else UiKit.TOUCH_TARGET_DP)
+        content.addView(back, LinearLayout.LayoutParams(backWidth, backHeight))
 
         val brandRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL

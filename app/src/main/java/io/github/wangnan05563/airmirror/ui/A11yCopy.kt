@@ -40,6 +40,9 @@ object A11yCopy {
 
     fun audio(on: Boolean): String = if (on) "关闭声音，当前有声" else "打开声音，当前无声"
 
+    /** 仅图标按钮的长按提示：只报动作，不重复读屏描述里的当前状态。 */
+    fun audioAction(on: Boolean): String = if (on) "关闭声音" else "打开声音"
+
     fun permissionFix(missing: List<String>): String {
         val names = clip(missing.joinToString("、").ifEmpty { "投屏所需权限" }, 24)
         return "去设置打开权限：$names"

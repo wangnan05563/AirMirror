@@ -260,18 +260,16 @@ class SenderActivity : Activity() {
     /** T08742：暂停/继续只有图标，长按提示与读屏描述随状态切换。 */
     private fun renderPauseButton() {
         val paused = SenderControl.paused
-        val label = if (paused) "继续投屏" else "暂停投屏"
         pauseButton.setIconResource(if (paused) R.drawable.ic_play else R.drawable.ic_pause)
-        TooltipCompat.setTooltipText(pauseButton, label)
+        TooltipCompat.setTooltipText(pauseButton, DeviceCardPolicy.pauseLabel(paused))
         A11y.describe(pauseButton, A11yCopy.pause(paused))
     }
 
     /** T08742：声音只有图标，长按提示与读屏描述随开关切换。 */
     private fun renderAudioButton() {
         val on = SenderControl.audio
-        val label = if (on) "关闭声音" else "打开声音"
         audioButton.setIconResource(if (on) R.drawable.ic_volume_on else R.drawable.ic_volume_off)
-        TooltipCompat.setTooltipText(audioButton, label)
+        TooltipCompat.setTooltipText(audioButton, A11yCopy.audioAction(on))
         A11y.describe(audioButton, A11yCopy.audio(on))
     }
 
@@ -393,7 +391,7 @@ class SenderActivity : Activity() {
         pauseButton = UiKit.iconButton(
             this,
             iconRes = R.drawable.ic_pause,
-            label = "暂停投屏",
+            label = DeviceCardPolicy.pauseLabel(paused = false),
             description = A11yCopy.pause(false),
             tint = Theme.ACCENT,
         ).apply {
@@ -424,7 +422,7 @@ class SenderActivity : Activity() {
         audioButton = UiKit.iconButton(
             this,
             iconRes = R.drawable.ic_volume_off,
-            label = "打开声音",
+            label = A11yCopy.audioAction(on = false),
             description = A11yCopy.audio(false),
             tint = Theme.ACCENT,
         ).apply {
@@ -447,6 +445,8 @@ class SenderActivity : Activity() {
         // PRD §04「权限申请在真正用到时才弹出，并说明用途」：这里不弹任何权限框，
         // 通知权限在发起投屏时申请、录音权限在要出声时申请（见 requestCapture / enableMirrorAudio）。
         SenderControl.audio = store.mirrorAudioEnabled()
+        // 偏好读进来后必须重渲染：按钮先按默认「无声」建好，用户上次开过声音时图标/提示会与真实状态相反。
+        renderAudioButton()
         refreshCrossNetRow()
         startBrowsing()
         startScanning()
