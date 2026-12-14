@@ -3,6 +3,8 @@ package io.github.wangnan05563.airmirror.pc.update
 import java.awt.GraphicsEnvironment
 import java.awt.event.InputEvent
 import java.awt.event.KeyEvent
+import java.nio.file.Files
+import java.util.concurrent.TimeUnit
 import javax.swing.JFrame
 import javax.swing.JMenuItem
 import javax.swing.KeyStroke
@@ -12,6 +14,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeFalse
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 /**
@@ -106,20 +109,106 @@ class PcUpdateMenuTest {
     @Test
     fun `installer wait script waits for the old pid before launching`() {
         val script = PcInstaller.waitScript(4321, "AirMirror-PC-0.1.0-win-x64-setup.exe")
-        assertTrue("必须按 PID 轮询旧进程", script.contains("tasklist /FI \"PID eq 4321\" /NH"))
-        assertTrue("进程还在时必须回到等待标签", script.contains("goto wait"))
         assertTrue(
-            "必须从脚本所在目录拉起安装器，避免中文临时目录被 cmd 代码页破坏",
-            script.contains("start \"\" \"%~dp0AirMirror-PC-0.1.0-win-x64-setup.exe\""),
+            "必须按 PID 轮询旧进程（CSV 第二列精确比对，避免 find 子串误命中）",
+            script.contains("tasklist /FI \"PID eq 4321\" /NH /FO CSV"),
         )
+        assertTrue("进程还在时必须回到等待标签", script.contains("if not defined running goto run"))
+        assertTrue("每轮必须清空 running，否则进程退出后仍会等到超时", script.contains("set \"running=\""))
+        assertTrue("必须从脚本所在目录拉起安装器，避免中文临时目录被 cmd 代码页破坏",
+            script.contains("start \"\" \"%~dp0AirMirror-PC-0.1.0-win-x64-setup.exe\""))
         assertTrue("等待逻辑必须在启动安装器之前", script.indexOf(":wait") < script.indexOf("start \"\""))
         assertTrue("cmd 批处理需要 CRLF", script.contains("\r\n"))
+    }
+
+    @Test
+    fun `installer wait script has a bounded wait and logs failures`() {
+        val script = PcInstaller.waitScript(4321, "setup.exe")
+        assertTrue("等待必须有上限，不能无限循环", script.contains("GEQ ${PcInstaller.MAX_WAIT_TICKS}"))
+        assertTrue("超时必须写日志", script.contains("wait timeout after ${PcInstaller.MAX_WAIT_TICKS} ticks"))
+        assertTrue("超时后仍要尝试安装", script.indexOf(":timeout") < script.indexOf(":run"))
+        assertTrue("安装器缺失必须先检查", script.contains("if not exist \"%~dp0setup.exe\""))
+        assertTrue("缺失时写日志", script.contains("installer missing: setup.exe"))
+        assertTrue("日志落在安装器目录", script.contains(".airmirror-update.log"))
+        assertTrue("脚本结束必须释放更新锁", script.contains("del \"%~dp0.airmirror-update.lock\""))
+    }
+
+    @Test
+    fun `installer wait script rejects names that would be silently mangled`() {
+        assertEquals(
+            "非 ASCII 文件名会被 US-ASCII 编码器替换成 ?，必须拒绝",
+            "安装器文件名必须是 ASCII",
+            runCatching { PcInstaller.waitScript(1, "更新包.exe") }.exceptionOrNull()?.message,
+        )
+        assertEquals(
+            "带路径分隔符的文件名会被拼进 %~dp0，必须拒绝",
+            "安装器文件名不能包含路径分隔符",
+            runCatching { PcInstaller.waitScript(1, "sub\\setup.exe") }.exceptionOrNull()?.message,
+        )
+        assertEquals(
+            "双引号会截断 cmd 的 start 参数",
+            "安装器文件名不能包含双引号",
+            runCatching { PcInstaller.waitScript(1, "setup\".exe") }.exceptionOrNull()?.message,
+        )
     }
 
     @Test
     fun `installer wait script escapes percent signs in the file name`() {
         val script = PcInstaller.waitScript(7, "100%-setup.exe")
         assertTrue(script.contains("start \"\" \"%~dp0100%%-setup.exe\""))
+        assertTrue("存在性检查同样要转义", script.contains("if not exist \"%~dp0100%%-setup.exe\""))
+    }
+
+    @Test
+    fun `installer update lock is exclusive and stale locks can be taken over`() {
+        val dir = Files.createTempDirectory("am-update-lock")
+        try {
+            val first = PcInstaller.acquireLock(dir)
+            assertTrue(Files.exists(first))
+            val second = runCatching { PcInstaller.acquireLock(dir) }.exceptionOrNull()
+            assertTrue("同一目录第二次加锁必须失败", second is IllegalStateException)
+
+            // 把锁改成 10 分钟前，模拟上次进程被强杀
+            Files.setLastModifiedTime(first, java.nio.file.attribute.FileTime.fromMillis(
+                System.currentTimeMillis() - 11 * 60 * 1000L,
+            ))
+            val retry = PcInstaller.acquireLock(dir)
+            assertTrue("陈旧锁必须允许抢占", Files.exists(retry))
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `wait script only launches the fake installer after the target pid exits`() {
+        assumeTrue(System.getProperty("os.name").lowercase().contains("win"))
+        val dir = Files.createTempDirectory("am-update-script")
+        try {
+            val fakeInstaller = dir.resolve("fake-setup.cmd")
+            Files.writeString(fakeInstaller, "@echo off\r\necho done>\"%~dp0marker.txt\"\r\n")
+            // 3 秒后自然退出的子进程，模拟旧客户端
+            val child = ProcessBuilder("powershell", "-NoProfile", "-Command", "Start-Sleep -Seconds 3").start()
+            val script = dir.resolve("wait.cmd")
+            Files.writeString(script, PcInstaller.waitScript(child.pid(), "fake-setup.cmd"))
+
+            val startedAt = System.currentTimeMillis()
+            val cmd = ProcessBuilder("cmd.exe", "/c", script.toString()).start()
+            assertTrue("等待脚本应在超时前自行结束", cmd.waitFor(30, TimeUnit.SECONDS))
+            val elapsed = System.currentTimeMillis() - startedAt
+
+            assertTrue("必须等旧进程退出后才拉起安装器（实测等待 ${elapsed}ms）", elapsed >= 2_500)
+            // start 是异步的：等待脚本拉起假安装器后就退出，marker 由那个新窗口稍后写出。
+            val marker = dir.resolve("marker.txt")
+            val deadline = System.currentTimeMillis() + 10_000
+            while (!Files.exists(marker) && System.currentTimeMillis() < deadline) Thread.sleep(100)
+            assertTrue("旧进程退出后假安装器应被执行", Files.exists(marker))
+            assertFalse(
+                "旧进程此时不应还活着",
+                ProcessHandle.of(child.pid()).map { it.isAlive }.orElse(false),
+            )
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
     }
 
     private fun menuWith(

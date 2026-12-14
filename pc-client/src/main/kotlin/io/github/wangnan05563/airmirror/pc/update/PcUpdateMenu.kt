@@ -354,11 +354,14 @@ class PcUpdateMenu(
      * 交给 [PcInstaller] 轮询当前 PID，确认本进程真正退出后再拉起安装器，避免用 2 秒延时赌 JVM 的退出速度。
      */
     private fun launchInstaller(file: Path) {
-        val started = runCatching {
+        val failure = runCatching {
             PcInstaller.launchAfterExit(file)
-        }.isSuccess
-        if (!started) {
-            showError("无法启动安装器。请手动运行：${file.toAbsolutePath()}")
+        }.exceptionOrNull()
+        if (failure != null) {
+            // 锁冲突、路径含 %、文件名非 ASCII 等都是可解释的拒绝，直接说原因比千篇一律“无法启动”有用。
+            val hint = failure.message?.takeIf { it.isNotBlank() }
+                ?: "无法启动安装器。请手动运行：${file.toAbsolutePath()}"
+            showError(hint)
             return
         }
         frame.dispose()
