@@ -151,6 +151,9 @@ android {
         // MaterialButton 构造会直接抛「requires Theme.AppCompat」。
         unitTests.isIncludeAndroidResources = true
         unitTests.all { test ->
+            // Robolectric 全量跑 1200+ 用例时默认 512m 堆会在位图类用例上 OOM；
+            // 这里显式抬到 1g，避免「单跑通过、全量必崩」的假失败。
+            test.maxHeapSize = "1g"
             // 单测会写临时文件（下载器、上传服务）。默认 java.io.tmpdir 常在系统盘，
             // 系统盘满时会出现「磁盘空间不足」这种与被测代码无关的失败，统一指到仓库内 build 目录。
             test.systemProperty("java.io.tmpdir", layout.buildDirectory.dir("test-tmp").get().asFile.absolutePath)
