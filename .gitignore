@@ -99,6 +99,9 @@ docs/quality/before-issues-*.json
 .screenshots/
 .scratch/
 
+# ---- PC 安装器运行期文件（等待旧进程的 .cmd / 锁 / 日志，生成在安装目录，绝不入库）----
+.airmirror-update*
+
 # ---- 其它 Agent 的本机工作区（记忆/取证截图/任务文档，含潜在凭据，绝不入库） ----
 .trae/
 .workbuddy/
