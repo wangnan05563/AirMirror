@@ -1,5 +1,6 @@
 package io.github.wangnan05563.airmirror.update
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
@@ -143,11 +144,28 @@ object ApkInstaller {
 
     fun install(context: Context, file: File): Intent {
         val uri = ApkProvider.uriFor(context, file)
-        return Intent(Intent.ACTION_VIEW)
+        val intent = Intent(Intent.ACTION_VIEW)
             .setDataAndType(uri, MIME_APK)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        // 部分 ROM 上同时装了网盘/浏览器，ACTION_VIEW 会先弹「打开方式」让用户挑应用，
+        // 更新流程平白多一步，选错还会跳到网盘。系统包安装器的 Activity 是固定的，
+        // 能解析到就显式指定，解析不到再退回原来的 ACTION_VIEW 让系统自己选。
+        installerComponent(context.packageManager)?.let { intent.component = it }
+        return intent
     }
+
+    /** 常见 ROM 的系统包安装器入口；存在才用，避免在缺少该组件的机型上把意图定死。 */
+    private fun installerComponent(pm: PackageManager): ComponentName? =
+        INSTALLER_COMPONENTS.firstOrNull { component ->
+            runCatching { pm.getActivityInfo(component, 0) }.isSuccess
+        }
+
+    private val INSTALLER_COMPONENTS = listOf(
+        ComponentName("com.samsung.android.packageinstaller", "com.android.packageinstaller.InstallStart"),
+        ComponentName("com.google.android.packageinstaller", "com.android.packageinstaller.InstallStart"),
+        ComponentName("com.android.packageinstaller", "com.android.packageinstaller.InstallStart"),
+    )
 
     private const val MIME_APK = "application/vnd.android.package-archive"
 }

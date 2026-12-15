@@ -28,6 +28,10 @@
         <intent>
             <action android:name="android.media.action.IMAGE_CAPTURE" />
         </intent>
+        <!-- Android 11 包可见性：显式指定系统包安装器前，先要能看到这些候选包 -->
+        <package android:name="com.samsung.android.packageinstaller" />
+        <package android:name="com.google.android.packageinstaller" />
+        <package android:name="com.android.packageinstaller" />
     </queries>
 
     <!--
