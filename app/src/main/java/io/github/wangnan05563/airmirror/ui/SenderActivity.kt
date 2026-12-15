@@ -58,12 +58,15 @@ import io.github.wangnan05563.airmirror.sender.SenderControl
 import io.github.wangnan05563.airmirror.sender.SenderReport
 import io.github.wangnan05563.airmirror.sender.SystemAudio
 import io.github.wangnan05563.airmirror.update.ApkDownload
+import io.github.wangnan05563.airmirror.update.ApkInstallGuard
 import io.github.wangnan05563.airmirror.update.ApkInstaller
 import io.github.wangnan05563.airmirror.update.ApkProvider
-import io.github.wangnan05563.airmirror.update.ApkSignatureState
 import io.github.wangnan05563.airmirror.update.ReleaseInfo
 import io.github.wangnan05563.airmirror.update.UpdateChecker
+import io.github.wangnan05563.airmirror.update.UpdateNotifier
+import io.github.wangnan05563.airmirror.update.UpdatePrefs
 import io.github.wangnan05563.airmirror.update.UpdateResult
+import io.github.wangnan05563.airmirror.update.UpdateVersion
 import io.github.wangnan05563.airmirror.update.UrlHttpText
 import java.io.File
 import kotlin.concurrent.thread
@@ -127,6 +130,12 @@ class SenderActivity : Activity() {
     private lateinit var updateRow: TextView
     /** 检查/下载进行中：避免连点叠出多条并发下载 */
     private var updateBusy = false
+    /** 已下载、等待安装的包；去授权/去卸载返回后继续用 */
+    private var pendingInstallApk: File? = null
+    /** 启动时只自动提示一次待安装包，避免每次回前台都弹 */
+    private var pendingPrompted = false
+    /** 页面是否在前台：后台时不能直接拉起安装器（Android 10+ 限制后台启动 Activity） */
+    private var foreground = false
     private var lastCasting = false
     /** 当前展开的设备卡片；同一时刻只展开一张（PRD §11.3）。 */
     private var expandedFingerprint: String? = null
@@ -455,6 +464,8 @@ class SenderActivity : Activity() {
         refreshEntryVisibility()
         // 冷启动静默查一次：只有发现新版本才弹框，已最新/检查失败都不打扰（手动入口仍走 checkUpdate 默认形态）
         checkUpdate(silent = true)
+        // 上次已下载但没装成的包（下载完被杀、授权途中返回、用户点了「稍后」）在这里补一次入口
+        promptPendingUpdate()
 
         // 联调入口：adb 直接拉起时带 host/port/凭据，跳过发现
         val directHost = intent.getStringExtra(EXTRA_TARGET_HOST)
@@ -1553,6 +1564,7 @@ class SenderActivity : Activity() {
      */
     override fun onResume() {
         super.onResume()
+        foreground = true
         if (!::store.isInitialized) return
         val granted = grantedKeys()
         refreshFixEntry(granted)
@@ -1634,6 +1646,11 @@ class SenderActivity : Activity() {
     @Deprecated("Activity result API kept dependency-free")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) { // NOSONAR(kotlin:S1133) 授权结果回调必须覆写（项目无 AndroidX），不能删除
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_INSTALL_PERMISSION) {
+            // 授权页返回后立即续装，用户不用再点一次「检查更新」
+            if (pendingInstallApk != null) launchPendingInstall()
+            return
+        }
         if (requestCode == REQUEST_QR) {
             handleQrCaptureResult(resultCode)
             return
@@ -1793,17 +1810,29 @@ class SenderActivity : Activity() {
         if (updateBusy) return
         updateBusy = true
         updateRow.text = "正在下载更新…"
+        val versionName = release.tag.removePrefix("v")
+        val versionCode = UpdateVersion.versionCodeFromTag(release.tag) ?: 0L
         thread(name = "airmirror-update-download") {
             val target = File(ApkProvider.dir(this), ApkDownload.safeName(release.apkName))
-            val file = runCatching {
+            var failure: String? = null
+            val file = try {
                 ApkDownload.download(release.apkUrl, target) { done, total -> reportProgress(done, total) }
-            }.getOrNull()
+            } catch (e: Exception) {
+                failure = ApkDownload.userMessage(e)
+                null
+            }
             main.post {
                 updateBusy = false
                 updateRow.text = "检查更新"
-                if (isFinishing) return@post
                 if (file == null) {
-                    toast("下载失败，请检查网络后重试")
+                    if (!isFinishing) toast(failure ?: "下载失败，请检查网络后重试")
+                    return@post
+                }
+                // 先落盘记录：进程在安装前被杀、或跳去授权，下次冷启动还能接着装
+                UpdatePrefs.save(this, file, versionName, versionCode)
+                if (isFinishing || !foreground) {
+                    // 下载过程中用户切走了：后台拉起安装器会被系统拦截，改用通知承接
+                    UpdateNotifier.notifyReady(this, file, versionName)
                     return@post
                 }
                 installUpdate(file)
@@ -1818,50 +1847,102 @@ class SenderActivity : Activity() {
         main.post { if (!isFinishing) updateRow.text = "正在下载更新… $percent%" }
     }
 
-    /** Android 8+ 必须先由用户为本应用打开「安装未知应用」，App 不能自批。 */
+    /**
+     * 安装前统一过 [ApkInstallGuard]：包名/降级/签名/权限四类问题各给一句人能懂的话，
+     * 不再把「软件包似乎无效」「应用未安装」这种系统原文甩给用户。
+     */
     private fun installUpdate(file: File) {
-        // 版本码比本机低时 Android 必定拒绝，提前说清原因，别让系统只回一句「安装失败」。
-        if (ApkInstaller.isDowngrade(this, file)) {
-            toast("该更新包的版本低于当前已安装版本，Android 不允许覆盖安装；请等待更高版本发布")
-            return
-        }
-        // 先自己判签名：系统安装器只会甩「软件包似乎无效 / 签名不一致」，用户无从下手。
-        when (ApkInstaller.signatureState(this, file)) {
-            ApkSignatureState.Unknown -> {
+        when (ApkInstaller.guard(this, file)) {
+            ApkInstallGuard.NotOurPackage -> {
+                toast("这个安装包不是 AirMirror，已拒绝安装")
+                discardUpdate(file)
+            }
+            ApkInstallGuard.Downgrade -> {
+                toast("该更新包的版本低于当前已安装版本，Android 不允许覆盖安装；请等待更高版本发布")
+                discardUpdate(file)
+            }
+            ApkInstallGuard.InvalidPackage -> {
                 toast("下载的安装包已损坏或没有签名，请重新检查更新再试")
-                return
+                discardUpdate(file)
             }
-            ApkSignatureState.Mismatch -> {
-                UiKit.dialog(this)
-                    .setTitle("需要先卸载旧版本")
-                    .setMessage("更新包的签名与当前安装的版本不同，Android 不允许直接覆盖安装。卸载当前版本后再点「检查更新」下载安装即可（本地数据会一并清除）。")
-                    .setPositiveButton("去卸载") { _, _ ->
-                        runCatching { startActivity(ApkInstaller.uninstallIntent(this)) }
-                            .onFailure { toast("没有可用的卸载入口，请到系统设置里手动卸载") }
-                    }
-                    .setNegativeButton("取消", null)
-                    .show()
-                return
-            }
-            ApkSignatureState.Match -> Unit
+            ApkInstallGuard.SignatureMismatch -> offerUninstallForMismatch(file)
+            ApkInstallGuard.Ok -> requestInstall(file)
         }
+    }
+
+    /** 签名不一致：系统只允许「卸载后重装」；私有目录的包会随卸载删除，只能提示用户重下。 */
+    private fun offerUninstallForMismatch(file: File) {
+        discardUpdate(file)
+        UiKit.dialog(this)
+            .setTitle("需要先卸载旧版本")
+            .setMessage("更新包的签名与当前安装的版本不同，Android 不允许覆盖安装。请先卸载当前版本，再从「检查更新」或发布页重新下载安装（本地数据会一并清除）。")
+            .setPositiveButton("去卸载") { _, _ ->
+                runCatching { startActivity(ApkInstaller.uninstallIntent(this)) }
+                    .onFailure { toast("没有可用的卸载入口，请到系统设置里手动卸载") }
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    private fun requestInstall(file: File) {
+        pendingInstallApk = file
         if (ApkInstaller.needsInstallPermission(this)) {
             UiKit.dialog(this)
                 .setTitle("还需要一步授权")
-                .setMessage("系统要求你为本应用单独允许「安装未知应用」，之后才能完成更新。")
+                .setMessage("系统要求你为本应用单独允许「安装未知应用」，授权后会自动继续安装。")
                 .setPositiveButton("去设置") { _, _ -> openInstallSettings() }
                 .setNegativeButton("取消", null)
                 .show()
             return
         }
+        launchPendingInstall()
+    }
+
+    private fun launchPendingInstall() {
+        val file = pendingInstallApk ?: return
+        if (ApkInstaller.needsInstallPermission(this)) {
+            toast("还没有授予「安装未知应用」权限，请再点一次更新")
+            return
+        }
         runCatching { startActivity(ApkInstaller.install(this, file)) }
+            .onSuccess {
+                // 待安装记录留到下次启动：用户若在系统安装器里点了取消，回前台/重开 App 还能再装
+                UpdateNotifier.cancel(this)
+                pendingInstallApk = null
+                toast("已打开系统安装器，请确认安装")
+            }
             .onFailure { toast("没有可用的安装器") }
     }
 
     private fun openInstallSettings() {
         // 部分定制 ROM 没有这个设置页，静默失败会让用户以为按钮坏了
-        runCatching { startActivity(ApkInstaller.permissionSettings(this)) }
+        runCatching { startActivityForResult(ApkInstaller.permissionSettings(this), REQUEST_INSTALL_PERMISSION) }
             .onFailure { toast("系统没有这个设置页，请到系统设置里手动允许安装") }
+    }
+
+    /** 冷启动补装：上次下载完没装成、或用户点了「稍后」。 */
+    private fun promptPendingUpdate() {
+        if (pendingPrompted || isFinishing) return
+        val pending = UpdatePrefs.pending(this) ?: return
+        if (pending.versionCode > 0 && pending.versionCode <= ApkInstaller.installedVersionCode(this)) {
+            UpdatePrefs.clear(this)
+            return
+        }
+        pendingPrompted = true
+        UiKit.dialog(this)
+            .setTitle("更新包已下载")
+            .setMessage("${pending.versionName.ifEmpty { "新版本" }} 已下载完成，是否立即安装？")
+            .setPositiveButton("立即安装") { _, _ ->
+                installUpdate(File(pending.path))
+            }
+            .setNegativeButton("稍后", null)
+            .show()
+    }
+
+    private fun discardUpdate(file: File) {
+        runCatching { file.delete() }
+        UpdatePrefs.clear(this)
+        UpdateNotifier.cancel(this)
     }
 
     private fun sameSubnet(address: String): Boolean {
@@ -1870,6 +1951,11 @@ class SenderActivity : Activity() {
     }
 
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+
+    override fun onPause() {
+        foreground = false
+        super.onPause()
+    }
 
     override fun onDestroy() {
         main.removeCallbacks(refresh)
@@ -1894,6 +1980,7 @@ class SenderActivity : Activity() {
         private const val REQUEST_CAPTURE = 1
         private const val REQUEST_PERMISSION = 2
         private const val REQUEST_QR = 3
+        private const val REQUEST_INSTALL_PERMISSION = 4
         private const val SEARCHING = "正在搜索同一网络里的电视…"
         private const val PROTOCOL = "AMRC"
         private const val CODE_LENGTH = 6
