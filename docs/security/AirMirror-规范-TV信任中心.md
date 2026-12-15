@@ -84,7 +84,7 @@ T06112 的 `revoke/clear` 只清内存，T06113 补上“正在投屏”反馈�
 ### 定向单测
 
 ```powershell
-$env:JAVA_HOME='D:\code\Java\zulu17.52.17-ca-jdk17.0.12-win_x64'
+$env:JAVA_HOME='D:\Code\Java\zulu17.52.17-ca-jdk17.0.12-win_x64'
 $env:ANDROID_HOME='E:\Android\sdk'
 .\gradlew.bat :app:testDebugUnitTest --offline --console=plain `
   --tests "io.github.wangnan05563.airmirror.ui.TrustSettingsUiTest" `

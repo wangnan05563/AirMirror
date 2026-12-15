@@ -4,6 +4,6 @@
 [13:46:18] 样本 0/2  t=0s  PSS=  CPU=3.2  Temp=25
 [13:46:55] 样本 1/2  t=30s  PSS=  CPU=  Temp=
 [13:47:19] 样本 2/2  t=60s  PSS=  CPU=  Temp=
-[13:47:19] 采样写入 D:\code\otherProjects\AirMirror\docs\assets\t06121-20261125\smoke\samples.csv（3 行）
-[13:47:23] 汇总写入 D:\code\otherProjects\AirMirror\docs\assets\t06121-20261125\smoke\summary.json / D:\code\otherProjects\AirMirror\docs\assets\t06121-20261125\smoke\summary.md
-[13:47:23] 完成。证据目录：D:\code\otherProjects\AirMirror\docs\assets\t06121-20261125\smoke
+[13:47:19] 采样写入 D:\Code\otherProjects\AirMirror\docs\assets\t06121-20261125\smoke\samples.csv（3 行）
+[13:47:23] 汇总写入 D:\Code\otherProjects\AirMirror\docs\assets\t06121-20261125\smoke\summary.json / D:\Code\otherProjects\AirMirror\docs\assets\t06121-20261125\smoke\summary.md
+[13:47:23] 完成。证据目录：D:\Code\otherProjects\AirMirror\docs\assets\t06121-20261125\smoke

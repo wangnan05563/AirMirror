@@ -9,7 +9,7 @@
 #      -MsvcKit 或环境变量 AIRMIRROR_MSVC_KIT 覆盖：
 #        1. -MsvcKit 参数
 #        2. $env:AIRMIRROR_MSVC_KIT
-#        3. D:\code\Data_MSVC\msvc-kit\data
+#        3. D:\Code\Data_MSVC\msvc-kit\data
 #        4. %LOCALAPPDATA%\msvc-kit\data
 #        5. %USERPROFILE%\.msvc-kit\data
 #
@@ -46,7 +46,7 @@ if (-not (Test-Path (Join-Path $crateDir 'Cargo.toml'))) {
 $kitCandidates = @()
 if ($MsvcKit) { $kitCandidates += $MsvcKit }
 if ($env:AIRMIRROR_MSVC_KIT) { $kitCandidates += $env:AIRMIRROR_MSVC_KIT }
-$kitCandidates += 'D:\code\Data_MSVC\msvc-kit\data'
+$kitCandidates += 'D:\Code\Data_MSVC\msvc-kit\data'
 $kitCandidates += (Join-Path $env:LOCALAPPDATA 'msvc-kit\data')
 $kitCandidates += (Join-Path $env:USERPROFILE '.msvc-kit\data')
 

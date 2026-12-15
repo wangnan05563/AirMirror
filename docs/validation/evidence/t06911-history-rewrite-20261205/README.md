@@ -4,8 +4,8 @@
 
 ## 执行方式
 
-1. 备份：`git bundle create D:\code\backups\AirMirror-pre-rewrite-20261205.bundle --all`（仅本机，不分发）。
-2. 裸镜像：`git clone --no-local --mirror D:\code\otherProjects\AirMirror D:\code\otherProjects\AirMirror-rewrite.git`，
+1. 备份：`git bundle create D:\Code\backups\AirMirror-pre-rewrite-20261205.bundle --all`（仅本机，不分发）。
+2. 裸镜像：`git clone --no-local --mirror D:\Code\otherProjects\AirMirror D:\Code\otherProjects\AirMirror-rewrite.git`，
    在镜像内执行 `git filter-repo --force --replace-text <表达式文件>`，不在主工作树跑 filter-repo。
 3. 表达式：由 T06913/T07196 的 `.scratch/pii/*.mapping.json` 去重得到 32 个唯一标识值
    （机型 3、账号 4、局域网 IPv4 16、MAC 6、ADB 序列号 1、产品代号 2），逐行 `regex:` + 边界断言，

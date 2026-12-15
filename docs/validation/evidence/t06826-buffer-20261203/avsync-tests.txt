@@ -1,6 +1,6 @@
 T06826 AvSync 定向测试
 命令：
-  gradlew -p D:\code\otherProjects\AirMirror :app:testDebugUnitTest --tests io.github.wangnan05563.airmirror.perf.AvSyncTest
+  gradlew -p D:\Code\otherProjects\AirMirror :app:testDebugUnitTest --tests io.github.wangnan05563.airmirror.perf.AvSyncTest
 结果：
   BUILD SUCCESSFUL in 3m 40s
   tests=17 skipped=0 failures=0 errors=0

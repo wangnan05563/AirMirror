@@ -5,7 +5,7 @@
 - 接收端：AVD `am_soak_b24`（API 24，720x1280），debug APK `AirMirror-0.1.0-m0-universal-debug.apk`
 - 发送端：PC client `release/build/pc-client/install/pc-client`，JDK 17
 - 链路：`adb forward tcp:41523 tcp:41523`（USB/本机 loopback），请求档 `1920x1080@60 12000kbps`
-- 发送端显式指定 FFmpeg：`-Dairmirror.ffmpeg=D:\code\Data_ffmpeg\bin\ffmpeg.exe`
+- 发送端显式指定 FFmpeg：`-Dairmirror.ffmpeg=D:\Code\Data_ffmpeg\bin\ffmpeg.exe`
 
 ## 判据
 

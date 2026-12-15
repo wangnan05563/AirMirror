@@ -56,7 +56,7 @@ $env:GRADLE_USER_HOME='D:\UserData\Data_Gradle'
 
 - 全局 rustup 的 `stable-x86_64-pc-windows-msvc` 工具链（`rustup toolchain install stable-x86_64-pc-windows-msvc`）
 - 便携 MSVC + Windows SDK（msvc-kit）。脚本按 `-MsvcKit` → `$env:AIRMIRROR_MSVC_KIT` →
-  `D:\code\Data_MSVC\msvc-kit\data` → `%LOCALAPPDATA%\msvc-kit\data` 顺序自动查找
+  `D:\Code\Data_MSVC\msvc-kit\data` → `%LOCALAPPDATA%\msvc-kit\data` 顺序自动查找
 
 ```powershell
 .\scripts\build-wgc-helper.ps1                 # release 构建

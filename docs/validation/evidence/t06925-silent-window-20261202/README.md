@@ -63,7 +63,7 @@ $env:GRADLE_USER_HOME='E:\Android\gradle_cache'
 ## 复现命令
 
 ```powershell
-& 'F:\Program Files\Git\bin\bash.exe' 'D:\code\otherProjects\AirMirror\.scratch\t06925-recovery4.sh'
+& 'F:\Program Files\Git\bin\bash.exe' 'D:\Code\otherProjects\AirMirror\.scratch\t06925-recovery4.sh'
 ```
 
 脚本已随证据归档为 `run-t06925.sh`。运行前确保 `emulator-5554` 在线、接收端为可显示投屏码的初始态；脚本只做 `adb forward tcp:41533 tcp:41523`，阶段中途不重启接收端。

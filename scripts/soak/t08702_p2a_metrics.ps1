@@ -10,7 +10,7 @@ param(
     [string]$Serial = 'emulator-5554',
     [string]$Package = 'io.github.wangnan05563.airmirror',
     [string]$MetricsFile = "$env:TEMP\airmirror-p2a-metrics.json",
-    [string]$OutDir = 'D:\code\AirMirror\docs\assets\t08702-p2a-metrics'
+    [string]$OutDir = 'D:\Code\AirMirror\docs\assets\t08702-p2a-metrics'
 )
 
 $ErrorActionPreference = 'Stop'

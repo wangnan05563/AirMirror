@@ -3,7 +3,7 @@
 ## 复现
 
 ```powershell
-cd D:\code\otherProjects\AirMirror
+cd D:\Code\otherProjects\AirMirror
 python scripts\test-signal-auth.py
 ```
 

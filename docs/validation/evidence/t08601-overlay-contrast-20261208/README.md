@@ -12,7 +12,7 @@
 
 ## 修复（绝对路径 + 改动点）
 
-- `D:\code\otherProjects\AirMirror\app\src\main\java\io\github\wangnan05563\airmirror\ui\StatusColors.kt`
+- `D:\Code\otherProjects\AirMirror\app\src\main\java\io\github\wangnan05563\airmirror\ui\StatusColors.kt`
   - 新增固定常量 `OVERLAY_TEXT = 0xFFFFFFFF`；`overlayText()` 不再跟随主题，始终返回纯白。
   - 保留 `BAR_LAYER` 作为浮层深底；浅色主题下为 90% 黑，深色主题下为 90% 深蓝，均与白字形成高对比。
 - `...\ui\ReceiverActivity.kt`

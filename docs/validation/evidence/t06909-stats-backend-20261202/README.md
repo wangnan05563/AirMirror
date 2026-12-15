@@ -16,10 +16,10 @@
 
 ## 结果
 
-FFmpeg 路径（`-Dairmirror.ffmpeg=D:\code\Data_ffmpeg\bin\ffmpeg.exe`，见 `ffmpeg-path.log`）：
+FFmpeg 路径（`-Dairmirror.ffmpeg=D:\Code\Data_ffmpeg\bin\ffmpeg.exe`，见 `ffmpeg-path.log`）：
 
 ```text
-[status] FFmpeg 原生采集：D:\code\Data_ffmpeg\bin\ffmpeg.exe
+[status] FFmpeg 原生采集：D:\Code\Data_ffmpeg\bin\ffmpeg.exe
 [status] FFmpeg 采集 1280x720@15 12000kbps（上限代次 1）
 [stats] frames=1 fps=0.2 req=15 backend=ffmpeg gen=1 encode=n/a
 [stats] frames=27 fps=25.5 req=15 backend=ffmpeg gen=1 encode=n/a

@@ -51,19 +51,19 @@
 
 ## 5. 改动文件
 
-绝对路径（工作树 `D:\code\AirMirror-t08621`，对应主线 `D:\code\AirMirror`）：
+绝对路径（工作树 `D:\Code\AirMirror-t08621`，对应主线 `D:\Code\AirMirror`）：
 
-- `D:\code\AirMirror-t08621\pc-client\build.gradle.kts`：新增 FlatLaf / MigLayout 依赖与版本说明。
-- `D:\code\AirMirror-t08621\pc-client\src\main\kotlin\io\github\wangnan05563\airmirror\pc\PcTheme.kt`：令牌、FlatLaf 安装、`PcCard`/`PcPill`、表单小工具。
-- `D:\code\AirMirror-t08621\pc-client\src\main\kotlin\io\github\wangnan05563\airmirror\pc\PcMainLayout.kt`：主窗口可视骨架（两栏/单列、滚动表单、日志区）与 `applyResponsive`。
-- `D:\code\AirMirror-t08621\pc-client\src\main\kotlin\io\github\wangnan05563\airmirror\pc\Main.kt`：保留全部业务监听；`PcTheme.install()` 先于组件创建；接入 `PcMainLayout`；去 600×400 固定最小尺寸；宽度变化驱动重排。
-- `D:\code\AirMirror-t08621\pc-client\src\main\kotlin\io\github\wangnan05563\airmirror\pc\Onboarding.kt`：亮色卡片、步骤胶囊、短字段定宽、去 700×500 固定最小尺寸。
-- `D:\code\AirMirror-t08621\pc-client\src\main\kotlin\io\github\wangnan05563\airmirror\pc\ControlAuthorizationDialog.kt` + `PcAuthorizationView.kt`：内容驱动弹窗；可视内容抽为可离屏渲染的面板。
-- `D:\code\AirMirror-t08621\pc-client\src\main\kotlin\io\github\wangnan05563\airmirror\pc\ControlIndicator.kt`：圆角深色条、内边距按钮；可视条抽为 `PcIndicatorBar`。
-- `D:\code\AirMirror-t08621\pc-client\src\main\kotlin\io\github\wangnan05563\airmirror\pc\FileTransferWindow.kt`：两栏比例、窄屏单列、列表/任务区伸缩、去固定尺寸。
-- `D:\code\AirMirror-t08621\pc-client\src\main\kotlin\io\github\wangnan05563\airmirror\pc\update\PcUpdateBanner.kt`：主题化提示卡、缩放进度条。
-- `D:\code\AirMirror-t08621\pc-client\src\main\kotlin\io\github\wangnan05563\airmirror\pc\update\PcUpdateMenu.kt`：下载/说明弹窗去固定尺寸，改 `pack()`/缩放内容尺寸。
-- `D:\code\AirMirror-t08621\pc-client\src\test\kotlin\io\github\wangnan05563\airmirror\pc\PcUiUpgradePreviewTest.kt`：离屏证据图生成器（headless 可跑）。
+- `D:\Code\AirMirror-t08621\pc-client\build.gradle.kts`：新增 FlatLaf / MigLayout 依赖与版本说明。
+- `D:\Code\AirMirror-t08621\pc-client\src\main\kotlin\io\github\wangnan05563\airmirror\pc\PcTheme.kt`：令牌、FlatLaf 安装、`PcCard`/`PcPill`、表单小工具。
+- `D:\Code\AirMirror-t08621\pc-client\src\main\kotlin\io\github\wangnan05563\airmirror\pc\PcMainLayout.kt`：主窗口可视骨架（两栏/单列、滚动表单、日志区）与 `applyResponsive`。
+- `D:\Code\AirMirror-t08621\pc-client\src\main\kotlin\io\github\wangnan05563\airmirror\pc\Main.kt`：保留全部业务监听；`PcTheme.install()` 先于组件创建；接入 `PcMainLayout`；去 600×400 固定最小尺寸；宽度变化驱动重排。
+- `D:\Code\AirMirror-t08621\pc-client\src\main\kotlin\io\github\wangnan05563\airmirror\pc\Onboarding.kt`：亮色卡片、步骤胶囊、短字段定宽、去 700×500 固定最小尺寸。
+- `D:\Code\AirMirror-t08621\pc-client\src\main\kotlin\io\github\wangnan05563\airmirror\pc\ControlAuthorizationDialog.kt` + `PcAuthorizationView.kt`：内容驱动弹窗；可视内容抽为可离屏渲染的面板。
+- `D:\Code\AirMirror-t08621\pc-client\src\main\kotlin\io\github\wangnan05563\airmirror\pc\ControlIndicator.kt`：圆角深色条、内边距按钮；可视条抽为 `PcIndicatorBar`。
+- `D:\Code\AirMirror-t08621\pc-client\src\main\kotlin\io\github\wangnan05563\airmirror\pc\FileTransferWindow.kt`：两栏比例、窄屏单列、列表/任务区伸缩、去固定尺寸。
+- `D:\Code\AirMirror-t08621\pc-client\src\main\kotlin\io\github\wangnan05563\airmirror\pc\update\PcUpdateBanner.kt`：主题化提示卡、缩放进度条。
+- `D:\Code\AirMirror-t08621\pc-client\src\main\kotlin\io\github\wangnan05563\airmirror\pc\update\PcUpdateMenu.kt`：下载/说明弹窗去固定尺寸，改 `pack()`/缩放内容尺寸。
+- `D:\Code\AirMirror-t08621\pc-client\src\test\kotlin\io\github\wangnan05563\airmirror\pc\PcUiUpgradePreviewTest.kt`：离屏证据图生成器（headless 可跑）。
 
 ## 6. 验证
 

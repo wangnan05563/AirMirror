@@ -2,7 +2,7 @@
 
 ## 环境
 
-- 仓库：`D:\code\AirMirror`，基线 `c730b5f`（含 T08702 PC 端 P2A 入口）
+- 仓库：`D:\Code\AirMirror`，基线 `c730b5f`（含 T08702 PC 端 P2A 入口）
 - Android：AVD `mb_clean_34`（API 34，540×1200，density 210，`emulator-5554`），独占，无外部 monkey/force-stop
 - PC：`pc-client --receive p2a 1 p2a-home 1 p2a-soak 5 port 41523 seconds 0 metrics-file <json> advertise 0`
 - 连接：`adb reverse tcp:41524 tcp:41523`，手机填 `127.0.0.1:41524` + 投屏码；P2A 授权浮层点“允许”

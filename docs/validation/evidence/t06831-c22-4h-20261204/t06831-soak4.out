@@ -3,7 +3,7 @@
 [status] 握手成功 v1，对方=Android SDK built for x86，已加密
 [status] 已授权，开始采集 480x800@20
 [status] 系统声音：WASAPI 回环 + AAC 48000 Hz · 双声道 · 128 kbps
-[status] FFmpeg 原生采集：D:\code\Data_ffmpeg\bin\ffmpeg.exe
+[status] FFmpeg 原生采集：D:\Code\Data_ffmpeg\bin\ffmpeg.exe
 [status] FFmpeg 采集 480x800@20 3000kbps（上限代次 0）
 [status] 档位对照 请求 480x800@20 3000kbps → 生效 480x800@20 3000kbps（未夹住，压制方=无，上限代次 0）
 [status] FFmpeg 5 秒无帧，采集进程仍在运行

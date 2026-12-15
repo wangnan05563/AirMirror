@@ -130,7 +130,7 @@
   重写后全部分支全量 blob 扫描 0 命中（代号边界判定），守卫自测 22/22、全仓扫描 0 命中。
   残余风险：GitHub 对旧提交按 SHA 的缓存与事件引用不会随 force-push 立即消失，彻底清除需 GitHub Support；
   执行时仓库为 0 star / 0 fork / 0 issue，无外部 Fork/PR 引用。
-  重写前历史仅备份在本机 `D:\code\backups\AirMirror-pre-rewrite-20261205.bundle`，不随仓库分发。
+  重写前历史仅备份在本机 `D:\Code\backups\AirMirror-pre-rewrite-20261205.bundle`，不随仓库分发。
 
 
 ## 05 测试矩阵

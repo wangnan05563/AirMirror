@@ -4,7 +4,7 @@
 [13:48:34] 样本 0/2  t=0s  PSS=48105  CPU=  Temp=25
 [13:49:09] 样本 1/2  t=30s  PSS=44332  CPU=0  Temp=25
 [13:49:38] 样本 2/2  t=60s  PSS=46194  CPU=0.1  Temp=25
-[13:49:38] 采样写入 D:\code\otherProjects\AirMirror\docs\assets\t06121-20261125\smoke2\samples.csv（3 行）
+[13:49:38] 采样写入 D:\Code\otherProjects\AirMirror\docs\assets\t06121-20261125\smoke2\samples.csv（3 行）
 [13:49:39] logcat 已停止
-[13:49:42] 汇总写入 D:\code\otherProjects\AirMirror\docs\assets\t06121-20261125\smoke2\summary.json / D:\code\otherProjects\AirMirror\docs\assets\t06121-20261125\smoke2\summary.md
-[13:49:42] 完成。证据目录：D:\code\otherProjects\AirMirror\docs\assets\t06121-20261125\smoke2
+[13:49:42] 汇总写入 D:\Code\otherProjects\AirMirror\docs\assets\t06121-20261125\smoke2\summary.json / D:\Code\otherProjects\AirMirror\docs\assets\t06121-20261125\smoke2\summary.md
+[13:49:42] 完成。证据目录：D:\Code\otherProjects\AirMirror\docs\assets\t06121-20261125\smoke2

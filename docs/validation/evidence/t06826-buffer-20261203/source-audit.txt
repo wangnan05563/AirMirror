@@ -1,6 +1,6 @@
 T06826 源码口径审计
 旧常量名清零：
-  rg -n "MIN_BUFFER_MS|MAX_BUFFER_MS" D:\code\otherProjects\AirMirror  -> 0 命中
+  rg -n "MIN_BUFFER_MS|MAX_BUFFER_MS" D:\Code\otherProjects\AirMirror  -> 0 命中
 新常量：
   app/src/main/java/io/github/wangnan05563/airmirror/perf/AvSync.kt
     UNDERRUN_GUARD_MS = 40   // 防欠载刹车线，不是目标水位

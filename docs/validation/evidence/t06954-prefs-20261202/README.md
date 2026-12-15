@@ -15,13 +15,13 @@ T06923 已把配对身份字段迁到 `PinVault` 密文，但两处遗留仍走�
 
 ## 修复（绝对路径与改动点）
 
-- `D:\code\otherProjects\AirMirror\app\src\main\java\io\github\wangnan05563\airmirror\dlna\DlnaServer.kt`
+- `D:\Code\otherProjects\AirMirror\app\src\main\java\io\github\wangnan05563\airmirror\dlna\DlnaServer.kt`
   - 新增 `PREF_UUID_V2 = "uuid_v2"`。
   - `persistedUuid()` 改为 `PinVault.androidKeystore("airmirror-dlna-uuid-key")`：先解 `uuid_v2`；旧 `uuid` 读出后立即加密迁移并删除；密钥不可用时只返回本次进程内随机值，不写明文。
-- `D:\code\otherProjects\AirMirror\app\src\main\java\io\github\wangnan05563\airmirror\pairing\DeviceStore.kt`
+- `D:\Code\otherProjects\AirMirror\app\src\main\java\io\github\wangnan05563\airmirror\pairing\DeviceStore.kt`
   - `lastCastTarget()` / `saveLastCastTarget()` 改走 `readSecret` / `saveSecret`。
   - 新增 `KEY_LAST_CAST_V2 = "last_cast_target_v2"` 与 `ALIAS_LAST_CAST = "airmirror-last-cast-key"`；旧 `last_cast_target` 自动迁移删除。
-- `D:\code\otherProjects\AirMirror\app\src\test\java\io\github\wangnan05563\airmirror\pairing\PrefsVaultTest.kt`
+- `D:\Code\otherProjects\AirMirror\app\src\test\java\io\github\wangnan05563\airmirror\pairing\PrefsVaultTest.kt`
   - 新增 `last cast target is encrypted and migrated`：写入旧明文，读取后断言 `last_cast_target_v2` 是纯十六进制密文、旧键已删、重开仍能解出同一条记录。
 
 ## 验证（实测证据）

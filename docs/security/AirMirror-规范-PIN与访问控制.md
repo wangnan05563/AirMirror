@@ -107,7 +107,7 @@ T06113 已交付三档模式的 UI 与持久化，但明确把行为验收留给
 ### 定向单测
 
 ```powershell
-$env:JAVA_HOME='D:\code\Java\zulu17.52.17-ca-jdk17.0.12-win_x64'
+$env:JAVA_HOME='D:\Code\Java\zulu17.52.17-ca-jdk17.0.12-win_x64'
 $env:ANDROID_HOME='E:\Android\sdk'
 .\gradlew.bat :app:testDebugUnitTest --offline --console=plain `
   --tests "io.github.wangnan05563.airmirror.pairing.PinCodeTest" `

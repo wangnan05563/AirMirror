@@ -4,7 +4,7 @@
 
 - Windows 10 本地 PC（`DESKTOP-V6HM8L7`），WLAN `IP-sha256-5ea29022/24`，连接手机热点 `Galaxy S21 Ultra 5`。
 - Android 真机 A2-sha256-86941738 / Android 15 / API 35，接收端 `IP-sha256-84d00a98:41523`。
-- PC 发送端构建：`D:\code\otherProjects\AirMirror\release\build\pc-client\libs\pc-client.jar`，FFmpeg `D:\code\Data_ffmpeg\bin\ffmpeg.exe`。
+- PC 发送端构建：`D:\Code\otherProjects\AirMirror\release\build\pc-client\libs\pc-client.jar`，FFmpeg `D:\Code\Data_ffmpeg\bin\ffmpeg.exe`。
 
 ## 修复
 
