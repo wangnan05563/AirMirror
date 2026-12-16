@@ -1,0 +1,921 @@
+{
+  "meta": {
+    "browser": "Chromium (Playwright, headless)",
+    "url": "http://127.0.0.1:39877/",
+    "projectId": "afe29f1b-d4a9-4eb5-9b4e-e1d3136df58a",
+    "userAgent": "Playwright/Chromium",
+    "ranAt": "2026-12-16"
+  },
+  "t06627": {
+    "1440x900": {
+      "onboardingOnFirstVisit": {
+        "shown": true,
+        "count": 1,
+        "dialogs": [
+          {
+            "shown": true,
+            "label": "能力中心 · 使用向导",
+            "textHead": "能力中心 · 使用向导\n1 / 3\n认识「能力中心」\nAI 能力的执行面板：周报生成、项目计划导入、控制台日志统一由主容器承载。\n「AI 周报生成」：结合真实任务数据由 AI 撰写洞察并按内置 skill 版式合成\n「离线周报生成」：本地聚合数据按模板合成报表，不调用 AI\n生成的洞察摘要可勾选写入「收集箱」项目的一条",
+            "buttons": [
+              "关闭向导",
+              "第 1 步：认识「能力中心」",
+              "第 2 步：模板与导入",
+              "第 3 步：控制台与文档区",
+              "跳过",
+              "上一步",
+              "下一步"
+            ],
+            "closedAfterSkip": true,
+            "localStorageKeysAfterSkip": [
+              "mtask.accessToken",
+              "mtask.report.caps.lastUsed",
+              "settings.prefs",
+              "mtask.report.caps.order",
+              "mtask.report.cards.favorites",
+              "mtask.report.workbench.sheet",
+              "mtask.report.caps.customRecipes",
+              "mtask.report.cards.view",
+              "mtask.report.cards.order",
+              "mtask.guide.seen.report",
+              "mtask.report.caps.sort"
+            ]
+          }
+        ]
+      },
+      "default": {
+        "tabs": [
+          {
+            "id": "workbench-tab-capabilities",
+            "text": "AI 分析能力 9 项",
+            "selected": "true"
+          },
+          {
+            "id": "workbench-tab-functions",
+            "text": "功能卡片 11 项",
+            "selected": "false"
+          }
+        ],
+        "capsExists": true,
+        "capsHidden": false,
+        "capsVisible": true,
+        "funcsExists": true,
+        "funcsHidden": true,
+        "funcsVisible": false,
+        "toolbarCount": 1,
+        "toolbarInCaps": true,
+        "toolbarInFuncs": false,
+        "toolbarVisible": true,
+        "capsHasCycle": true,
+        "funcsHasCycle": false,
+        "capsHasDaily": true,
+        "funcsHasDaily": false,
+        "sessionSheet": null,
+        "localSheet": "\"capabilities\"",
+        "tabTransition": "0.18s, 0.15s / none",
+        "panelTransition": "0s / none",
+        "activeId": ""
+      },
+      "after_click_functions": {
+        "tabs": [
+          {
+            "id": "workbench-tab-capabilities",
+            "text": "AI 分析能力 9 项",
+            "selected": "false"
+          },
+          {
+            "id": "workbench-tab-functions",
+            "text": "功能卡片 11 项",
+            "selected": "true"
+          }
+        ],
+        "capsExists": true,
+        "capsHidden": true,
+        "capsVisible": false,
+        "funcsExists": true,
+        "funcsHidden": false,
+        "funcsVisible": true,
+        "toolbarCount": 1,
+        "toolbarInCaps": true,
+        "toolbarInFuncs": false,
+        "toolbarVisible": false,
+        "capsHasCycle": true,
+        "funcsHasCycle": false,
+        "capsHasDaily": true,
+        "funcsHasDaily": false,
+        "sessionSheet": null,
+        "localSheet": "\"functions\"",
+        "tabTransition": "0.18s, 0.15s / none",
+        "panelTransition": "0s / none",
+        "activeId": "workbench-tab-functions"
+      },
+      "after_click_capabilities": {
+        "tabs": [
+          {
+            "id": "workbench-tab-capabilities",
+            "text": "AI 分析能力 9 项",
+            "selected": "true"
+          },
+          {
+            "id": "workbench-tab-functions",
+            "text": "功能卡片 11 项",
+            "selected": "false"
+          }
+        ],
+        "capsExists": true,
+        "capsHidden": false,
+        "capsVisible": true,
+        "funcsExists": true,
+        "funcsHidden": true,
+        "funcsVisible": false,
+        "toolbarCount": 1,
+        "toolbarInCaps": true,
+        "toolbarInFuncs": false,
+        "toolbarVisible": true,
+        "capsHasCycle": true,
+        "funcsHasCycle": false,
+        "capsHasDaily": true,
+        "funcsHasDaily": false,
+        "sessionSheet": null,
+        "localSheet": "\"capabilities\"",
+        "tabTransition": "0.18s, 0.15s / none",
+        "panelTransition": "0s / none",
+        "activeId": "workbench-tab-capabilities"
+      },
+      "after_key_arrow_right": {
+        "tabs": [
+          {
+            "id": "workbench-tab-capabilities",
+            "text": "AI 分析能力 9 项",
+            "selected": "false"
+          },
+          {
+            "id": "workbench-tab-functions",
+            "text": "功能卡片 11 项",
+            "selected": "true"
+          }
+        ],
+        "capsExists": true,
+        "capsHidden": true,
+        "capsVisible": false,
+        "funcsExists": true,
+        "funcsHidden": false,
+        "funcsVisible": true,
+        "toolbarCount": 1,
+        "toolbarInCaps": true,
+        "toolbarInFuncs": false,
+        "toolbarVisible": false,
+        "capsHasCycle": true,
+        "funcsHasCycle": false,
+        "capsHasDaily": true,
+        "funcsHasDaily": false,
+        "sessionSheet": null,
+        "localSheet": "\"functions\"",
+        "tabTransition": "0.18s, 0.15s / none",
+        "panelTransition": "0s / none",
+        "activeId": "workbench-tab-functions"
+      },
+      "after_key_arrow_left": {
+        "tabs": [
+          {
+            "id": "workbench-tab-capabilities",
+            "text": "AI 分析能力 9 项",
+            "selected": "true"
+          },
+          {
+            "id": "workbench-tab-functions",
+            "text": "功能卡片 11 项",
+            "selected": "false"
+          }
+        ],
+        "capsExists": true,
+        "capsHidden": false,
+        "capsVisible": true,
+        "funcsExists": true,
+        "funcsHidden": true,
+        "funcsVisible": false,
+        "toolbarCount": 1,
+        "toolbarInCaps": true,
+        "toolbarInFuncs": false,
+        "toolbarVisible": true,
+        "capsHasCycle": true,
+        "funcsHasCycle": false,
+        "capsHasDaily": true,
+        "funcsHasDaily": false,
+        "sessionSheet": null,
+        "localSheet": "\"capabilities\"",
+        "tabTransition": "0.18s, 0.15s / none",
+        "panelTransition": "0s / none",
+        "activeId": "workbench-tab-capabilities"
+      },
+      "reload_guides": {
+        "shown": false
+      },
+      "after_reload_with_functions_selected": {
+        "tabs": [
+          {
+            "id": "workbench-tab-capabilities",
+            "text": "AI 分析能力 9 项",
+            "selected": "false"
+          },
+          {
+            "id": "workbench-tab-functions",
+            "text": "功能卡片 11 项",
+            "selected": "true"
+          }
+        ],
+        "capsExists": true,
+        "capsHidden": true,
+        "capsVisible": false,
+        "funcsExists": true,
+        "funcsHidden": false,
+        "funcsVisible": true,
+        "toolbarCount": 1,
+        "toolbarInCaps": true,
+        "toolbarInFuncs": false,
+        "toolbarVisible": false,
+        "capsHasCycle": true,
+        "funcsHasCycle": false,
+        "capsHasDaily": true,
+        "funcsHasDaily": false,
+        "sessionSheet": null,
+        "localSheet": "\"functions\"",
+        "tabTransition": "0.18s, 0.15s / none",
+        "panelTransition": "0s / none",
+        "activeId": ""
+      },
+      "pageErrors": []
+    },
+    "1024x768": {
+      "onboardingOnFirstVisit": {
+        "shown": true,
+        "count": 1,
+        "dialogs": [
+          {
+            "shown": true,
+            "label": "能力中心 · 使用向导",
+            "textHead": "能力中心 · 使用向导\n1 / 3\n认识「能力中心」\nAI 能力的执行面板：周报生成、项目计划导入、控制台日志统一由主容器承载。\n「AI 周报生成」：结合真实任务数据由 AI 撰写洞察并按内置 skill 版式合成\n「离线周报生成」：本地聚合数据按模板合成报表，不调用 AI\n生成的洞察摘要可勾选写入「收集箱」项目的一条",
+            "buttons": [
+              "关闭向导",
+              "第 1 步：认识「能力中心」",
+              "第 2 步：模板与导入",
+              "第 3 步：控制台与文档区",
+              "跳过",
+              "上一步",
+              "下一步"
+            ],
+            "closedAfterSkip": true,
+            "localStorageKeysAfterSkip": [
+              "mtask.accessToken",
+              "mtask.report.caps.lastUsed",
+              "settings.prefs",
+              "mtask.report.caps.order",
+              "mtask.report.cards.favorites",
+              "mtask.report.workbench.sheet",
+              "mtask.report.caps.customRecipes",
+              "mtask.report.cards.view",
+              "mtask.report.cards.order",
+              "mtask.guide.seen.report",
+              "mtask.report.caps.sort"
+            ]
+          }
+        ]
+      },
+      "default": {
+        "tabs": [
+          {
+            "id": "workbench-tab-capabilities",
+            "text": "AI 分析能力 9 项",
+            "selected": "true"
+          },
+          {
+            "id": "workbench-tab-functions",
+            "text": "功能卡片 11 项",
+            "selected": "false"
+          }
+        ],
+        "capsExists": true,
+        "capsHidden": false,
+        "capsVisible": true,
+        "funcsExists": true,
+        "funcsHidden": true,
+        "funcsVisible": false,
+        "toolbarCount": 1,
+        "toolbarInCaps": true,
+        "toolbarInFuncs": false,
+        "toolbarVisible": true,
+        "capsHasCycle": true,
+        "funcsHasCycle": false,
+        "capsHasDaily": true,
+        "funcsHasDaily": false,
+        "sessionSheet": null,
+        "localSheet": "\"capabilities\"",
+        "tabTransition": "0.18s, 0.15s / none",
+        "panelTransition": "0s / none",
+        "activeId": ""
+      },
+      "after_click_functions": {
+        "tabs": [
+          {
+            "id": "workbench-tab-capabilities",
+            "text": "AI 分析能力 9 项",
+            "selected": "false"
+          },
+          {
+            "id": "workbench-tab-functions",
+            "text": "功能卡片 11 项",
+            "selected": "true"
+          }
+        ],
+        "capsExists": true,
+        "capsHidden": true,
+        "capsVisible": false,
+        "funcsExists": true,
+        "funcsHidden": false,
+        "funcsVisible": true,
+        "toolbarCount": 1,
+        "toolbarInCaps": true,
+        "toolbarInFuncs": false,
+        "toolbarVisible": false,
+        "capsHasCycle": true,
+        "funcsHasCycle": false,
+        "capsHasDaily": true,
+        "funcsHasDaily": false,
+        "sessionSheet": null,
+        "localSheet": "\"functions\"",
+        "tabTransition": "0.18s, 0.15s / none",
+        "panelTransition": "0s / none",
+        "activeId": "workbench-tab-functions"
+      },
+      "after_click_capabilities": {
+        "tabs": [
+          {
+            "id": "workbench-tab-capabilities",
+            "text": "AI 分析能力 9 项",
+            "selected": "true"
+          },
+          {
+            "id": "workbench-tab-functions",
+            "text": "功能卡片 11 项",
+            "selected": "false"
+          }
+        ],
+        "capsExists": true,
+        "capsHidden": false,
+        "capsVisible": true,
+        "funcsExists": true,
+        "funcsHidden": true,
+        "funcsVisible": false,
+        "toolbarCount": 1,
+        "toolbarInCaps": true,
+        "toolbarInFuncs": false,
+        "toolbarVisible": true,
+        "capsHasCycle": true,
+        "funcsHasCycle": false,
+        "capsHasDaily": true,
+        "funcsHasDaily": false,
+        "sessionSheet": null,
+        "localSheet": "\"capabilities\"",
+        "tabTransition": "0.18s, 0.15s / none",
+        "panelTransition": "0s / none",
+        "activeId": "workbench-tab-capabilities"
+      },
+      "after_key_arrow_right": {
+        "tabs": [
+          {
+            "id": "workbench-tab-capabilities",
+            "text": "AI 分析能力 9 项",
+            "selected": "false"
+          },
+          {
+            "id": "workbench-tab-functions",
+            "text": "功能卡片 11 项",
+            "selected": "true"
+          }
+        ],
+        "capsExists": true,
+        "capsHidden": true,
+        "capsVisible": false,
+        "funcsExists": true,
+        "funcsHidden": false,
+        "funcsVisible": true,
+        "toolbarCount": 1,
+        "toolbarInCaps": true,
+        "toolbarInFuncs": false,
+        "toolbarVisible": false,
+        "capsHasCycle": true,
+        "funcsHasCycle": false,
+        "capsHasDaily": true,
+        "funcsHasDaily": false,
+        "sessionSheet": null,
+        "localSheet": "\"functions\"",
+        "tabTransition": "0.18s, 0.15s / none",
+        "panelTransition": "0s / none",
+        "activeId": "workbench-tab-functions"
+      },
+      "after_key_arrow_left": {
+        "tabs": [
+          {
+            "id": "workbench-tab-capabilities",
+            "text": "AI 分析能力 9 项",
+            "selected": "true"
+          },
+          {
+            "id": "workbench-tab-functions",
+            "text": "功能卡片 11 项",
+            "selected": "false"
+          }
+        ],
+        "capsExists": true,
+        "capsHidden": false,
+        "capsVisible": true,
+        "funcsExists": true,
+        "funcsHidden": true,
+        "funcsVisible": false,
+        "toolbarCount": 1,
+        "toolbarInCaps": true,
+        "toolbarInFuncs": false,
+        "toolbarVisible": true,
+        "capsHasCycle": true,
+        "funcsHasCycle": false,
+        "capsHasDaily": true,
+        "funcsHasDaily": false,
+        "sessionSheet": null,
+        "localSheet": "\"capabilities\"",
+        "tabTransition": "0.18s, 0.15s / none",
+        "panelTransition": "0s / none",
+        "activeId": "workbench-tab-capabilities"
+      },
+      "reload_guides": {
+        "shown": false
+      },
+      "after_reload_with_functions_selected": {
+        "tabs": [
+          {
+            "id": "workbench-tab-capabilities",
+            "text": "AI 分析能力 9 项",
+            "selected": "false"
+          },
+          {
+            "id": "workbench-tab-functions",
+            "text": "功能卡片 11 项",
+            "selected": "true"
+          }
+        ],
+        "capsExists": true,
+        "capsHidden": true,
+        "capsVisible": false,
+        "funcsExists": true,
+        "funcsHidden": false,
+        "funcsVisible": true,
+        "toolbarCount": 1,
+        "toolbarInCaps": true,
+        "toolbarInFuncs": false,
+        "toolbarVisible": false,
+        "capsHasCycle": true,
+        "funcsHasCycle": false,
+        "capsHasDaily": true,
+        "funcsHasDaily": false,
+        "sessionSheet": null,
+        "localSheet": "\"functions\"",
+        "tabTransition": "0.18s, 0.15s / none",
+        "panelTransition": "0s / none",
+        "activeId": ""
+      },
+      "pageErrors": []
+    }
+  },
+  "t06628": {
+    "1440x900": {
+      "tasks_guides": {
+        "shown": true,
+        "count": 1,
+        "dialogs": [
+          {
+            "shown": true,
+            "label": "任务 · 使用向导",
+            "textHead": "任务 · 使用向导\n1 / 3\n认识「任务」\n待办任务的处理中枢：按项目管理待办，配合 AI 状态流转完成「处理 → 回传 → 审核 → 归档」闭环。\n左侧选择项目：下拉支持排序 / 置顶 / 重命名，任务按项目分组展示\n列表分「待办」与「已完成」两区，支持多选批量操作与优先级筛选\n每条任务可展开查看描述与 AI 处理",
+            "buttons": [
+              "关闭向导",
+              "第 1 步：认识「任务」",
+              "第 2 步：AI 状态与审核",
+              "第 3 步：效率技巧",
+              "跳过",
+              "上一步",
+              "下一步"
+            ],
+            "closedAfterSkip": true,
+            "localStorageKeysAfterSkip": [
+              "tasks.todoSort",
+              "mtask.accessToken",
+              "tasks.doneSort",
+              "settings.prefs",
+              "tasks.organizeToolId",
+              "tasks.fieldSort",
+              "tasks.density",
+              "mtask.guide.seen.tasks",
+              "tasks.smartCat",
+              "shelvedSort"
+            ]
+          }
+        ]
+      },
+      "tasks": {
+        "hash": "#/project/afe29f1b-d4a9-4eb5-9b4e-e1d3136df58a/tasks",
+        "activeGroup": "任务",
+        "scopeCount": 0,
+        "scopeVisible": false,
+        "dimButtons": [],
+        "productSelectCount": 0,
+        "productSelectVisible": false,
+        "scopeCollapsedNotice": null,
+        "localScope": null
+      },
+      "report_guide": {
+        "shown": true,
+        "count": 1,
+        "dialogs": [
+          {
+            "shown": true,
+            "label": "能力中心 · 使用向导",
+            "textHead": "能力中心 · 使用向导\n1 / 3\n认识「能力中心」\nAI 能力的执行面板：周报生成、项目计划导入、控制台日志统一由主容器承载。\n「AI 周报生成」：结合真实任务数据由 AI 撰写洞察并按内置 skill 版式合成\n「离线周报生成」：本地聚合数据按模板合成报表，不调用 AI\n生成的洞察摘要可勾选写入「收集箱」项目的一条",
+            "buttons": [
+              "关闭向导",
+              "第 1 步：认识「能力中心」",
+              "第 2 步：模板与导入",
+              "第 3 步：控制台与文档区",
+              "跳过",
+              "上一步",
+              "下一步"
+            ],
+            "closedAfterSkip": true,
+            "localStorageKeysAfterSkip": [
+              "mtask.accessToken",
+              "mtask.report.caps.order",
+              "tasks.organizeToolId",
+              "tasks.fieldSort",
+              "mtask.report.caps.customRecipes",
+              "mtask.guide.seen.tasks",
+              "tasks.smartCat",
+              "shelvedSort",
+              "tasks.todoSort",
+              "tasks.doneSort",
+              "mtask.report.caps.lastUsed",
+              "settings.prefs",
+              "mtask.report.cards.favorites",
+              "mtask.report.workbench.sheet",
+              "mtask.report.cards.view",
+              "tasks.density",
+              "mtask.report.cards.order",
+              "mtask.guide.seen.report",
+              "mtask.report.caps.sort"
+            ]
+          }
+        ]
+      },
+      "report": {
+        "hash": "#/project/afe29f1b-d4a9-4eb5-9b4e-e1d3136df58a/report",
+        "activeGroup": "项目",
+        "scopeCount": 0,
+        "scopeVisible": false,
+        "dimButtons": [],
+        "productSelectCount": 0,
+        "productSelectVisible": false,
+        "scopeCollapsedNotice": null,
+        "localScope": null
+      },
+      "test_dashboard_guides": {
+        "shown": false
+      },
+      "test_dashboard_project": {
+        "hash": "#/project/afe29f1b-d4a9-4eb5-9b4e-e1d3136df58a/test-dashboard",
+        "activeGroup": "测试",
+        "scopeCount": 1,
+        "scopeVisible": true,
+        "dimButtons": [
+          {
+            "dim": "project",
+            "pressed": "true",
+            "text": "项目",
+            "visible": true
+          },
+          {
+            "dim": "product",
+            "pressed": "false",
+            "text": "产品",
+            "visible": true
+          }
+        ],
+        "productSelectCount": 0,
+        "productSelectVisible": false,
+        "scopeCollapsedNotice": null,
+        "localScope": null
+      },
+      "test_dashboard_after_click_product": {
+        "hash": "#/project/afe29f1b-d4a9-4eb5-9b4e-e1d3136df58a/test-dashboard",
+        "activeGroup": "测试",
+        "scopeCount": 1,
+        "scopeVisible": true,
+        "dimButtons": [
+          {
+            "dim": "project",
+            "pressed": "false",
+            "text": "项目",
+            "visible": true
+          },
+          {
+            "dim": "product",
+            "pressed": "true",
+            "text": "产品",
+            "visible": true
+          }
+        ],
+        "productSelectCount": 1,
+        "productSelectVisible": true,
+        "scopeCollapsedNotice": null,
+        "localScope": "{\"dimension\":\"product\",\"lastProjectId\":\"\",\"lastProductKey\":\"\"}"
+      },
+      "test_map_guides": {
+        "shown": false
+      },
+      "test_map_after_product": {
+        "hash": "#/project/afe29f1b-d4a9-4eb5-9b4e-e1d3136df58a/test-map",
+        "activeGroup": "测试",
+        "scopeCount": 1,
+        "scopeVisible": true,
+        "dimButtons": [
+          {
+            "dim": "project",
+            "pressed": "false",
+            "text": "项目",
+            "visible": true
+          },
+          {
+            "dim": "product",
+            "pressed": "true",
+            "text": "产品",
+            "visible": true
+          }
+        ],
+        "productSelectCount": 1,
+        "productSelectVisible": true,
+        "scopeCollapsedNotice": null,
+        "localScope": "{\"dimension\":\"product\",\"lastProjectId\":\"\",\"lastProductKey\":\"\"}"
+      },
+      "tasks_after_product_guides": {
+        "shown": false
+      },
+      "tasks_after_product": {
+        "hash": "#/project/afe29f1b-d4a9-4eb5-9b4e-e1d3136df58a/tasks",
+        "activeGroup": "任务",
+        "scopeCount": 0,
+        "scopeVisible": false,
+        "dimButtons": [],
+        "productSelectCount": 0,
+        "productSelectVisible": false,
+        "scopeCollapsedNotice": "产品维度仅用于测试模块，已切回项目维度",
+        "localScope": "{\"dimension\":\"project\",\"lastProjectId\":\"\",\"lastProductKey\":\"\"}"
+      },
+      "test_returned": {
+        "hash": "#/project/afe29f1b-d4a9-4eb5-9b4e-e1d3136df58a/test-dashboard",
+        "activeGroup": "测试",
+        "scopeCount": 1,
+        "scopeVisible": true,
+        "dimButtons": [
+          {
+            "dim": "project",
+            "pressed": "true",
+            "text": "项目",
+            "visible": true
+          },
+          {
+            "dim": "product",
+            "pressed": "false",
+            "text": "产品",
+            "visible": true
+          }
+        ],
+        "productSelectCount": 0,
+        "productSelectVisible": false,
+        "scopeCollapsedNotice": null,
+        "localScope": "{\"dimension\":\"project\",\"lastProjectId\":\"\",\"lastProductKey\":\"\"}"
+      },
+      "pageErrors": []
+    },
+    "1024x768": {
+      "tasks_guides": {
+        "shown": true,
+        "count": 1,
+        "dialogs": [
+          {
+            "shown": true,
+            "label": "任务 · 使用向导",
+            "textHead": "任务 · 使用向导\n1 / 3\n认识「任务」\n待办任务的处理中枢：按项目管理待办，配合 AI 状态流转完成「处理 → 回传 → 审核 → 归档」闭环。\n左侧选择项目：下拉支持排序 / 置顶 / 重命名，任务按项目分组展示\n列表分「待办」与「已完成」两区，支持多选批量操作与优先级筛选\n每条任务可展开查看描述与 AI 处理",
+            "buttons": [
+              "关闭向导",
+              "第 1 步：认识「任务」",
+              "第 2 步：AI 状态与审核",
+              "第 3 步：效率技巧",
+              "跳过",
+              "上一步",
+              "下一步"
+            ],
+            "closedAfterSkip": true,
+            "localStorageKeysAfterSkip": [
+              "tasks.todoSort",
+              "mtask.accessToken",
+              "tasks.doneSort",
+              "settings.prefs",
+              "tasks.organizeToolId",
+              "tasks.fieldSort",
+              "tasks.density",
+              "mtask.guide.seen.tasks",
+              "tasks.smartCat",
+              "shelvedSort"
+            ]
+          }
+        ]
+      },
+      "tasks": {
+        "hash": "#/project/afe29f1b-d4a9-4eb5-9b4e-e1d3136df58a/tasks",
+        "activeGroup": "任务",
+        "scopeCount": 0,
+        "scopeVisible": false,
+        "dimButtons": [],
+        "productSelectCount": 0,
+        "productSelectVisible": false,
+        "scopeCollapsedNotice": null,
+        "localScope": null
+      },
+      "report_guide": {
+        "shown": true,
+        "count": 1,
+        "dialogs": [
+          {
+            "shown": true,
+            "label": "能力中心 · 使用向导",
+            "textHead": "能力中心 · 使用向导\n1 / 3\n认识「能力中心」\nAI 能力的执行面板：周报生成、项目计划导入、控制台日志统一由主容器承载。\n「AI 周报生成」：结合真实任务数据由 AI 撰写洞察并按内置 skill 版式合成\n「离线周报生成」：本地聚合数据按模板合成报表，不调用 AI\n生成的洞察摘要可勾选写入「收集箱」项目的一条",
+            "buttons": [
+              "关闭向导",
+              "第 1 步：认识「能力中心」",
+              "第 2 步：模板与导入",
+              "第 3 步：控制台与文档区",
+              "跳过",
+              "上一步",
+              "下一步"
+            ],
+            "closedAfterSkip": true,
+            "localStorageKeysAfterSkip": [
+              "mtask.accessToken",
+              "mtask.report.caps.order",
+              "tasks.organizeToolId",
+              "tasks.fieldSort",
+              "mtask.report.caps.customRecipes",
+              "mtask.guide.seen.tasks",
+              "tasks.smartCat",
+              "shelvedSort",
+              "tasks.todoSort",
+              "tasks.doneSort",
+              "mtask.report.caps.lastUsed",
+              "settings.prefs",
+              "mtask.report.cards.favorites",
+              "mtask.report.workbench.sheet",
+              "mtask.report.cards.view",
+              "tasks.density",
+              "mtask.report.cards.order",
+              "mtask.guide.seen.report",
+              "mtask.report.caps.sort"
+            ]
+          }
+        ]
+      },
+      "report": {
+        "hash": "#/project/afe29f1b-d4a9-4eb5-9b4e-e1d3136df58a/report",
+        "activeGroup": "项目",
+        "scopeCount": 0,
+        "scopeVisible": false,
+        "dimButtons": [],
+        "productSelectCount": 0,
+        "productSelectVisible": false,
+        "scopeCollapsedNotice": null,
+        "localScope": null
+      },
+      "test_dashboard_guides": {
+        "shown": false
+      },
+      "test_dashboard_project": {
+        "hash": "#/project/afe29f1b-d4a9-4eb5-9b4e-e1d3136df58a/test-dashboard",
+        "activeGroup": "测试",
+        "scopeCount": 1,
+        "scopeVisible": true,
+        "dimButtons": [
+          {
+            "dim": "project",
+            "pressed": "true",
+            "text": "项目",
+            "visible": true
+          },
+          {
+            "dim": "product",
+            "pressed": "false",
+            "text": "产品",
+            "visible": true
+          }
+        ],
+        "productSelectCount": 0,
+        "productSelectVisible": false,
+        "scopeCollapsedNotice": null,
+        "localScope": null
+      },
+      "test_dashboard_after_click_product": {
+        "hash": "#/project/afe29f1b-d4a9-4eb5-9b4e-e1d3136df58a/test-dashboard",
+        "activeGroup": "测试",
+        "scopeCount": 1,
+        "scopeVisible": true,
+        "dimButtons": [
+          {
+            "dim": "project",
+            "pressed": "false",
+            "text": "项目",
+            "visible": true
+          },
+          {
+            "dim": "product",
+            "pressed": "true",
+            "text": "产品",
+            "visible": true
+          }
+        ],
+        "productSelectCount": 1,
+        "productSelectVisible": true,
+        "scopeCollapsedNotice": null,
+        "localScope": "{\"dimension\":\"product\",\"lastProjectId\":\"\",\"lastProductKey\":\"\"}"
+      },
+      "test_map_guides": {
+        "shown": false
+      },
+      "test_map_after_product": {
+        "hash": "#/project/afe29f1b-d4a9-4eb5-9b4e-e1d3136df58a/test-map",
+        "activeGroup": "测试",
+        "scopeCount": 1,
+        "scopeVisible": true,
+        "dimButtons": [
+          {
+            "dim": "project",
+            "pressed": "false",
+            "text": "项目",
+            "visible": true
+          },
+          {
+            "dim": "product",
+            "pressed": "true",
+            "text": "产品",
+            "visible": true
+          }
+        ],
+        "productSelectCount": 1,
+        "productSelectVisible": true,
+        "scopeCollapsedNotice": null,
+        "localScope": "{\"dimension\":\"product\",\"lastProjectId\":\"\",\"lastProductKey\":\"\"}"
+      },
+      "tasks_after_product_guides": {
+        "shown": false
+      },
+      "tasks_after_product": {
+        "hash": "#/project/afe29f1b-d4a9-4eb5-9b4e-e1d3136df58a/tasks",
+        "activeGroup": "任务",
+        "scopeCount": 0,
+        "scopeVisible": false,
+        "dimButtons": [],
+        "productSelectCount": 0,
+        "productSelectVisible": false,
+        "scopeCollapsedNotice": "产品维度仅用于测试模块，已切回项目维度",
+        "localScope": "{\"dimension\":\"project\",\"lastProjectId\":\"\",\"lastProductKey\":\"\"}"
+      },
+      "test_returned": {
+        "hash": "#/project/afe29f1b-d4a9-4eb5-9b4e-e1d3136df58a/test-dashboard",
+        "activeGroup": "测试",
+        "scopeCount": 1,
+        "scopeVisible": true,
+        "dimButtons": [
+          {
+            "dim": "project",
+            "pressed": "true",
+            "text": "项目",
+            "visible": true
+          },
+          {
+            "dim": "product",
+            "pressed": "false",
+            "text": "产品",
+            "visible": true
+          }
+        ],
+        "productSelectCount": 0,
+        "productSelectVisible": false,
+        "scopeCollapsedNotice": null,
+        "localScope": "{\"dimension\":\"project\",\"lastProjectId\":\"\",\"lastProductKey\":\"\"}"
+      },
+      "pageErrors": []
+    }
+  }
+}
