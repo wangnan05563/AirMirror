@@ -1,0 +1,12 @@
+23:21:53.487 [auth] peer=SM-G9980 device=am-c342a9b8ae7a4d57 ver=1 caps=0x13 secure=true
+23:21:53.518 [p2a] state=requesting 已发送控制请求
+23:21:53.518 [decode] backend=FfmpegStreamDecoder
+23:22:01.004 [p2a] state=active 已授权 · ok
+23:22:01.825 [p2a] selftest home sent=true
+23:22:34.640 [code] 520740 ttl=60s
+23:22:34.641 [qr] airmirror://pair?id=pc-fcfae4c8b9bc04d7&t=520740&n=DESKTOP-N204S3J&h=192.168.1.209&p=41523
+23:23:34.757 [code] 270620 ttl=60s
+23:23:34.757 [qr] airmirror://pair?id=pc-fcfae4c8b9bc04d7&t=270620&n=DESKTOP-N204S3J&h=192.168.1.209&p=41523
+23:23:35.523 [p2a] state=stopped 被控端已停止 · user
+23:24:34.864 [code] 606744 ttl=60s
+23:24:34.864 [qr] airmirror://pair?id=pc-fcfae4c8b9bc04d7&t=606744&n=DESKTOP-N204S3J&h=192.168.1.209&p=41523

@@ -1,0 +1,50 @@
+23:38:34.597 [listen] port=41523 name=DESKTOP-N204S3J cap=917492
+23:38:34.598 [p2a] mode=controller 等待 Android 声明 CONTROL_P2A（手机需开启「允许被控制」）
+23:38:34.638 [code] 917492 ttl=60s
+23:38:34.638 [qr] airmirror://pair?id=pc-fcfae4c8b9bc04d7&t=917492&n=DESKTOP-N204S3J&h=192.168.1.209&p=41523
+23:38:34.860 提示：手机「投屏到电脑」填本机 IPv4 与上面的码；首次连接需在防火墙弹窗点「允许访问」。
+23:38:37.515 [error] HandshakeException: resume not supported by PC receiver
+23:38:37.516 [session] closed peer= decoded=0 rendered=0
+23:39:34.988 [code] 554199 ttl=60s
+23:39:34.988 [qr] airmirror://pair?id=pc-fcfae4c8b9bc04d7&t=554199&n=DESKTOP-N204S3J&h=192.168.1.209&p=41523
+23:39:35.671 [auth] peer=SM-G9980 device=am-c342a9b8ae7a4d57 ver=1 caps=0x13 secure=true
+23:39:35.791 [p2a] state=requesting 已发送控制请求
+23:39:35.791 [decode] backend=FfmpegStreamDecoder
+23:40:12.619 [p2a] state=timeout 控制请求超时
+23:40:27.646 [p2a] state=active 已授权 · ok
+23:40:35.052 [code] 089744 ttl=60s
+23:40:35.052 [qr] airmirror://pair?id=pc-fcfae4c8b9bc04d7&t=089744&n=DESKTOP-N204S3J&h=192.168.1.209&p=41523
+23:41:35.200 [code] 071677 ttl=60s
+23:41:35.201 [qr] airmirror://pair?id=pc-fcfae4c8b9bc04d7&t=071677&n=DESKTOP-N204S3J&h=192.168.1.209&p=41523
+23:42:35.340 [code] 531892 ttl=60s
+23:42:35.341 [qr] airmirror://pair?id=pc-fcfae4c8b9bc04d7&t=531892&n=DESKTOP-N204S3J&h=192.168.1.209&p=41523
+23:42:53.650 [p2a] state=stopped 被控端已停止 · user
+23:43:35.495 [code] 188608 ttl=60s
+23:43:35.495 [qr] airmirror://pair?id=pc-fcfae4c8b9bc04d7&t=188608&n=DESKTOP-N204S3J&h=192.168.1.209&p=41523
+23:43:52.378 [session] closed peer=SM-G9980 decoded=1708 rendered=1708
+23:44:00.302 [auth] peer=SM-G9980 device=am-c342a9b8ae7a4d57 ver=1 caps=0x13 secure=true
+23:44:00.302 [p2a] state=requesting 已发送控制请求
+23:44:00.302 [decode] backend=FfmpegStreamDecoder
+23:44:35.594 [code] 113911 ttl=60s
+23:44:35.594 [qr] airmirror://pair?id=pc-fcfae4c8b9bc04d7&t=113911&n=DESKTOP-N204S3J&h=192.168.1.209&p=41523
+23:44:37.223 [p2a] state=timeout 控制请求超时
+23:44:51.891 [p2a] state=active 已授权 · ok
+23:45:35.713 [code] 148396 ttl=60s
+23:45:35.713 [qr] airmirror://pair?id=pc-fcfae4c8b9bc04d7&t=148396&n=DESKTOP-N204S3J&h=192.168.1.209&p=41523
+23:46:35.816 [code] 482377 ttl=60s
+23:46:35.816 [qr] airmirror://pair?id=pc-fcfae4c8b9bc04d7&t=482377&n=DESKTOP-N204S3J&h=192.168.1.209&p=41523
+23:47:35.930 [code] 692880 ttl=60s
+23:47:35.930 [qr] airmirror://pair?id=pc-fcfae4c8b9bc04d7&t=692880&n=DESKTOP-N204S3J&h=192.168.1.209&p=41523
+23:48:36.038 [code] 628685 ttl=60s
+23:48:36.038 [qr] airmirror://pair?id=pc-fcfae4c8b9bc04d7&t=628685&n=DESKTOP-N204S3J&h=192.168.1.209&p=41523
+23:49:36.150 [code] 762375 ttl=60s
+23:49:36.150 [qr] airmirror://pair?id=pc-fcfae4c8b9bc04d7&t=762375&n=DESKTOP-N204S3J&h=192.168.1.209&p=41523
+23:50:36.272 [code] 684365 ttl=60s
+23:50:36.272 [qr] airmirror://pair?id=pc-fcfae4c8b9bc04d7&t=684365&n=DESKTOP-N204S3J&h=192.168.1.209&p=41523
+23:51:36.384 [code] 940370 ttl=60s
+23:51:36.384 [qr] airmirror://pair?id=pc-fcfae4c8b9bc04d7&t=940370&n=DESKTOP-N204S3J&h=192.168.1.209&p=41523
+23:51:41.964 [p2a] state=stopped 已停止 · user
+23:52:36.534 [code] 579054 ttl=60s
+23:52:36.534 [qr] airmirror://pair?id=pc-fcfae4c8b9bc04d7&t=579054&n=DESKTOP-N204S3J&h=192.168.1.209&p=41523
+23:53:36.690 [code] 213617 ttl=60s
+23:53:36.690 [qr] airmirror://pair?id=pc-fcfae4c8b9bc04d7&t=213617&n=DESKTOP-N204S3J&h=192.168.1.209&p=41523

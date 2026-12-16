@@ -1,0 +1,10 @@
+12-16 23:44:21.049 I/AirMirrorCapture(29636): p2a control op=control_request error=none
+12-16 23:44:21.097 D/AirMirrorP2AOverlay(29636): allowAt=912,1869 size=352x192 denyAt=344,56
+12-16 23:45:51.722 I/AirMirrorCapture(29636): p2a control op=input error=none
+12-16 23:46:08.650 I/AirMirrorCapture(29636): p2a control op=input error=none
+12-16 23:46:24.839 I/AirMirrorCapture(29636): p2a control op=input error=none
+12-16 23:49:37.353 I/AirMirrorCapture(29636): p2a control op=input error=none
+12-16 23:50:15.041 I/AirMirrorCapture(29636): p2a control op=input error=none
+12-16 23:51:40.123 I/AirMirrorCapture(29636): p2a control op=input error=none
+12-16 23:51:40.137 I/AirMirrorCapture(29636): p2a control op=input error=none
+12-16 23:52:02.699 I/AirMirrorCapture(29636): p2a control op=control_stop error=none
