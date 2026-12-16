@@ -22,8 +22,10 @@ class P2AControlOverlayCopyTest {
     @Test
     fun `active banner names controller and offers stop`() {
         assertEquals("电脑正在控制本机", P2AControlOverlayCopy.activeTitle())
-        assertTrue(P2AControlOverlayCopy.activeDetail("客厅电脑").contains("客厅电脑"))
-        assertEquals("停止", P2AControlOverlayCopy.stopLabel())
+        // T09022：设备名与停止说明只进读屏描述，不再出现在顶部可见文案里。
+        assertEquals("控制设备：客厅电脑", P2AControlOverlayCopy.activeDetail("客厅电脑"))
+        assertFalse(P2AControlOverlayCopy.activeDetail("客厅电脑").contains("可随时停止"))
+        assertEquals("停止控制", P2AControlOverlayCopy.stopLabel())
         assertTrue(P2AControlOverlayCopy.stopDescription().contains("立即释放"))
         assertTrue(P2AControlOverlayCopy.denyDescription().contains("不会再次弹窗"))
     }

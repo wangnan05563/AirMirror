@@ -28,9 +28,10 @@ object P2AControlOverlayCopy {
 
     fun activeTitle(): String = "电脑正在控制本机"
 
-    fun activeDetail(from: String): String = "控制设备：${clip(from)} · 可随时停止"
+    /** 仅用于读屏描述；顶部横幅只显示 activeTitle，不再把设备名和冗余提示挤进可见文案。 */
+    fun activeDetail(from: String): String = "控制设备：${clip(from)}"
 
-    fun stopLabel(): String = "停止"
+    fun stopLabel(): String = "停止控制"
 
     fun stopDescription(): String = "停止远程控制，立即释放鼠标与手势"
 

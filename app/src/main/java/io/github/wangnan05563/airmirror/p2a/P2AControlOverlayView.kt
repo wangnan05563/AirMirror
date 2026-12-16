@@ -3,22 +3,30 @@ package io.github.wangnan05563.airmirror.p2a
 import android.content.Context
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.appcompat.widget.TooltipCompat
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.DrawableCompat
+import io.github.wangnan05563.airmirror.R
 import io.github.wangnan05563.airmirror.ui.A11y
 import io.github.wangnan05563.airmirror.ui.Theme
+import io.github.wangnan05563.airmirror.ui.TvFocus
 
 /**
- * P2A 被控端 overlay（FR-15 / AC-15 / AC-19）：
+ * P2A 被控端 overlay（FR-15 / AC-15 / AC-19 / T09022）：
  * - 请求态：全屏遮罩 + 设备/来源/操作范围 + 30 秒倒计时，默认焦点在「拒绝」；
- * - 控制态：顶部常驻 banner + 一块 48dp 的「停止」，任何时刻都能 1 秒内退出；
+ * - 控制态：顶部紧凑常驻提示框，仅保留一句状态 + 无文字停止图标，支持拖拽到屏幕任意位置；
  * - 只由 AccessibilityService 以 TYPE_ACCESSIBILITY_OVERLAY 挂载，不申请 SYSTEM_ALERT_WINDOW。
  */
 class P2AControlOverlayView(context: Context) : FrameLayout(context) {
@@ -26,6 +34,14 @@ class P2AControlOverlayView(context: Context) : FrameLayout(context) {
     var onAllow: (() -> Unit)? = null
     var onDeny: (() -> Unit)? = null
     var onStop: (() -> Unit)? = null
+    var onBannerDragStart: (() -> Unit)? = null
+    var onBannerDrag: ((dx: Int, dy: Int) -> Unit)? = null
+    var onBannerDragEnd: (() -> Unit)? = null
+
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+    private var bannerDragDownX = 0f
+    private var bannerDragDownY = 0f
+    private var bannerDragging = false
 
     private val promptLayer: FrameLayout
     private val promptCard: LinearLayout
@@ -118,31 +134,51 @@ class P2AControlOverlayView(context: Context) : FrameLayout(context) {
             visibility = View.GONE
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14), dp(8), dp(8), dp(8))
-            background = rounded(Theme.SCRIM_STRONG, Theme.RADIUS_CARD_DP)
+            // T09022：只容纳一句状态和一枚 36dp 图标按钮；内边距压到 4dp，整条约 44dp 高。
+            setPadding(dp(12), dp(4), dp(4), dp(4))
+            background = rounded(Theme.SCRIM_STRONG, Theme.RADIUS_DIALOG_DP)
+            setOnTouchListener { _, event -> handleBannerTouch(event) }
         }
-        bannerText = bodyText(Theme.PHONE_TITLE_SP, Theme.TEXT_PRIMARY, bold = true).apply {
-            maxLines = Int.MAX_VALUE
+        bannerText = bodyText(bannerTextSize(context), Theme.TEXT_ON_DARK, bold = true).apply {
+            maxLines = 2
+            ellipsize = null
+            includeFontPadding = false
         }
         A11y.liveStatus(bannerText)
-        stopAction = actionButton(P2AControlOverlayCopy.stopLabel(), Theme.DANGER).apply {
+        stopAction = Button(context).apply {
+            text = ""
+            isAllCaps = false
+            minWidth = dp(36)
+            minHeight = dp(36)
+            minimumWidth = dp(36)
+            minimumHeight = dp(36)
+            setPadding(0, 0, 0, 0)
+            gravity = Gravity.CENTER
+            stateListAnimator = null
+            background = rounded(Theme.DANGER, 18)
             A11y.describe(this, P2AControlOverlayCopy.stopDescription())
+            TooltipCompat.setTooltipText(this, P2AControlOverlayCopy.stopLabel())
+            applyStopIcon()
             setOnClickListener { onStop?.invoke() }
         }
-        banner.addView(bannerText, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        banner.addView(stopAction, LinearLayout.LayoutParams(
+        banner.addView(bannerText, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
-        ).apply { leftMargin = dp(10) })
-        addView(banner, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.TOP).apply {
-            leftMargin = dp(10)
-            rightMargin = dp(10)
-            topMargin = dp(10)
+        ))
+        banner.addView(stopAction, LinearLayout.LayoutParams(dp(36), dp(36)).apply {
+            marginStart = dp(8)
         })
+        // 宽度按内容收缩；窗口位置由 Controller 按屏幕宽度居中/拖拽，不再用内边距占位。
+        addView(banner, LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.TOP or Gravity.START,
+        ))
     }
 
     fun showRequest(from: String, seconds: Int = P2AControlOverlayCopy.COUNTDOWN_SECONDS) {
         visibility = View.VISIBLE
+        bannerDragging = false
         promptLayer.visibility = View.VISIBLE
         banner.visibility = View.GONE
         deviceText.text = P2AControlOverlayCopy.requestDevice(from)
@@ -184,8 +220,13 @@ class P2AControlOverlayView(context: Context) : FrameLayout(context) {
         promptLayer.visibility = View.GONE
         banner.visibility = View.VISIBLE
         stopAction.visibility = View.VISIBLE
-        bannerText.text = "${P2AControlOverlayCopy.activeTitle()} · ${P2AControlOverlayCopy.activeDetail(from)}"
-        A11y.describe(bannerText, "${P2AControlOverlayCopy.activeTitle()}，$from。${P2AControlOverlayCopy.stopDescription()}")
+        // 可见文案只保留核心状态；控制设备与停止说明交给读屏描述，避免横幅被撑大。
+        bannerText.text = P2AControlOverlayCopy.activeTitle()
+        A11y.describe(
+            bannerText,
+            "${P2AControlOverlayCopy.activeTitle()}，${P2AControlOverlayCopy.activeDetail(from)}。" +
+                P2AControlOverlayCopy.stopDescription(),
+        )
         A11y.announce(bannerText, "电脑正在控制本机，可点停止立即退出", "p2a-active")
     }
 
@@ -199,6 +240,7 @@ class P2AControlOverlayView(context: Context) : FrameLayout(context) {
     }
 
     fun hideAll() {
+        bannerDragging = false
         promptLayer.visibility = View.GONE
         banner.visibility = View.GONE
         visibility = View.GONE
@@ -218,10 +260,62 @@ class P2AControlOverlayView(context: Context) : FrameLayout(context) {
 
     internal fun bannerTextView(): TextView = bannerText
 
+    internal fun bannerView(): LinearLayout = banner
+
     override fun onDetachedFromWindow() {
         hideAll()
         super.onDetachedFromWindow()
     }
+
+    /** T09022：提示框任意空白/文案区域可拖拽；停止按钮作为子控件优先消费点击，不会误触发拖拽。 */
+    private fun handleBannerTouch(event: MotionEvent): Boolean {
+        if (!bannerVisible()) return false
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                bannerDragDownX = event.rawX
+                bannerDragDownY = event.rawY
+                bannerDragging = false
+                return true
+            }
+
+            MotionEvent.ACTION_MOVE -> {
+                val dx = event.rawX - bannerDragDownX
+                val dy = event.rawY - bannerDragDownY
+                if (!bannerDragging && dx * dx + dy * dy >= (touchSlop * touchSlop).toFloat()) {
+                    bannerDragging = true
+                    onBannerDragStart?.invoke()
+                }
+                if (bannerDragging) onBannerDrag?.invoke(dx.toInt(), dy.toInt())
+                return true
+            }
+
+            MotionEvent.ACTION_UP,
+            MotionEvent.ACTION_CANCEL,
+            -> {
+                if (bannerDragging) {
+                    bannerDragging = false
+                    onBannerDragEnd?.invoke()
+                }
+                return true
+            }
+
+            else -> return true
+        }
+    }
+
+    private fun Button.applyStopIcon() {
+        val icon = ContextCompat.getDrawable(context, R.drawable.ic_control_stop)?.mutate() ?: return
+        DrawableCompat.setTint(icon, Theme.TEXT_ON_DARK)
+        // 与 ControlOverlayView 一致：用 InsetDrawable 把 24dp 图标在 36dp 圆内居中，
+        // 空文本的 Button 不依赖 gravity 排 compound drawable，避免实测偏左。
+        val box = dp(36)
+        val inset = ((box - icon.intrinsicWidth) / 2).coerceAtLeast(0)
+        setCompoundDrawablesWithIntrinsicBounds(InsetDrawable(icon, inset, 0, inset, 0), null, null, null)
+    }
+
+    /** 手机 12sp / TV 24sp，与顶部控制浮层已签字的紧凑规范一致（T08730）。 */
+    private fun bannerTextSize(context: Context): Float =
+        if (TvFocus.isTvMode(context)) 24f else Theme.PHONE_BUTTON_COMPACT_SP
 
     private fun bodyText(sizeSp: Float, color: Int, bold: Boolean = false): TextView = TextView(context).apply {
         setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
