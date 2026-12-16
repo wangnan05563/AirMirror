@@ -7,7 +7,7 @@
 
 | 项 | 取值 |
 | --- | --- |
-| 默认位置 | 屏幕最上方边缘（`y=0`），水平居中；手机/平板左右至少保留 `10dp` 安全边距 |
+| 默认位置 | 紧贴状态栏/挖孔下方（`y = 顶部系统栏安全 inset`），水平居中；手机/平板左右至少保留 `10dp` 安全边距 |
 | 宽度 | 按内容收缩（`WRAP_CONTENT` 实测后显式设置窗口宽度），上限为 `屏宽 - 2×10dp` |
 | 高度 | 约 `44dp`（上下内边距各 `4dp` + `36dp` 图标按钮；411dp/420dpi 渲染实测 `404×114px`，约 `154×43dp`） |
 | 背景 | `Theme.SCRIM_STRONG`（90% 不透明深色）+ `Theme.RADIUS_DIALOG_DP`（24dp）圆角胶囊，轻量半透明、避免压住画面 |
@@ -27,14 +27,14 @@
 - `P2AControlOverlayController.kt`
   - **请求态/授权弹窗**：保持全屏 `MATCH_PARENT × MATCH_PARENT` 且可聚焦，展示遮罩、范围与「拒绝/允许」；
   - **控制态/终态**：窗口切成内容大小（按实测宽高设置 `LayoutParams.width/height`），并加 `FLAG_NOT_FOCUSABLE` + `FLAG_NOT_TOUCH_MODAL`，窗口仅覆盖提示框本身——提示框外触摸与返回键穿透到底层应用，同时窗口不抢焦点；
-  - 默认位置：`P2AControlOverlayGeometry.defaultPosition()` 按 `x=(screenWidth-bannerWidth)/2` 居中并夹在左右 `10dp` 安全边距内，`y=0` 紧贴顶部；
+  - 默认位置：`P2AControlOverlayGeometry.defaultPosition()` 按 `x=(screenWidth-bannerWidth)/2` 居中并夹在左右 `10dp` 安全边距内；顶部偏移取状态栏与挖孔安全 inset（API 30+ 读 `WindowManager.currentWindowMetrics.windowInsets`，低版本回退 `status_bar_height` 资源），避免与状态栏同带及向下拖拽被系统通知栏手势抢占；
   - 每次进入控制态重置为顶部居中；同一控制会话内用户拖拽后保留位置，终止提示若未拖拽则重新居中，已拖拽则保留并夹紧。
 
 ## 3. 拖拽交互与边界
 
 - 触发范围：提示框任意文案/空白区域（`banner` 根布局 `OnTouchListener`）；`stopAction` 是子按钮，优先消费点击，不会误触发拖拽。
 - 判定：`ACTION_DOWN` 记录 `rawX/rawY`，位移超过系统 `touchSlop` 后开始拖拽；`ACTION_MOVE` 把「按下点到当前点的总位移」交给 Controller，按 `dragStart + (dx,dy)` 更新窗口 `LayoutParams.x/y` 并调用 `WindowManager.updateViewLayout`，无额外动画延迟。
-- 边界（`P2AControlOverlayGeometry.clamp()`）：`x ∈ [0, screenWidth - bannerWidth]`、`y ∈ [0, screenHeight - bannerHeight]`；不允许拖出屏幕外，不回弹、不自动吸边，松手停在用户放置处。
+- 边界（`P2AControlOverlayGeometry.clamp()`）：水平 `x ∈ [0, screenWidth - bannerWidth]`；垂直 `y ∈ [safeTop, screenHeight - bannerHeight - safeBottom]`，其中 `safeTop/safeBottom` 为状态栏/挖孔与导航栏安全 inset；不允许拖出屏幕或压住系统栏，不回弹、不自动吸边，松手停在用户放置处。
 - 拖拽期间若提示框变宽（例如切到终态文案），在保留原位置的基础上重新夹紧，保证不越界。
 
 ## 4. 验证与证据
@@ -53,12 +53,13 @@
 
 | 验收项 | 结果 |
 | --- | --- |
-| 提示框默认位于屏幕正上方，左右留有间距 | 通过（`y=0`、水平居中、左右 ≥10dp） |
+| 提示框默认位于屏幕正上方，左右留有间距 | 通过（贴状态栏下方居中、左右 ≥10dp，避让系统栏/挖孔） |
 | 停止按钮为无名称开源图标 | 通过（`text=""`、`ic_control_stop`、36dp 红圆按钮，tooltip/读屏名保留） |
 | 文字内容简短 | 通过（仅显示 `电脑正在控制本机`，设备名/说明移到读屏） |
-| 支持自由拖拽且遮挡明显减弱 | 通过（横幅实测约 154×43dp 胶囊 + 窗口不抢焦点、窗外触摸穿透；拖拽在屏幕内任意位置不越界） |
+| 支持自由拖拽且遮挡明显减弱 | 通过（横幅实测约 154×43dp 胶囊 + 窗口不抢焦点、窗外触摸穿透；拖拽避让系统栏且在可用区域内自由移动） |
 
-## 6. 未覆盖/后续人工抽查
+## 6. 真机验收记录
 
-1. 本轮未接物理真机或模拟器做鼠标注入下的实际拖拽手感验收；Robolectric 单测覆盖了拖拽回调、窗口参数切换与边界夹紧，但真机 `WindowManager.updateViewLayout` 逐帧重排与 PC 鼠标 `GestureDescription` 拖拽仍建议人工抽查：请求 → 允许 → 拖到屏幕底部/右边缘 → 停止，确认不卡顿、不出屏、停止按钮可点。
-2. 状态栏/挖孔区域：默认 `y=0` 紧贴屏幕物理顶部，真机不同挖孔/状态栏高度下的观感需按实际机型抽查；若需要避让，可在 `P2AControlOverlayGeometry` 通过顶部安全 inset 作为 `topMarginPx` 调整。
+1. 2026-12-17 Galaxy S21 5G（Android 15，1440×3200，640dpi）真机补验发现：默认 `y=0` 与状态栏同带，向下拖拽被系统通知栏手势抢占；拖到右下角压住三键导航栏。已修复为状态栏/挖孔与导航栏安全 inset 避让，并补充真机复验截图。
+2. 历史 Robolectric 渲染证据仍保留：`docs/assets/t09022-p2a-overlay-20261217/`；真机修复前后记录与截图见同目录 `real-device-20261217.md` 及 `real-device-fix-20261217.md`。
+3. PC 鼠标 `GestureDescription` 真实拖拽仍未单独执行；T06622 授权迟到激活为独立缺陷，未在本任务中修复。

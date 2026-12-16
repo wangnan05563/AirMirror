@@ -8,6 +8,7 @@ import android.os.Looper
 import android.util.Log
 import android.view.Gravity
 import android.view.View
+import android.view.WindowInsets
 import android.view.WindowManager
 import androidx.annotation.RequiresApi
 import kotlin.math.roundToInt
@@ -39,6 +40,8 @@ class P2AControlOverlayController(private val service: AccessibilityService) {
     private var bannerWidth = 0
     private var bannerHeight = 0
     private var bannerPosition = P2AControlOverlayPosition(0, 0)
+    private var bannerSafeTop = 0
+    private var bannerSafeBottom = 0
     private var dragStartX = 0
     private var dragStartY = 0
 
@@ -183,7 +186,12 @@ class P2AControlOverlayController(private val service: AccessibilityService) {
         val screenWidth = metrics.widthPixels.coerceAtLeast(1)
         val screenHeight = metrics.heightPixels.coerceAtLeast(1)
         val sideMarginPx = (P2AControlOverlayGeometry.DEFAULT_SIDE_MARGIN_DP * metrics.density).roundToInt()
-        val topMarginPx = (P2AControlOverlayGeometry.DEFAULT_TOP_MARGIN_DP * metrics.density).roundToInt()
+        val insets = systemBarSafeInsets()
+        bannerSafeTop = insets.first
+        bannerSafeBottom = insets.second
+        val defaultTopMarginPx = (P2AControlOverlayGeometry.DEFAULT_TOP_MARGIN_DP * metrics.density).roundToInt()
+        val topMarginPx = maxOf(defaultTopMarginPx, bannerSafeTop)
+        Log.i(TAG, "banner safe insets top=$bannerSafeTop bottom=$bannerSafeBottom screen=${screenWidth}x${screenHeight}")
         val maxBannerWidth = (screenWidth - sideMarginPx * 2).coerceAtLeast(1)
         current.measure(
             View.MeasureSpec.makeMeasureSpec(maxBannerWidth, View.MeasureSpec.AT_MOST),
@@ -209,6 +217,8 @@ class P2AControlOverlayController(private val service: AccessibilityService) {
                 screenHeight = screenHeight,
                 bannerWidth = bannerWidth,
                 bannerHeight = bannerHeight,
+                safeTopPx = bannerSafeTop,
+                safeBottomPx = bannerSafeBottom,
             )
         }
         params.width = bannerWidth
@@ -237,6 +247,8 @@ class P2AControlOverlayController(private val service: AccessibilityService) {
             screenHeight = metrics.heightPixels.coerceAtLeast(1),
             bannerWidth = bannerWidth,
             bannerHeight = bannerHeight,
+            safeTopPx = bannerSafeTop,
+            safeBottomPx = bannerSafeBottom,
         )
         if (next == bannerPosition) return
         bannerDragged = true
@@ -271,6 +283,43 @@ class P2AControlOverlayController(private val service: AccessibilityService) {
             params.layoutInDisplayCutoutMode =
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
+    }
+
+    /**
+     * 真机实测（Galaxy S21 / Android 15）：默认 y=0 与状态栏同带，拖拽会被系统通知栏手势抢占；
+     * 拖到右下角又会压住三键导航栏。因此控制态默认与拖拽边界均避让系统栏/挖孔安全区。
+     */
+    private fun systemBarSafeInsets(): Pair<Int, Int> {
+        val resources = service.resources
+        val density = resources.displayMetrics.density
+        val fallbackTop = dimensionPx(resources, "status_bar_height", (24 * density).roundToInt())
+        val fallbackBottom = dimensionPx(resources, "navigation_bar_height", (48 * density).roundToInt())
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val windowInsets = runCatching {
+                windowManager.currentWindowMetrics.windowInsets
+            }.getOrNull()
+            if (windowInsets != null) {
+                val systemBars = windowInsets.getInsetsIgnoringVisibility(
+                    WindowInsets.Type.statusBars() or WindowInsets.Type.displayCutout()
+                )
+                val navigationBars = windowInsets.getInsetsIgnoringVisibility(
+                    WindowInsets.Type.navigationBars()
+                )
+                val top = if (systemBars.top > 0) systemBars.top else fallbackTop
+                val bottom = if (navigationBars.bottom > 0) navigationBars.bottom else fallbackBottom
+                return top to bottom
+            }
+        }
+        return fallbackTop to fallbackBottom
+    }
+
+    private fun dimensionPx(
+        resources: android.content.res.Resources,
+        name: String,
+        fallbackPx: Int,
+    ): Int {
+        val id = resources.getIdentifier(name, "dimen", "android")
+        return if (id > 0) resources.getDimensionPixelSize(id) else fallbackPx
     }
 
     companion object {

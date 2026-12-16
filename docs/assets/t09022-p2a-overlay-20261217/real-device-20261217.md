@@ -2,13 +2,13 @@
 
 ## 环境与安装包
 
-- 手机：Samsung SM-G9980（`R5CR716VVEM`），Android 15 / API 35，屏幕 1440×3200，density override 640（1dp=4px）。
+- 手机：Samsung Galaxy S21 5G，Android 15 / API 35，屏幕 1440×3200，density override 640（1dp=4px）。
 - 测试包来源：`9e45b82`（T09022 实现提交）在 G10 用 JDK 17 重新执行 `:app:assembleDebug` 构建，覆盖安装真机（`adb install -r`，保留原数据）。
   - 产物：`AirMirror-0.1.0-m0-universal-debug.apk`，7,749,355 bytes
   - `versionCode=261214001`，`versionName=0.1.0-m0`
   - SHA-256：`5A051E86833DF6C7A821E9E6993132FABCD02696A69E70CC2BAA92407E70C868`
   - 校验 dex：`classes15/classes6` 含 `停止控制`、`ic_control_stop`，不含 `可随时停止`（与旧包区分）。
-- PC 接收端：N204（`DESKTOP-N204S3J`）运行 `pc-client` headless 接收（`--receive p2a ... width 432 height 960 fps 6 bitrate 1500 port 41523`），手机 `adb reverse tcp:41524 tcp:41523`。
+- PC 接收端：测试 PC 运行 `pc-client` headless 接收（`--receive p2a ... width 432 height 960 fps 6 bitrate 1500 port 41523`），手机 `adb reverse tcp:41524 tcp:41523`。
 - 触摸注入：`adb shell input swipe/tap`（Android InputManager 真实触摸事件）；未单独用 PC 鼠标拖拽（见「未覆盖」）。
 
 ## 验收步骤与结果
@@ -28,7 +28,7 @@
 
 观感记录：`y=0` 使提示框与状态栏处于同一水平带；本机截图里居中落在左侧时间/通知图标与右侧信号/电量图标之间，未压住时间与电量，但占据状态栏中部通知区。展开通知栏时遮住左侧运营商文字。是否接受需产品确认；如需避让，建议把状态栏/挖孔安全 inset 作为顶部偏移。
 
-授权延迟（T06622）复现：点击允许后 PC 日志仍先保持 `[p2a] state=requesting`，约 15s 后转 `[p2a] state=timeout`，之后（约 40–60s）才迟到转为 `[p2a] state=active peer=SM-G9980`；T09022 未修复该缺陷。
+授权延迟（T06622）复现：点击允许后 PC 日志仍先保持 `[p2a] state=requesting`，约 15s 后转 `[p2a] state=timeout`，之后（约 40–60s）才迟到转为 `[p2a] state=active peer=<手机设备名>`；T09022 未修复该缺陷。
 
 ### 2. 触摸拖拽与边界夹紧
 
@@ -47,7 +47,7 @@
 ### 3. 点击停止图标
 
 - 在右下角位置点击红色停止图标中心 `(1352,3099)`。
-- PC 日志：`[p2a] state=stopped`（用户停止），`ctrl=2`；`state=stopped peer=SM-G9980` 持续保持。
+- PC 日志：`[p2a] state=stopped`（用户停止），`ctrl=2`；`state=stopped peer=<手机设备名>` 持续保持。
 - 手机截图：[`t09022-real-device-stopped-banner-gone.png`](t09022-real-device-stopped-banner-gone.png) 中横幅已消失。
 - `dumpsys window`：该无障碍窗变为 `mViewVisibility=0x8`、`mHasSurface=false`、`isOnScreen=false`（控制器复用同一 View，`hide()` 将视图置 GONE；窗口壳仍缓存在 WindowManager，但不可见且不接收触摸）。
 - 结论：停止点击生效，权限释放与 PC `stopped` 状态一致。

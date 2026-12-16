@@ -44,7 +44,8 @@ class P2AControlOverlayControllerTest {
             assertTrue("提示框仍占满屏幕宽：${active.width}/${metrics.widthPixels}", active.width < metrics.widthPixels * 0.7f)
             assertTrue("提示框过高：${active.height}px", active.height <= (48 * metrics.density).toInt())
             assertEquals((metrics.widthPixels - active.width) / 2, active.x)
-            assertEquals(0, active.y)
+            assertTrue("提示框未避让顶部系统栏：y=${active.y}", active.y > 0)
+            assertTrue("提示框默认位置过低：y=${active.y}", active.y < metrics.heightPixels * 0.2f)
         } finally {
             controller.destroy()
         }

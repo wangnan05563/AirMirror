@@ -37,6 +37,45 @@ class P2AControlOverlayGeometryTest {
     }
 
     @Test
+    fun `clamp respects status bar and navigation bar safe insets`() {
+        val topLeft = P2AControlOverlayGeometry.clamp(
+            rawX = -120,
+            rawY = -40,
+            screenWidth = 1440,
+            screenHeight = 3200,
+            bannerWidth = 569,
+            bannerHeight = 176,
+            safeTopPx = 144,
+            safeBottomPx = 126,
+        )
+        assertEquals(P2AControlOverlayPosition(0, 144), topLeft)
+
+        val bottomRight = P2AControlOverlayGeometry.clamp(
+            rawX = 5000,
+            rawY = 5000,
+            screenWidth = 1440,
+            screenHeight = 3200,
+            bannerWidth = 569,
+            bannerHeight = 176,
+            safeTopPx = 144,
+            safeBottomPx = 126,
+        )
+        assertEquals(P2AControlOverlayPosition(871, 3200 - 176 - 126), bottomRight)
+
+        val middle = P2AControlOverlayGeometry.clamp(
+            rawX = 600,
+            rawY = 1512,
+            screenWidth = 1440,
+            screenHeight = 3200,
+            bannerWidth = 569,
+            bannerHeight = 176,
+            safeTopPx = 144,
+            safeBottomPx = 126,
+        )
+        assertEquals(P2AControlOverlayPosition(600, 1512), middle)
+    }
+
+    @Test
     fun `clamp keeps banner fully on screen without spring back`() {
         val leftTop = P2AControlOverlayGeometry.clamp(
             rawX = -120,
