@@ -81,6 +81,9 @@ import io.github.wangnan05563.airmirror.receiver.ReceiverService
 import io.github.wangnan05563.airmirror.receiver.ReceiverSession
 import kotlin.concurrent.thread
 
+private const val TAG_HOME_ONLY = "home-only"
+
+
 /**
  * 接收端待连接页（PRD §11.2）：设备名居中最上方，二维码与 6 位投屏码并列，下方两行引导文案；
  * 投屏中整屏只保留画面，仅在连接成功时叠加 3 秒设备名。
@@ -554,22 +557,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             // setLetterSpacing 是 API 21：接收端硬下限 19，4.4 上不能在这里崩
             if (Build.VERSION.SDK_INT >= 21) letterSpacing = 0.02f
         }
-        // UI-07：设备名旁加 24dp 单色青绿线性标记；平台 Canvas 绘制，不新增位图。
-        val nameRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        nameRow.addView(
-            BrandMarkView(this).apply { A11y.decorative(this) },
-            LinearLayout.LayoutParams(
-                Theme.dp(this@ReceiverActivity, Theme.SPACE_XL_DP),
-                Theme.dp(this@ReceiverActivity, Theme.SPACE_XL_DP),
-            ).apply { marginEnd = Theme.dp(this@ReceiverActivity, Theme.SPACE_SM_DP) },
-        )
-        nameRow.addView(deviceNameText, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT,
-        ))
+        val nameRow = buildNameRow()
         mainArea.addView(nameRow, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT,
             LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -616,6 +604,57 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         activeCode = codeA
         inactiveCode = codeB
 
+        val visualRow = buildVisualRow(side)
+        mainArea.addView(visualRow, matchWidth().apply {
+            if (TvLayoutSpec.usePairRow(isTv, resources.configuration.screenWidthDp)) {
+                topMargin = Theme.dp(this@ReceiverActivity, Theme.SPACE_LG_DP)
+            }
+        })
+        buildPinArea()
+        mainArea.addView(pinArea, matchWidth().apply { topMargin = Theme.dp(this@ReceiverActivity, Theme.SPACE_LG_DP) })
+        waiting.addView(mainArea, matchWidth())
+
+        // PRD UI-02 / §7.3：次要入口收进「更多信息」，与主区间距 ≥24dp，不与二维码争夺视觉中心。
+        moreInfoToggle = TextView(this).apply {
+            text = MORE_INFO_LABEL
+            textSize = FocusPolicy.bodySp(isTv)
+            setTextColor(Theme.TEXT_SECONDARY)
+            gravity = Gravity.CENTER
+            A11y.describe(this, A11yCopy.moreInfo(false))
+            setPadding(0, Theme.dp(this@ReceiverActivity, Theme.SPACE_SM_DP), 0, Theme.dp(this@ReceiverActivity, Theme.SPACE_SM_DP))
+            setOnClickListener { toggleMoreInfo() }
+            UiKit.touchTarget(this)
+        }
+        waiting.addView(moreInfoToggle, matchWidth().apply { topMargin = Theme.dp(this@ReceiverActivity, Theme.SPACE_XL_DP) })
+        waiting.addView(buildMoreInfoBody(), matchWidth())
+
+        // FS-12 本机等级 + FS-05 四道门结论：探测要遍历解码器和显示模式表，放后台算完再回填到设置页
+        Thread { probeLocalQuality() }.start()
+        return waiting
+    }
+
+    /** 设备名行：品牌标记 + 设备名文本。 */
+    private fun buildNameRow(): LinearLayout {
+        // UI-07：设备名旁加 24dp 单色青绿线性标记；平台 Canvas 绘制，不新增位图。
+        val nameRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        nameRow.addView(
+            BrandMarkView(this).apply { A11y.decorative(this) },
+            LinearLayout.LayoutParams(
+                Theme.dp(this@ReceiverActivity, Theme.SPACE_XL_DP),
+                Theme.dp(this@ReceiverActivity, Theme.SPACE_XL_DP),
+            ).apply { marginEnd = Theme.dp(this@ReceiverActivity, Theme.SPACE_SM_DP) },
+        )
+        nameRow.addView(deviceNameText, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+        ))
+        return nameRow
+    }
+
+    private fun buildVisualRow(side: Int): LinearLayout {
         val pairRow = TvLayoutSpec.usePairRow(isTv, resources.configuration.screenWidthDp)
         val visualRow = LinearLayout(this).apply {
             orientation = if (pairRow) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
@@ -637,10 +676,10 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
                 topMargin = Theme.dp(this@ReceiverActivity, Theme.SPACE_LG_DP)
             })
         }
-        mainArea.addView(visualRow, matchWidth().apply {
-            if (pairRow) topMargin = Theme.dp(this@ReceiverActivity, Theme.SPACE_LG_DP)
-        })
+        return visualRow
+    }
 
+    private fun buildPinArea() {
         // T06114：PIN 模式不展示 6 位码/二维码，避免双通道绕过；仅信任模式只给一句白名单说明。
         pinArea = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -675,22 +714,9 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         }
         pinArea.addView(pinSpeak, matchWidth())
         A11y.decorative(pinDisplay)
-        mainArea.addView(pinArea, matchWidth().apply { topMargin = Theme.dp(this@ReceiverActivity, Theme.SPACE_LG_DP) })
-        waiting.addView(mainArea, matchWidth())
+    }
 
-        // PRD UI-02 / §7.3：次要入口收进「更多信息」，与主区间距 ≥24dp，不与二维码争夺视觉中心。
-        moreInfoToggle = TextView(this).apply {
-            text = MORE_INFO_LABEL
-            textSize = FocusPolicy.bodySp(isTv)
-            setTextColor(Theme.TEXT_SECONDARY)
-            gravity = Gravity.CENTER
-            A11y.describe(this, A11yCopy.moreInfo(false))
-            setPadding(0, Theme.dp(this@ReceiverActivity, Theme.SPACE_SM_DP), 0, Theme.dp(this@ReceiverActivity, Theme.SPACE_SM_DP))
-            setOnClickListener { toggleMoreInfo() }
-            UiKit.touchTarget(this)
-        }
-        waiting.addView(moreInfoToggle, matchWidth().apply { topMargin = Theme.dp(this@ReceiverActivity, Theme.SPACE_XL_DP) })
-
+    private fun buildMoreInfoBody(): LinearLayout {
         moreInfoBody = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -784,11 +810,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             gravity = Gravity.CENTER
             setPadding(0, Theme.dp(this@ReceiverActivity, 6), 0, 0)
         }, matchWidth())
-        waiting.addView(moreInfoBody, matchWidth())
-
-        // FS-12 本机等级 + FS-05 四道门结论：探测要遍历解码器和显示模式表，放后台算完再回填到设置页
-        Thread { probeLocalQuality() }.start()
-        return waiting
+        return moreInfoBody
     }
 
     /** 「更多信息」展开/收起：浏览器入口与次要文案都在其内，主视觉区始终只有三件（PRD UI-02）。 */
@@ -1185,7 +1207,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             textSize = FocusPolicy.titleSp(isTv)
             setTextColor(Theme.TEXT_PRIMARY)
             setPadding(0, 0, 0, Theme.dp(this@ReceiverActivity, Theme.SPACE_SM_DP))
-            tag = "home-only"
+            tag = TAG_HOME_ONLY
         })
         settingsPanel.addView(sectionLabel("显示模式"))
         for (mode in DisplayMode.entries) {
@@ -1573,7 +1595,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             text = "完成"
             A11y.describe(this, A11yCopy.finish())
             setOnClickListener { hideSettings() }
-            tag = "home-only"
+            tag = TAG_HOME_ONLY
         }, matchWidth())
         val allContent = settingsPanel
         val home = buildSettingsHome()
@@ -1668,7 +1690,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         all.removeAllViews()
         for (child in children) {
             val tag = child.tag as? String
-            if (tag == "home-only") continue
+            if (tag == TAG_HOME_ONLY) continue
             if (tag != null && tag.startsWith("sheet:")) {
                 bucket = tag.removePrefix("sheet:")
                 continue
@@ -1955,12 +1977,11 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             .setNegativeButton("关闭", null)
             .create()
         val handler = Handler(Looper.getMainLooper())
-        val refresh = object : Runnable {
-            override fun run() {
-                if (!dialog.isShowing) return
-                renderFileTasks(transfer, list)
-                handler.postDelayed(this, FILE_TASK_REFRESH_MS)
-            }
+        lateinit var refresh: Runnable
+        refresh = Runnable {
+            if (!dialog.isShowing) return@Runnable
+            renderFileTasks(transfer, list)
+            handler.postDelayed(refresh, FILE_TASK_REFRESH_MS)
         }
         dialog.setOnShowListener {
             UiKit.styleDialogButtons(dialog)
@@ -2360,9 +2381,8 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         session.textClipboardAudit = { kind, _, reason, code ->
             auditControl(kind, textAuditSession(), "a2p", reason, code)
         }
-        session.textClipboardListener = object : ReceiverSession.TextClipboardListener {
-            override fun onTextResult(id: String, ok: Boolean, code: String, length: Int) =
-                runOnUiThread { onTextClipboardResult(id, ok, code, length) }
+        session.textClipboardListener = ReceiverSession.TextClipboardListener { id, ok, code, length ->
+            runOnUiThread { onTextClipboardResult(id, ok, code, length) }
         }
     }
 
@@ -2621,26 +2641,27 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private fun logClippedSettingsRows(root: View = settingsPanel) {
         if (!root.isShown && root.visibility != View.VISIBLE) return
         val hits = ArrayList<String>()
-        fun scan(view: View) {
-            if (view is ViewGroup) {
-                for (i in 0 until view.childCount) scan(view.getChildAt(i))
-                return
-            }
-            val text = view as? TextView ?: return
-            if (text.visibility != View.VISIBLE || text.text.isEmpty()) return
-            val layout = text.layout ?: return
-            val last = layout.lineCount - 1
-            if (last < 0) return
-            val available = text.width - text.paddingLeft - text.paddingRight
-            val ellipsized = (0..last).any { layout.getEllipsisCount(it) > 0 }
-            val overflow = layout.getLineWidth(last) > available + 1f
-            if (ellipsized || overflow) {
-                hits += "\"${text.text.toString().take(24)}\" lines=${last + 1} " +
-                    "w=${layout.getLineWidth(last).toInt()} avail=$available"
-            }
-        }
-        scan(root)
+        collectClippedRows(root, hits)
         if (hits.isEmpty()) Log.i(TAG, "settings text fit ok") else hits.forEach { Log.w(TAG, "settings text clipped: $it") }
+    }
+
+    private fun collectClippedRows(view: View, hits: MutableList<String>) {
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) collectClippedRows(view.getChildAt(i), hits)
+            return
+        }
+        val text = view as? TextView ?: return
+        if (text.visibility != View.VISIBLE || text.text.isEmpty()) return
+        val layout = text.layout ?: return
+        val last = layout.lineCount - 1
+        if (last < 0) return
+        val available = text.width - text.paddingLeft - text.paddingRight
+        val ellipsized = (0..last).any { layout.getEllipsisCount(it) > 0 }
+        val overflow = layout.getLineWidth(last) > available + 1f
+        if (ellipsized || overflow) {
+            hits += "\"${text.text.toString().take(24)}\" lines=${last + 1} " +
+                "w=${layout.getLineWidth(last).toInt()} avail=$available"
+        }
     }
 
     /** 显示模式：选中项用实心点与强调色，同时把无障碍选中态切过去。 */
@@ -4046,7 +4067,6 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             setSystemBarsHidden(true)
         }
     }
-
     private fun onCasting(casting: Boolean, senderName: String) {
         val wasCasting = isCasting
         isCasting = casting
@@ -4059,42 +4079,50 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         refreshQualityBadge()
         if (!casting || !wasCasting) perfHudSnapshot = null
         refreshPerfHud()
-        if (casting) {
-            // T08620：新会话开始立即全面屏；同一会话的方向/画质变化不重置用户手动唤出的状态。
-            if (!wasCasting) setSystemBarsHidden(true)
-            // 会话对象在 host.start 后才有；每次投屏中补挂 A2P 监听，重连复用同一 session 也不丢。
-            host.session?.a2pListener = a2pListener
-            wireTextClipboard(host.session)
-            // 镜像投屏要整屏显示画面；DLNA 的图片层留在上面会把它挡住
-            dlnaImageView.visibility = View.GONE
-            // 本地媒体的画幅作废：镜像按自己的 CONFIG 尺寸摆放，不能被上一部推送的尺寸带偏
-            dlnaWidth = 0
-            dlnaHeight = 0
-            // CONFIG 每次换方向都会再报一次投屏中，设备名只在真正开始投屏时叠一次
-            if (!wasCasting) showCasting(senderName)
-            // 第一帧的 CONFIG 早于「投屏中」，方向提示在这里补一次
-            if (lastPortrait && portraitLabel) {
-                showCornerHint("竖屏")
-            } else if (!modeHintShown && shownWidth > 0 && DisplayFit.mismatched(contentWidth, contentHeight, shownWidth, shownHeight)) {
-                modeHintShown = true
-                showCornerHint("比例与屏幕不同 · 长按可切换显示模式")
-            }
-        } else {
-            main.removeCallbacks(autoHideSystemBars)
-            if (systemBarsHidden) setSystemBarsHidden(false)
-            waiting.visibility = View.VISIBLE
-            promptBar.visibility = View.GONE
-            settingsScroller.visibility = View.GONE
-            settingsOverlay.visibility = View.GONE
-            main.removeCallbacks(hideNotice)
-            main.removeCallbacks(hideCornerHint)
-            noticeOverlay.visibility = View.GONE
-            recoveryBar.visibility = View.GONE
-            cornerHint.visibility = View.GONE
-            cancelEndConfirm()
-            // 断线/结束先收口本机控制态，避免浮层与触摸层停留在失效会话上。
-            if (a2p.active || a2p.requestId.isNotEmpty()) endA2PLocal("error")
+        if (casting) onCastingStarted(senderName, wasCasting) else onCastingStopped()
+    }
+
+    private fun onCastingStarted(senderName: String, wasCasting: Boolean) {
+        // T08620：新会话开始立即全面屏；同一会话的方向/画质变化不重置用户手动唤出的状态。
+        if (!wasCasting) setSystemBarsHidden(true)
+        // 会话对象在 host.start 后才有；每次投屏中补挂 A2P 监听，重连复用同一 session 也不丢。
+        host.session?.a2pListener = a2pListener
+        wireTextClipboard(host.session)
+        // 镜像投屏要整屏显示画面；DLNA 的图片层留在上面会把它挡住
+        dlnaImageView.visibility = View.GONE
+        // 本地媒体的画幅作废：镜像按自己的 CONFIG 尺寸摆放，不能被上一部推送的尺寸带偏
+        dlnaWidth = 0
+        dlnaHeight = 0
+        // CONFIG 每次换方向都会再报一次投屏中，设备名只在真正开始投屏时叠一次
+        if (!wasCasting) showCasting(senderName)
+        // 第一帧的 CONFIG 早于「投屏中」，方向提示在这里补一次
+        showOrientationHintIfNeeded()
+    }
+
+    private fun showOrientationHintIfNeeded() {
+        if (lastPortrait && portraitLabel) {
+            showCornerHint("竖屏")
+        } else if (!modeHintShown && shownWidth > 0 && DisplayFit.mismatched(contentWidth, contentHeight, shownWidth, shownHeight)) {
+            modeHintShown = true
+            showCornerHint("比例与屏幕不同 · 长按可切换显示模式")
         }
+    }
+
+    private fun onCastingStopped() {
+        main.removeCallbacks(autoHideSystemBars)
+        if (systemBarsHidden) setSystemBarsHidden(false)
+        waiting.visibility = View.VISIBLE
+        promptBar.visibility = View.GONE
+        settingsScroller.visibility = View.GONE
+        settingsOverlay.visibility = View.GONE
+        main.removeCallbacks(hideNotice)
+        main.removeCallbacks(hideCornerHint)
+        noticeOverlay.visibility = View.GONE
+        recoveryBar.visibility = View.GONE
+        cornerHint.visibility = View.GONE
+        cancelEndConfirm()
+        // 断线/结束先收口本机控制态，避免浮层与触摸层停留在失效会话上。
+        if (a2p.active || a2p.requestId.isNotEmpty()) endA2PLocal("error")
     }
 
     /** 投屏中整屏只留画面，连接成功时把「谁在投 + 通道 + 画质」叠 3 秒（PRD §11.2）。 */

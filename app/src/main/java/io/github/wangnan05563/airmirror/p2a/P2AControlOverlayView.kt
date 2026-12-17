@@ -275,7 +275,6 @@ class P2AControlOverlayView(context: Context) : FrameLayout(context) {
                 bannerDragDownX = event.rawX
                 bannerDragDownY = event.rawY
                 bannerDragging = false
-                return true
             }
 
             MotionEvent.ACTION_MOVE -> {
@@ -286,7 +285,6 @@ class P2AControlOverlayView(context: Context) : FrameLayout(context) {
                     onBannerDragStart?.invoke()
                 }
                 if (bannerDragging) onBannerDrag?.invoke(dx.toInt(), dy.toInt())
-                return true
             }
 
             MotionEvent.ACTION_UP,
@@ -296,11 +294,11 @@ class P2AControlOverlayView(context: Context) : FrameLayout(context) {
                     bannerDragging = false
                     onBannerDragEnd?.invoke()
                 }
-                return true
             }
 
-            else -> return true
+            else -> Unit
         }
+        return true
     }
 
     private fun Button.applyStopIcon() {

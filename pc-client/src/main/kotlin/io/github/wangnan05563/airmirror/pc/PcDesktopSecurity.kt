@@ -24,7 +24,7 @@ object WindowsInteractiveDesktop {
 
     fun isAvailable(): Boolean {
         if (!System.getProperty("os.name", "").startsWith("Windows", ignoreCase = true)) return true
-        val handle = try {
+        val handle: Pointer? = try {
             user32.OpenInputDesktop(0, false, DESKTOP_SWITCHDESKTOP)
         } catch (_: Throwable) {
             return false

@@ -23,30 +23,32 @@ object P2AControlPackets {
             controllerType = ControlPacketCodec.ControllerType.DESKTOP,
         ).encode()
 
-    fun input(
-        requestId: String,
-        seq: Long,
-        kind: ControlPacketCodec.InputKind,
-        action: ControlPacketCodec.InputAction,
-        x: Double? = null,
-        y: Double? = null,
-        dy: Int? = null,
-        atMs: Long? = null,
-    ): ByteArray = ControlPacketCodec.Packet(
+    /** 单条输入事件：与 [ControlPacketCodec.Packet] 的输入字段一一对应。 */
+    data class InputEvent(
+        val seq: Long,
+        val kind: ControlPacketCodec.InputKind,
+        val action: ControlPacketCodec.InputAction,
+        val x: Double? = null,
+        val y: Double? = null,
+        val dy: Int? = null,
+        val atMs: Long? = null,
+    )
+
+    fun input(requestId: String, event: InputEvent): ByteArray = ControlPacketCodec.Packet(
         op = ControlPacketCodec.OP_INPUT,
         direction = ControlPacketCodec.Direction.P2A,
         requestId = requestId,
-        seq = seq,
-        kind = kind,
-        action = action,
-        x = x,
-        y = y,
-        dy = dy,
-        t = atMs,
+        seq = event.seq,
+        kind = event.kind,
+        action = event.action,
+        x = event.x,
+        y = event.y,
+        dy = event.dy,
+        t = event.atMs,
     ).encode()
 
     fun global(requestId: String, seq: Long, action: ControlPacketCodec.InputAction): ByteArray =
-        input(requestId, seq, ControlPacketCodec.InputKind.GLOBAL, action)
+        input(requestId, InputEvent(seq = seq, kind = ControlPacketCodec.InputKind.GLOBAL, action = action))
 
     fun stop(requestId: String, reason: String = "user"): ByteArray =
         ControlPacketCodec.Packet(

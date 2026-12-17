@@ -60,11 +60,11 @@ class FfmpegStreamDecoder(private val ffmpeg: File) : P2AVideoDecoder {
             return null
         }
         val frames = LinkedBlockingQueue<BufferedImage>(8)
-        val reader = Thread({ readFrames(process.inputStream, width, height, frames) }, "airmirror-p2a-ffmpeg").apply {
+        Thread({ readFrames(process.inputStream, width, height, frames) }, "airmirror-p2a-ffmpeg").apply {
             isDaemon = true
             start()
         }
-        val drain = Thread({ drain(process.errorStream) }, "airmirror-p2a-ffmpeg-err").apply {
+        Thread({ drain(process.errorStream) }, "airmirror-p2a-ffmpeg-err").apply {
             isDaemon = true
             start()
         }

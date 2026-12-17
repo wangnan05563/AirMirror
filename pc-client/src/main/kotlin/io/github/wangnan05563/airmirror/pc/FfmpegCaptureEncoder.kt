@@ -191,17 +191,14 @@ class FfmpegCaptureEncoder(
             val process = try {
                 startProcess(mode)
             } catch (e: Exception) {
-                onError("FFmpeg 启动失败：${e.message}")
-                val next = nextSafeEncoder(mode)
-                if (next == null) break
-                onError("启动失败，切换编码器 $next 重试")
+                if (!recoverStartFailure(mode, e)) break
                 continue
             }
             processRef.set(process)
-            val exitedEarly = process.waitFor(1500, TimeUnit.MILLISECONDS)
-            if (exitedEarly && running.get() && !restartRequested.get()) {
-                if (!handleEarlyExit(mode, process)) break
-                continue
+            when (waitForStartupExit(mode, process)) {
+                StartupExit.STOP -> break
+                StartupExit.RETRY -> continue
+                StartupExit.READ_OUTPUT -> Unit
             }
             readStdout(process)
             helperRef.getAndSet(null)?.let { runCatching { it.destroy() } }
@@ -210,6 +207,24 @@ class FfmpegCaptureEncoder(
             if (!finishProcess(process, mode)) break
         }
         running.set(false)
+    }
+
+    /** 子进程在出流前退出时的处理结果：继续读输出、切换后重试、或结束循环。 */
+    private enum class StartupExit { READ_OUTPUT, RETRY, STOP }
+
+    /** 等子进程在启动窗口内退出并分流；未提前退出时返回 READ_OUTPUT 走正常读流。 */
+    private fun waitForStartupExit(mode: CaptureMode, process: Process): StartupExit {
+        if (!process.waitFor(1500, TimeUnit.MILLISECONDS) || !running.get() || restartRequested.get()) {
+            return StartupExit.READ_OUTPUT
+        }
+        return if (handleEarlyExit(mode, process)) StartupExit.RETRY else StartupExit.STOP
+    }
+
+    private fun recoverStartFailure(mode: CaptureMode, e: Exception): Boolean {
+        onError("FFmpeg 启动失败：${e.message}")
+        val next = nextSafeEncoder(mode) ?: return false
+        onError("启动失败，切换编码器 $next 重试")
+        return true
     }
 
     /** 切换采集模式时清空编码器失败记录，让新模式从该模式的首选编码器重新开始。 */
@@ -432,54 +447,7 @@ class FfmpegCaptureEncoder(
             "-hide_banner", "-nostdin", "-loglevel", "warning",
             "-fflags", "nobuffer", "-flags", "low_delay",
         )
-        if (mode == CaptureMode.WINDOW_WGC) {
-            if (windowHwnd <= 0L) throw IllegalStateException("WGC 窗口句柄为空")
-            args += listOf(
-                "-f", "rawvideo",
-                PIX_FMT_ARG, "bgra",
-                "-s", "${width}x${height}",
-                // WGC helper 以显示器刷新率（通常 60Hz）推进 rawvideo；若这里也写目标 fps，
-                // FFmpeg 会把 60 帧当成 1 秒，实际输出反而翻倍，接收端解码队列会被灌满。
-                "-r", "60",
-                "-i", "pipe:0",
-                "-vf", "fps=$fps",
-            )
-        } else if (mode == CaptureMode.WINDOW_GDIGRAB) {
-            val input = when {
-                windowHwnd > 0L -> "hwnd=0x${windowHwnd.toString(16)}"
-                !windowTitle.isNullOrBlank() -> "title=$windowTitle"
-                else -> "desktop"
-            }
-            args += listOf(
-                "-f", "gdigrab",
-                "-framerate", "$effFps",
-                "-draw_mouse", "1",
-            )
-            args += gdiCropArgs(displayIndex, displayBounds)
-            args += listOf(
-                "-i", input,
-                "-vf", "scale=$width:$height:flags=fast_bilinear",
-            )
-        } else if (mode == CaptureMode.DDAGRAB) {
-            val downloaded = "hwdownload,format=bgra,scale=$width:$height:flags=fast_bilinear"
-            val outputIndex = displayIndex.coerceAtLeast(0)
-            args += listOf(
-                "-f", "lavfi",
-                "-i", "ddagrab=$outputIndex:framerate=$effFps:output_fmt=bgra",
-                "-vf", if (encoder == "h264_qsv") "$downloaded,format=nv12" else downloaded,
-            )
-        } else {
-            args += listOf(
-                "-f", "gdigrab",
-                "-framerate", "$effFps",
-                "-draw_mouse", "1",
-            )
-            args += gdiCropArgs(displayIndex, displayBounds)
-            args += listOf(
-                "-i", "desktop",
-                "-vf", "scale=$width:$height:flags=fast_bilinear",
-            )
-        }
+        appendInputArgs(args, mode, encoder, effFps)
         args += listOf(
             "-an",
             "-c:v", encoder,
@@ -543,6 +511,59 @@ class FfmpegCaptureEncoder(
         } else {
             process.outputStream.close()
         }
+        startFfmpegStderrThread(process)
+        return process
+    }
+
+    private fun appendInputArgs(args: MutableList<String>, mode: CaptureMode, encoder: String, effFps: Int) {
+        when (mode) {
+            CaptureMode.WINDOW_WGC -> {
+                check(windowHwnd > 0L) { "WGC 窗口句柄为空" }
+                args += listOf(
+                    "-f", "rawvideo",
+                    PIX_FMT_ARG, "bgra",
+                    "-s", "${width}x${height}",
+                    // WGC helper 以显示器刷新率（通常 60Hz）推进 rawvideo；若这里也写目标 fps，
+                    // FFmpeg 会把 60 帧当成 1 秒，实际输出反而翻倍，接收端解码队列会被灌满。
+                    "-r", "60",
+                    "-i", "pipe:0",
+                    "-vf", "fps=$fps",
+                )
+            }
+            CaptureMode.WINDOW_GDIGRAB -> appendGdigrabArgs(args, windowGdiInput(), effFps)
+            CaptureMode.DDAGRAB -> {
+                val downloaded = "hwdownload,format=bgra,scale=$width:$height:flags=fast_bilinear"
+                val outputIndex = displayIndex.coerceAtLeast(0)
+                args += listOf(
+                    "-f", "lavfi",
+                    "-i", "ddagrab=$outputIndex:framerate=$effFps:output_fmt=bgra",
+                    "-vf", if (encoder == "h264_qsv") "$downloaded,format=nv12" else downloaded,
+                )
+            }
+            else -> appendGdigrabArgs(args, "desktop", effFps)
+        }
+    }
+
+    private fun windowGdiInput(): String = when {
+        windowHwnd > 0L -> "hwnd=0x${windowHwnd.toString(16)}"
+        !windowTitle.isNullOrBlank() -> "title=$windowTitle"
+        else -> "desktop"
+    }
+
+    private fun appendGdigrabArgs(args: MutableList<String>, input: String, effFps: Int) {
+        args += listOf(
+            "-f", "gdigrab",
+            "-framerate", "$effFps",
+            "-draw_mouse", "1",
+        )
+        args += gdiCropArgs(displayIndex, displayBounds)
+        args += listOf(
+            "-i", input,
+            "-vf", "scale=$width:$height:flags=fast_bilinear",
+        )
+    }
+
+    private fun startFfmpegStderrThread(process: Process) {
         stderrThread = Thread({
             runCatching {
                 BufferedReader(InputStreamReader(process.errorStream)).use { reader ->
@@ -556,7 +577,6 @@ class FfmpegCaptureEncoder(
                 }
             }
         }, "airmirror-ffmpeg-stderr").apply { isDaemon = true; start() }
-        return process
     }
 
     /**
@@ -573,7 +593,11 @@ class FfmpegCaptureEncoder(
             "--frames", "0",
         ).redirectErrorStream(false).start()
         helperRef.set(helperProcess)
+        startWgcStderrThread(helperProcess)
+        startWgcPumpThread(helperProcess, ffmpegProcess)
+    }
 
+    private fun startWgcStderrThread(helperProcess: Process) {
         Thread({
             runCatching {
                 BufferedReader(InputStreamReader(helperProcess.errorStream)).use { reader ->
@@ -584,7 +608,9 @@ class FfmpegCaptureEncoder(
                 }
             }
         }, "airmirror-wgc-stderr").apply { isDaemon = true; start() }
+    }
 
+    private fun startWgcPumpThread(helperProcess: Process, ffmpegProcess: Process) {
         helperPumpThread = Thread({
             runCatching {
                 helperProcess.inputStream.use { input ->

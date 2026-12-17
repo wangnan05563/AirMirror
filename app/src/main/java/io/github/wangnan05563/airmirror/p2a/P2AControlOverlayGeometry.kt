@@ -33,8 +33,7 @@ internal object P2AControlOverlayGeometry {
     }
 
     fun clamp(
-        rawX: Int,
-        rawY: Int,
+        raw: P2AControlOverlayPosition,
         screenWidth: Int,
         screenHeight: Int,
         bannerWidth: Int,
@@ -47,8 +46,8 @@ internal object P2AControlOverlayGeometry {
         val minY = safeTopPx.coerceIn(0, maxY)
         val maxAllowedY = maxOf(minY, maxY - safeBottomPx.coerceAtLeast(0))
         return P2AControlOverlayPosition(
-            rawX.coerceIn(0, maxX),
-            rawY.coerceIn(minY, maxAllowedY),
+            raw.x.coerceIn(0, maxX),
+            raw.y.coerceIn(minY, maxAllowedY),
         )
     }
 }

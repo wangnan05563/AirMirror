@@ -27,6 +27,10 @@ import javax.swing.Timer
 import javax.swing.border.EmptyBorder
 import net.miginfocom.swing.MigLayout
 
+private const val LAYOUT_GROW_FILL = "[grow,fill]"
+private const val LAYOUT_FILL_PUSH = "growx, growy, pushy"
+
+
 /**
  * PC 双栏文件工作区（T08576 / FR-16）：左栏本机目录、右栏手机目录，中间上传/下载。
  *
@@ -106,12 +110,12 @@ class FileTransferWindow(
         columns.layout = MigLayout(
             "insets 0, gap ${PcTheme.scale(12)}, fill",
             "[grow,fill,45%][grow,fill,55%]",
-            "[grow,fill]",
+            LAYOUT_GROW_FILL,
         )
-        columns.add(buildLocalPanel(), "growx, growy, pushy")
-        columns.add(buildRemotePanel(), "growx, growy, pushy")
+        columns.add(buildLocalPanel(), LAYOUT_FILL_PUSH)
+        columns.add(buildRemotePanel(), LAYOUT_FILL_PUSH)
 
-        taskCard.layout = MigLayout("insets 0, gapy ${PcTheme.scale(8)}, fillx, wrap 1", "[grow,fill]")
+        taskCard.layout = MigLayout("insets 0, gapy ${PcTheme.scale(8)}, fillx, wrap 1", LAYOUT_GROW_FILL)
         taskCard.add(PcUi.cardTitle("任务"), "growx")
         taskCard.add(statusLabel, "growx")
         taskCard.add(
@@ -120,7 +124,7 @@ class FileTransferWindow(
                 viewport.background = PcTheme.logBackground
                 minimumSize = Dimension(0, PcTheme.scale(90))
             },
-            "growx, growy, pushy",
+            LAYOUT_FILL_PUSH,
         )
         val bottom = JPanel(
             MigLayout("insets 0, gap ${PcTheme.scale(8)}, fillx", "[grow,fill][]"),
@@ -132,11 +136,11 @@ class FileTransferWindow(
         taskCard.add(bottom, "growx")
 
         val body = object : JPanel(
-            MigLayout("insets 0, gap ${PcTheme.scale(12)}, fill, wrap 1", "[grow,fill]"),
+            MigLayout("insets 0, gap ${PcTheme.scale(12)}, fill, wrap 1", LAYOUT_GROW_FILL),
         ), javax.swing.Scrollable {
             init {
                 isOpaque = false
-                add(columns, "growx, growy, pushy")
+                add(columns, LAYOUT_FILL_PUSH)
                 add(taskCard, "growx")
             }
 
@@ -198,7 +202,7 @@ class FileTransferWindow(
     }
 
     private fun buildLocalPanel(): JPanel {
-        val panel = PcCard(MigLayout("insets 0, gapy ${PcTheme.scale(8)}, fillx, wrap 1", "[grow,fill]"))
+        val panel = PcCard(MigLayout("insets 0, gapy ${PcTheme.scale(8)}, fillx, wrap 1", LAYOUT_GROW_FILL))
         panel.add(PcUi.cardTitle("本机", "上传源"), "growx")
         panel.add(localPathLabel, "growx")
 
@@ -229,7 +233,7 @@ class FileTransferWindow(
                 border = BorderFactory.createLineBorder(PcTheme.line, PcTheme.scale(1), true)
                 minimumSize = Dimension(0, PcTheme.scale(160))
             },
-            "growx, growy, pushy",
+            LAYOUT_FILL_PUSH,
         )
         panel.add(
             JButton("上传到手机 →").apply {
@@ -245,7 +249,7 @@ class FileTransferWindow(
     }
 
     private fun buildRemotePanel(): JPanel {
-        val panel = PcCard(MigLayout("insets 0, gapy ${PcTheme.scale(8)}, fillx, wrap 1", "[grow,fill]"))
+        val panel = PcCard(MigLayout("insets 0, gapy ${PcTheme.scale(8)}, fillx, wrap 1", LAYOUT_GROW_FILL))
         panel.add(PcUi.cardTitle("手机", "只显示相对路径"), "growx")
         panel.add(remotePathLabel, "growx")
 
@@ -276,7 +280,7 @@ class FileTransferWindow(
                 border = BorderFactory.createLineBorder(PcTheme.line, PcTheme.scale(1), true)
                 minimumSize = Dimension(0, PcTheme.scale(160))
             },
-            "growx, growy, pushy",
+            LAYOUT_FILL_PUSH,
         )
         panel.add(
             JButton("← 下载到电脑").apply {
@@ -301,11 +305,11 @@ class FileTransferWindow(
         columns.removeAll()
         columns.layout = MigLayout(
             "insets 0, gap ${PcTheme.scale(12)}, fill, wrap ${if (narrow) 1 else 2}",
-            if (narrow) "[grow,fill]" else "[grow,fill,45%][grow,fill,55%]",
-            if (narrow) "[grow,fill][grow,fill]" else "[grow,fill]",
+            if (narrow) LAYOUT_GROW_FILL else "[grow,fill,45%][grow,fill,55%]",
+            if (narrow) "[grow,fill][grow,fill]" else LAYOUT_GROW_FILL,
         )
-        columns.add(localPanel, "growx, growy, pushy")
-        columns.add(remotePanel, "growx, growy, pushy")
+        columns.add(localPanel, LAYOUT_FILL_PUSH)
+        columns.add(remotePanel, LAYOUT_FILL_PUSH)
         columns.revalidate()
         columns.repaint()
     }

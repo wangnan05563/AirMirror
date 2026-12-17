@@ -176,27 +176,35 @@ object TvFocus {
      * 聚焦时临时放开这两类裁剪，失焦原样还原，避免影响滚动视口与其它面板。
      */
     private fun relaxClipping(view: View, focused: Boolean) {
-        val saved = ArrayList<Triple<ViewGroup, Boolean, Boolean>>()
-        if (focused && view.width > 0) {
-            var parent: ViewParent? = view.parent
-            while (parent is ViewGroup) {
-                val sameWidth = parent.width > 0 && parent.width <= view.width + 1
-                val padded = parent.paddingLeft + parent.paddingRight +
-                    parent.paddingTop + parent.paddingBottom > 0
-                if (sameWidth || padded) {
-                    saved += Triple(parent, parent.clipChildren, parent.clipToPadding)
-                    if (sameWidth) parent.clipChildren = false
-                    if (padded) parent.clipToPadding = false
-                }
-                parent = parent.parent
-            }
-        }
-        if (saved.isNotEmpty()) clipRestore[view] = saved
         if (!focused) {
-            clipRestore.remove(view)?.forEach { (group, clip, clipToPadding) ->
-                group.clipChildren = clip
-                group.clipToPadding = clipToPadding
+            restoreClipping(view)
+            return
+        }
+        if (view.width <= 0) return
+        val saved = ArrayList<Triple<ViewGroup, Boolean, Boolean>>()
+        collectClippingParents(view, saved)
+        if (saved.isNotEmpty()) clipRestore[view] = saved
+    }
+
+    private fun collectClippingParents(view: View, saved: MutableList<Triple<ViewGroup, Boolean, Boolean>>) {
+        var parent: ViewParent? = view.parent
+        while (parent is ViewGroup) {
+            val sameWidth = parent.width > 0 && parent.width <= view.width + 1
+            val padded = parent.paddingLeft + parent.paddingRight +
+                parent.paddingTop + parent.paddingBottom > 0
+            if (sameWidth || padded) {
+                saved += Triple(parent, parent.clipChildren, parent.clipToPadding)
+                if (sameWidth) parent.clipChildren = false
+                if (padded) parent.clipToPadding = false
             }
+            parent = parent.parent
+        }
+    }
+
+    private fun restoreClipping(view: View) {
+        clipRestore.remove(view)?.forEach { (group, clip, clipToPadding) ->
+            group.clipChildren = clip
+            group.clipToPadding = clipToPadding
         }
     }
 

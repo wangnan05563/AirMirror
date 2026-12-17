@@ -24,6 +24,9 @@ import javax.swing.border.Border
 import javax.swing.border.EmptyBorder
 import net.miginfocom.swing.MigLayout
 
+private const val LAYOUT_GROW_FILL = "[grow,fill]"
+
+
 /**
  * T08621：PC 发送端唯一 UI 令牌与主题入口。
  *
@@ -234,7 +237,7 @@ class PcPrimaryButton(text: String = "") : javax.swing.JButton(text) {
 /** 表单/卡片组装小工具：所有窗口共用同一套字号、间距与短字段定宽口径。 */
 object PcUi {
     fun cardTitle(text: String, hint: String? = null): JPanel = JPanel(
-        MigLayout("insets 0, gapy ${PcTheme.scale(2)}, fillx, wrap 1", "[grow,fill]"),
+        MigLayout("insets 0, gapy ${PcTheme.scale(2)}, fillx, wrap 1", LAYOUT_GROW_FILL),
     ).apply {
         isOpaque = false
         add(JLabel(text).apply {
@@ -251,7 +254,7 @@ object PcUi {
 
     /** 上标签下输入（DEMO `.field`）；widthDp 非空时该字段按内容定宽，不再拉满整行。 */
     fun field(label: String, component: JComponent, widthDp: Int? = null): JPanel {
-        val column = if (widthDp == null) "[grow,fill]" else "[${PcTheme.scale(widthDp)}px!]"
+        val column = if (widthDp == null) LAYOUT_GROW_FILL else "[${PcTheme.scale(widthDp)}px!]"
         return JPanel(MigLayout("insets 0, gapy ${PcTheme.scale(4)}, fillx", column)).apply {
             isOpaque = false
             add(JLabel(label).apply {
@@ -272,7 +275,7 @@ object PcUi {
 
     private fun inlineWith(growFirstOnly: Boolean, components: Array<out JComponent>): JPanel {
         val columns = buildString {
-            repeat(components.size) { append(if (growFirstOnly && it > 0) "[]" else "[grow,fill]") }
+            repeat(components.size) { append(if (growFirstOnly && it > 0) "[]" else LAYOUT_GROW_FILL) }
         }
         return JPanel(MigLayout("insets 0, gap ${PcTheme.scale(8)}, fillx", columns)).apply {
             isOpaque = false
@@ -285,7 +288,7 @@ object PcUi {
     /** 授权开关卡：默认关闭时用浅橙底提示，勾选后回到白底。 */
     fun checkCard(box: JCheckBox, detail: String): PcCard {
         val card = PcCard(
-            MigLayout("insets 0, gapy ${PcTheme.scale(2)}, fillx, wrap 1", "[grow,fill]"),
+            MigLayout("insets 0, gapy ${PcTheme.scale(2)}, fillx, wrap 1", LAYOUT_GROW_FILL),
         )
         card.style(PcTheme.warnSoft, PcTheme.warnLine, paddingDp = 10)
         box.isOpaque = false
@@ -319,7 +322,7 @@ object PcUi {
     /** 只读信息卡（文件访问：由手机侧授权决定，不放开关）。 */
     fun infoCard(title: String, detail: String): PcCard {
         val card = PcCard(
-            MigLayout("insets 0, gapy ${PcTheme.scale(2)}, fillx, wrap 1", "[grow,fill]"),
+            MigLayout("insets 0, gapy ${PcTheme.scale(2)}, fillx, wrap 1", LAYOUT_GROW_FILL),
         )
         card.style(PcTheme.surfaceAlt, PcTheme.line, paddingDp = 10)
         card.add(JLabel(title).apply {

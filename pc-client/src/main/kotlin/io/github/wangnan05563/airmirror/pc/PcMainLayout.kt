@@ -11,6 +11,11 @@ import javax.swing.JScrollPane
 import javax.swing.JTextArea
 import net.miginfocom.swing.MigLayout
 
+private const val LAYOUT_TWO_GROW = "[grow,shrink,fill][grow,shrink,fill]"
+private const val LAYOUT_GROW_FILL = "[grow,fill]"
+private const val LAYOUT_GROW_SHRINK_X = "growx, shrinkx"
+
+
 /**
  * 主窗口的全部可视控件。抽出来是为了让布局能在无桌面会话里离屏渲染成证据图；
  * 行为监听仍由 [PcSenderFrame] 挂到这些同一个控件实例上，运行路径不变。
@@ -66,7 +71,7 @@ internal class PcMainLayout(private val controls: PcMainControls) {
 
         cardsRow.layout = MigLayout(
             "insets 0, gap ${PcTheme.scale(PcTheme.GAP_DP)}, fill, wrap 2",
-            "[grow,shrink,fill][grow,shrink,fill]",
+            LAYOUT_TWO_GROW,
         )
         cardsRow.isOpaque = false
         cardsRow.add(buildConnectCard(), "growx, aligny top, wmin 0")
@@ -74,7 +79,7 @@ internal class PcMainLayout(private val controls: PcMainControls) {
 
         authGrid.layout = MigLayout(
             "insets 0, gap ${PcTheme.scale(10)}, fill, wrap 2",
-            "[grow,shrink,fill][grow,shrink,fill]",
+            LAYOUT_TWO_GROW,
         )
         authGrid.isOpaque = false
         authGrid.add(
@@ -92,7 +97,7 @@ internal class PcMainLayout(private val controls: PcMainControls) {
         authGrid.add(PcUi.infoCard("文件访问", "由手机侧授权决定，未连接时入口置灰"), "growx")
 
         val authCard = PcCard(
-            MigLayout("insets 0, gapy ${PcTheme.scale(10)}, fillx, wrap 1", "[grow,fill]"),
+            MigLayout("insets 0, gapy ${PcTheme.scale(10)}, fillx, wrap 1", LAYOUT_GROW_FILL),
         )
         authCard.add(PcUi.cardTitle("授权与安全", "各项互相独立，默认关闭"), "growx")
         authCard.add(authGrid, "growx")
@@ -144,14 +149,14 @@ internal class PcMainLayout(private val controls: PcMainControls) {
         // 表单区可纵向滚动：窄屏两张卡与授权四卡折成单列后总高度会超过窗口，
         // 不能让日志和状态栏被挤出可视区；宽屏无溢出时滚动条不出现。
         val formBody = object : JPanel(
-            MigLayout("insets 0, gap ${PcTheme.scale(PcTheme.GAP_DP)}, fill, wrap 1", "[grow,fill]"),
+            MigLayout("insets 0, gap ${PcTheme.scale(PcTheme.GAP_DP)}, fill, wrap 1", LAYOUT_GROW_FILL),
         ), javax.swing.Scrollable {
             init {
                 isOpaque = false
                 // 更新条不可见时零高度，不占常态首屏
                 add(controls.updateBanner, "growx, shrinkx, hidemode 3")
-                add(cardsRow, "growx, shrinkx")
-                add(authCard, "growx, shrinkx")
+                add(cardsRow, LAYOUT_GROW_SHRINK_X)
+                add(authCard, LAYOUT_GROW_SHRINK_X)
             }
 
             override fun getPreferredScrollableViewportSize(): Dimension = preferredSize
@@ -181,19 +186,19 @@ internal class PcMainLayout(private val controls: PcMainControls) {
         }
 
         panel = JPanel(
-            MigLayout("insets 0, gap ${PcTheme.scale(PcTheme.GAP_DP)}, fill, wrap 1", "[grow,fill]"),
+            MigLayout("insets 0, gap ${PcTheme.scale(PcTheme.GAP_DP)}, fill, wrap 1", LAYOUT_GROW_FILL),
         ).apply {
             background = PcTheme.surface
             add(formScroll, "growx, shrinkx, growy, pushy 0.25")
-            add(actions, "growx, shrinkx")
+            add(actions, LAYOUT_GROW_SHRINK_X)
             add(logScroll, "growx, shrinkx, growy, pushy 1")
-            add(statusBar, "growx, shrinkx")
+            add(statusBar, LAYOUT_GROW_SHRINK_X)
         }
     }
 
     /** 连接卡：短字段（端口/投屏码）按内容定宽，IP/设备名吃掉剩余宽度。 */
     private fun buildConnectCard(): JPanel {
-        val card = PcCard(MigLayout("insets 0, gapy ${PcTheme.scale(10)}, fillx, wrap 1", "[grow,fill]"))
+        val card = PcCard(MigLayout("insets 0, gapy ${PcTheme.scale(10)}, fillx, wrap 1", LAYOUT_GROW_FILL))
         // 设备名可能很长；允许下拉框收缩，避免把整张卡的最小宽度顶到 900px。
         listOf(controls.deviceBox, controls.pairedBox).forEach {
             it.minimumSize = Dimension(PcTheme.scale(120), it.preferredSize.height)
@@ -225,7 +230,7 @@ internal class PcMainLayout(private val controls: PcMainControls) {
 
     /** 画质与声音卡：画质、投送开关 + 增益、三个音频档位。 */
     private fun buildQualityCard(): JPanel {
-        val card = PcCard(MigLayout("insets 0, gapy ${PcTheme.scale(10)}, fillx, wrap 1", "[grow,fill]"))
+        val card = PcCard(MigLayout("insets 0, gapy ${PcTheme.scale(10)}, fillx, wrap 1", LAYOUT_GROW_FILL))
         card.add(PcUi.cardTitle("画质与声音"), "growx")
         card.add(PcUi.field("画质", controls.presetBox), "growx")
 
@@ -259,12 +264,12 @@ internal class PcMainLayout(private val controls: PcMainControls) {
         narrowLayout = narrow
         (cardsRow.layout as? MigLayout)?.apply {
             setLayoutConstraints("insets 0, gap ${PcTheme.scale(PcTheme.GAP_DP)}, fill, wrap ${if (narrow) 1 else 2}")
-            setColumnConstraints(if (narrow) "[grow,shrink,fill]" else "[grow,shrink,fill][grow,shrink,fill]")
+            setColumnConstraints(if (narrow) "[grow,shrink,fill]" else LAYOUT_TWO_GROW)
         }
         cardsRow.revalidate()
         (authGrid.layout as? MigLayout)?.apply {
             setLayoutConstraints("insets 0, gap ${PcTheme.scale(10)}, fill, wrap ${if (narrow) 1 else 2}")
-            setColumnConstraints(if (narrow) "[grow,shrink,fill]" else "[grow,shrink,fill][grow,shrink,fill]")
+            setColumnConstraints(if (narrow) "[grow,shrink,fill]" else LAYOUT_TWO_GROW)
         }
         authGrid.revalidate()
     }

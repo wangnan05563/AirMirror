@@ -28,6 +28,9 @@ import javax.swing.JTextField
 import javax.swing.SwingUtilities
 import javax.swing.WindowConstants
 
+private const val AUDIO_PROFILE_TIP = "音频档位，下次投屏生效"
+
+
 /** 默认设备名：输入框初值、空名兜底与命令行缺省共用一处，避免三处文案漂移。 */
 private const val DEFAULT_DEVICE_NAME = "AirMirror PC"
 
@@ -108,13 +111,13 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
     private var audioChannelChoices = profileChoices(AudioProfile.CHANNEL_CHOICES, savedAudioProfile.channels)
     private var audioBitRates = profileChoices(AudioProfile.BIT_RATES, savedAudioProfile.bitRateKbps)
     private val rateBox = JComboBox(audioRates.map { "${it} Hz" }.toTypedArray()).apply {
-        toolTipText = "音频档位，下次投屏生效"
+        toolTipText = AUDIO_PROFILE_TIP
     }
     private val channelBox = JComboBox(audioChannelChoices.map { if (it == 1) "单声道" else "双声道" }.toTypedArray()).apply {
-        toolTipText = "音频档位，下次投屏生效"
+        toolTipText = AUDIO_PROFILE_TIP
     }
     private val bitRateBox = JComboBox(audioBitRates.map { "${it} kbps" }.toTypedArray()).apply {
-        toolTipText = "音频档位，下次投屏生效"
+        toolTipText = AUDIO_PROFILE_TIP
     }
     private val statusLabel = JLabel("未连接")
     private val statsLabel = JLabel(" ")
@@ -748,6 +751,29 @@ object Main {
         println("发现 ${seen.size} 台接收端；首台耗时 ${if (first < 0) "未发现" else "${first}ms"}。")
     }
 
+    private fun parseWindowHwnd(raw: String?): Long? = when {
+        raw == null -> null
+        raw.startsWith("0x", ignoreCase = true) -> raw.substring(2).toLongOrNull(16)
+        else -> raw.toLongOrNull()
+    }
+
+    private fun parseCaptureMode(
+        raw: String?,
+        windowHwnd: Long?,
+        windowTitle: String?,
+    ): FfmpegCaptureEncoder.CaptureMode = when (raw?.lowercase()) {
+        "wgc" -> FfmpegCaptureEncoder.CaptureMode.WINDOW_WGC
+        "gdi" -> FfmpegCaptureEncoder.CaptureMode.WINDOW_GDIGRAB
+        "desktop" -> FfmpegCaptureEncoder.CaptureMode.GDIGRAB
+        "auto", null -> when {
+            windowHwnd != null -> FfmpegCaptureEncoder.CaptureMode.WINDOW_WGC
+            windowTitle != null -> FfmpegCaptureEncoder.CaptureMode.WINDOW_GDIGRAB
+            else -> FfmpegCaptureEncoder.CaptureMode.AUTO
+        }
+        else -> error("--capture 只支持 auto/wgc/gdi/desktop（auto=ddagrab 全 HD 真机实测 1920x1080@60 可稳持（600s 均值 60.0fps，T06870）；" +
+            "gdi/desktop 抓整屏，1920x1080 桌面吞吐上限待复核（旧口径写约 15fps，2026-12-01 显式 gdi 腿实测 29.9fps，见 T06819）且与输出分辨率无关，高于上限会被自动夹住）")
+    }
+
     private fun runCli(args: Array<String>) {
         val options = args.toList().chunked(2)
             .filter { it.size == 2 }
@@ -792,12 +818,7 @@ object Main {
         if (listOf("audio-rate", "audio-channels", "audio-bitrate").any { options.containsKey(it) }) {
             profileStore.save(audioProfile)
         }
-        val rawHwnd = options["window-hwnd"]
-        val windowHwnd = when {
-            rawHwnd == null -> null
-            rawHwnd.startsWith("0x", ignoreCase = true) -> rawHwnd.substring(2).toLongOrNull(16)
-            else -> rawHwnd.toLongOrNull()
-        }
+        val windowHwnd = parseWindowHwnd(options["window-hwnd"])
         val windowTitle = options["window-title"]
         if (windowHwnd != null && windowTitle != null) {
             error("--window-hwnd 与 --window-title 只能二选一")
@@ -805,18 +826,7 @@ object Main {
         options["wgc-helper"]?.takeIf { it.isNotBlank() }?.let {
             System.setProperty("airmirror.wgcHelper", it)
         }
-        val captureMode = when (options["capture"]?.lowercase()) {
-            "wgc" -> FfmpegCaptureEncoder.CaptureMode.WINDOW_WGC
-            "gdi" -> FfmpegCaptureEncoder.CaptureMode.WINDOW_GDIGRAB
-            "desktop" -> FfmpegCaptureEncoder.CaptureMode.GDIGRAB
-            "auto", null -> when {
-                windowHwnd != null -> FfmpegCaptureEncoder.CaptureMode.WINDOW_WGC
-                windowTitle != null -> FfmpegCaptureEncoder.CaptureMode.WINDOW_GDIGRAB
-                else -> FfmpegCaptureEncoder.CaptureMode.AUTO
-            }
-            else -> error("--capture 只支持 auto/wgc/gdi/desktop（auto=ddagrab 全 HD 真机实测 1920x1080@60 可稳持（600s 均值 60.0fps，T06870）；" +
-                "gdi/desktop 抓整屏，1920x1080 桌面吞吐上限待复核（旧口径写约 15fps，2026-12-01 显式 gdi 腿实测 29.9fps，见 T06819）且与输出分辨率无关，高于上限会被自动夹住）")
-        }
+        val captureMode = parseCaptureMode(options["capture"], windowHwnd, windowTitle)
         if (captureMode == FfmpegCaptureEncoder.CaptureMode.WINDOW_WGC && windowHwnd == null) {
             error("--capture wgc 需要 --window-hwnd（WGC 只按 HWND 捕获，title 仅用于 GDI 回退）")
         }

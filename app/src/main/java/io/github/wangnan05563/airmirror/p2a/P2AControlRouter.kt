@@ -108,8 +108,8 @@ class P2AControlRouter(
 
     private fun onRequest(packet: ControlPacketCodec.Packet): P2ARouteResult {
         if (!requestAllowed()) return P2ARouteResult(error = ControlErrorCode.CONTROL_DISABLED.wire)
-        val requestId = packet.requestId ?: return P2ARouteResult(error = ControlErrorCode.BAD_PAYLOAD.wire)
-        val nonce = packet.nonce ?: return P2ARouteResult(error = ControlErrorCode.BAD_PAYLOAD.wire)
+        val requestId = packet.requestId
+        val nonce = packet.nonce
         val decision = sessions.request(ControlPacketCodec.Direction.P2A, requestId, nonce)
         if (!decision.ok) return P2ARouteResult(error = decision.error?.wire ?: ControlErrorCode.BAD_PAYLOAD.wire)
         val event = P2ARouteEvent.Request(
@@ -124,7 +124,7 @@ class P2AControlRouter(
     }
 
     private fun onResult(packet: ControlPacketCodec.Packet): P2ARouteResult {
-        val requestId = packet.requestId ?: return P2ARouteResult(error = ControlErrorCode.BAD_PAYLOAD.wire)
+        val requestId = packet.requestId
         val snapshot = sessions.snapshot()
         if (snapshot.direction != ControlPacketCodec.Direction.P2A || snapshot.requestId != requestId) {
             return P2ARouteResult(error = ControlErrorCode.STALE_REQUEST.wire)
@@ -142,7 +142,7 @@ class P2AControlRouter(
 
     private fun onInput(packet: ControlPacketCodec.Packet): P2ARouteResult {
         if (!requestAllowed()) return P2ARouteResult(error = ControlErrorCode.CONTROL_DISABLED.wire)
-        val requestId = packet.requestId ?: return P2ARouteResult(error = ControlErrorCode.BAD_PAYLOAD.wire)
+        val requestId = packet.requestId
         if (!sessions.canInject(ControlPacketCodec.Direction.P2A, requestId)) {
             val snapshot = sessions.snapshot()
             return P2ARouteResult(
@@ -182,7 +182,7 @@ class P2AControlRouter(
     }
 
     private fun onStop(packet: ControlPacketCodec.Packet): P2ARouteResult {
-        val requestId = packet.requestId ?: return P2ARouteResult(error = ControlErrorCode.BAD_PAYLOAD.wire)
+        val requestId = packet.requestId
         val reason = packet.reason.orEmpty().ifEmpty { "user" }
         val stopped = sessions.stop(requestId, ControlPacketCodec.Direction.P2A)
         if (!stopped.ok) {

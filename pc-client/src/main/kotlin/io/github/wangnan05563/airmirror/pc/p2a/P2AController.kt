@@ -134,7 +134,10 @@ class P2AController(
             if (state != State.ACTIVE) return false
             seq = (seq + 1).coerceAtMost(0xFFFFFFFFL)
             val bytes = runCatching {
-                P2AControlPackets.input(requestId, seq, kind, action, x, y, dy, atMs = (atNs / 1_000_000L))
+                P2AControlPackets.input(
+                    requestId,
+                    P2AControlPackets.InputEvent(seq, kind, action, x, y, dy, atNs / 1_000_000L),
+                )
             }.getOrNull() ?: return false
             val sent = emit(bytes)
             metrics.recordInputLatency(((nowNs() - atNs) / 1_000_000L).coerceAtLeast(0L))

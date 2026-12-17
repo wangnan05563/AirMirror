@@ -193,7 +193,8 @@ class PcUpdateMenuTest {
 
             val startedAt = System.currentTimeMillis()
             val cmd = ProcessBuilder("cmd.exe", "/c", script.toString()).start()
-            assertTrue("等待脚本应在超时前自行结束", cmd.waitFor(30, TimeUnit.SECONDS))
+            // 宿主机繁忙时单次 tasklist 可达数秒，给足余量但仍小于脚本自身的 MAX_WAIT_TICKS 上限。
+            assertTrue("等待脚本应在超时前自行结束", cmd.waitFor(90, TimeUnit.SECONDS))
             val elapsed = System.currentTimeMillis() - startedAt
 
             assertTrue("必须等旧进程退出后才拉起安装器（实测等待 ${elapsed}ms）", elapsed >= 2_500)

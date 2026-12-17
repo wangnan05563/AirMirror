@@ -5,6 +5,13 @@ import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
 import java.util.Locale
 
+private const val ERR_SIZE_MISSING = "bad_payload: size missing"
+private const val ERR_SEQ_MISSING = "bad_payload: seq missing"
+private const val ERR_OFFSET_MISSING = "bad_payload: offset missing"
+private const val ERR_TOO_LARGE = "bad_payload: too_large"
+private const val ERR_ESCAPE = "bad_payload: escape"
+
+
 /**
  * 文件任务载荷编解码（T08576 / PRD v1.3 FR-16）。
  *
@@ -113,65 +120,7 @@ object FilePacketCodec {
             val fields = LinkedHashMap<String, String>()
             fields["v"] = VERSION
             fields["op"] = op
-            when (op) {
-                OP_LIST -> {
-                    fields["path"] = encodeValue(path)
-                }
-                OP_LIST_RESULT -> {
-                    fields["path"] = encodeValue(path)
-                    fields["count"] = (count ?: entries.size).toString()
-                    if (code.isNotEmpty()) fields["code"] = code
-                }
-                OP_GET -> {
-                    putTaskId(fields)
-                    fields["path"] = encodeValue(path)
-                }
-                OP_OFFER -> {
-                    putTaskId(fields)
-                    fields["name"] = encodeValue(name)
-                    fields["dir"] = encodeValue(dir)
-                    fields["size"] = (size ?: throw FilePacketException("bad_payload: size missing")).toString()
-                    if (sha256.isNotEmpty()) fields["sha256"] = sha256
-                }
-                OP_ACCEPT -> {
-                    putTaskId(fields)
-                    fields["offset"] = (offset ?: 0L).toString()
-                }
-                OP_REJECT -> {
-                    putTaskId(fields)
-                    fields["code"] = code.ifEmpty { FileErrorCode.BAD_PAYLOAD }
-                }
-                OP_CHUNK -> {
-                    putTaskId(fields)
-                    fields["seq"] = (seq ?: throw FilePacketException("bad_payload: seq missing")).toString()
-                    fields["offset"] = (offset ?: throw FilePacketException("bad_payload: offset missing")).toString()
-                }
-                OP_ACK -> {
-                    putTaskId(fields)
-                    fields["seq"] = (seq ?: throw FilePacketException("bad_payload: seq missing")).toString()
-                    fields["offset"] = (offset ?: throw FilePacketException("bad_payload: offset missing")).toString()
-                }
-                OP_DONE -> {
-                    putTaskId(fields)
-                    fields["size"] = (size ?: throw FilePacketException("bad_payload: size missing")).toString()
-                    if (sha256.isNotEmpty()) fields["sha256"] = sha256
-                }
-                OP_COMPLETE -> {
-                    putTaskId(fields)
-                    fields["ok"] = if (ok) "1" else "0"
-                    if (code.isNotEmpty()) fields["code"] = code
-                }
-                OP_CANCEL -> {
-                    putTaskId(fields)
-                    if (code.isNotEmpty()) fields["code"] = code
-                }
-                OP_ERROR -> {
-                    putTaskId(fields)
-                    fields["code"] = code.ifEmpty { FileErrorCode.IO_ERROR }
-                    if (path.isNotEmpty()) fields["path"] = encodeValue(path)
-                }
-                else -> throw FilePacketException("bad_payload: unknown op=$op")
-            }
+            fillOpFields(fields)
             val header = fields.entries.joinToString("&") { (key, value) -> "$key=$value" }
             if (header.toByteArray(Charsets.US_ASCII).size > MAX_HEADER_BYTES) {
                 throw FilePacketException("bad_payload: header_too_large")
@@ -179,7 +128,7 @@ object FilePacketCodec {
             val suffix = if (op == OP_LIST_RESULT) encodeEntries(entries) else body
             val headerBytes = header.toByteArray(Charsets.US_ASCII)
             if (headerBytes.size + 2 + suffix.size > MAX_PAYLOAD_BYTES) {
-                throw FilePacketException("bad_payload: too_large")
+                throw FilePacketException(ERR_TOO_LARGE)
             }
             val out = ByteArrayOutputStream(headerBytes.size + 2 + suffix.size)
             out.write(headerBytes)
@@ -189,7 +138,79 @@ object FilePacketCodec {
             return out.toByteArray()
         }
 
-        private fun putTaskId(fields: LinkedHashMap<String, String>) {
+        private fun fillOpFields(fields: MutableMap<String, String>) {
+            when (op) {
+                OP_LIST -> fields["path"] = encodeValue(path)
+                OP_LIST_RESULT -> fillListResultFields(fields)
+                OP_GET -> {
+                    putTaskId(fields)
+                    fields["path"] = encodeValue(path)
+                }
+                OP_OFFER -> fillOfferFields(fields)
+                OP_ACCEPT -> {
+                    putTaskId(fields)
+                    fields["offset"] = (offset ?: 0L).toString()
+                }
+                OP_REJECT -> fillRejectFields(fields)
+                OP_CHUNK -> fillSeqOffsetFields(fields)
+                OP_ACK -> fillSeqOffsetFields(fields)
+                OP_DONE -> fillDoneFields(fields)
+                OP_COMPLETE -> fillCompleteFields(fields)
+                OP_CANCEL -> fillCancelFields(fields)
+                OP_ERROR -> fillErrorFields(fields)
+                else -> throw FilePacketException("bad_payload: unknown op=$op")
+            }
+        }
+
+        private fun fillListResultFields(fields: MutableMap<String, String>) {
+            fields["path"] = encodeValue(path)
+            fields["count"] = (count ?: entries.size).toString()
+            if (code.isNotEmpty()) fields["code"] = code
+        }
+
+        private fun fillOfferFields(fields: MutableMap<String, String>) {
+            putTaskId(fields)
+            fields["name"] = encodeValue(name)
+            fields["dir"] = encodeValue(dir)
+            fields["size"] = (size ?: throw FilePacketException(ERR_SIZE_MISSING)).toString()
+            if (sha256.isNotEmpty()) fields["sha256"] = sha256
+        }
+
+        private fun fillRejectFields(fields: MutableMap<String, String>) {
+            putTaskId(fields)
+            fields["code"] = code.ifEmpty { FileErrorCode.BAD_PAYLOAD }
+        }
+
+        private fun fillSeqOffsetFields(fields: MutableMap<String, String>) {
+            putTaskId(fields)
+            fields["seq"] = (seq ?: throw FilePacketException(ERR_SEQ_MISSING)).toString()
+            fields["offset"] = (offset ?: throw FilePacketException(ERR_OFFSET_MISSING)).toString()
+        }
+
+        private fun fillDoneFields(fields: MutableMap<String, String>) {
+            putTaskId(fields)
+            fields["size"] = (size ?: throw FilePacketException(ERR_SIZE_MISSING)).toString()
+            if (sha256.isNotEmpty()) fields["sha256"] = sha256
+        }
+
+        private fun fillCompleteFields(fields: MutableMap<String, String>) {
+            putTaskId(fields)
+            fields["ok"] = if (ok) "1" else "0"
+            if (code.isNotEmpty()) fields["code"] = code
+        }
+
+        private fun fillCancelFields(fields: MutableMap<String, String>) {
+            putTaskId(fields)
+            if (code.isNotEmpty()) fields["code"] = code
+        }
+
+        private fun fillErrorFields(fields: MutableMap<String, String>) {
+            putTaskId(fields)
+            fields["code"] = code.ifEmpty { FileErrorCode.IO_ERROR }
+            if (path.isNotEmpty()) fields["path"] = encodeValue(path)
+        }
+
+        private fun putTaskId(fields: MutableMap<String, String>) {
             if (taskId.isEmpty()) throw FilePacketException("bad_payload: taskId missing")
             fields["taskId"] = taskId
         }
@@ -201,7 +222,7 @@ object FilePacketCodec {
 
     /** 已知 op 但字段非法时抛出；未知 op 返回 null。 */
     fun decode(payload: ByteArray): Packet? {
-        if (payload.size > MAX_PAYLOAD_BYTES) throw FilePacketException("bad_payload: too_large")
+        if (payload.size > MAX_PAYLOAD_BYTES) throw FilePacketException(ERR_TOO_LARGE)
         val sep = indexOfHeaderEnd(payload)
         val headerBytes = if (sep < 0) payload else payload.copyOfRange(0, sep)
         val body = if (sep < 0) EMPTY else payload.copyOfRange(sep + 2, payload.size)
@@ -211,6 +232,11 @@ object FilePacketCodec {
         val op = fields["op"] ?: throw FilePacketException("bad_payload: op missing")
         if (op !in KNOWN_OPS) return null
         if (fields["v"] != VERSION) throw FilePacketException("bad_payload: version")
+        validateFieldKeys(op, fields)
+        return decodeFields(op, fields, body)
+    }
+
+    private fun validateFieldKeys(op: String, fields: Map<String, String>) {
         val allowed = when (op) {
             OP_LIST -> LIST_KEYS
             OP_LIST_RESULT -> LIST_RESULT_KEYS
@@ -226,6 +252,9 @@ object FilePacketCodec {
             else -> ERROR_KEYS
         }
         if (fields.keys.any { it !in allowed }) throw FilePacketException("bad_payload: unknown_field")
+    }
+
+    private fun decodeFields(op: String, fields: Map<String, String>, body: ByteArray): Packet {
         val taskId = optional(fields, "taskId")
         validateTaskId(taskId)
         if (op != OP_LIST && op != OP_LIST_RESULT && taskId.isEmpty()) {
@@ -237,30 +266,15 @@ object FilePacketCodec {
         validateName(name)
         val dir = optionalValue(fields, "dir")
         validatePath(dir)
-        val sha256 = optional(fields, "sha256").also { digest ->
-            if (digest.isNotEmpty() && (digest.length != 64 || digest.any { it.lowercaseChar() !in '0'..'9' && it.lowercaseChar() !in 'a'..'f' })) {
-                throw FilePacketException("bad_payload: sha256")
-            }
-        }
+        val sha256 = decodeSha256(fields)
         val code = optional(fields, "code").also { validateCode(it) }
         val size = optionalLong(fields, "size")
         val seq = optionalLong(fields, "seq")
         val offset = optionalLong(fields, "offset")
-        val count = optional(fields, "count").takeIf { it.isNotEmpty() }?.toIntOrNull()
-            ?: if (fields.containsKey("count")) throw FilePacketException("bad_payload: count") else null
-        if (count != null && count !in 0..MAX_ENTRIES) throw FilePacketException("bad_payload: count")
-        if (op == OP_CHUNK && body.size > MAX_PAYLOAD_BYTES) throw FilePacketException("bad_payload: too_large")
-        val ok = when (optional(fields, "ok")) {
-            "1" -> true
-            "0" -> false
-            "" -> false
-            else -> throw FilePacketException("bad_payload: ok")
-        }
-        if (op == OP_CHUNK && seq == null) throw FilePacketException("bad_payload: seq missing")
-        if (op == OP_CHUNK && offset == null) throw FilePacketException("bad_payload: offset missing")
-        if (op == OP_ACK && (seq == null || offset == null)) throw FilePacketException("bad_payload: ack missing")
-        if ((op == OP_OFFER || op == OP_DONE) && size == null) throw FilePacketException("bad_payload: size missing")
-        if (op == OP_OFFER && name.isEmpty()) throw FilePacketException("bad_payload: name missing")
+        val count = decodeCount(fields)
+        if (op == OP_CHUNK && body.size > MAX_PAYLOAD_BYTES) throw FilePacketException(ERR_TOO_LARGE)
+        val ok = decodeOk(fields)
+        validateOpRequirements(op, seq, offset, size, name)
         val entries = if (op == OP_LIST_RESULT) decodeEntries(body, count) else emptyList()
         return Packet(
             op = op,
@@ -278,6 +292,35 @@ object FilePacketCodec {
             entries = entries,
             body = if (op == OP_LIST_RESULT) EMPTY else body,
         )
+    }
+
+    private fun decodeSha256(fields: Map<String, String>): String =
+        optional(fields, "sha256").also { digest ->
+            if (digest.isNotEmpty() && (digest.length != 64 || digest.any { it.lowercaseChar() !in '0'..'9' && it.lowercaseChar() !in 'a'..'f' })) {
+                throw FilePacketException("bad_payload: sha256")
+            }
+        }
+
+    private fun decodeCount(fields: Map<String, String>): Int? {
+        val count = optional(fields, "count").takeIf { it.isNotEmpty() }?.toIntOrNull()
+            ?: if (fields.containsKey("count")) throw FilePacketException("bad_payload: count") else null
+        if (count != null && count !in 0..MAX_ENTRIES) throw FilePacketException("bad_payload: count")
+        return count
+    }
+
+    private fun decodeOk(fields: Map<String, String>): Boolean = when (optional(fields, "ok")) {
+        "1" -> true
+        "0" -> false
+        "" -> false
+        else -> throw FilePacketException("bad_payload: ok")
+    }
+
+    private fun validateOpRequirements(op: String, seq: Long?, offset: Long?, size: Long?, name: String) {
+        if (op == OP_CHUNK && seq == null) throw FilePacketException(ERR_SEQ_MISSING)
+        if (op == OP_CHUNK && offset == null) throw FilePacketException(ERR_OFFSET_MISSING)
+        if (op == OP_ACK && (seq == null || offset == null)) throw FilePacketException("bad_payload: ack missing")
+        if ((op == OP_OFFER || op == OP_DONE) && size == null) throw FilePacketException(ERR_SIZE_MISSING)
+        if (op == OP_OFFER && name.isEmpty()) throw FilePacketException("bad_payload: name missing")
     }
 
     /** 目录列表体：每行 `d|f \t size \t 百分号编码名`；名字里的分隔符在编码阶段已消失。 */
@@ -409,7 +452,7 @@ object FilePacketCodec {
         while (i < raw.length) {
             val ch = raw[i]
             if (ch == '%') {
-                if (i + 2 >= raw.length) throw FilePacketException("bad_payload: escape")
+                if (i + 2 >= raw.length) throw FilePacketException(ERR_ESCAPE)
                 val hi = hex(raw[i + 1])
                 val lo = hex(raw[i + 2])
                 out.write((hi shl 4) or lo)
@@ -418,7 +461,7 @@ object FilePacketCodec {
                 out.write(ch.code)
                 i++
             } else {
-                throw FilePacketException("bad_payload: escape")
+                throw FilePacketException(ERR_ESCAPE)
             }
         }
         return String(out.toByteArray(), Charsets.UTF_8)
@@ -428,7 +471,7 @@ object FilePacketCodec {
         in '0'..'9' -> ch - '0'
         in 'A'..'F' -> ch - 'A' + 10
         in 'a'..'f' -> ch - 'a' + 10
-        else -> throw FilePacketException("bad_payload: escape")
+        else -> throw FilePacketException(ERR_ESCAPE)
     }
 
     private val EMPTY = ByteArray(0)

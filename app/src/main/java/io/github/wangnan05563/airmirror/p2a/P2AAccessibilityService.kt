@@ -25,7 +25,9 @@ object P2AControlInbox {
         fun onRevoked(reason: String)
 
         /** 锁屏/息屏：采集端据此暂停并广播 control_stop。 */
-        fun onLock(reason: String) {}
+        fun onLock(reason: String) {
+            // 默认空实现：未订阅锁屏事件的实现可忽略此回调。
+        }
     }
 
     @Volatile

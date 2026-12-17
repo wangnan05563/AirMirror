@@ -18,48 +18,32 @@ internal object SenderFallback {
     fun legacyText(reason: String, width: Int, height: Int, fps: Int): String =
         "回退 JCodec（低帧率，原因=" + reason + "）：" + width + "x" + height + "@" + fps
 
+    /** 一档画质参数：宽、高、帧率与码率。 */
+    data class Gear(val width: Int, val height: Int, val fps: Int, val bitrateKbps: Int)
+
     /** 请求档 → 生效档，让接收端上限或采集能力夹住档位这件事本身可自证。 */
-    fun gearText(
-        reqWidth: Int,
-        reqHeight: Int,
-        reqFps: Int,
-        reqBitrateKbps: Int,
-        width: Int,
-        height: Int,
-        fps: Int,
-        bitrateKbps: Int,
-        generation: Long,
-        source: String = "未知",
-    ): String {
-        val req = "$reqWidth" + "x$reqHeight@$reqFps ${reqBitrateKbps}kbps"
-        val now = "$width" + "x$height@$fps ${bitrateKbps}kbps"
+    fun gearText(req: Gear, eff: Gear, generation: Long, source: String = "未知"): String {
+        val reqText = "${req.width}x${req.height}@${req.fps} ${req.bitrateKbps}kbps"
+        val nowText = "${eff.width}x${eff.height}@${eff.fps} ${eff.bitrateKbps}kbps"
         // 实测里接收端会把码率往上抬（6000→12000），那种情况不能叫「夹住」。
         val state = when {
-            req == now -> "未夹住"
-            width <= reqWidth && height <= reqHeight && fps <= reqFps && bitrateKbps <= reqBitrateKbps -> "已夹住"
+            req == eff -> "未夹住"
+            eff.width <= req.width && eff.height <= req.height &&
+                eff.fps <= req.fps && eff.bitrateKbps <= req.bitrateKbps -> "已夹住"
             else -> "被上调"
         }
         val by = if (state == "已夹住") source else "无"
-        return "档位对照 请求 $req → 生效 $now（$state，压制方=$by，上限代次 $generation）"
+        return "档位对照 请求 $reqText → 生效 $nowText（$state，压制方=$by，上限代次 $generation）"
     }
 
     /** 机器可读的档位来源（T06908）：GUI/CLI 的 [stats] 与端到端断言共用，不另造第二套口径。 */
-    fun gearSignal(
-        reqWidth: Int,
-        reqHeight: Int,
-        reqFps: Int,
-        reqBitrateKbps: Int,
-        width: Int,
-        height: Int,
-        fps: Int,
-        bitrateKbps: Int,
-        source: String = "unknown",
-    ): String {
-        val req = "$reqWidth" + "x$reqHeight@$reqFps"
-        val now = "$width" + "x$height@$fps"
-        val same = width == reqWidth && height == reqHeight && fps == reqFps && bitrateKbps == reqBitrateKbps
-        val capped = width <= reqWidth && height <= reqHeight && fps <= reqFps && bitrateKbps <= reqBitrateKbps
+    fun gearSignal(req: Gear, eff: Gear, source: String = "unknown"): String {
+        val reqText = "${req.width}x${req.height}@${req.fps}"
+        val nowText = "${eff.width}x${eff.height}@${eff.fps}"
+        val same = eff == req
+        val capped = eff.width <= req.width && eff.height <= req.height &&
+            eff.fps <= req.fps && eff.bitrateKbps <= req.bitrateKbps
         val by = if (same) "none" else if (capped) source else "raised"
-        return "req=$req eff=$now by=$by"
+        return "req=$reqText eff=$nowText by=$by"
     }
 }

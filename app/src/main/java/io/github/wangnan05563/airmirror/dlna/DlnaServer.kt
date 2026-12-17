@@ -275,7 +275,7 @@ class DlnaServer(
         val deadline = System.currentTimeMillis() + BUSY_DRAIN_TIMEOUT_MS
         runCatching {
             client.soTimeout = BUSY_DRAIN_READ_TIMEOUT_MS
-            write(client, 503, "text/plain", "busy", extra = listOf("Retry-After: 1"))
+            write(client, 503, MIME_TEXT, "busy", extra = listOf("Retry-After: 1"))
             client.shutdownOutput()
             val input = client.getInputStream()
             val buffer = ByteArray(1024)
@@ -313,13 +313,13 @@ class DlnaServer(
 
         if (method == "SUBSCRIBE" && path.substringBefore('?').startsWith("/evt/")) {
             // GENA 订阅：接受但不推事件，控制点靠 GetPositionInfo 轮询取状态
-            write(client, 200, "text/plain", "", extra = listOf(
+            write(client, 200, MIME_TEXT, "", extra = listOf(
                 "SID: uuid:$uuid-${serviceOf(path)}",
                 "TIMEOUT: ${headers["timeout"].orEmpty().ifEmpty { "Second-1800" }}",
             ))
             return
         }
-        val response = route(method, path, body, friendlyName, ip) ?: return write(client, 404, "text/plain", "not found")
+        val response = route(method, path, body, friendlyName, ip) ?: return write(client, 404, MIME_TEXT, "not found")
         write(client, response.first, response.second, response.third)
     }
 
@@ -826,6 +826,7 @@ class DlnaServer(
 
         /** 描述/SCPD/SOAP 应答的 Content-Type：三处路由共用同一份，避免大小写或参数写岔。 */
         const val MIME_XML = "text/xml"
+        const val MIME_TEXT = "text/plain"
 
         /** 请求头读超时：正常控制点几十毫秒就发完 */
         const val REQUEST_TIMEOUT_MS = 10_000

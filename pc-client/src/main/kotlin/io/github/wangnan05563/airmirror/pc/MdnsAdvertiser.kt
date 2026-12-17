@@ -34,7 +34,7 @@ class MdnsAdvertiser(
 
     fun start() {
         if (running) return
-        val address = hostAddress ?: runCatching { pickSiteLocal() }.getOrNull()
+        val address: ByteArray? = hostAddress ?: runCatching { pickSiteLocal() }.getOrNull()
         if (address == null) {
             onLog("[mdns] 找不到可用的局域网 IPv4，跳过通告（手机请手输 IP + 投屏码）")
             return
@@ -115,10 +115,12 @@ class MdnsAdvertiser(
         send(bound, InetSocketAddress(address, MDNS_PORT), bytes)
 
     private fun packet(ttlSeconds: Long = DEFAULT_TTL_SECONDS): ByteArray = MdnsPacket.announce(
-        serviceType = serviceType,
-        instance = instanceName,
-        host = hostName,
-        port = port,
+        endpoint = MdnsPacket.Announcement(
+            serviceType = serviceType,
+            instance = instanceName,
+            host = hostName,
+            port = port,
+        ),
         addressBytes = hostAddress ?: ByteArray(4),
         txt = buildMap {
             put("fp", fingerprint)

@@ -156,41 +156,44 @@ class AudioOut(
             } ?: continue
             if (released) return
             val generation = alignGeneration
-            // 写、计数、锚定必须在同一把锁里完成：硬对齐一旦插进来，旧 PCM 不能再算进新基准
-            val written = synchronized(writeLock) {
-                if (released || generation != alignGeneration) {
-                    0
-                } else {
-                    val count = runCatching {
-                        track.write(pcm.bytes, 0, pcm.bytes.size)
-                    }.getOrDefault(0)
-                    if (count > 0) {
-                        if (anchorPtsUs < 0L) {
-                            // 先写好锚点数值，最后用 volatile 的 anchorPtsUs 发布；
-                            // 否则采样线程可能看到新的 pts、旧的播放头，算出一次假偏差。
-                            anchorSamples = writtenSamples
-                            // 记录锚点时的真实播放头：flush 后归零的设备这里就是 0；
-                            // 不归零的设备也能用差值算，不会把旧样本算进新时钟。
-                            anchorHeadSamples = playedSamples()
-                            anchorPtsUs = pcm.ptsUs
-                            // 每次硬对齐都会重新锚定一次，取证看接收端的 hard align 日志；这里只报第一条，免得刷屏
-                            if (!anchoredLogged) {
-                                anchoredLogged = true
-                                Log.i(TAG, "audio playback anchored at ${pcm.ptsUs}us head=$anchorHeadSamples")
-                            }
-                        }
-                        writtenSamples += count / frameBytes
-                        playedFrames++
-                    }
-                    count
-                }
-            }
+            val written = writeLocked(pcm, generation)
             if (generation != alignGeneration) continue
-            if (written <= 0) {
-                // 声卡一口不吞通常是被独占或设备掉了：不记就只会看到「音画偏差 0ms」这种没有结论的现象
-                if (writeRejected++ % 50 == 0L) Log.w(TAG, "audio track rejected $writeRejected writes")
-                continue
+            // 声卡一口不吞通常是被独占或设备掉了：不记就只会看到「音画偏差 0ms」这种没有结论的现象
+            if (written <= 0 && writeRejected++ % 50 == 0L) {
+                Log.w(TAG, "audio track rejected $writeRejected writes")
             }
+        }
+    }
+
+    /** 写、计数、锚定必须在同一把锁里完成：硬对齐一旦插进来，旧 PCM 不能再算进新基准。 */
+    private fun writeLocked(pcm: Pcm, generation: Long): Int = synchronized(writeLock) {
+        if (released || generation != alignGeneration) {
+            return@synchronized 0
+        }
+        val count = runCatching {
+            track.write(pcm.bytes, 0, pcm.bytes.size)
+        }.getOrDefault(0)
+        if (count > 0) {
+            anchorIfNeeded(pcm.ptsUs)
+            writtenSamples += count / frameBytes
+            playedFrames++
+        }
+        count
+    }
+
+    private fun anchorIfNeeded(ptsUs: Long) {
+        if (anchorPtsUs >= 0L) return
+        // 先写好锚点数值，最后用 volatile 的 anchorPtsUs 发布；
+        // 否则采样线程可能看到新的 pts、旧的播放头，算出一次假偏差。
+        anchorSamples = writtenSamples
+        // 记录锚点时的真实播放头：flush 后归零的设备这里就是 0；
+        // 不归零的设备也能用差值算，不会把旧样本算进新时钟。
+        anchorHeadSamples = playedSamples()
+        anchorPtsUs = ptsUs
+        // 每次硬对齐都会重新锚定一次，取证看接收端的 hard align 日志；这里只报第一条，免得刷屏
+        if (!anchoredLogged) {
+            anchoredLogged = true
+            Log.i(TAG, "audio playback anchored at ${ptsUs}us head=$anchorHeadSamples")
         }
     }
 

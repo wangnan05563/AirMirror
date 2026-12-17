@@ -45,37 +45,43 @@ class SenderFallbackTest {
 
     @Test
     fun `档位对照行同时给出请求与生效并标注是否夹住`() {
-        val capped = SenderFallback.gearText(
-            reqWidth = 1920, reqHeight = 1080, reqFps = 60, reqBitrateKbps = 12000,
-            width = 1280, height = 720, fps = 30, bitrateKbps = 6000, generation = 2L,
-            source = "接收端上限",
-        )
+        val reqGear = SenderFallback.Gear(1920, 1080, 60, 12000)
+        val effGear = SenderFallback.Gear(1280, 720, 30, 6000)
+        val capped = SenderFallback.gearText(reqGear, effGear, 2L, source = "接收端上限")
         assertTrue(capped, capped.contains("请求 1920x1080@60 12000kbps"))
         assertTrue(capped, capped.contains("生效 1280x720@30 6000kbps"))
         assertTrue(capped, capped.contains("已夹住"))
         assertTrue(capped, capped.contains("上限代次 2"))
         assertTrue("T06908：必须说清被谁压下来", capped.contains("压制方=接收端上限"))
 
-        val uncapped = SenderFallback.gearText(1280, 720, 30, 6000, 1280, 720, 30, 6000, 0L)
+        val sameGear = SenderFallback.Gear(1280, 720, 30, 6000)
+        val uncapped = SenderFallback.gearText(sameGear, sameGear, 0L)
         assertTrue(uncapped, uncapped.contains("未夹住"))
         assertTrue(uncapped, uncapped.contains("压制方=无"))
     }
 
     @Test
     fun `机器可读档位信号带压制方且无压制时为none`() {
-        val capped = SenderFallback.gearSignal(1920, 1080, 60, 12000, 1280, 720, 30, 6000, "receiver")
+        val reqGear = SenderFallback.Gear(1920, 1080, 60, 12000)
+        val effGear = SenderFallback.Gear(1280, 720, 30, 6000)
+        val capped = SenderFallback.gearSignal(reqGear, effGear, "receiver")
         assertTrue(capped, capped.contains("req=1920x1080@60"))
         assertTrue(capped, capped.contains("eff=1280x720@30"))
         assertTrue(capped, capped.contains("by=receiver"))
 
-        val uncapped = SenderFallback.gearSignal(1280, 720, 30, 6000, 1280, 720, 30, 6000, "none")
+        val sameGear = SenderFallback.Gear(1280, 720, 30, 6000)
+        val uncapped = SenderFallback.gearSignal(sameGear, sameGear, "none")
         assertTrue(uncapped, uncapped.contains("by=none"))
     }
 
     @Test
     fun `接收端抬高码率时不得说成夹住`() {
         // 实测现场：请求 6000kbps，接收端下发 12000kbps，宽高帧率未变。
-        val raised = SenderFallback.gearText(1280, 720, 30, 6000, 1280, 720, 30, 12000, 1L)
+        val raised = SenderFallback.gearText(
+            SenderFallback.Gear(1280, 720, 30, 6000),
+            SenderFallback.Gear(1280, 720, 30, 12000),
+            1L,
+        )
         assertTrue(raised, raised.contains("被上调"))
         assertFalse("码率被抬高不是夹住", raised.contains("已夹住"))
     }

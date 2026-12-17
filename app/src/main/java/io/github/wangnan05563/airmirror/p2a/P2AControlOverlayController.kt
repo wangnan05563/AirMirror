@@ -45,18 +45,16 @@ class P2AControlOverlayController(private val service: AccessibilityService) {
     private var dragStartX = 0
     private var dragStartY = 0
 
-    private val tick = object : Runnable {
-        override fun run() {
-            remaining -= 1
-            if (remaining <= 0) {
-                remaining = 0
-                view?.updateCountdown(0)
-                onTimeout?.invoke()
-                return
-            }
-            view?.updateCountdown(remaining)
-            handler.postDelayed(this, 1000L)
+    private val tick: Runnable = Runnable {
+        remaining -= 1
+        if (remaining <= 0) {
+            remaining = 0
+            view?.updateCountdown(0)
+            onTimeout?.invoke()
+            return@Runnable
         }
+        view?.updateCountdown(remaining)
+        handler.postDelayed(tick, 1000L)
     }
 
     fun showRequest(from: String, seconds: Int = P2AControlOverlayCopy.COUNTDOWN_SECONDS): Boolean {
@@ -169,7 +167,7 @@ class P2AControlOverlayController(private val service: AccessibilityService) {
         applyCutoutMode(params)
         runCatching { windowManager.updateViewLayout(current, params) }
             .onFailure {
-                Log.w(TAG, "p2a overlay request relayout failed: ${it.javaClass.simpleName}: ${it.message}")
+                Log.w(TAG, "p2a overlay request relayout failed: ${it.javaClass.simpleName}")
             }
     }
 
@@ -211,8 +209,7 @@ class P2AControlOverlayController(private val service: AccessibilityService) {
             )
         } else {
             P2AControlOverlayGeometry.clamp(
-                rawX = bannerPosition.x,
-                rawY = bannerPosition.y,
+                raw = P2AControlOverlayPosition(bannerPosition.x, bannerPosition.y),
                 screenWidth = screenWidth,
                 screenHeight = screenHeight,
                 bannerWidth = bannerWidth,
@@ -231,7 +228,7 @@ class P2AControlOverlayController(private val service: AccessibilityService) {
         bannerMode = true
         runCatching { windowManager.updateViewLayout(current, params) }
             .onFailure {
-                Log.w(TAG, "p2a overlay banner relayout failed: ${it.javaClass.simpleName}: ${it.message}")
+                Log.w(TAG, "p2a overlay banner relayout failed: ${it.javaClass.simpleName}")
             }
     }
 
@@ -241,8 +238,7 @@ class P2AControlOverlayController(private val service: AccessibilityService) {
         if (!bannerMode) return
         val metrics = service.resources.displayMetrics
         val next = P2AControlOverlayGeometry.clamp(
-            rawX = rawX,
-            rawY = rawY,
+            raw = P2AControlOverlayPosition(rawX, rawY),
             screenWidth = metrics.widthPixels.coerceAtLeast(1),
             screenHeight = metrics.heightPixels.coerceAtLeast(1),
             bannerWidth = bannerWidth,
@@ -257,7 +253,7 @@ class P2AControlOverlayController(private val service: AccessibilityService) {
         params.y = next.y
         runCatching { windowManager.updateViewLayout(current, params) }
             .onFailure {
-                Log.w(TAG, "p2a overlay drag relayout failed: ${it.javaClass.simpleName}: ${it.message}")
+                Log.w(TAG, "p2a overlay drag relayout failed: ${it.javaClass.simpleName}")
             }
     }
 

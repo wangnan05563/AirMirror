@@ -57,8 +57,7 @@ class P2AControlOverlayPreviewTest {
             topMarginPx = topMargin,
         )
         val draggedPosition = P2AControlOverlayGeometry.clamp(
-            rawX = screenWidth - bannerWidth - (16 * density).roundToInt(),
-            rawY = (screenHeight * 0.42f).roundToInt(),
+            raw = P2AControlOverlayPosition(screenWidth - bannerWidth - (16 * density).roundToInt(), (screenHeight * 0.42f).roundToInt()),
             screenWidth = screenWidth,
             screenHeight = screenHeight,
             bannerWidth = bannerWidth,

@@ -4,6 +4,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
 import java.nio.file.Files
+import java.nio.file.OpenOption
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
@@ -125,14 +126,8 @@ object PcDownload {
         cancel: () -> Boolean,
         onProgress: (read: Long, total: Long) -> Unit,
     ): Transfer {
-        val connection = (URI(url).toURL().openConnection() as HttpURLConnection)
+        val connection = openDownloadConnection(url, timeoutMs, resume, start)
         try {
-            connection.connectTimeout = timeoutMs
-            connection.readTimeout = timeoutMs
-            connection.instanceFollowRedirects = true
-            connection.useCaches = false
-            connection.setRequestProperty("User-Agent", "AirMirror-PC")
-            if (resume && start > 0) connection.setRequestProperty("Range", "bytes=$start-")
             val code = connection.responseCode
             if (code == HTTP_RANGE_NOT_SATISFIABLE && start > 0) return Transfer.Restart
             if (code !in 200..299) throw IOException("http $code")
@@ -143,34 +138,7 @@ object PcDownload {
             val remaining = connection.contentLengthLong
             // 206 的 Content-Length 只是剩余段，界面上要显示的话得把已下载的加上
             val total = if (offset > 0 && remaining > 0) offset + remaining else remaining
-            var read = offset
-            var lastReported = offset
-            if (offset > 0) onProgress(read, total)
-            val options = if (appending) {
-                arrayOf(StandardOpenOption.CREATE, StandardOpenOption.APPEND, StandardOpenOption.WRITE)
-            } else {
-                arrayOf(
-                    StandardOpenOption.CREATE,
-                    StandardOpenOption.TRUNCATE_EXISTING,
-                    StandardOpenOption.WRITE,
-                )
-            }
-            connection.inputStream.use { input ->
-                Files.newOutputStream(partial, *options).use { output ->
-                    val buffer = ByteArray(64 * 1024)
-                    while (true) {
-                        if (cancel()) throw PcDownloadCancelled(read, total)
-                        val n = input.read(buffer)
-                        if (n < 0) break
-                        output.write(buffer, 0, n)
-                        read += n
-                        if (read - lastReported >= PROGRESS_STEP_BYTES) {
-                            lastReported = read
-                            onProgress(read, total)
-                        }
-                    }
-                }
-            }
+            val read = copyBody(connection, partial, appending, offset, total, cancel, onProgress)
             // 声明了长度就必须收满：少了是断流（`.part` 留着下次续），多了说明下错东西了
             if (remaining > 0 && read - offset != remaining) {
                 throw IOException("下载不完整：${read - offset}/$remaining")
@@ -180,5 +148,66 @@ object PcDownload {
         } finally {
             runCatching { connection.disconnect() }
         }
+    }
+
+    private fun openDownloadConnection(url: String, timeoutMs: Int, resume: Boolean, start: Long): HttpURLConnection {
+        val connection = (URI(url).toURL().openConnection() as HttpURLConnection)
+        connection.connectTimeout = timeoutMs
+        connection.readTimeout = timeoutMs
+        connection.instanceFollowRedirects = true
+        connection.useCaches = false
+        connection.setRequestProperty("User-Agent", "AirMirror-PC")
+        if (resume && start > 0) connection.setRequestProperty("Range", "bytes=$start-")
+        return connection
+    }
+
+    private fun copyBody(
+        connection: HttpURLConnection,
+        partial: Path,
+        appending: Boolean,
+        offset: Long,
+        total: Long,
+        cancel: () -> Boolean,
+        onProgress: (read: Long, total: Long) -> Unit,
+    ): Long {
+        var read = offset
+        var lastReported = offset
+        if (offset > 0) onProgress(read, total)
+        val options = openOptions(appending)
+        connection.inputStream.use { input ->
+            Files.newOutputStream(partial, *options).use { output ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    if (cancel()) throw PcDownloadCancelled(read, total)
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    output.write(buffer, 0, n)
+                    read += n
+                    lastReported = reportProgressIfDue(read, lastReported, total, onProgress)
+                }
+            }
+        }
+        return read
+    }
+
+    private fun openOptions(appending: Boolean): Array<OpenOption> = if (appending) {
+        arrayOf(StandardOpenOption.CREATE, StandardOpenOption.APPEND, StandardOpenOption.WRITE)
+    } else {
+        arrayOf(
+            StandardOpenOption.CREATE,
+            StandardOpenOption.TRUNCATE_EXISTING,
+            StandardOpenOption.WRITE,
+        )
+    }
+
+    private fun reportProgressIfDue(
+        read: Long,
+        lastReported: Long,
+        total: Long,
+        onProgress: (read: Long, total: Long) -> Unit,
+    ): Long {
+        if (read - lastReported < PROGRESS_STEP_BYTES) return lastReported
+        onProgress(read, total)
+        return read
     }
 }

@@ -3,7 +3,6 @@ package io.github.wangnan05563.airmirror.pc.update
 import io.github.wangnan05563.airmirror.pc.PcCard
 import io.github.wangnan05563.airmirror.pc.PcTheme
 import java.awt.Dimension
-import java.awt.Font
 import javax.swing.JButton
 import javax.swing.JLabel
 import javax.swing.JPanel

@@ -426,6 +426,35 @@ class CaptureService : Service() {
         return result.accepted
     }
 
+    private fun setupP2AControl(conn: StreamConnection) {
+        if (!p2a) return
+        // P2A 反向控制走同一条已加密的视频连接：授权结果/停止原因原路回 PC。
+        // 授权按钮在 UI 线程，socket 写必须挪到控制线程，否则 NetworkOnMainThreadException。
+        val executor = p2aSendExecutor ?: java.util.concurrent.Executors
+            .newSingleThreadExecutor { r -> Thread(r, "airmirror-p2a-control").apply { isDaemon = true } }
+            .also { p2aSendExecutor = it }
+        P2AControlInbox.sender = { payload ->
+            executor.execute {
+                runCatching { conn.send(Protocol.Frame(Protocol.Type.CONTROL, payload = payload)) }
+                    .onFailure { Log.w(TAG, "p2a control send failed: ${Redactor.throwable(it)}") }
+            }
+        }
+    }
+
+    private fun registerProjectionCallback(mediaProjection: MediaProjection, p2aMode: Boolean) {
+        mediaProjection.registerCallback(
+            object : MediaProjection.Callback() {
+                override fun onStop() {
+                    if (p2aMode && captureLifecycle?.onProjectionRevoked() == true) return
+                    running = false
+                }
+            },
+            // 必须显式给主线程 Looper：registerCallback 传 null 会用「当前线程」，
+            // 而这条采集线程没有 Looper，运行到这一步会直接抛「Can't create handler」把投屏打断
+            Handler(Looper.getMainLooper()),
+        )
+    }
+
     /** 录屏授权句柄：resultCode 与 data 必须成对使用，绑定成一个参数，调用方没法只传一半。 */
     private data class CaptureGrant(val resultCode: Int, val data: Intent)
 
@@ -452,35 +481,13 @@ class CaptureService : Service() {
             val conn = openConnection(host, port, deviceId, credential, tunnel)
             connection = conn
             sessionLocalIp = localIpv4().orEmpty()
-            if (p2a) {
-                // P2A 反向控制走同一条已加密的视频连接：授权结果/停止原因原路回 PC。
-                // 授权按钮在 UI 线程，socket 写必须挪到控制线程，否则 NetworkOnMainThreadException。
-                val executor = p2aSendExecutor ?: java.util.concurrent.Executors
-                    .newSingleThreadExecutor { r -> Thread(r, "airmirror-p2a-control").apply { isDaemon = true } }
-                    .also { p2aSendExecutor = it }
-                P2AControlInbox.sender = { payload ->
-                    executor.execute {
-                        runCatching { conn.send(Protocol.Frame(Protocol.Type.CONTROL, payload = payload)) }
-                            .onFailure { Log.w(TAG, "p2a control send failed: ${Redactor.throwable(it)}") }
-                    }
-                }
-            }
+            setupP2AControl(conn)
 
             val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             val mediaProjection = manager.getMediaProjection(grant.resultCode, grant.data)
                 ?: throw IllegalStateException("MediaProjection denied")
             projection = mediaProjection
-            mediaProjection.registerCallback(
-                object : MediaProjection.Callback() {
-                    override fun onStop() {
-                        if (p2a && captureLifecycle?.onProjectionRevoked() == true) return
-                        running = false
-                    }
-                },
-                // 必须显式给主线程 Looper：registerCallback 传 null 会用「当前线程」，
-                // 而这条采集线程没有 Looper，运行到这一步会直接抛「Can't create handler」把投屏打断
-                Handler(Looper.getMainLooper()),
-            )
+            registerProjectionCallback(mediaProjection, p2a)
 
             val metrics = DisplayMetrics()
             @Suppress("DEPRECATION")

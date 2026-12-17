@@ -235,39 +235,44 @@ class SenderEngine(
     fun start() {
         if (!running.compareAndSet(false, true)) return
         worker = Thread({ runSender() }, "airmirror-pc-sender").apply { isDaemon = true; start() }
-        controlHeartbeat = Thread({
-            while (running.get()) {
-                if (controlRouter.hasActiveControl()) {
-                    val conn = connection
-                    if (conn != null) {
-                        val seq = controlHeartbeatSeq.incrementAndGet().toString().toByteArray(Charsets.UTF_8)
-                        val sent = runCatching {
-                            conn.send(Protocol.Frame(Protocol.Type.PING, payload = seq))
-                        }.isSuccess
-                        if (!sent) {
-                            lastControlPongAt.set(0L)
-                            runCatching { conn.close() }
-                        }
-                    }
-                }
-                Thread.sleep(300)
-            }
-        }, "airmirror-control-heartbeat").apply { isDaemon = true; start() }
-        controlWatchdog = Thread({
-            while (running.get()) {
-                if (controlRouter.hasActiveControl()) {
-                    val now = System.nanoTime()
-                    if (ControlLinkWatchdog.shouldRelease(now, lastControlPongAt.get())) {
-                        onStatus("控制链路 1 秒无心跳应答，释放按键")
-                        releaseControl("error")
-                        runCatching { connection?.close() }
-                    }
-                } else {
-                    lastControlPongAt.set(0L)
-                }
-                Thread.sleep(100)
-            }
-        }, "airmirror-control-watchdog").apply { isDaemon = true; start() }
+        controlHeartbeat = Thread({ runControlHeartbeat() }, "airmirror-control-heartbeat").apply { isDaemon = true; start() }
+        controlWatchdog = Thread({ runControlWatchdog() }, "airmirror-control-watchdog").apply { isDaemon = true; start() }
+    }
+
+    private fun runControlHeartbeat() {
+        while (running.get()) {
+            sendControlHeartbeatIfActive()
+            Thread.sleep(300)
+        }
+    }
+
+    private fun sendControlHeartbeatIfActive() {
+        if (!controlRouter.hasActiveControl()) return
+        val conn = connection ?: return
+        val seq = controlHeartbeatSeq.incrementAndGet().toString().toByteArray(Charsets.UTF_8)
+        val sent = runCatching {
+            conn.send(Protocol.Frame(Protocol.Type.PING, payload = seq))
+        }.isSuccess
+        if (!sent) {
+            lastControlPongAt.set(0L)
+            runCatching { conn.close() }
+        }
+    }
+
+    private fun runControlWatchdog() {
+        while (running.get()) {
+            if (controlRouter.hasActiveControl()) checkControlWatchdog() else lastControlPongAt.set(0L)
+            Thread.sleep(100)
+        }
+    }
+
+    private fun checkControlWatchdog() {
+        val now = System.nanoTime()
+        if (ControlLinkWatchdog.shouldRelease(now, lastControlPongAt.get())) {
+            onStatus("控制链路 1 秒无心跳应答，释放按键")
+            releaseControl("error")
+            runCatching { connection?.close() }
+        }
     }
 
     /** 供授权门禁判断忙碌态；与状态机同源，不另建标志位。 */
@@ -376,18 +381,23 @@ class SenderEngine(
                 abortedHandshakes = 0
             } catch (e: Exception) {
                 if (!running.get()) break
-                // 限流形态只能靠结构判据识别：TCP 连上了、却始终拿不到握手回执（对方不看码直接关链）。
-                // 按异常文案匹配是脆的——对端在 HELLO 写出前就关链时抛的是 Connection reset。
-                // 连不上/连超时属网络不通，不该被当成限流而退避。
-                val connectPhase = e is java.net.ConnectException || e is java.net.SocketTimeoutException
-                val shed = !handshakeAcked && !connectPhase
-                abortedHandshakes = if (shed) abortedHandshakes + 1 else 0
-                val delayMs = reconnectDelayMs(abortedHandshakes)
-                val hint = if (shed && abortedHandshakes >= 3) "；疑似被接收端限流，已退避到 ${delayMs / 1000}s" else ""
-                onStatus("连接中断：${e.message ?: e.javaClass.simpleName}；${delayMs / 1000} 秒后重连$hint")
-                Thread.sleep(delayMs)
+                abortedHandshakes = handleConnectFailure(e, abortedHandshakes)
             }
         }
+    }
+
+    private fun handleConnectFailure(e: Exception, abortedHandshakes: Int): Int {
+        // 限流形态只能靠结构判据识别：TCP 连上了、却始终拿不到握手回执（对方不看码直接关链）。
+        // 按异常文案匹配是脆的——对端在 HELLO 写出前就关链时抛的是 Connection reset。
+        // 连不上/连超时属网络不通，不该被当成限流而退避。
+        val connectPhase = e is java.net.ConnectException || e is java.net.SocketTimeoutException
+        val shed = !handshakeAcked && !connectPhase
+        val attempts = if (shed) abortedHandshakes + 1 else 0
+        val delayMs = reconnectDelayMs(attempts)
+        val hint = if (shed && attempts >= 3) "；疑似被接收端限流，已退避到 ${delayMs / 1000}s" else ""
+        onStatus("连接中断：${e.message ?: e.javaClass.simpleName}；${delayMs / 1000} 秒后重连$hint")
+        Thread.sleep(delayMs)
+        return attempts
     }
 
     private fun connectAndRun() {
@@ -507,143 +517,184 @@ class SenderEngine(
         ffmpegExitReason = SenderFallback.UNKNOWN
         onStatus("FFmpeg 原生采集：${ffmpeg.absolutePath}")
         val start = mediaEpochNanos.takeIf { it > 0L } ?: System.nanoTime()
-        var statWindow = start
-        var statFrames = 0
-        val noFrameTimeoutNs =
-            if (cfg.captureMode == FfmpegCaptureEncoder.CaptureMode.DDAGRAB ||
-                cfg.captureMode == FfmpegCaptureEncoder.CaptureMode.AUTO
-            ) {
-                30_000_000_000L
-            } else {
-                5_000_000_000L
-            }
-        val noFrameTimeoutSec = noFrameTimeoutNs / 1_000_000_000L
+        val noFrameTimeoutNs = ffmpegNoFrameTimeoutNs(cfg.captureMode)
         while (running.get() && !sessionFailed.get()) {
-            // 接收端可在会话中下发新的画质上限；每次变化重建编码器，不重握手、不换投屏码。
-            val generation = limitGeneration.get()
-            val width = limitWidth.takeIf { it > 0 } ?: cfg.width
-            val height = limitHeight.takeIf { it > 0 } ?: cfg.height
-            val fps = limitFps.takeIf { it > 0 } ?: cfg.fps
-            val bitrate = limitBitrate.takeIf { it > 0 } ?: cfg.bitrateKbps
-            // T06908：压制方必须是显式状态，不能靠「生效档比请求小」反推。
-            val gearSource = if (generation > 0L) "receiver" else "none"
-            val gear = SenderFallback.gearSignal(
-                cfg.width, cfg.height, cfg.fps, cfg.bitrateKbps,
-                width, height, fps, bitrate, gearSource,
-            )
-            onStatus("FFmpeg 采集 ${width}x$height@$fps ${bitrate}kbps（上限代次 $generation）")
-            onStatus(
-                SenderFallback.gearText(
-                    cfg.width, cfg.height, cfg.fps, cfg.bitrateKbps,
-                    width, height, fps, bitrate, generation,
-                    source = if (gearSource == "receiver") "接收端上限" else "无",
-                ),
-            )
-            statWindow = System.nanoTime()
-            statFrames = 0
-            // 本次编码器绑定当时选中的显示器；切换后由外层代次比对重建。
-            val activeDisplay = displayIndex
-            val displayGen = displayGeneration.get()
-            val encoder = FfmpegCaptureEncoder(
-                ffmpeg = ffmpeg,
-                width = width,
-                height = height,
-                fps = fps,
-                bitrateKbps = bitrate,
-                initialMode = cfg.captureMode,
-                windowHwnd = cfg.windowHwnd,
-                windowTitle = cfg.windowTitle,
-                displayIndex = activeDisplay,
-                displayBounds = if (activeDisplay >= 0) PcDisplayCatalog.boundsOf(activeDisplay) else null,
-                onFrame = { encoded, ptsUs ->
-                    if (canSendFrames() && transmit(conn, encoded, ptsUs - start / 1000)) statFrames++
-                    val now = System.nanoTime()
-                    if (now - statWindow >= 1_000_000_000L) {
-                        val currentFps = statFrames * 1e9 / (now - statWindow)
-                        onStats(
-                            Stats(
-                                frames = frameCount.get(),
-                                bytes = byteCount.get(),
-                                // FFmpeg 子进程只回 H.264 码流，不暴露逐帧编码耗时；这里保持 -1，
-                                // 由 stats 标签显示 encode=n/a，避免把「没测」写成「0ms」。
-                                encodeMs = -1,
-                                fps = currentFps,
-                                backend = Backend.FFMPEG,
-                                limitGeneration = generation.toInt(),
-                                gear = gear,
-                            ),
-                        )
-                        statWindow = now
-                        statFrames = 0
-                    }
-                },
-                onError = { message ->
-                    onStatus(message)
-                },
-            )
-            ffmpegEncoder = encoder
-            encoder.start()
-            onStatus("FFmpeg 等待首帧，最多 ${noFrameTimeoutSec} 秒")
-            var startedAt = System.nanoTime()
-            var gdiFallbackGraceUsed = false
-            while (running.get() && !sessionFailed.get() &&
-                limitGeneration.get() == generation && displayGeneration.get() == displayGen
-            ) {
-                if (encoder.hasInvalidConfig()) {
-                    ffmpegExitReason = SenderFallback.INVALID_CONFIG
-                    return false
-                }
-                if (!encoder.isAlive()) {
-                    // WGC/ddagrab 子进程提前退出时，编码器内部可能刚切到 GDI；
-                    // 给回退链一次重新出帧的宽限，避免外层过早掉到 JCodec。
-                    if (!gdiFallbackGraceUsed &&
-                        (encoder.fallbackFromDdagrab("FFmpeg 采集进程提前退出") ||
-                            encoder.fallbackFromWgc("FFmpeg 采集进程提前退出") ||
-                            encoder.isUsingGdiFallback())
-                    ) {
-                        gdiFallbackGraceUsed = true
-                        startedAt = System.nanoTime()
-                        continue
-                    }
-                    ffmpegExitReason = SenderFallback.CAPTURE_EXITED
-                    return false
-                }
-                val lastFrame = encoder.lastFrameNanos()
-                val silentNs =
-                    if (lastFrame == 0L) System.nanoTime() - startedAt
-                    else System.nanoTime() - lastFrame
-                if (silentNs >= noFrameTimeoutNs) {
-                    // ddagrab 先换安全编码器；WGC 再走自己的窗口 GDI 回退。
-                    if (encoder.fallbackFromDdagrab("FFmpeg ${noFrameTimeoutSec} 秒无帧")) {
-                        startedAt = System.nanoTime()
-                        continue
-                    }
-                    if (!gdiFallbackGraceUsed &&
-                        (encoder.fallbackFromWgc("FFmpeg ${noFrameTimeoutSec} 秒无帧") ||
-                            encoder.isUsingGdiFallback())
-                    ) {
-                        gdiFallbackGraceUsed = true
-                        startedAt = System.nanoTime()
-                        continue
-                    }
-                    ffmpegExitReason = if (lastFrame == 0L) {
-                        SenderFallback.NO_FIRST_FRAME
-                    } else {
-                        SenderFallback.CAPTURE_STALLED
-                    }
-                    val stderrTail = encoder.stderrTailText()
-                    onStatus("FFmpeg ${noFrameTimeoutSec} 秒无帧，采集进程仍在运行")
-                    if (stderrTail.isNotBlank()) onStatus("FFmpeg stderr 尾部：" + stderrTail)
-                    return false
-                }
-                Thread.sleep(100)
-            }
-            encoder.stop()
-            if (!running.get() || sessionFailed.get()) return false
-            // 上限代次变了：继续外层 while，按新参数重建编码器并重发 CONFIG。
+            if (!runFfmpegGeneration(conn, ffmpeg, cfg, start, noFrameTimeoutNs)) return false
         }
         return false
     }
+
+    private fun ffmpegNoFrameTimeoutNs(mode: FfmpegCaptureEncoder.CaptureMode): Long =
+        if (mode == FfmpegCaptureEncoder.CaptureMode.DDAGRAB ||
+            mode == FfmpegCaptureEncoder.CaptureMode.AUTO
+        ) {
+            30_000_000_000L
+        } else {
+            5_000_000_000L
+        }
+
+    /** 按当前画质上限跑一代 FFmpeg 编码器；返回 true 表示代次变化需重建，false 表示会话结束或失败。 */
+    private fun runFfmpegGeneration(
+        conn: PcConnection,
+        ffmpeg: java.io.File,
+        cfg: Config,
+        start: Long,
+        noFrameTimeoutNs: Long,
+    ): Boolean {
+        // 接收端可在会话中下发新的画质上限；每次变化重建编码器，不重握手、不换投屏码。
+        val generation = limitGeneration.get()
+        val width = limitWidth.takeIf { it > 0 } ?: cfg.width
+        val height = limitHeight.takeIf { it > 0 } ?: cfg.height
+        val fps = limitFps.takeIf { it > 0 } ?: cfg.fps
+        val bitrate = limitBitrate.takeIf { it > 0 } ?: cfg.bitrateKbps
+        // T06908：压制方必须是显式状态，不能靠「生效档比请求小」反推。
+        val gearSource = if (generation > 0L) "receiver" else "none"
+        val reqGear = SenderFallback.Gear(cfg.width, cfg.height, cfg.fps, cfg.bitrateKbps)
+        val effGear = SenderFallback.Gear(width, height, fps, bitrate)
+        val gear = SenderFallback.gearSignal(reqGear, effGear, gearSource)
+        onStatus("FFmpeg 采集 ${width}x$height@$fps ${bitrate}kbps（上限代次 $generation）")
+        onStatus(
+            SenderFallback.gearText(
+                reqGear, effGear, generation,
+                source = if (gearSource == "receiver") "接收端上限" else "无",
+            ),
+        )
+        var statWindow = System.nanoTime()
+        var statFrames = 0
+        // 本次编码器绑定当时选中的显示器；切换后由外层代次比对重建。
+        val activeDisplay = displayIndex
+        val displayGen = displayGeneration.get()
+        val encoder = FfmpegCaptureEncoder(
+            ffmpeg = ffmpeg,
+            width = width,
+            height = height,
+            fps = fps,
+            bitrateKbps = bitrate,
+            initialMode = cfg.captureMode,
+            windowHwnd = cfg.windowHwnd,
+            windowTitle = cfg.windowTitle,
+            displayIndex = activeDisplay,
+            displayBounds = if (activeDisplay >= 0) PcDisplayCatalog.boundsOf(activeDisplay) else null,
+            onFrame = { encoded, ptsUs ->
+                if (canSendFrames() && transmit(conn, encoded, ptsUs - start / 1000)) statFrames++
+                val now = System.nanoTime()
+                if (now - statWindow >= 1_000_000_000L) {
+                    val currentFps = statFrames * 1e9 / (now - statWindow)
+                    onStats(
+                        Stats(
+                            frames = frameCount.get(),
+                            bytes = byteCount.get(),
+                            // FFmpeg 子进程只回 H.264 码流，不暴露逐帧编码耗时；这里保持 -1，
+                            // 由 stats 标签显示 encode=n/a，避免把「没测」写成「0ms」。
+                            encodeMs = -1,
+                            fps = currentFps,
+                            backend = Backend.FFMPEG,
+                            limitGeneration = generation.toInt(),
+                            gear = gear,
+                        ),
+                    )
+                    statWindow = now
+                    statFrames = 0
+                }
+            },
+            onError = { message ->
+                onStatus(message)
+            },
+        )
+        ffmpegEncoder = encoder
+        encoder.start()
+        val noFrameTimeoutSec = noFrameTimeoutNs / 1_000_000_000L
+        onStatus("FFmpeg 等待首帧，最多 ${noFrameTimeoutSec} 秒")
+        val keepGoing = waitFfmpegFrames(encoder, generation, displayGen, noFrameTimeoutNs)
+        encoder.stop()
+        return keepGoing && running.get() && !sessionFailed.get()
+    }
+
+    private enum class FfmpegWaitAction { CONTINUE, RESET, RESET_WITH_GRACE, FATAL }
+
+    private fun waitFfmpegFrames(
+        encoder: FfmpegCaptureEncoder,
+        generation: Long,
+        displayGen: Long,
+        noFrameTimeoutNs: Long,
+    ): Boolean {
+        var startedAt = System.nanoTime()
+        var graceUsed = false
+        while (running.get() && !sessionFailed.get() &&
+            limitGeneration.get() == generation && displayGeneration.get() == displayGen
+        ) {
+            when (checkFfmpegHealth(encoder, startedAt, graceUsed, noFrameTimeoutNs)) {
+                FfmpegWaitAction.FATAL -> return false
+                FfmpegWaitAction.RESET -> startedAt = System.nanoTime()
+                FfmpegWaitAction.RESET_WITH_GRACE -> {
+                    graceUsed = true
+                    startedAt = System.nanoTime()
+                }
+                FfmpegWaitAction.CONTINUE -> Thread.sleep(100)
+            }
+        }
+        return true
+    }
+
+    private fun checkFfmpegHealth(
+        encoder: FfmpegCaptureEncoder,
+        startedAt: Long,
+        graceUsed: Boolean,
+        noFrameTimeoutNs: Long,
+    ): FfmpegWaitAction {
+        if (encoder.hasInvalidConfig()) {
+            ffmpegExitReason = SenderFallback.INVALID_CONFIG
+            return FfmpegWaitAction.FATAL
+        }
+        if (!encoder.isAlive()) {
+            // WGC/ddagrab 子进程提前退出时，编码器内部可能刚切到 GDI；
+            // 给回退链一次重新出帧的宽限，避免外层过早掉到 JCodec。
+            if (!graceUsed && canGraceAfterEarlyExit(encoder)) {
+                return FfmpegWaitAction.RESET_WITH_GRACE
+            }
+            ffmpegExitReason = SenderFallback.CAPTURE_EXITED
+            return FfmpegWaitAction.FATAL
+        }
+        val lastFrame = encoder.lastFrameNanos()
+        val silentNs =
+            if (lastFrame == 0L) System.nanoTime() - startedAt
+            else System.nanoTime() - lastFrame
+        if (silentNs < noFrameTimeoutNs) return FfmpegWaitAction.CONTINUE
+        return handleFfmpegSilentTimeout(encoder, graceUsed, lastFrame, noFrameTimeoutNs)
+    }
+
+    private fun canGraceAfterEarlyExit(encoder: FfmpegCaptureEncoder): Boolean =
+        encoder.fallbackFromDdagrab("FFmpeg 采集进程提前退出") ||
+            encoder.fallbackFromWgc("FFmpeg 采集进程提前退出") ||
+            encoder.isUsingGdiFallback()
+
+    private fun handleFfmpegSilentTimeout(
+        encoder: FfmpegCaptureEncoder,
+        graceUsed: Boolean,
+        lastFrame: Long,
+        noFrameTimeoutNs: Long,
+    ): FfmpegWaitAction {
+        val noFrameTimeoutSec = noFrameTimeoutNs / 1_000_000_000L
+        // ddagrab 先换安全编码器；WGC 再走自己的窗口 GDI 回退。
+        if (encoder.fallbackFromDdagrab("FFmpeg ${noFrameTimeoutSec} 秒无帧")) {
+            return FfmpegWaitAction.RESET
+        }
+        if (!graceUsed && canGraceAfterTimeout(encoder, noFrameTimeoutSec)) {
+            return FfmpegWaitAction.RESET_WITH_GRACE
+        }
+        ffmpegExitReason = if (lastFrame == 0L) {
+            SenderFallback.NO_FIRST_FRAME
+        } else {
+            SenderFallback.CAPTURE_STALLED
+        }
+        val stderrTail = encoder.stderrTailText()
+        onStatus("FFmpeg ${noFrameTimeoutSec} 秒无帧，采集进程仍在运行")
+        if (stderrTail.isNotBlank()) onStatus("FFmpeg stderr 尾部：" + stderrTail)
+        return FfmpegWaitAction.FATAL
+    }
+
+    private fun canGraceAfterTimeout(encoder: FfmpegCaptureEncoder, noFrameTimeoutSec: Long): Boolean =
+        encoder.fallbackFromWgc("FFmpeg ${noFrameTimeoutSec} 秒无帧") || encoder.isUsingGdiFallback()
 
     /** 暂停、退出、会话失败任一成立都不再发帧；抽出来让采集回调只留一层判断。 */
     private fun canSendFrames(): Boolean = !paused.get() && running.get() && !sessionFailed.get()
@@ -685,10 +736,8 @@ class SenderEngine(
         this.encoder = encoder
 
         val frameNanos = 1_000_000_000L / cfg.fps.coerceAtLeast(1)
-        val legacyGear = SenderFallback.gearSignal(
-            cfg.width, cfg.height, cfg.fps, cfg.bitrateKbps,
-            cfg.width, cfg.height, cfg.fps, cfg.bitrateKbps, "none",
-        )
+        val sameGear = SenderFallback.Gear(cfg.width, cfg.height, cfg.fps, cfg.bitrateKbps)
+        val legacyGear = SenderFallback.gearSignal(sameGear, sameGear, "none")
         val start = mediaEpochNanos.takeIf { it > 0L } ?: System.nanoTime()
         var next = start
         var bytes = 0L
@@ -747,56 +796,69 @@ class SenderEngine(
     }
 
     private fun startReader(conn: PcConnection, gen: Long) {
-        reader = Thread({
-            try {
-                while (running.get() && !sessionFailed.get()) {
-                    val frame = conn.receive() ?: break
-                    when (frame.type) {
-                        Protocol.Type.PING -> conn.send(Protocol.Frame(Protocol.Type.PONG, payload = frame.payload))
-                        Protocol.Type.PONG -> lastControlPongAt.set(System.nanoTime())
-                        Protocol.Type.CONTROL -> {
-                            // 接收端画质上限与暂停/恢复共用 CONTROL；上限载荷以 w= 开头，
-                            // 不能先按 SessionControl 解，否则会被当成未知操作静默丢弃。
-                            val payloadText = String(frame.payload, Charsets.UTF_8)
-                            if (payloadText.startsWith("w=")) {
-                                applyQualityLimit(payloadText)
-                            } else {
-                                val control = runCatching { ControlPacketCodec.decode(frame.payload) }.getOrNull()
-                                if (control != null && control.direction == ControlPacketCodec.Direction.A2P) {
-                                    handleA2PControl(conn, control)
-                                } else {
-                                    val signal = SessionControl.decode(frame.payload)
-                                    when (signal.op) {
-                                        SessionControl.OP_PAUSE -> paused.set(true)
-                                        SessionControl.OP_RESUME -> {
-                                            paused.set(false)
-                                            ffmpegEncoder?.requestKeyFrame()
-                                            encoder?.requestKeyFrame()
-                                        }
-                                        SessionControl.OP_SYNC -> {
-                                            ffmpegEncoder?.requestKeyFrame()
-                                            encoder?.requestKeyFrame()
-                                        }
-                                        SessionControl.OP_AUDIO -> audioSender?.setEnabled(signal.allow)
-                                    }
-                                }
-                            }
-                        }
-                        // 文件帧独立会话处理：不经过控制状态机，未协商文件能力的老端不会收到这类帧。
-                        Protocol.Type.FILE -> fileTransfer?.onPayload(frame.payload)
-                        // 文本/剪贴板帧同样独立：不经过控制状态机，授权只看两个独立开关。
-                        Protocol.Type.TEXT -> handleTextPayload(conn, frame.payload)
-                        Protocol.Type.BYE -> break
-                        else -> Unit
-                    }
-                }
-            } catch (_: Exception) {
-                // 连接关闭/超时，交由发送循环收口并在 3 秒后重连
-            } finally {
-                releaseControl("error")
-                if (running.get() && generation.get() == gen) sessionFailed.set(true)
+        reader = Thread({ readLoop(conn, gen) }, "airmirror-pc-reader").apply { isDaemon = true; start() }
+    }
+
+    private fun readLoop(conn: PcConnection, gen: Long) {
+        try {
+            while (running.get() && !sessionFailed.get()) {
+                val frame = conn.receive() ?: break
+                if (!handleReaderFrame(conn, frame)) break
             }
-        }, "airmirror-pc-reader").apply { isDaemon = true; start() }
+        } catch (_: Exception) {
+            // 连接关闭/超时，交由发送循环收口并在 3 秒后重连
+        } finally {
+            releaseControl("error")
+            if (running.get() && generation.get() == gen) sessionFailed.set(true)
+        }
+    }
+
+    private fun handleReaderFrame(conn: PcConnection, frame: Protocol.Frame): Boolean {
+        when (frame.type) {
+            Protocol.Type.PING -> conn.send(Protocol.Frame(Protocol.Type.PONG, payload = frame.payload))
+            Protocol.Type.PONG -> lastControlPongAt.set(System.nanoTime())
+            Protocol.Type.CONTROL -> handleControlFrame(conn, frame.payload)
+            // 文件帧独立会话处理：不经过控制状态机，未协商文件能力的老端不会收到这类帧。
+            Protocol.Type.FILE -> fileTransfer?.onPayload(frame.payload)
+            // 文本/剪贴板帧同样独立：不经过控制状态机，授权只看两个独立开关。
+            Protocol.Type.TEXT -> handleTextPayload(conn, frame.payload)
+            Protocol.Type.BYE -> return false
+            else -> Unit
+        }
+        return true
+    }
+
+    private fun handleControlFrame(conn: PcConnection, payload: ByteArray) {
+        // 接收端画质上限与暂停/恢复共用 CONTROL；上限载荷以 w= 开头，
+        // 不能先按 SessionControl 解，否则会被当成未知操作静默丢弃。
+        val payloadText = String(payload, Charsets.UTF_8)
+        if (payloadText.startsWith("w=")) {
+            applyQualityLimit(payloadText)
+            return
+        }
+        val control = runCatching { ControlPacketCodec.decode(payload) }.getOrNull()
+        if (control != null && control.direction == ControlPacketCodec.Direction.A2P) {
+            handleA2PControl(conn, control)
+            return
+        }
+        applySessionControl(SessionControl.decode(payload))
+    }
+
+    private fun applySessionControl(signal: SessionControl.Signal) {
+        when (signal.op) {
+            SessionControl.OP_PAUSE -> paused.set(true)
+            SessionControl.OP_RESUME -> {
+                paused.set(false)
+                requestKeyFrames()
+            }
+            SessionControl.OP_SYNC -> requestKeyFrames()
+            SessionControl.OP_AUDIO -> audioSender?.setEnabled(signal.allow)
+        }
+    }
+
+    private fun requestKeyFrames() {
+        ffmpegEncoder?.requestKeyFrame()
+        encoder?.requestKeyFrame()
     }
 
     /**
@@ -805,92 +867,116 @@ class SenderEngine(
      */
     private fun handleA2PControl(conn: PcConnection, packet: ControlPacketCodec.Packet) {
         when (packet.op) {
-            ControlPacketCodec.OP_REQUEST -> when (val decision = controlRouter.onRequest(packet, conn.secure)) {
-                is PcControlRouter.Decision.Rejected -> {
-                    recordAudit(
-                        ControlAuditLog.Kind.DENY,
-                        packet.requestId,
-                        decision.reply.reason,
-                        decision.reply.reason,
-                    )
-                    sendControl(conn, decision.reply)
-                }
-                is PcControlRouter.Decision.Prompt -> {
-                    recordAudit(ControlAuditLog.Kind.REQUEST, decision.requestId)
-                    val handler = controlRequestHandler
-                    if (handler == null) {
-                        // 无授权处理器（CLI/headless）也必须走状态机：否则会话会停在 REQUESTED，
-                        // 后续请求变成 control_busy，且拒绝冷却不会生效。
-                        val completed = controlRouter.complete(
-                            decision.requestId,
-                            decision.nonce,
-                            allow = false,
-                            reason = "denied",
-                        )
-                        recordAudit(
-                            ControlAuditLog.Kind.DENY,
-                            decision.requestId,
-                            completed.reply.reason.orEmpty(),
-                            completed.reply.reason.orEmpty(),
-                        )
-                        sendControl(conn, completed.reply)
-                        return
-                    }
-                    val request = PcControlRequest(
-                        requestId = decision.requestId,
-                        requesterName = decision.requesterName.ifBlank { "Android 设备" },
-                        source = "同一局域网会话",
-                    )
-                    handler(request, conn.secure) { choice ->
-                        val reason = when (choice) {
-                            PcControlDecision.ALLOW -> "ok"
-                            PcControlDecision.DENY -> "denied"
-                            PcControlDecision.TIMEOUT -> "timeout"
-                        }
-                        val completed = controlRouter.complete(
-                            decision.requestId,
-                            decision.nonce,
-                            choice == PcControlDecision.ALLOW,
-                            reason,
-                        )
-                        recordAudit(
-                            if (completed.activated) ControlAuditLog.Kind.GRANT else ControlAuditLog.Kind.DENY,
-                            decision.requestId,
-                            reason,
-                            if (completed.activated) "" else reason,
-                        )
-                        sendControl(conn, completed.reply)
-                        if (completed.activated) {
-                            lastControlPongAt.set(System.nanoTime())
-                            controlActiveHandler?.invoke(decision.requestId, request.requesterName)
-                            // 授权后立即下发显示器列表，接收端据此决定是否展示切换入口。
-                            sendDisplayList(conn, decision.requestId)
-                        }
-                    }
-                }
-            }
-            ControlPacketCodec.OP_INPUT -> {
-                if (controlRouter.acceptInput(packet)) {
-                    injectInput(packet)
-                } else {
-                    // 未授权输入只计数，不注入；审计不写坐标。
-                    recordAudit(ControlAuditLog.Kind.INPUT_REJECTED, packet.requestId, "not_active")
-                }
-            }
-            ControlPacketCodec.OP_STOP -> if (controlRouter.onStop(packet).isNotEmpty()) {
-                recordAudit(ControlAuditLog.Kind.STOP, packet.requestId, packet.reason)
-                controlInjector.releaseAll()
-                controlStoppedHandler?.invoke(packet.reason)
-            }
-            ControlPacketCodec.OP_DISPLAY_SWITCH -> {
-                // 只在当前控制会话内接受切换；切换会递增采集代次并重建编码器。
-                if (controlRouter.session.canInject(ControlPacketCodec.Direction.A2P, packet.requestId)) {
-                    val index = packet.index ?: -1
-                    if (switchDisplay(index)) sendDisplayList(conn, packet.requestId)
-                }
-            }
+            ControlPacketCodec.OP_REQUEST -> handleControlRequest(conn, packet)
+            ControlPacketCodec.OP_INPUT -> handleControlInput(packet)
+            ControlPacketCodec.OP_STOP -> handleControlStop(packet)
+            ControlPacketCodec.OP_DISPLAY_SWITCH -> handleDisplaySwitch(conn, packet)
             else -> Unit
         }
+    }
+
+    private fun handleControlRequest(conn: PcConnection, packet: ControlPacketCodec.Packet) {
+        when (val decision = controlRouter.onRequest(packet, conn.secure)) {
+            is PcControlRouter.Decision.Rejected -> {
+                recordAudit(
+                    ControlAuditLog.Kind.DENY,
+                    packet.requestId,
+                    decision.reply.reason,
+                    decision.reply.reason,
+                )
+                sendControl(conn, decision.reply)
+            }
+            is PcControlRouter.Decision.Prompt -> promptControlRequest(conn, decision)
+        }
+    }
+
+    private fun promptControlRequest(conn: PcConnection, decision: PcControlRouter.Decision.Prompt) {
+        recordAudit(ControlAuditLog.Kind.REQUEST, decision.requestId)
+        val handler = controlRequestHandler
+        if (handler == null) {
+            // 无授权处理器（CLI/headless）也必须走状态机：否则会话会停在 REQUESTED，
+            // 后续请求变成 control_busy，且拒绝冷却不会生效。
+            denyControlRequest(conn, decision)
+            return
+        }
+        val request = PcControlRequest(
+            requestId = decision.requestId,
+            requesterName = decision.requesterName.ifBlank { "Android 设备" },
+            source = "同一局域网会话",
+        )
+        handler(request, conn.secure) { choice ->
+            completeControlRequest(conn, decision, request, choice)
+        }
+    }
+
+    private fun denyControlRequest(conn: PcConnection, decision: PcControlRouter.Decision.Prompt) {
+        val completed = controlRouter.complete(
+            decision.requestId,
+            decision.nonce,
+            allow = false,
+            reason = "denied",
+        )
+        recordAudit(
+            ControlAuditLog.Kind.DENY,
+            decision.requestId,
+            completed.reply.reason.orEmpty(),
+            completed.reply.reason.orEmpty(),
+        )
+        sendControl(conn, completed.reply)
+    }
+
+    private fun completeControlRequest(
+        conn: PcConnection,
+        decision: PcControlRouter.Decision.Prompt,
+        request: PcControlRequest,
+        choice: PcControlDecision,
+    ) {
+        val reason = when (choice) {
+            PcControlDecision.ALLOW -> "ok"
+            PcControlDecision.DENY -> "denied"
+            PcControlDecision.TIMEOUT -> "timeout"
+        }
+        val completed = controlRouter.complete(
+            decision.requestId,
+            decision.nonce,
+            choice == PcControlDecision.ALLOW,
+            reason,
+        )
+        recordAudit(
+            if (completed.activated) ControlAuditLog.Kind.GRANT else ControlAuditLog.Kind.DENY,
+            decision.requestId,
+            reason,
+            if (completed.activated) "" else reason,
+        )
+        sendControl(conn, completed.reply)
+        if (!completed.activated) return
+        lastControlPongAt.set(System.nanoTime())
+        controlActiveHandler?.invoke(decision.requestId, request.requesterName)
+        // 授权后立即下发显示器列表，接收端据此决定是否展示切换入口。
+        sendDisplayList(conn, decision.requestId)
+    }
+
+    private fun handleControlInput(packet: ControlPacketCodec.Packet) {
+        if (controlRouter.acceptInput(packet)) {
+            injectInput(packet)
+        } else {
+            // 未授权输入只计数，不注入；审计不写坐标。
+            recordAudit(ControlAuditLog.Kind.INPUT_REJECTED, packet.requestId, "not_active")
+        }
+    }
+
+    private fun handleControlStop(packet: ControlPacketCodec.Packet) {
+        if (controlRouter.onStop(packet).isEmpty()) return
+        recordAudit(ControlAuditLog.Kind.STOP, packet.requestId, packet.reason)
+        controlInjector.releaseAll()
+        controlStoppedHandler?.invoke(packet.reason)
+    }
+
+    private fun handleDisplaySwitch(conn: PcConnection, packet: ControlPacketCodec.Packet) {
+        // 只在当前控制会话内接受切换；切换会递增采集代次并重建编码器。
+        if (!controlRouter.session.canInject(ControlPacketCodec.Direction.A2P, packet.requestId)) return
+        val index = packet.index ?: -1
+        if (switchDisplay(index)) sendDisplayList(conn, packet.requestId)
     }
 
     /**

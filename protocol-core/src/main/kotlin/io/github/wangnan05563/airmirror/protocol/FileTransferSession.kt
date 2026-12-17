@@ -354,76 +354,46 @@ class FileTransferSession(
 
     private fun handleOffer(packet: FilePacketCodec.Packet) {
         val existing = tasks[packet.taskId]
-        val isDownloadReply = existing != null &&
-            existing.direction == Direction.RECEIVE &&
-            existing.status == Status.WAITING &&
-            existing.pendingDownloadPath.isNotEmpty()
-        if (!isDownloadReply && !claimActive()) {
+        val downloadTask = existing?.takeIf {
+            it.direction == Direction.RECEIVE &&
+                it.status == Status.WAITING &&
+                it.pendingDownloadPath.isNotEmpty()
+        }
+        if (downloadTask == null && !claimActive()) {
             reject(packet.taskId, FileErrorCode.BUSY)
             return
         }
-        if (!isDownloadReply && existing != null) {
+        if (downloadTask == null && existing != null) {
             reject(packet.taskId, FileErrorCode.BUSY)
             return
-        }
-        // 下载应答失败必须把本地等待中的任务收口，否则 active 会一直占着。
-        fun rejectAndFinish(code: String) {
-            if (isDownloadReply) {
-                finish(existing!!, Status.FAILED, code)
-                notifyTasks(force = true)
-            } else {
-                clearActive()
-            }
-            reject(packet.taskId, code)
         }
         val name = sanitizeName(packet.name)
         if (name == null) {
-            rejectAndFinish(FileErrorCode.BAD_NAME)
+            rejectOffer(packet, downloadTask, FileErrorCode.BAD_NAME)
             return
         }
         val total = packet.size ?: -1L
         if (total < 0L) {
-            rejectAndFinish(FileErrorCode.BAD_PAYLOAD)
+            rejectOffer(packet, downloadTask, FileErrorCode.BAD_PAYLOAD)
             return
         }
         if (total > FilePacketCodec.MAX_FILE_BYTES) {
-            rejectAndFinish(FileErrorCode.TOO_LARGE)
+            rejectOffer(packet, downloadTask, FileErrorCode.TOO_LARGE)
             return
         }
-
-        val task: TaskState
-        val root: File
-        val targetDir: File
-        if (isDownloadReply) {
-            task = existing!!
-            root = downloadRoot
-            targetDir = downloadRoot
+        val target: OfferTarget
+        if (downloadTask != null) {
+            target = OfferTarget(downloadTask, downloadRoot, downloadRoot)
         } else {
-            val share = shareRoot
-            if (!authorized() || share == null) {
-                rejectAndFinish(FileErrorCode.NOT_AUTHORIZED)
+            val plan = prepareReceiveTarget(packet, name, total)
+            val ready = plan.target
+            if (ready == null) {
+                rejectOffer(packet, null, plan.error)
                 return
             }
-            val dir = resolveUnderRoot(share, packet.dir)
-            if (dir == null || !dir.isDirectory) {
-                rejectAndFinish(FileErrorCode.BAD_PATH)
-                return
-            }
-            task = TaskState(
-                id = packet.taskId,
-                direction = Direction.RECEIVE,
-                name = name,
-                totalBytes = total,
-                status = Status.RUNNING,
-                lastActivityMs = now(),
-                createdAtMs = now(),
-            )
-            tasks[task.id] = task
-            activeTaskId = task.id
-            root = share
-            targetDir = dir
+            target = ready
         }
-
+        val task = target.task
         var opened = false
         synchronized(task) {
             task.name = name
@@ -431,11 +401,11 @@ class FileTransferSession(
             task.transferredBytes = 0L
             task.nextSeq = 0L
             task.expectedSha256 = packet.sha256
-            task.receiveRoot = root
-            task.targetDir = targetDir
+            task.receiveRoot = target.root
+            task.targetDir = target.targetDir
             task.status = Status.RUNNING
             task.lastActivityMs = now()
-            opened = openReceiver(task, root)
+            opened = openReceiver(task, target.root)
             if (!opened) finishLocked(task, Status.FAILED, FileErrorCode.IO_ERROR)
         }
         if (!opened) {
@@ -446,6 +416,40 @@ class FileTransferSession(
         sendPacket(FilePacketCodec.Packet(op = FilePacketCodec.OP_ACCEPT, taskId = packet.taskId, offset = 0L))
         pruneHistory()
         notifyTasks(force = true)
+    }
+
+    private data class OfferTarget(val task: TaskState, val root: File, val targetDir: File)
+
+    private data class OfferPlan(val target: OfferTarget?, val error: String)
+
+    /** 下载应答失败必须把本地等待中的任务收口，否则 active 会一直占着。 */
+    private fun rejectOffer(packet: FilePacketCodec.Packet, downloadTask: TaskState?, code: String) {
+        if (downloadTask != null) {
+            finish(downloadTask, Status.FAILED, code)
+            notifyTasks(force = true)
+        } else {
+            clearActive()
+        }
+        reject(packet.taskId, code)
+    }
+
+    private fun prepareReceiveTarget(packet: FilePacketCodec.Packet, name: String, total: Long): OfferPlan {
+        val share = shareRoot
+        if (!authorized() || share == null) return OfferPlan(null, FileErrorCode.NOT_AUTHORIZED)
+        val dir = resolveUnderRoot(share, packet.dir)
+        if (dir == null || !dir.isDirectory) return OfferPlan(null, FileErrorCode.BAD_PATH)
+        val task = TaskState(
+            id = packet.taskId,
+            direction = Direction.RECEIVE,
+            name = name,
+            totalBytes = total,
+            status = Status.RUNNING,
+            lastActivityMs = now(),
+            createdAtMs = now(),
+        )
+        tasks[task.id] = task
+        activeTaskId = task.id
+        return OfferPlan(OfferTarget(task, share, dir), "")
     }
 
     private fun openReceiver(task: TaskState, root: File): Boolean {
@@ -476,29 +480,7 @@ class FileTransferSession(
         var failure = ""
         synchronized(task) {
             if (task.status != Status.RUNNING || task.cancelled) return
-            val seq = packet.seq ?: 0L
-            val offset = packet.offset ?: -1L
-            if (seq != task.nextSeq || offset != task.transferredBytes) {
-                failure = FileErrorCode.BAD_PAYLOAD
-            } else if (packet.body.size > MAX_CHUNK_BYTES) {
-                failure = FileErrorCode.TOO_LARGE
-            } else if (task.transferredBytes + packet.body.size > task.totalBytes) {
-                failure = FileErrorCode.BAD_PAYLOAD
-            } else {
-                val handle = task.writeHandle
-                if (handle == null) {
-                    failure = FileErrorCode.IO_ERROR
-                } else {
-                    val written = runCatching { handle.write(packet.body) }.isSuccess
-                    if (!written) {
-                        failure = FileErrorCode.IO_ERROR
-                    } else {
-                        task.transferredBytes += packet.body.size
-                        task.nextSeq = seq + 1
-                        task.lastActivityMs = now()
-                    }
-                }
-            }
+            failure = appendChunkLocked(task, packet)
             if (failure.isNotEmpty()) finishLocked(task, Status.FAILED, failure)
         }
         if (failure.isNotEmpty()) {
@@ -517,6 +499,21 @@ class FileTransferSession(
         notifyTasks()
     }
 
+    private fun appendChunkLocked(task: TaskState, packet: FilePacketCodec.Packet): String {
+        val seq = packet.seq ?: 0L
+        val offset = packet.offset ?: -1L
+        if (seq != task.nextSeq || offset != task.transferredBytes) return FileErrorCode.BAD_PAYLOAD
+        if (packet.body.size > MAX_CHUNK_BYTES) return FileErrorCode.TOO_LARGE
+        if (task.transferredBytes + packet.body.size > task.totalBytes) return FileErrorCode.BAD_PAYLOAD
+        val handle = task.writeHandle ?: return FileErrorCode.IO_ERROR
+        val written = runCatching { handle.write(packet.body) }.isSuccess
+        if (!written) return FileErrorCode.IO_ERROR
+        task.transferredBytes += packet.body.size
+        task.nextSeq = seq + 1
+        task.lastActivityMs = now()
+        return ""
+    }
+
     private fun handleDone(packet: FilePacketCodec.Packet) {
         val task = tasks[packet.taskId]
         if (task == null || task.direction != Direction.RECEIVE) {
@@ -527,35 +524,10 @@ class FileTransferSession(
         var failure = ""
         synchronized(task) {
             if (task.status != Status.RUNNING || task.cancelled) return
-            if (size != task.totalBytes || task.transferredBytes != task.totalBytes) {
-                failure = FileErrorCode.BAD_PAYLOAD
+            failure = if (size != task.totalBytes || task.transferredBytes != task.totalBytes) {
+                FileErrorCode.BAD_PAYLOAD
             } else {
-                runCatching { task.writeHandle?.flush() }
-                runCatching { task.writeHandle?.close() }
-                task.writeHandle = null
-                val temp = task.tempFile
-                val targetDir = task.targetDir
-                if (temp == null || targetDir == null) {
-                    failure = FileErrorCode.IO_ERROR
-                } else {
-                    val actual = sha256Of(temp)
-                    if (packet.sha256.isNotEmpty() && actual != packet.sha256.lowercase()) {
-                        failure = FileErrorCode.HASH_MISMATCH
-                    } else {
-                        val target = uniqueTarget(targetDir, task.name)
-                        val moved = runCatching {
-                            Files.move(temp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE)
-                        }.recoverCatching {
-                            Files.move(temp.toPath(), target.toPath())
-                        }.isSuccess
-                        if (!moved) {
-                            failure = FileErrorCode.IO_ERROR
-                        } else {
-                            task.tempFile = null
-                            task.targetFile = target
-                        }
-                    }
-                }
+                finishReceiveLocked(task, packet.sha256)
             }
             if (failure.isNotEmpty()) {
                 finishLocked(task, Status.FAILED, failure)
@@ -573,6 +545,28 @@ class FileTransferSession(
             ),
         )
         notifyTasks(force = true)
+    }
+
+    private fun finishReceiveLocked(task: TaskState, expectedSha256: String): String {
+        runCatching { task.writeHandle?.flush() }
+        runCatching { task.writeHandle?.close() }
+        task.writeHandle = null
+        val temp = task.tempFile ?: return FileErrorCode.IO_ERROR
+        val targetDir = task.targetDir ?: return FileErrorCode.IO_ERROR
+        val actual = sha256Of(temp)
+        if (expectedSha256.isNotEmpty() && actual != expectedSha256.lowercase()) {
+            return FileErrorCode.HASH_MISMATCH
+        }
+        val target = uniqueTarget(targetDir, task.name)
+        val moved = runCatching {
+            Files.move(temp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE)
+        }.recoverCatching {
+            Files.move(temp.toPath(), target.toPath())
+        }.isSuccess
+        if (!moved) return FileErrorCode.IO_ERROR
+        task.tempFile = null
+        task.targetFile = target
+        return ""
     }
 
     // ---------------- 发送：offer → accept → chunk/ack → done/complete ----------------
@@ -707,9 +701,8 @@ class FileTransferSession(
     }
 
     private fun handleError(packet: FilePacketCodec.Packet) {
-        val task = tasks[packet.taskId] ?: return
-        finish(task, Status.FAILED, packet.code.ifEmpty { FileErrorCode.IO_ERROR })
-        notifyTasks(force = true)
+        // 对端错误与拒绝的收口语义一致：都按失败码结束任务并刷新列表。
+        handleReject(packet)
     }
 
     // ---------------- 状态与资源 ----------------

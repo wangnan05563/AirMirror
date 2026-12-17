@@ -59,6 +59,11 @@ object PerfTrace {
         append(",\"s\":\"").append(escape(sessionId)).append('"')
         append(",\"e\":\"").append(escape(event)).append('"')
         append(",\"v\":{")
+        appendFields(fields)
+        append("}}")
+    }
+
+    private fun StringBuilder.appendFields(fields: Map<String, Any?>) {
         var first = true
         var redactedDone = false
         for ((key, value) in fields.entries.sortedBy { it.key }) {
@@ -77,7 +82,6 @@ object PerfTrace {
             }
             append('"')
         }
-        append("}}")
     }
 
     fun isExpired(nowMs: Long, lastModifiedMs: Long): Boolean =

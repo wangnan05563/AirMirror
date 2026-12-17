@@ -120,36 +120,41 @@ class PcUpdateMenu(
                     if (!silent) showError("检查更新失败：${it.message ?: it.javaClass.simpleName}")
                     return
                 }
-                when (result) {
-                    is PcUpdateResult.UpToDate -> {
-                        if (silent) return
-                        JOptionPane.showMessageDialog(
-                            frame,
-                            "当前已是最新版本（v$version）。",
-                            "在线更新",
-                            JOptionPane.INFORMATION_MESSAGE,
-                        )
-                    }
-                    is PcUpdateResult.Failed -> {
-                        if (silent) return
-                        showError(result.reason)
-                    }
-                    is PcUpdateResult.Available -> {
-                        pending = result.release
-                        resumedTarget = null
-                        if (dismissedTag != result.release.tag) {
-                            banner?.showAvailable(
-                                tag = result.release.tag,
-                                currentVersion = version,
-                                sizeBytes = result.release.asset.sizeBytes,
-                            )
-                        }
-                        // 手动检查是用户主动问的结果，直接弹确认框；静默检测只挂更新条
-                        if (!silent) confirmDownload(version, result.release)
-                    }
-                }
+                handleCheckResult(result, version, silent)
             }
         }.execute()
+    }
+
+    private fun handleCheckResult(result: PcUpdateResult, version: String, silent: Boolean) {
+        when (result) {
+            is PcUpdateResult.UpToDate -> showUpToDate(version, silent)
+            is PcUpdateResult.Failed -> if (!silent) showError(result.reason)
+            is PcUpdateResult.Available -> onUpdateAvailable(result.release, version, silent)
+        }
+    }
+
+    private fun showUpToDate(version: String, silent: Boolean) {
+        if (silent) return
+        JOptionPane.showMessageDialog(
+            frame,
+            "当前已是最新版本（v$version）。",
+            "在线更新",
+            JOptionPane.INFORMATION_MESSAGE,
+        )
+    }
+
+    private fun onUpdateAvailable(release: PcRelease, version: String, silent: Boolean) {
+        pending = release
+        resumedTarget = null
+        if (dismissedTag != release.tag) {
+            banner?.showAvailable(
+                tag = release.tag,
+                currentVersion = version,
+                sizeBytes = release.asset.sizeBytes,
+            )
+        }
+        // 手动检查是用户主动问的结果，直接弹确认框；静默检测只挂更新条
+        if (!silent) confirmDownload(version, release)
     }
 
     /** 更新条的按钮：暂停/失败态直接续传，发现新版本态先给确认框看更新说明。 */

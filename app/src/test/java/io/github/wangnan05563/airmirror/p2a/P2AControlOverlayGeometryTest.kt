@@ -39,8 +39,7 @@ class P2AControlOverlayGeometryTest {
     @Test
     fun `clamp respects status bar and navigation bar safe insets`() {
         val topLeft = P2AControlOverlayGeometry.clamp(
-            rawX = -120,
-            rawY = -40,
+            raw = P2AControlOverlayPosition(-120, -40),
             screenWidth = 1440,
             screenHeight = 3200,
             bannerWidth = 569,
@@ -51,8 +50,7 @@ class P2AControlOverlayGeometryTest {
         assertEquals(P2AControlOverlayPosition(0, 144), topLeft)
 
         val bottomRight = P2AControlOverlayGeometry.clamp(
-            rawX = 5000,
-            rawY = 5000,
+            raw = P2AControlOverlayPosition(5000, 5000),
             screenWidth = 1440,
             screenHeight = 3200,
             bannerWidth = 569,
@@ -63,8 +61,7 @@ class P2AControlOverlayGeometryTest {
         assertEquals(P2AControlOverlayPosition(871, 3200 - 176 - 126), bottomRight)
 
         val middle = P2AControlOverlayGeometry.clamp(
-            rawX = 600,
-            rawY = 1512,
+            raw = P2AControlOverlayPosition(600, 1512),
             screenWidth = 1440,
             screenHeight = 3200,
             bannerWidth = 569,
@@ -78,8 +75,7 @@ class P2AControlOverlayGeometryTest {
     @Test
     fun `clamp keeps banner fully on screen without spring back`() {
         val leftTop = P2AControlOverlayGeometry.clamp(
-            rawX = -120,
-            rawY = -40,
+            raw = P2AControlOverlayPosition(-120, -40),
             screenWidth = 1080,
             screenHeight = 2400,
             bannerWidth = 420,
@@ -88,8 +84,7 @@ class P2AControlOverlayGeometryTest {
         assertEquals(P2AControlOverlayPosition(0, 0), leftTop)
 
         val rightBottom = P2AControlOverlayGeometry.clamp(
-            rawX = 5000,
-            rawY = 5000,
+            raw = P2AControlOverlayPosition(5000, 5000),
             screenWidth = 1080,
             screenHeight = 2400,
             bannerWidth = 420,
@@ -98,8 +93,7 @@ class P2AControlOverlayGeometryTest {
         assertEquals(P2AControlOverlayPosition(660, 2268), rightBottom)
 
         val middle = P2AControlOverlayGeometry.clamp(
-            rawX = 333,
-            rawY = 888,
+            raw = P2AControlOverlayPosition(333, 888),
             screenWidth = 1080,
             screenHeight = 2400,
             bannerWidth = 420,

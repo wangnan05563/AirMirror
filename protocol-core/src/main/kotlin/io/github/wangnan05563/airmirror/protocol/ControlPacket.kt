@@ -146,72 +146,94 @@ object ControlPacketCodec {
             val fields = LinkedHashMap<String, String>()
             fields["op"] = op
             direction?.let { fields["direction"] = it.wire }
-            when (op) {
-                OP_REQUEST -> {
-                    fields["role"] = (role ?: Role.CONTROLLER).wire
-                    putRequired(fields, "from", from)
-                    putRequired(fields, "sid", sid)
-                    putRequired(fields, "requestId", requestId)
-                    putRequired(fields, "nonce", nonce)
-                    fields["controllerType"] = (controllerType
-                        ?: throw ControlPayloadException("bad_payload: controllerType missing")).wire
-                }
-                OP_RESULT -> {
-                    putRequired(fields, "requestId", requestId)
-                    putRequired(fields, "nonce", nonce)
-                    fields["allow"] = if (allow == true) "1" else "0"
-                    fields["reason"] = reason.ifEmpty { if (allow == true) "ok" else "denied" }
-                }
-                OP_STOP -> {
-                    putRequired(fields, "requestId", requestId)
-                    fields["reason"] = reason.ifEmpty { "user" }
-                }
-                OP_INPUT -> {
-                    putRequired(fields, "requestId", requestId)
-                    putRequired(fields, "seq", seq?.toString() ?: throw ControlPayloadException("bad_payload: seq missing"))
-                    val eventKind = kind ?: throw ControlPayloadException("bad_payload: kind missing")
-                    fields["kind"] = eventKind.wire
-                    fields["action"] = (action ?: throw ControlPayloadException("bad_payload: action missing")).wire
-                    when (eventKind) {
-                        InputKind.GLOBAL -> {
-                            if (x != null || y != null) throw ControlPayloadException("bad_payload: global has coordinates")
-                        }
-                        InputKind.SCROLL -> {
-                            if (x != null || y != null) throw ControlPayloadException("bad_payload: scroll has coordinates")
-                            fields["dy"] = (dy ?: throw ControlPayloadException("bad_payload: dy missing")).toString()
-                        }
-                        else -> {
-                            fields["x"] = formatCoordinate(x ?: throw ControlPayloadException("bad_payload: x missing"))
-                            fields["y"] = formatCoordinate(y ?: throw ControlPayloadException("bad_payload: y missing"))
-                        }
-                    }
-                    pid?.let { fields["pid"] = it.toString() }
-                    if (btn.isNotEmpty()) fields["btn"] = btn
-                    if (eventKind != InputKind.SCROLL) dy?.let { fields["dy"] = it.toString() }
-                    t?.let { fields["t"] = it.toString() }
-                }
-                OP_STATS -> {
-                    putRequired(fields, "requestId", requestId)
-                    putRequired(fields, "seq", seq?.toString() ?: throw ControlPayloadException("bad_payload: seq missing"))
-                    injected?.let { fields["injected"] = it.toString() }
-                    latencyMs?.let { fields["latencyMs"] = it.toString() }
-                    dropped?.let { fields["dropped"] = it.toString() }
-                    badPayload?.let { fields["badPayload"] = it.toString() }
-                    badEvent?.let { fields["badEvent"] = it.toString() }
-                }
-                OP_DISPLAY_LIST -> {
-                    putRequired(fields, "requestId", requestId)
-                    fields["count"] = (count ?: throw ControlPayloadException("bad_payload: count missing")).toString()
-                    fields["current"] = (current ?: throw ControlPayloadException("bad_payload: current missing")).toString()
-                }
-                OP_DISPLAY_SWITCH -> {
-                    putRequired(fields, "requestId", requestId)
-                    fields["index"] = (index ?: throw ControlPayloadException("bad_payload: index missing")).toString()
-                }
-                else -> throw ControlPayloadException("bad_payload: unknown op=$op")
-            }
+            fillOpFields(fields)
             return fields.entries.joinToString("&") { (key, value) -> "$key=${escape(value)}" }
                 .toByteArray(Charsets.UTF_8)
+        }
+
+        private fun fillOpFields(fields: MutableMap<String, String>) {
+            when (op) {
+                OP_REQUEST -> fillRequestFields(fields)
+                OP_RESULT -> fillResultFields(fields)
+                OP_STOP -> fillStopFields(fields)
+                OP_INPUT -> fillInputFields(fields)
+                OP_STATS -> fillStatsFields(fields)
+                OP_DISPLAY_LIST -> fillDisplayListFields(fields)
+                OP_DISPLAY_SWITCH -> fillDisplaySwitchFields(fields)
+                else -> throw ControlPayloadException("bad_payload: unknown op=$op")
+            }
+        }
+
+        private fun fillRequestFields(fields: MutableMap<String, String>) {
+            fields["role"] = (role ?: Role.CONTROLLER).wire
+            putRequired(fields, "from", from)
+            putRequired(fields, "sid", sid)
+            putRequired(fields, "requestId", requestId)
+            putRequired(fields, "nonce", nonce)
+            fields["controllerType"] = (controllerType
+                ?: throw ControlPayloadException("bad_payload: controllerType missing")).wire
+        }
+
+        private fun fillResultFields(fields: MutableMap<String, String>) {
+            putRequired(fields, "requestId", requestId)
+            putRequired(fields, "nonce", nonce)
+            fields["allow"] = if (allow == true) "1" else "0"
+            fields["reason"] = reason.ifEmpty { if (allow == true) "ok" else "denied" }
+        }
+
+        private fun fillStopFields(fields: MutableMap<String, String>) {
+            putRequired(fields, "requestId", requestId)
+            fields["reason"] = reason.ifEmpty { "user" }
+        }
+
+        private fun fillInputFields(fields: MutableMap<String, String>) {
+            putRequired(fields, "requestId", requestId)
+            putRequired(fields, "seq", seq?.toString() ?: throw ControlPayloadException("bad_payload: seq missing"))
+            val eventKind = kind ?: throw ControlPayloadException("bad_payload: kind missing")
+            fields["kind"] = eventKind.wire
+            fields["action"] = (action ?: throw ControlPayloadException("bad_payload: action missing")).wire
+            fillInputPayload(fields, eventKind)
+            pid?.let { fields["pid"] = it.toString() }
+            if (btn.isNotEmpty()) fields["btn"] = btn
+            if (eventKind != InputKind.SCROLL) dy?.let { fields["dy"] = it.toString() }
+            t?.let { fields["t"] = it.toString() }
+        }
+
+        private fun fillInputPayload(fields: MutableMap<String, String>, eventKind: InputKind) {
+            when (eventKind) {
+                InputKind.GLOBAL -> {
+                    if (x != null || y != null) throw ControlPayloadException("bad_payload: global has coordinates")
+                }
+                InputKind.SCROLL -> {
+                    if (x != null || y != null) throw ControlPayloadException("bad_payload: scroll has coordinates")
+                    fields["dy"] = (dy ?: throw ControlPayloadException("bad_payload: dy missing")).toString()
+                }
+                else -> {
+                    fields["x"] = formatCoordinate(x ?: throw ControlPayloadException("bad_payload: x missing"))
+                    fields["y"] = formatCoordinate(y ?: throw ControlPayloadException("bad_payload: y missing"))
+                }
+            }
+        }
+
+        private fun fillStatsFields(fields: MutableMap<String, String>) {
+            putRequired(fields, "requestId", requestId)
+            putRequired(fields, "seq", seq?.toString() ?: throw ControlPayloadException("bad_payload: seq missing"))
+            injected?.let { fields["injected"] = it.toString() }
+            latencyMs?.let { fields["latencyMs"] = it.toString() }
+            dropped?.let { fields["dropped"] = it.toString() }
+            badPayload?.let { fields["badPayload"] = it.toString() }
+            badEvent?.let { fields["badEvent"] = it.toString() }
+        }
+
+        private fun fillDisplayListFields(fields: MutableMap<String, String>) {
+            putRequired(fields, "requestId", requestId)
+            fields["count"] = (count ?: throw ControlPayloadException("bad_payload: count missing")).toString()
+            fields["current"] = (current ?: throw ControlPayloadException("bad_payload: current missing")).toString()
+        }
+
+        private fun fillDisplaySwitchFields(fields: MutableMap<String, String>) {
+            putRequired(fields, "requestId", requestId)
+            fields["index"] = (index ?: throw ControlPayloadException("bad_payload: index missing")).toString()
         }
     }
 
@@ -333,21 +355,10 @@ object ControlPacketCodec {
         val seq = uint32(fields, "seq")
         val kind = InputKind.parse(required(fields, "kind"))
         val action = InputAction.parse(required(fields, "action"))
-        if (kind == InputKind.GLOBAL) {
-            if (direction != Direction.P2A) throw ControlPayloadException("bad_payload: global only p2a")
-            if (action !in GLOBAL_ACTIONS) throw ControlPayloadException("bad_event: action=$action")
-            if ("x" in fields || "y" in fields) throw ControlPayloadException("bad_payload: global has coordinates")
-        } else if (kind == InputKind.SCROLL) {
-            if (action !in POINTER_ACTIONS) throw ControlPayloadException("bad_event: action=$action")
-            if ("x" in fields || "y" in fields) throw ControlPayloadException("bad_payload: scroll has coordinates")
-        } else {
-            if (action !in POINTER_ACTIONS) throw ControlPayloadException("bad_event: action=$action")
-        }
+        validateInputKind(direction, kind, action, fields)
         val x = fields["x"]?.let { coordinate(it, "x") }
         val y = fields["y"]?.let { coordinate(it, "y") }
-        if (kind != InputKind.GLOBAL && kind != InputKind.SCROLL && (x == null || y == null)) {
-            throw ControlPayloadException("bad_payload: x/y missing")
-        }
+        requirePointerCoordinates(kind, x, y)
         val pid = fields["pid"]?.let { integer(it, "pid", 0, 1) }
         val btn = fields["btn"].orEmpty().also { if (it.isNotEmpty() && it !in BUTTONS) throw ControlPayloadException("bad_event: btn=$it") }
         val dy = fields["dy"]?.let { integer(it, "dy", -10, 10) }
@@ -369,6 +380,32 @@ object ControlPacketCodec {
             dy = dy,
             t = t,
         )
+    }
+
+    private fun validateInputKind(
+        direction: Direction,
+        kind: InputKind,
+        action: InputAction,
+        fields: Map<String, String>,
+    ) {
+        when (kind) {
+            InputKind.GLOBAL -> {
+                if (direction != Direction.P2A) throw ControlPayloadException("bad_payload: global only p2a")
+                if (action !in GLOBAL_ACTIONS) throw ControlPayloadException("bad_event: action=$action")
+                if ("x" in fields || "y" in fields) throw ControlPayloadException("bad_payload: global has coordinates")
+            }
+            InputKind.SCROLL -> {
+                if (action !in POINTER_ACTIONS) throw ControlPayloadException("bad_event: action=$action")
+                if ("x" in fields || "y" in fields) throw ControlPayloadException("bad_payload: scroll has coordinates")
+            }
+            else -> if (action !in POINTER_ACTIONS) throw ControlPayloadException("bad_event: action=$action")
+        }
+    }
+
+    private fun requirePointerCoordinates(kind: InputKind, x: Double?, y: Double?) {
+        if (kind != InputKind.GLOBAL && kind != InputKind.SCROLL && (x == null || y == null)) {
+            throw ControlPayloadException("bad_payload: x/y missing")
+        }
     }
 
     private fun decodeStats(fields: Map<String, String>): Packet {

@@ -248,7 +248,7 @@ class ReceiverSession(
         private set
 
     /** 文本/剪贴板结果帧回调：只带 id、是否成功、结果码与长度，绝不带正文。 */
-    interface TextClipboardListener {
+    fun interface TextClipboardListener {
         fun onTextResult(id: String, ok: Boolean, code: String, length: Int)
     }
 
@@ -435,7 +435,7 @@ class ReceiverSession(
         fun onResult(packet: ControlPacketCodec.Packet)
         fun onStop(packet: ControlPacketCodec.Packet)
         /** 被控 PC 下发显示器数量与当前索引；未实现时按单屏处理。 */
-        fun onDisplayList(packet: ControlPacketCodec.Packet) {}
+        fun onDisplayList(packet: ControlPacketCodec.Packet) { /* 默认空实现：未实现该回调的监听者按单屏处理。 */ }
     }
 
     @Volatile
@@ -655,6 +655,24 @@ class ReceiverSession(
     /** [holdStartUs] 是进扣帧队列的本机时刻，放行时用它算出「主动等待」多久。 */
     private class HeldFrame(val frame: Protocol.Frame, val arrivedAtUs: Long, val holdStartUs: Long)
 
+    /** 传输层安全门：默认拒明文，只有用户显式打开兼容才放行并留告警。 */
+    private fun checkTransportSecurity(conn: StreamConnection, peer: String): Boolean {
+        // PRD 8.9 + T06828：没交换公钥就是整段明文，投屏码也裸奔在 AUTH 里，默认拒掉。
+        // 要接没升级的老发送端，得由用户在大屏显式打开「明文兼容」；打开后每次命中都留一行告警。
+        if (!conn.secure && !pairing.plainLegacyEnabled()) {
+            Log.w(TAG, "plain session refused: $peer (no keyShare, legacy 兼容已关闭)")
+            refuse(conn, "该大屏已关闭明文兼容，请把发送端升级到支持加密的版本")
+            pairing.throttle.refuse(peer)
+            return false
+        }
+        if (conn.secure) {
+            Log.i(TAG, "media encrypted (ECDH-P256/AES-GCM)")
+        } else {
+            Log.w(TAG, "media in clear, legacy peer（明文兼容已开启：画面与投屏码未加密）")
+        }
+        return true
+    }
+
     private fun handleConnection(conn: StreamConnection, peer: String, tunnelCredential: String? = null): String? {
         val hello = acceptHello(conn, peer, tunnelCredential)
         perfSessionId = PerfTrace.sessionId()
@@ -663,19 +681,7 @@ class ReceiverSession(
             perfSessionId,
             mapOf("encrypted" to conn.secure, "resume" to false),
         )
-        // PRD 8.9 + T06828：没交换公钥就是整段明文，投屏码也裸奔在 AUTH 里，默认拒掉。
-        // 要接没升级的老发送端，得由用户在大屏显式打开「明文兼容」；打开后每次命中都留一行告警。
-        if (!conn.secure && !pairing.plainLegacyEnabled()) {
-            Log.w(TAG, "plain session refused: $peer (no keyShare, legacy 兼容已关闭)")
-            refuse(conn, "该大屏已关闭明文兼容，请把发送端升级到支持加密的版本")
-            pairing.throttle.refuse(peer)
-            return null
-        }
-        if (conn.secure) {
-            Log.i(TAG, "media encrypted (ECDH-P256/AES-GCM)")
-        } else {
-            Log.w(TAG, "media in clear, legacy peer（明文兼容已开启：画面与投屏码未加密）")
-        }
+        if (!checkTransportSecurity(conn, peer)) return null
         resetSessionGauges()
         val request = readAuth(conn) ?: run {
             refuse(conn, "缺少授权")
@@ -694,30 +700,7 @@ class ReceiverSession(
         P2AControlInbox.sender = { payload -> sendControl(payload, "p2a control") }
         val stats = FlowStats()
         activeStats = stats
-        // 文件会话按连接创建：对端未声明文件任务能力时不建立，避免出现一个永远拒绝的假入口。
-        // 共享根固定为应用外部专属目录，不需要额外存储权限，也不会把用户其他目录暴露出去。
-        val fileSession = if (hello.capabilities and Handshake.Capability.FILE_TRANSFER != 0) {
-            val shareRoot = java.io.File(
-                context.getExternalFilesDir(null) ?: context.filesDir,
-                FILE_SHARE_DIR,
-            ).apply { if (!exists()) mkdirs() }
-            FileTransferSession(
-                shareRoot = shareRoot,
-                downloadRoot = shareRoot,
-                authorized = { pairing.fileAccessEnabled() },
-                send = { payload ->
-                    // 与 PC 端同口径：明文会话不发送文件内容。
-                    conn.secure && runCatching {
-                        conn.send(Protocol.Frame(Protocol.Type.FILE, payload = payload))
-                    }.isSuccess
-                },
-            ).also { fileTransfer = it }
-        } else {
-            null
-        }
-        // T08577 / FR-17：文本与剪贴板会话按连接创建，且只有对端声明了对应能力位才建。
-        // 能力位含义是「本端支持接收」；本机本轮只做发送端，所以自己**不**声明这两个位，
-        // 也不做被控端注入——入站除结果帧外一律忽略，不回包、不读被控端剪贴板。
+        val fileSession = createFileSession(conn, hello)
         peerTextInputSupported = hello.capabilities and Handshake.Capability.TEXT_INPUT != 0
         peerClipboardSyncSupported = hello.capabilities and Handshake.Capability.CLIPBOARD_SYNC != 0
         textGate = TextSendGate(
@@ -726,39 +709,7 @@ class ReceiverSession(
             peerTextInput = { peerTextInputSupported },
             peerClipboardSync = { peerClipboardSyncSupported },
         )
-        val textSession = if (peerTextInputSupported || peerClipboardSyncSupported) {
-            TextClipboardSession(
-                textAuthorized = { pairing.textInputEnabled() },
-                clipboardAuthorized = { pairing.clipboardSyncEnabled() },
-                send = { payload ->
-                    // 与文件同口径：明文会话不发送文本/剪贴板内容。
-                    if (!conn.secure) {
-                        Log.w(TAG, "text frame send skipped: insecure session")
-                        false
-                    } else {
-                        runCatching { conn.send(Protocol.Frame(Protocol.Type.TEXT, payload = payload)) }
-                            // T08698：发送失败过去被 runCatching 吞掉，界面只能拿到一个 session_ended，
-                            // 现场没有任何线索。这里只记异常类型与栈，正文一律不进日志。
-                            .onFailure {
-                                Log.w(
-                                    TAG,
-                                    "text frame send failed: ${it.javaClass.name} " +
-                                        "msg=${Redactor.throwable(it)} size=${payload.size} secure=${conn.secure}",
-                                    it,
-                                )
-                            }
-                            .isSuccess
-                    }
-                },
-                // 本轮 Android 只做发送端：注入回调恒定拒绝，绝不写被控端系统剪贴板或窗口内容。
-                injectText = { ControlErrorCode.UNSUPPORTED.wire },
-                injectClipboard = { ControlErrorCode.UNSUPPORTED.wire },
-                audit = { kind, count, reason, code -> textClipboardAudit?.invoke(kind, count, reason, code) },
-                direction = "a2p",
-            ).also { textClipboard = it }
-        } else {
-            null
-        }
+        val textSession = createTextSession(conn)
         var byeReceived = false
         try {
             byeReceived = pumpFrames(conn, hello, stats)
@@ -767,17 +718,9 @@ class ReceiverSession(
         } finally {
             // 先收文件任务再收会话：取消、关句柄、删临时文件必须在连接还活着时完成，
             // 否则 close 后再发 cancel 只会把异常写进日志。
-            fileSession?.close()
-            if (fileTransfer === fileSession) fileTransfer = null
+            closeFileSession(fileSession)
             // 文本会话同理：先请对端清空会话缓存与已写入的剪贴板，再本地 close 清摘要与限频窗口。
-            textSession?.let { session ->
-                val cleared = runCatching { session.sendClear(TEXT_CLEAR_ID) }.getOrDefault("not_sent")
-                session.close()
-                if (cleared.isEmpty()) {
-                    textClipboardAudit?.invoke(ControlAuditLog.Kind.CLIPBOARD_CLEARED, 1, "", "")
-                }
-            }
-            if (textClipboard === textSession) textClipboard = null
+            closeTextSession(textSession)
             textGate = null
             peerTextInputSupported = false
             peerClipboardSyncSupported = false
@@ -794,6 +737,79 @@ class ReceiverSession(
             perfSessionId = ""
         }
         return hello.deviceName
+    }
+
+    /** 文件会话按连接创建：对端未声明文件任务能力时不建立，避免出现一个永远拒绝的假入口。 */
+    private fun createFileSession(conn: StreamConnection, hello: Handshake.Hello): FileTransferSession? {
+        // 共享根固定为应用外部专属目录，不需要额外存储权限，也不会把用户其他目录暴露出去。
+        if (hello.capabilities and Handshake.Capability.FILE_TRANSFER == 0) return null
+        val shareRoot = java.io.File(
+            context.getExternalFilesDir(null) ?: context.filesDir,
+            FILE_SHARE_DIR,
+        ).apply { if (!exists()) mkdirs() }
+        return FileTransferSession(
+            shareRoot = shareRoot,
+            downloadRoot = shareRoot,
+            authorized = { pairing.fileAccessEnabled() },
+            send = { payload ->
+                // 与 PC 端同口径：明文会话不发送文件内容。
+                conn.secure && runCatching {
+                    conn.send(Protocol.Frame(Protocol.Type.FILE, payload = payload))
+                }.isSuccess
+            },
+        ).also { fileTransfer = it }
+    }
+
+    /** T08577 / FR-17：文本与剪贴板会话按连接创建，且只有对端声明了对应能力位才建。 */
+    private fun createTextSession(conn: StreamConnection): TextClipboardSession? {
+        // 能力位含义是「本端支持接收」；本机本轮只做发送端，所以自己**不**声明这两个位，
+        // 也不做被控端注入——入站除结果帧外一律忽略，不回包、不读被控端剪贴板。
+        if (!peerTextInputSupported && !peerClipboardSyncSupported) return null
+        return TextClipboardSession(
+            textAuthorized = { pairing.textInputEnabled() },
+            clipboardAuthorized = { pairing.clipboardSyncEnabled() },
+            send = { payload ->
+                // 与文件同口径：明文会话不发送文本/剪贴板内容。
+                if (!conn.secure) {
+                    Log.w(TAG, "text frame send skipped: insecure session")
+                    false
+                } else {
+                    runCatching { conn.send(Protocol.Frame(Protocol.Type.TEXT, payload = payload)) }
+                        // T08698：发送失败过去被 runCatching 吞掉，界面只能拿到一个 session_ended，
+                        // 现场没有任何线索。这里只记异常类型与栈，正文一律不进日志。
+                        .onFailure {
+                            Log.w(
+                                TAG,
+                                "text frame send failed: ${it.javaClass.name} " +
+                                    "msg=${Redactor.throwable(it)} size=${payload.size} secure=${conn.secure}",
+                                it,
+                            )
+                        }
+                        .isSuccess
+                }
+            },
+            // 本轮 Android 只做发送端：注入回调恒定拒绝，绝不写被控端系统剪贴板或窗口内容。
+            injectText = { ControlErrorCode.UNSUPPORTED.wire },
+            injectClipboard = { ControlErrorCode.UNSUPPORTED.wire },
+            audit = { kind, count, reason, code -> textClipboardAudit?.invoke(kind, count, reason, code) },
+            direction = "a2p",
+        ).also { textClipboard = it }
+    }
+
+    private fun closeFileSession(fileSession: FileTransferSession?) {
+        fileSession?.close()
+        if (fileTransfer === fileSession) fileTransfer = null
+    }
+
+    private fun closeTextSession(textSession: TextClipboardSession?) {
+        textSession?.let { session ->
+            val cleared = runCatching { session.sendClear(TEXT_CLEAR_ID) }.getOrDefault("not_sent")
+            session.close()
+            if (cleared.isEmpty()) {
+                textClipboardAudit?.invoke(ControlAuditLog.Kind.CLIPBOARD_CLEARED, 1, "", "")
+            }
+        }
+        if (textClipboard === textSession) textClipboard = null
     }
 
     /** 握手失败也算一次被拒：不记这笔的话，「发半个 HELLO 就撤」就是绕过闸门最省事的写法。 */

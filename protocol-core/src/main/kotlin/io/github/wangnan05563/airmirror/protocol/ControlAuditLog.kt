@@ -170,20 +170,26 @@ class ControlAuditLog(
      */
     private fun replaceWith(tmp: File) {
         if (tmp.renameTo(file)) {
-            File(dir, BACKUP_NAME).delete()
+            deleteQuietly(File(dir, BACKUP_NAME))
             return
         }
         val backup = File(dir, BACKUP_NAME)
-        backup.delete()
+        deleteQuietly(backup)
         val moved = file.renameTo(backup)
         if (moved && tmp.renameTo(file)) {
-            backup.delete()
+            deleteQuietly(backup)
             return
         }
         // 改名不可用时的兜底：直接覆盖写，保证目标文件始终存在（最坏是半份，不会整份丢失）
         tmp.copyTo(file, overwrite = true)
-        tmp.delete()
-        if (moved && file.length() > 0) backup.delete()
+        deleteQuietly(tmp)
+        if (moved && file.length() > 0) deleteQuietly(backup)
+    }
+
+    /** 吞掉删除结果：删除失败（不存在/被占用）时由调用方的覆盖写或 .bak 兜底。 */
+    private fun deleteQuietly(target: File) {
+        if (target.delete()) return
+        // 删除失败时静默忽略，不中断收尾流程。
     }
 
     /** 上次压缩（或崩溃）留下的 .bak：只在目标缺失/为空时还原，否则清掉。 */
@@ -191,10 +197,12 @@ class ControlAuditLog(
         val backup = File(dir, BACKUP_NAME)
         if (!backup.exists()) return
         if (!file.exists() || file.length() == 0L) {
-            backup.renameTo(file)
-        } else {
-            backup.delete()
+            // 返回值只表示本次恢复是否成功；失败时保留 .bak 供下次启动重试。
+            if (backup.renameTo(file)) return
+            // 恢复失败：保留 .bak，不中断启动流程。
+            return
         }
+        deleteQuietly(backup)
     }
 
     private fun readAll(): List<String> =

@@ -7,7 +7,6 @@ import java.security.PrivateKey
 import java.security.Signature
 import java.security.spec.ECGenParameterSpec
 import java.security.spec.PKCS8EncodedKeySpec
-import java.security.spec.X509EncodedKeySpec
 
 /**
  * 设备身份锚（T06827）：让「我是某台已信任设备」这句话从自报改成持有证明。

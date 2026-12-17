@@ -94,53 +94,8 @@ class TextClipboardSession(
 
     private fun handle(frame: TextClipboardCodec.Frame) {
         when (frame) {
-            is TextClipboardCodec.Frame.TextInput -> {
-                val length = frame.text.toByteArray(Charsets.UTF_8).size
-                val code = synchronized(lock) {
-                    if (closed) return@synchronized ControlErrorCode.SESSION_ENDED.wire
-                    if (!textAuthorized()) return@synchronized ControlErrorCode.TEXT_NOT_AUTHORIZED.wire
-                    if (length > maxTextBytes) return@synchronized ControlErrorCode.TEXT_TOO_LONG.wire
-                    if (!allowLocked(textWindow)) return@synchronized ControlErrorCode.RATE_LIMITED.wire
-                    if (isDuplicateLocked(frame.text, lastTextDigest, lastTextAtMs)) {
-                        return@synchronized ControlErrorCode.DUPLICATE_CONTENT.wire
-                    }
-                    val injected = injectText(frame.text)
-                    if (injected.isNotEmpty()) return@synchronized injected
-                    lastTextDigest = digest(frame.text)
-                    lastTextAtMs = now()
-                    ""
-                }
-                if (code.isEmpty()) {
-                    audit(ControlAuditLog.Kind.TEXT_ACCEPTED, 1, reasonOf(length), "")
-                    reply(frame.id, true, "", length)
-                } else {
-                    reject(TextClipboardCodec.OP_TEXT_INPUT, frame.id, code, length)
-                }
-            }
-            is TextClipboardCodec.Frame.ClipboardSet -> {
-                val length = frame.text.toByteArray(Charsets.UTF_8).size
-                val code = synchronized(lock) {
-                    if (closed) return@synchronized ControlErrorCode.SESSION_ENDED.wire
-                    if (!clipboardAuthorized()) return@synchronized ControlErrorCode.CLIPBOARD_NOT_AUTHORIZED.wire
-                    if (length > maxTextBytes) return@synchronized ControlErrorCode.CLIPBOARD_TOO_LONG.wire
-                    if (!allowLocked(clipboardWindow)) return@synchronized ControlErrorCode.RATE_LIMITED.wire
-                    if (isDuplicateLocked(frame.text, lastClipboardDigest, lastClipboardAtMs)) {
-                        return@synchronized ControlErrorCode.DUPLICATE_CONTENT.wire
-                    }
-                    val injected = injectClipboard(frame.text)
-                    if (injected.isNotEmpty()) return@synchronized injected
-                    lastClipboardDigest = digest(frame.text)
-                    lastClipboardAtMs = now()
-                    clipboardWritten = true
-                    ""
-                }
-                if (code.isEmpty()) {
-                    audit(ControlAuditLog.Kind.CLIPBOARD_ACCEPTED, 1, reasonOf(length), "")
-                    reply(frame.id, true, "", length)
-                } else {
-                    reject(TextClipboardCodec.OP_CLIPBOARD_SET, frame.id, code, length)
-                }
-            }
+            is TextClipboardCodec.Frame.TextInput -> handleTextInput(frame)
+            is TextClipboardCodec.Frame.ClipboardSet -> handleClipboardSet(frame)
             is TextClipboardCodec.Frame.Clear -> {
                 synchronized(lock) {
                     clearCacheLocked()
@@ -150,6 +105,59 @@ class TextClipboardSession(
             }
             is TextClipboardCodec.Frame.Result -> Unit
         }
+    }
+
+    private fun handleTextInput(frame: TextClipboardCodec.Frame.TextInput) {
+        val length = frame.text.toByteArray(Charsets.UTF_8).size
+        val code = synchronized(lock) { processTextLocked(frame.text, length) }
+        if (code.isEmpty()) {
+            audit(ControlAuditLog.Kind.TEXT_ACCEPTED, 1, reasonOf(length), "")
+            reply(frame.id, true, "", length)
+        } else {
+            reject(TextClipboardCodec.OP_TEXT_INPUT, frame.id, code, length)
+        }
+    }
+
+    private fun processTextLocked(text: String, length: Int): String {
+        if (closed) return ControlErrorCode.SESSION_ENDED.wire
+        if (!textAuthorized()) return ControlErrorCode.TEXT_NOT_AUTHORIZED.wire
+        if (length > maxTextBytes) return ControlErrorCode.TEXT_TOO_LONG.wire
+        if (!allowLocked(textWindow)) return ControlErrorCode.RATE_LIMITED.wire
+        if (isDuplicateLocked(text, lastTextDigest, lastTextAtMs)) {
+            return ControlErrorCode.DUPLICATE_CONTENT.wire
+        }
+        val injected = injectText(text)
+        if (injected.isNotEmpty()) return injected
+        lastTextDigest = digest(text)
+        lastTextAtMs = now()
+        return ""
+    }
+
+    private fun handleClipboardSet(frame: TextClipboardCodec.Frame.ClipboardSet) {
+        val length = frame.text.toByteArray(Charsets.UTF_8).size
+        val code = synchronized(lock) { processClipboardLocked(frame.text, length) }
+        if (code.isEmpty()) {
+            audit(ControlAuditLog.Kind.CLIPBOARD_ACCEPTED, 1, reasonOf(length), "")
+            reply(frame.id, true, "", length)
+        } else {
+            reject(TextClipboardCodec.OP_CLIPBOARD_SET, frame.id, code, length)
+        }
+    }
+
+    private fun processClipboardLocked(text: String, length: Int): String {
+        if (closed) return ControlErrorCode.SESSION_ENDED.wire
+        if (!clipboardAuthorized()) return ControlErrorCode.CLIPBOARD_NOT_AUTHORIZED.wire
+        if (length > maxTextBytes) return ControlErrorCode.CLIPBOARD_TOO_LONG.wire
+        if (!allowLocked(clipboardWindow)) return ControlErrorCode.RATE_LIMITED.wire
+        if (isDuplicateLocked(text, lastClipboardDigest, lastClipboardAtMs)) {
+            return ControlErrorCode.DUPLICATE_CONTENT.wire
+        }
+        val injected = injectClipboard(text)
+        if (injected.isNotEmpty()) return injected
+        lastClipboardDigest = digest(text)
+        lastClipboardAtMs = now()
+        clipboardWritten = true
+        return ""
     }
 
     private fun sendContent(id: String, text: String, isText: Boolean): String {

@@ -25,7 +25,7 @@ class PerfSink(
         val file = selectFile(day, line.length + 1) ?: return false
         return runCatching {
             file.appendText(line + "\n", Charsets.UTF_8)
-            prune(now)
+            purge(now)
             true
         }.getOrDefault(false)
     }
@@ -33,16 +33,10 @@ class PerfSink(
     @Synchronized
     fun purge(nowMs: Long = clock()): Int {
         val files = list()
-        var removed = 0
-        for (file in files) {
-            if (PerfTrace.isExpired(nowMs, file.lastModified()) && file.delete()) removed++
-        }
-        val remaining = list()
-        if (remaining.size > maxFiles) {
-            for (file in remaining.take(remaining.size - maxFiles)) {
-                if (file.delete()) removed++
-            }
-        }
+        val expired = files.filter { PerfTrace.isExpired(nowMs, it.lastModified()) }
+        val survivors = files - expired.toSet()
+        val overflow = (survivors.size - maxFiles).coerceAtLeast(0)
+        val removed = (expired + survivors.take(overflow)).count { it.delete() }
         if (current?.exists() != true) current = null
         return removed
     }
@@ -76,14 +70,4 @@ class PerfSink(
         }
     }
 
-    private fun prune(now: Long) {
-        val files = list()
-        for (file in files) {
-            if (PerfTrace.isExpired(now, file.lastModified()) && file.delete()) Unit
-        }
-        val remaining = list()
-        if (remaining.size > maxFiles) {
-            remaining.take(remaining.size - maxFiles).forEach { it.delete() }
-        }
     }
-}

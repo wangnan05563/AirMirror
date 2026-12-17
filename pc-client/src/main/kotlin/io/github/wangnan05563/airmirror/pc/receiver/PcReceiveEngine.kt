@@ -198,7 +198,7 @@ class PcReceiveEngine(
         if (headless) return
         val image = QrPairing.encode(link)
         if (image == null) onLine("[warn] 二维码生成失败，仍可用投屏码连接")
-        val page = qrPage ?: runCatching {
+        val page: PairingQrPage? = qrPage ?: runCatching {
             PairingQrPage(deviceName).also { SwingUtilities.invokeLater { it.isVisible = true } }
         }.getOrNull().also { qrPage = it }
         page?.update(link, image)
@@ -344,17 +344,7 @@ class PcReceiveEngine(
     ): ByteArray? {
         stats.received.incrementAndGet()
         val now = System.nanoTime()
-        if (frame.flags and Protocol.Flags.CONFIG != 0) {
-            if (frame.flags and Protocol.Flags.CODEC_HEVC != 0) {
-                stats.hevcSkipped.incrementAndGet()
-                // PC 首版没有 H.265 硬解通道：把上限重发一次（不含 codec），逼发端切回 H.264
-                runCatching { conn.send(Protocol.Frame(Protocol.Type.CONTROL, payload = encode(ceiling))) }
-                return null
-            }
-            stats.configFrames.incrementAndGet()
-            if (stats.firstConfigNs == 0L) stats.firstConfigNs = now
-            return frame.payload
-        }
+        if (frame.flags and Protocol.Flags.CONFIG != 0) return onVideoConfig(conn, frame, stats, now)
         if (frame.flags and Protocol.Flags.CODEC_HEVC != 0) {
             stats.hevcSkipped.incrementAndGet()
             return null
@@ -372,6 +362,30 @@ class PcReceiveEngine(
         stats.decoded.incrementAndGet()
         if (stats.decodedSize.isEmpty()) stats.decodedSize = "${image.width}x${image.height}"
         if (stats.firstFrameNs == 0L) stats.firstFrameNs = now
+        recordFrameGap(stats, now)
+        stats.lastFrameNs = now
+        if (render(image, stats)) stats.rendered.incrementAndGet()
+        return null
+    }
+
+    private fun onVideoConfig(
+        conn: PcReceiverConnection,
+        frame: Protocol.Frame,
+        stats: SessionStats,
+        now: Long,
+    ): ByteArray? {
+        if (frame.flags and Protocol.Flags.CODEC_HEVC != 0) {
+            stats.hevcSkipped.incrementAndGet()
+            // PC 首版没有 H.265 硬解通道：把上限重发一次（不含 codec），逼发端切回 H.264
+            runCatching { conn.send(Protocol.Frame(Protocol.Type.CONTROL, payload = encode(ceiling))) }
+            return null
+        }
+        stats.configFrames.incrementAndGet()
+        if (stats.firstConfigNs == 0L) stats.firstConfigNs = now
+        return frame.payload
+    }
+
+    private fun recordFrameGap(stats: SessionStats, now: Long) {
         val gapMs = if (stats.lastFrameNs > 0L) (now - stats.lastFrameNs) / 1_000_000L else 0L
         if (stats.decoded.get() < 240) {
             if (gapMs > stats.startupMaxGapMs) stats.startupMaxGapMs = gapMs
@@ -379,9 +393,6 @@ class PcReceiveEngine(
             stats.maxGapMs = gapMs
         }
         if (gapMs > stats.windowMaxGapMs) stats.windowMaxGapMs = gapMs
-        stats.lastFrameNs = now
-        if (render(image, stats)) stats.rendered.incrementAndGet()
-        return null
     }
 
     @Volatile private var currentStats: SessionStats = SessionStats()

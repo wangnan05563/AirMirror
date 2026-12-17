@@ -53,22 +53,9 @@ object ApkDownload {
     ): File {
         target.parentFile?.mkdirs()
         val temp = File(target.parentFile, target.name + ".part")
-        val connection = try {
-            (URI(url).toURL().openConnection() as HttpURLConnection)
-        } catch (e: IOException) {
-            throw ApkDownloadException(ApkDownloadErrorKind.Network, "open url failed", e)
-        }
+        val connection = openConnection(url, timeoutMs)
         try {
-            connection.connectTimeout = timeoutMs
-            connection.readTimeout = timeoutMs
-            connection.instanceFollowRedirects = true
-            connection.useCaches = false
-            connection.setRequestProperty("User-Agent", "AirMirror-Android")
-            val code = try {
-                connection.responseCode
-            } catch (e: IOException) {
-                throw ApkDownloadException(ApkDownloadErrorKind.Network, "connect failed", e)
-            }
+            val code = responseCodeOf(connection)
             if (code !in 200..299) {
                 throw ApkDownloadException(ApkDownloadErrorKind.Http, "http $code")
             }
@@ -78,39 +65,73 @@ object ApkDownload {
             if (total > 0 && !hasSpace(target, total)) {
                 throw ApkDownloadException(ApkDownloadErrorKind.Storage, "not enough space: $total")
             }
-            var copied = 0L
-            try {
-                connection.inputStream.use { input ->
-                    temp.outputStream().use { output ->
-                        val buffer = ByteArray(64 * 1024)
-                        while (true) {
-                            val read = input.read(buffer)
-                            if (read <= 0) break
-                            output.write(buffer, 0, read)
-                            copied += read
-                            onProgress(copied, total)
-                        }
-                    }
-                }
-            } catch (e: IOException) {
-                val kind = if (isStorageError(e)) ApkDownloadErrorKind.Storage else ApkDownloadErrorKind.Network
-                throw ApkDownloadException(kind, "download interrupted", e)
-            }
+            val copied = copyBody(connection, temp, total, onProgress)
             if (copied <= 0) throw ApkDownloadException(ApkDownloadErrorKind.Incomplete, "empty body")
             if (total > 0 && copied != total) {
                 throw ApkDownloadException(ApkDownloadErrorKind.Incomplete, "truncated: $copied/$total")
             }
-            // 旧包删不掉就当场失败：renameTo 也会失败，早一步给出同样可解释的错误
-            if (target.exists() && !target.delete()) {
-                throw ApkDownloadException(ApkDownloadErrorKind.Io, "cannot replace existing download")
-            }
-            if (!temp.renameTo(target)) {
-                throw ApkDownloadException(ApkDownloadErrorKind.Io, "cannot rename download")
-            }
+            installDownloaded(temp, target)
             return target
         } finally {
             runCatching { connection.disconnect() }
             if (temp.exists()) runCatching { temp.delete() }
+        }
+    }
+
+    private fun openConnection(url: String, timeoutMs: Int): HttpURLConnection {
+        val connection = try {
+            (URI(url).toURL().openConnection() as HttpURLConnection)
+        } catch (e: IOException) {
+            throw ApkDownloadException(ApkDownloadErrorKind.Network, "open url failed", e)
+        }
+        connection.connectTimeout = timeoutMs
+        connection.readTimeout = timeoutMs
+        connection.instanceFollowRedirects = true
+        connection.useCaches = false
+        connection.setRequestProperty("User-Agent", "AirMirror-Android")
+        return connection
+    }
+
+    private fun responseCodeOf(connection: HttpURLConnection): Int = try {
+        connection.responseCode
+    } catch (e: IOException) {
+        throw ApkDownloadException(ApkDownloadErrorKind.Network, "connect failed", e)
+    }
+
+    private fun copyBody(
+        connection: HttpURLConnection,
+        temp: File,
+        total: Long,
+        onProgress: (downloaded: Long, total: Long) -> Unit,
+    ): Long {
+        var copied = 0L
+        try {
+            connection.inputStream.use { input ->
+                temp.outputStream().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read <= 0) break
+                        output.write(buffer, 0, read)
+                        copied += read
+                        onProgress(copied, total)
+                    }
+                }
+            }
+        } catch (e: IOException) {
+            val kind = if (isStorageError(e)) ApkDownloadErrorKind.Storage else ApkDownloadErrorKind.Network
+            throw ApkDownloadException(kind, "download interrupted", e)
+        }
+        return copied
+    }
+
+    private fun installDownloaded(temp: File, target: File) {
+        // 旧包删不掉就当场失败：renameTo 也会失败，早一步给出同样可解释的错误
+        if (target.exists() && !target.delete()) {
+            throw ApkDownloadException(ApkDownloadErrorKind.Io, "cannot replace existing download")
+        }
+        if (!temp.renameTo(target)) {
+            throw ApkDownloadException(ApkDownloadErrorKind.Io, "cannot rename download")
         }
     }
 

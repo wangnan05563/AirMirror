@@ -162,12 +162,13 @@ object ApkInstaller {
         }
 
     private val INSTALLER_COMPONENTS = listOf(
-        ComponentName("com.samsung.android.packageinstaller", "com.android.packageinstaller.InstallStart"),
-        ComponentName("com.google.android.packageinstaller", "com.android.packageinstaller.InstallStart"),
-        ComponentName("com.android.packageinstaller", "com.android.packageinstaller.InstallStart"),
+        ComponentName("com.samsung.android.packageinstaller", INSTALL_START_CLASS),
+        ComponentName("com.google.android.packageinstaller", INSTALL_START_CLASS),
+        ComponentName("com.android.packageinstaller", INSTALL_START_CLASS),
     )
 
     private const val MIME_APK = "application/vnd.android.package-archive"
+    private const val INSTALL_START_CLASS = "com.android.packageinstaller.InstallStart"
 }
 
 @Suppress("DEPRECATION")

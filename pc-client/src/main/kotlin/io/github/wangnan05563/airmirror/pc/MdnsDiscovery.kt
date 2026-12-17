@@ -338,10 +338,7 @@ internal object MdnsPacket {
      * 只有 ANCOUNT=4 的四条资源记录（PTR/SRV/TXT/A 或 AAAA），不回答查询，查询侧仍走 [parse]。
      */
     fun announce(
-        serviceType: String,
-        instance: String,
-        host: String,
-        port: Int,
+        endpoint: Announcement,
         addressBytes: ByteArray,
         txt: Map<String, String>,
         ttlSeconds: Long = 120L,
@@ -355,18 +352,26 @@ internal object MdnsPacket {
         writeU16(out, 4) // ANCOUNT
         writeU16(out, 0)
         writeU16(out, 0)
-        val type = serviceType.trim('.')
+        val type = endpoint.serviceType.trim('.')
         val classFlag = if (unique) 0x8001 else 1
-        writeRecord(out, type, TYPE_PTR, classFlag, ttlSeconds) { writeName(it, instance) }
-        writeRecord(out, instance, TYPE_SRV, classFlag, ttlSeconds) {
-            writeU16(it, 0); writeU16(it, 0); writeU16(it, port); writeName(it, host)
+        writeRecord(out, type, TYPE_PTR, classFlag, ttlSeconds) { writeName(it, endpoint.instance) }
+        writeRecord(out, endpoint.instance, TYPE_SRV, classFlag, ttlSeconds) {
+            writeU16(it, 0); writeU16(it, 0); writeU16(it, endpoint.port); writeName(it, endpoint.host)
         }
-        writeRecord(out, instance, TYPE_TXT, classFlag, ttlSeconds) { writeTxt(it, txt) }
-        writeRecord(out, host, if (addressBytes.size == 4) TYPE_A else TYPE_AAAA, classFlag, ttlSeconds) {
+        writeRecord(out, endpoint.instance, TYPE_TXT, classFlag, ttlSeconds) { writeTxt(it, txt) }
+        writeRecord(out, endpoint.host, if (addressBytes.size == 4) TYPE_A else TYPE_AAAA, classFlag, ttlSeconds) {
             it.write(addressBytes)
         }
         return out.toByteArray()
     }
+
+    /** 通告目标：服务类型、实例名、主机名与端口。 */
+    data class Announcement(
+        val serviceType: String,
+        val instance: String,
+        val host: String,
+        val port: Int,
+    )
 
     /** 单条记录：长度前缀由 rdata 的实际字节数回填，避免手写偏移。 */
     private fun writeRecord(
