@@ -1,0 +1,388 @@
+[01:06:42.234] START mode=menu java=17.0.12 user.dir=F:\am-t06953-old
+[01:06:51.736] FRAME_FOUND bounds=java.awt.Rectangle[x=90,y=30,width=1100,height=620] showing=true
+[01:06:52.176] SHOT 01-main-初始.png 1100x620
+[01:06:53.752] AUTOCHECK_SETTLED banner=<html>发现新版本 <b>v0.1.0-m0.20261214-001</b>（当前 v0.1.0-m0.20261211-009），安装包 45.4 MB</html>
+[01:06:53.791] MENU_FOUND [帮助(H)]
+[01:06:54.533] MENUITEM_FOUND [检查更新…] enabled=true
+[01:06:54.636] SHOT_POPUP 01-帮助菜单弹出.png 164x63
+[01:06:54.686] DUMP menu-open
+[01:06:54.726]   FRAME title=[AirMirror PC 发送端] 1100x620 showing=true
+[01:06:54.767]     MENUITEM: [检查更新…] enabled=true
+[01:06:54.805]     MENUITEM: [关于 AirMirror PC] enabled=true
+[01:06:54.843]     MENU: [帮助(H)]
+[01:06:54.878]     MENUITEM: [检查更新…] enabled=true
+[01:06:54.917]     MENUITEM: [关于 AirMirror PC] enabled=true
+[01:06:54.958]     LABEL: <html>发现新版本 <b>v0.1.0-m0.20261214-001</b>（当前 v0.1.0-m0.20261211-009），安装包 45.4 MB</html>
+[01:06:54.997]     PROGRESS: value=0 string=[0%] visible=false
+[01:06:55.035]     BUTTON: [立即更新] enabled=true showing=true
+[01:06:55.076]     BUTTON: [更新说明] enabled=true showing=true
+[01:06:55.111]     BUTTON: [忽略此版本] enabled=true showing=true
+[01:06:55.145]     LABEL: 连接
+[01:06:55.184]     LABEL: 目标接收端
+[01:06:55.235]     LABEL: 局域网设备
+[01:06:55.267]     BUTTON: [] enabled=true showing=true
+[01:06:55.301]     BUTTON: [] enabled=true showing=true
+[01:06:55.336]     LABEL: 最近设备
+[01:06:55.375]     BUTTON: [] enabled=true showing=true
+[01:06:55.402]     BUTTON: [] enabled=true showing=true
+[01:06:55.429]     LABEL: 接收端 IP
+[01:06:55.462]     LABEL: 端口
+[01:06:55.492]     LABEL: 投屏码
+[01:06:55.519]     LABEL: 设备名
+[01:06:55.551]     LABEL: 画质与声音
+[01:06:55.583]     LABEL: 画质
+[01:06:55.613]     BUTTON: [] enabled=true showing=true
+[01:06:55.639]     LABEL: 发送增益
+[01:06:55.673]     LABEL: 音量 100%
+[01:06:55.722]     LABEL: 音频档位
+[01:06:55.760]     BUTTON: [] enabled=true showing=true
+[01:06:55.791]     BUTTON: [] enabled=true showing=true
+[01:06:55.818]     BUTTON: [] enabled=true showing=true
+[01:06:55.851]     LABEL: 授权与安全
+[01:06:55.885]     LABEL: 各项互相独立，默认关闭
+[01:06:55.915]     LABEL: 文件访问
+[01:06:55.956]     BUTTON: [] enabled=true showing=true
+[01:06:55.990]     BUTTON: [] enabled=true showing=true
+[01:06:56.029]     BUTTON: [] enabled=true showing=false
+[01:06:56.058]     BUTTON: [] enabled=true showing=false
+[01:06:56.088]     BUTTON: [] enabled=true showing=true
+[01:06:56.113]     BUTTON: [] enabled=true showing=true
+[01:06:56.139]     BUTTON: [] enabled=false showing=true
+[01:06:56.160]     BUTTON: [] enabled=true showing=true
+[01:06:56.192]     BUTTON: [] enabled=false showing=true
+[01:06:56.218]     BUTTON: [] enabled=true showing=true
+[01:06:56.244]     BUTTON: [] enabled=true showing=true
+[01:06:56.277]     BUTTON: [] enabled=true showing=false
+[01:06:56.307]     BUTTON: [] enabled=true showing=false
+[01:06:56.340]     LABEL: 未连接
+[01:06:56.382]     LABEL: AirMirror PC 发送端
+[01:06:56.420]     BUTTON: [] enabled=true showing=true
+[01:06:56.444]     BUTTON: [] enabled=true showing=true
+[01:06:56.474]     BUTTON: [] enabled=true showing=false
+[01:06:56.498]     BUTTON: [] enabled=true showing=true
+[01:06:56.525] CLICK 菜单[帮助→检查更新…] text=检查更新… enabled=true
+[01:06:56.547] WAIT confirm dialog (下载并安装) ...
+[01:06:57.755] DUMP confirm-download
+[01:06:57.783]   FRAME title=[AirMirror PC 发送端] 1100x620 showing=true
+[01:06:57.807]     MENUITEM: [检查更新…] enabled=true
+[01:06:57.833]     MENUITEM: [关于 AirMirror PC] enabled=true
+[01:06:57.856]     MENU: [帮助(H)]
+[01:06:57.879]     MENUITEM: [检查更新…] enabled=true
+[01:06:57.906]     MENUITEM: [关于 AirMirror PC] enabled=true
+[01:06:57.930]     LABEL: <html>发现新版本 <b>v0.1.0-m0.20261214-001</b>（当前 v0.1.0-m0.20261211-009），安装包 45.4 MB</html>
+[01:06:57.959]     PROGRESS: value=0 string=[0%] visible=false
+[01:06:57.988]     BUTTON: [立即更新] enabled=true showing=true
+[01:06:58.012]     BUTTON: [更新说明] enabled=true showing=true
+[01:06:58.043]     BUTTON: [忽略此版本] enabled=true showing=true
+[01:06:58.068]     LABEL: 连接
+[01:06:58.090]     LABEL: 目标接收端
+[01:06:58.113]     LABEL: 局域网设备
+[01:06:58.138]     BUTTON: [] enabled=true showing=true
+[01:06:58.162]     BUTTON: [] enabled=true showing=true
+[01:06:58.184]     LABEL: 最近设备
+[01:06:58.208]     BUTTON: [] enabled=true showing=true
+[01:06:58.232]     BUTTON: [] enabled=true showing=true
+[01:06:58.257]     LABEL: 接收端 IP
+[01:06:58.279]     LABEL: 端口
+[01:06:58.307]     LABEL: 投屏码
+[01:06:58.334]     LABEL: 设备名
+[01:06:58.357]     LABEL: 画质与声音
+[01:06:58.388]     LABEL: 画质
+[01:06:58.420]     BUTTON: [] enabled=true showing=true
+[01:06:58.451]     LABEL: 发送增益
+[01:06:58.488]     LABEL: 音量 100%
+[01:06:58.514]     LABEL: 音频档位
+[01:06:58.540]     BUTTON: [] enabled=true showing=true
+[01:06:58.567]     BUTTON: [] enabled=true showing=true
+[01:06:58.601]     BUTTON: [] enabled=true showing=true
+[01:06:58.630]     LABEL: 授权与安全
+[01:06:58.656]     LABEL: 各项互相独立，默认关闭
+[01:06:58.683]     LABEL: 文件访问
+[01:06:58.706]     BUTTON: [] enabled=true showing=true
+[01:06:58.733]     BUTTON: [] enabled=true showing=true
+[01:06:58.757]     BUTTON: [] enabled=true showing=false
+[01:06:58.784]     BUTTON: [] enabled=true showing=false
+[01:06:58.816]     BUTTON: [] enabled=true showing=true
+[01:06:58.849]     BUTTON: [] enabled=true showing=true
+[01:06:58.877]     BUTTON: [] enabled=false showing=true
+[01:06:58.910]     BUTTON: [] enabled=true showing=true
+[01:06:58.942]     BUTTON: [] enabled=false showing=true
+[01:06:58.968]     BUTTON: [] enabled=true showing=true
+[01:06:58.996]     BUTTON: [] enabled=true showing=true
+[01:06:59.031]     BUTTON: [] enabled=true showing=false
+[01:06:59.063]     BUTTON: [] enabled=true showing=false
+[01:06:59.098]     LABEL: 未连接
+[01:06:59.134]     LABEL: AirMirror PC 发送端
+[01:06:59.161]     BUTTON: [] enabled=true showing=true
+[01:06:59.188]     BUTTON: [] enabled=true showing=true
+[01:06:59.225]     BUTTON: [] enabled=true showing=false
+[01:06:59.265]     BUTTON: [] enabled=true showing=true
+[01:06:59.310]   DIALOG title=[在线更新] 614x330 showing=true
+[01:06:59.357]     LABEL: <html>发现新版本 <b>v0.1.0-m0.20261214-001</b>（当前 v0.1.0-m0.20261211-009）<br>下载 AirMirror-PC-0.1.0-m0.20261214-001-win-x64-setup.exe，大小约 45.4 MB</html>
+[01:06:59.391]     BUTTON: [] enabled=true showing=true
+[01:06:59.433]     BUTTON: [] enabled=true showing=true
+[01:06:59.466]     BUTTON: [] enabled=true showing=false
+[01:06:59.496]     BUTTON: [] enabled=true showing=false
+[01:06:59.526]     BUTTON: [下载并安装] enabled=true showing=true
+[01:06:59.556]     BUTTON: [稍后] enabled=true showing=true
+[01:06:59.589]     LABEL: 在线更新
+[01:06:59.634]     BUTTON: [] enabled=true showing=true
+[01:06:59.686] PENDING_URL=[https://github.com/wangnan05563/AirMirror/releases/download/v0.1.0-m0.20261214-001/AirMirror-PC-0.1.0-m0.20261214-001-win-x64-setup.exe] hostAllowed=true
+[01:06:59.931] SHOT 02-02-确认更新弹窗-AirMirror_PC_发送端.png 1100x620
+[01:07:00.105] SHOT 03-02-确认更新弹窗-1-在线更新.png 614x330
+[01:07:00.162] CLICK 确认弹窗[下载并安装] text=下载并安装 enabled=true
+[01:07:00.191] WAIT download dialog ...
+[01:07:00.796] DUMP downloading
+[01:07:00.828]   FRAME title=[AirMirror PC 发送端] 1100x620 showing=true
+[01:07:00.858]     MENUITEM: [检查更新…] enabled=true
+[01:07:00.890]     MENUITEM: [关于 AirMirror PC] enabled=true
+[01:07:00.917]     MENU: [帮助(H)]
+[01:07:00.947]     MENUITEM: [检查更新…] enabled=true
+[01:07:00.976]     MENUITEM: [关于 AirMirror PC] enabled=true
+[01:07:01.002]     LABEL: <html>正在下载更新包… 44.4 MB / 45.4 MB</html>
+[01:07:01.030]     PROGRESS: value=97 string=[97%] visible=true
+[01:07:01.057]     BUTTON: [下载中…] enabled=false showing=true
+[01:07:01.089]     BUTTON: [更新说明] enabled=true showing=false
+[01:07:01.119]     BUTTON: [忽略此版本] enabled=true showing=false
+[01:07:01.145]     LABEL: 连接
+[01:07:01.174]     LABEL: 目标接收端
+[01:07:01.201]     LABEL: 局域网设备
+[01:07:01.240]     BUTTON: [] enabled=true showing=true
+[01:07:01.269]     BUTTON: [] enabled=true showing=true
+[01:07:01.308]     LABEL: 最近设备
+[01:07:01.336]     BUTTON: [] enabled=true showing=true
+[01:07:01.365]     BUTTON: [] enabled=true showing=true
+[01:07:01.388]     LABEL: 接收端 IP
+[01:07:01.413]     LABEL: 端口
+[01:07:01.438]     LABEL: 投屏码
+[01:07:01.461]     LABEL: 设备名
+[01:07:01.484]     LABEL: 画质与声音
+[01:07:01.507]     LABEL: 画质
+[01:07:01.534]     BUTTON: [] enabled=true showing=true
+[01:07:01.558]     LABEL: 发送增益
+[01:07:01.586]     LABEL: 音量 100%
+[01:07:01.614]     LABEL: 音频档位
+[01:07:01.638]     BUTTON: [] enabled=true showing=true
+[01:07:01.665]     BUTTON: [] enabled=true showing=true
+[01:07:01.690]     BUTTON: [] enabled=true showing=true
+[01:07:01.716]     LABEL: 授权与安全
+[01:07:01.737]     LABEL: 各项互相独立，默认关闭
+[01:07:01.762]     LABEL: 文件访问
+[01:07:01.788]     BUTTON: [] enabled=true showing=true
+[01:07:01.812]     BUTTON: [] enabled=true showing=true
+[01:07:01.834]     BUTTON: [] enabled=true showing=false
+[01:07:01.853]     BUTTON: [] enabled=true showing=false
+[01:07:01.875]     BUTTON: [] enabled=true showing=true
+[01:07:01.899]     BUTTON: [] enabled=true showing=true
+[01:07:01.920]     BUTTON: [] enabled=false showing=true
+[01:07:01.944]     BUTTON: [] enabled=true showing=true
+[01:07:01.967]     BUTTON: [] enabled=false showing=true
+[01:07:01.990]     BUTTON: [] enabled=true showing=true
+[01:07:02.013]     BUTTON: [] enabled=true showing=true
+[01:07:02.038]     BUTTON: [] enabled=true showing=false
+[01:07:02.059]     BUTTON: [] enabled=true showing=false
+[01:07:02.079]     LABEL: 未连接
+[01:07:02.100]     LABEL: AirMirror PC 发送端
+[01:07:02.123]     BUTTON: [] enabled=true showing=true
+[01:07:02.149]     BUTTON: [] enabled=true showing=true
+[01:07:02.175]     BUTTON: [] enabled=true showing=false
+[01:07:02.204]     BUTTON: [] enabled=true showing=true
+[01:07:02.230]   DIALOG title=[正在下载 AirMirror-PC-0.1.0-m0.20261214-001-win-x64-setup.exe] 420x119 showing=true
+[01:07:02.258]     PROGRESS: value=0 string=[从 44.4 MB 处继续…] visible=true
+[01:07:02.286]     BUTTON: [暂停] enabled=true showing=true
+[01:07:02.311]     LABEL: 正在下载 AirMirror-PC-0.1.0-m0.20261214-001-win-x64-setup.exe
+[01:07:02.335]     BUTTON: [] enabled=true showing=true
+[01:07:02.496] SHOT 04-03-下载中-AirMirror_PC_发送端.png 1100x620
+[01:07:02.569] SHOT 05-03-下载中-1-正在下载_AirMirror_PC_0_.png 420x119
+[01:07:03.801] DUMP downloading-2
+[01:07:03.822]   FRAME title=[AirMirror PC 发送端] 1100x620 showing=true
+[01:07:03.840]     MENUITEM: [检查更新…] enabled=true
+[01:07:03.860]     MENUITEM: [关于 AirMirror PC] enabled=true
+[01:07:03.879]     MENU: [帮助(H)]
+[01:07:03.900]     MENUITEM: [检查更新…] enabled=true
+[01:07:03.919]     MENUITEM: [关于 AirMirror PC] enabled=true
+[01:07:03.940]     LABEL: <html>正在下载更新包… 44.4 MB / 45.4 MB</html>
+[01:07:03.959]     PROGRESS: value=97 string=[97%] visible=true
+[01:07:03.978]     BUTTON: [下载中…] enabled=false showing=true
+[01:07:03.997]     BUTTON: [更新说明] enabled=true showing=false
+[01:07:04.019]     BUTTON: [忽略此版本] enabled=true showing=false
+[01:07:04.045]     LABEL: 连接
+[01:07:04.065]     LABEL: 目标接收端
+[01:07:04.093]     LABEL: 局域网设备
+[01:07:04.118]     BUTTON: [] enabled=true showing=true
+[01:07:04.144]     BUTTON: [] enabled=true showing=true
+[01:07:04.173]     LABEL: 最近设备
+[01:07:04.199]     BUTTON: [] enabled=true showing=true
+[01:07:04.225]     BUTTON: [] enabled=true showing=true
+[01:07:04.255]     LABEL: 接收端 IP
+[01:07:04.283]     LABEL: 端口
+[01:07:04.311]     LABEL: 投屏码
+[01:07:04.335]     LABEL: 设备名
+[01:07:04.358]     LABEL: 画质与声音
+[01:07:04.377]     LABEL: 画质
+[01:07:04.398]     BUTTON: [] enabled=true showing=true
+[01:07:04.420]     LABEL: 发送增益
+[01:07:04.443]     LABEL: 音量 100%
+[01:07:04.471]     LABEL: 音频档位
+[01:07:04.495]     BUTTON: [] enabled=true showing=true
+[01:07:04.522]     BUTTON: [] enabled=true showing=true
+[01:07:04.545]     BUTTON: [] enabled=true showing=true
+[01:07:04.570]     LABEL: 授权与安全
+[01:07:04.592]     LABEL: 各项互相独立，默认关闭
+[01:07:04.615]     LABEL: 文件访问
+[01:07:04.640]     BUTTON: [] enabled=true showing=true
+[01:07:04.662]     BUTTON: [] enabled=true showing=true
+[01:07:04.685]     BUTTON: [] enabled=true showing=false
+[01:07:04.706]     BUTTON: [] enabled=true showing=false
+[01:07:04.732]     BUTTON: [] enabled=true showing=true
+[01:07:04.755]     BUTTON: [] enabled=true showing=true
+[01:07:04.778]     BUTTON: [] enabled=false showing=true
+[01:07:04.801]     BUTTON: [] enabled=true showing=true
+[01:07:04.822]     BUTTON: [] enabled=false showing=true
+[01:07:04.843]     BUTTON: [] enabled=true showing=true
+[01:07:04.862]     BUTTON: [] enabled=true showing=true
+[01:07:04.886]     BUTTON: [] enabled=true showing=false
+[01:07:04.905]     BUTTON: [] enabled=true showing=false
+[01:07:04.925]     LABEL: 未连接
+[01:07:04.946]     LABEL: AirMirror PC 发送端
+[01:07:04.967]     BUTTON: [] enabled=true showing=true
+[01:07:04.989]     BUTTON: [] enabled=true showing=true
+[01:07:05.012]     BUTTON: [] enabled=true showing=false
+[01:07:05.037]     BUTTON: [] enabled=true showing=true
+[01:07:05.059]   DIALOG title=[正在下载 AirMirror-PC-0.1.0-m0.20261214-001-win-x64-setup.exe] 420x119 showing=true
+[01:07:05.078]     PROGRESS: value=97 string=[44.4 MB / 45.4 MB（97%）] visible=true
+[01:07:05.101]     BUTTON: [暂停] enabled=true showing=true
+[01:07:05.122]     LABEL: 正在下载 AirMirror-PC-0.1.0-m0.20261214-001-win-x64-setup.exe
+[01:07:05.143]     BUTTON: [] enabled=true showing=true
+[01:07:05.287] SHOT 06-03b-下载中-2-AirMirror_PC_发送端.png 1100x620
+[01:07:05.339] SHOT 07-03b-下载中-2-1-正在下载_AirMirror_PC_0_.png 420x119
+[01:07:05.360] WAIT prompt install (立即安装) ...
+[01:07:33.356] DUMP prompt-install
+[01:07:33.382]   FRAME title=[AirMirror PC 发送端] 1100x620 showing=true
+[01:07:33.408]     MENUITEM: [检查更新…] enabled=true
+[01:07:33.436]     MENUITEM: [关于 AirMirror PC] enabled=true
+[01:07:33.466]     MENU: [帮助(H)]
+[01:07:33.493]     MENUITEM: [检查更新…] enabled=true
+[01:07:33.523]     MENUITEM: [关于 AirMirror PC] enabled=true
+[01:07:33.544]     LABEL: <html>正在下载更新包… 45.4 MB / 45.4 MB</html>
+[01:07:33.569]     PROGRESS: value=100 string=[100%] visible=false
+[01:07:33.592]     BUTTON: [下载中…] enabled=false showing=false
+[01:07:33.617]     BUTTON: [更新说明] enabled=true showing=false
+[01:07:33.643]     BUTTON: [忽略此版本] enabled=true showing=false
+[01:07:33.666]     LABEL: 连接
+[01:07:33.687]     LABEL: 目标接收端
+[01:07:33.710]     LABEL: 局域网设备
+[01:07:33.730]     BUTTON: [] enabled=true showing=true
+[01:07:33.749]     BUTTON: [] enabled=true showing=true
+[01:07:33.765]     LABEL: 最近设备
+[01:07:33.780]     BUTTON: [] enabled=true showing=true
+[01:07:33.797]     BUTTON: [] enabled=true showing=true
+[01:07:33.814]     LABEL: 接收端 IP
+[01:07:33.833]     LABEL: 端口
+[01:07:33.849]     LABEL: 投屏码
+[01:07:33.868]     LABEL: 设备名
+[01:07:33.884]     LABEL: 画质与声音
+[01:07:33.900]     LABEL: 画质
+[01:07:33.918]     BUTTON: [] enabled=true showing=true
+[01:07:33.936]     LABEL: 发送增益
+[01:07:33.952]     LABEL: 音量 100%
+[01:07:33.970]     LABEL: 音频档位
+[01:07:33.986]     BUTTON: [] enabled=true showing=true
+[01:07:34.003]     BUTTON: [] enabled=true showing=true
+[01:07:34.020]     BUTTON: [] enabled=true showing=true
+[01:07:34.037]     LABEL: 授权与安全
+[01:07:34.054]     LABEL: 各项互相独立，默认关闭
+[01:07:34.074]     LABEL: 文件访问
+[01:07:34.092]     BUTTON: [] enabled=true showing=true
+[01:07:34.112]     BUTTON: [] enabled=true showing=true
+[01:07:34.136]     BUTTON: [] enabled=true showing=false
+[01:07:34.159]     BUTTON: [] enabled=true showing=false
+[01:07:34.183]     BUTTON: [] enabled=true showing=true
+[01:07:34.208]     BUTTON: [] enabled=true showing=true
+[01:07:34.230]     BUTTON: [] enabled=false showing=true
+[01:07:34.258]     BUTTON: [] enabled=true showing=true
+[01:07:34.285]     BUTTON: [] enabled=false showing=true
+[01:07:34.311]     BUTTON: [] enabled=true showing=true
+[01:07:34.335]     BUTTON: [] enabled=true showing=true
+[01:07:34.355]     BUTTON: [] enabled=true showing=false
+[01:07:34.377]     BUTTON: [] enabled=true showing=false
+[01:07:34.397]     LABEL: 未连接
+[01:07:34.418]     LABEL: AirMirror PC 发送端
+[01:07:34.438]     BUTTON: [] enabled=true showing=true
+[01:07:34.459]     BUTTON: [] enabled=true showing=true
+[01:07:34.479]     BUTTON: [] enabled=true showing=false
+[01:07:34.500]     BUTTON: [] enabled=true showing=true
+[01:07:34.523]   DIALOG title=[在线更新] 434x139 showing=true
+[01:07:34.545]     LABEL: 已下载 v0.1.0-m0.20261214-001 安装包（45.4 MB）。
+[01:07:34.567]     LABEL: 点「立即安装」会退出当前程序并启动安装器，装完请重新打开。
+[01:07:34.587]     BUTTON: [立即安装] enabled=true showing=true
+[01:07:34.606]     BUTTON: [打开所在文件夹] enabled=true showing=true
+[01:07:34.625]     BUTTON: [稍后] enabled=true showing=true
+[01:07:34.644]     LABEL: 在线更新
+[01:07:34.661]     BUTTON: [] enabled=true showing=true
+[01:07:34.772] SHOT 08-04-下载完成-提示立即安装-AirMirror_PC_发送端.png 1100x620
+[01:07:34.818] SHOT 09-04-下载完成-提示立即安装-1-在线更新.png 434x139
+[01:07:34.836] DUMP pre-click-install
+[01:07:34.855]   FRAME title=[AirMirror PC 发送端] 1100x620 showing=true
+[01:07:34.871]     MENUITEM: [检查更新…] enabled=true
+[01:07:34.888]     MENUITEM: [关于 AirMirror PC] enabled=true
+[01:07:34.904]     MENU: [帮助(H)]
+[01:07:34.920]     MENUITEM: [检查更新…] enabled=true
+[01:07:34.937]     MENUITEM: [关于 AirMirror PC] enabled=true
+[01:07:34.956]     LABEL: <html>正在下载更新包… 45.4 MB / 45.4 MB</html>
+[01:07:34.974]     PROGRESS: value=100 string=[100%] visible=false
+[01:07:34.992]     BUTTON: [下载中…] enabled=false showing=false
+[01:07:35.010]     BUTTON: [更新说明] enabled=true showing=false
+[01:07:35.028]     BUTTON: [忽略此版本] enabled=true showing=false
+[01:07:35.046]     LABEL: 连接
+[01:07:35.062]     LABEL: 目标接收端
+[01:07:35.079]     LABEL: 局域网设备
+[01:07:35.097]     BUTTON: [] enabled=true showing=true
+[01:07:35.113]     BUTTON: [] enabled=true showing=true
+[01:07:35.130]     LABEL: 最近设备
+[01:07:35.142]     BUTTON: [] enabled=true showing=true
+[01:07:35.160]     BUTTON: [] enabled=true showing=true
+[01:07:35.179]     LABEL: 接收端 IP
+[01:07:35.195]     LABEL: 端口
+[01:07:35.215]     LABEL: 投屏码
+[01:07:35.233]     LABEL: 设备名
+[01:07:35.253]     LABEL: 画质与声音
+[01:07:35.270]     LABEL: 画质
+[01:07:35.287]     BUTTON: [] enabled=true showing=true
+[01:07:35.302]     LABEL: 发送增益
+[01:07:35.318]     LABEL: 音量 100%
+[01:07:35.337]     LABEL: 音频档位
+[01:07:35.354]     BUTTON: [] enabled=true showing=true
+[01:07:35.371]     BUTTON: [] enabled=true showing=true
+[01:07:35.388]     BUTTON: [] enabled=true showing=true
+[01:07:35.405]     LABEL: 授权与安全
+[01:07:35.422]     LABEL: 各项互相独立，默认关闭
+[01:07:35.436]     LABEL: 文件访问
+[01:07:35.454]     BUTTON: [] enabled=true showing=true
+[01:07:35.471]     BUTTON: [] enabled=true showing=true
+[01:07:35.492]     BUTTON: [] enabled=true showing=false
+[01:07:35.509]     BUTTON: [] enabled=true showing=false
+[01:07:35.528]     BUTTON: [] enabled=true showing=true
+[01:07:35.545]     BUTTON: [] enabled=true showing=true
+[01:07:35.565]     BUTTON: [] enabled=false showing=true
+[01:07:35.582]     BUTTON: [] enabled=true showing=true
+[01:07:35.601]     BUTTON: [] enabled=false showing=true
+[01:07:35.619]     BUTTON: [] enabled=true showing=true
+[01:07:35.637]     BUTTON: [] enabled=true showing=true
+[01:07:35.659]     BUTTON: [] enabled=true showing=false
+[01:07:35.676]     BUTTON: [] enabled=true showing=false
+[01:07:35.696]     LABEL: 未连接
+[01:07:35.716]     LABEL: AirMirror PC 发送端
+[01:07:35.741]     BUTTON: [] enabled=true showing=true
+[01:07:35.760]     BUTTON: [] enabled=true showing=true
+[01:07:35.781]     BUTTON: [] enabled=true showing=false
+[01:07:35.801]     BUTTON: [] enabled=true showing=true
+[01:07:35.818]   DIALOG title=[在线更新] 434x139 showing=true
+[01:07:35.839]     LABEL: 已下载 v0.1.0-m0.20261214-001 安装包（45.4 MB）。
+[01:07:35.857]     LABEL: 点「立即安装」会退出当前程序并启动安装器，装完请重新打开。
+[01:07:35.876]     BUTTON: [立即安装] enabled=true showing=true
+[01:07:35.897]     BUTTON: [打开所在文件夹] enabled=true showing=true
+[01:07:35.917]     BUTTON: [稍后] enabled=true showing=true
+[01:07:35.936]     LABEL: 在线更新
+[01:07:35.954]     BUTTON: [] enabled=true showing=true
+[01:07:35.974] CLICK 完成弹窗[立即安装] text=立即安装 enabled=true

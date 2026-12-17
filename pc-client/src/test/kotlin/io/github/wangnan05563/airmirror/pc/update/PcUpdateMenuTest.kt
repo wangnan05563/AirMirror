@@ -107,6 +107,45 @@ class PcUpdateMenuTest {
     }
 
     @Test
+    fun `silent check disables menu entry so early manual clicks are not dropped`() {
+        assumeFalse(GraphicsEnvironment.isHeadless())
+        val frame = JFrame("menu-checking-test")
+        val entered = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        try {
+            val banner = PcUpdateBanner()
+            val menu = PcUpdateMenu(
+                frame,
+                "0.1.0-m0.20261202-003",
+                banner,
+                PcUpdateChecker(HttpText { _, _ ->
+                    entered.countDown()
+                    release.await(5, TimeUnit.SECONDS)
+                    throw java.io.IOException("offline")
+                }, "0.1.0-m0.20261202-003"),
+            )
+            val bar = menu.build()
+            val item = bar.getMenu(0).getItem(0) as JMenuItem
+            menu.autoCheck()
+            assertTrue("静默检查应进入后台请求", entered.await(3, TimeUnit.SECONDS))
+            SwingUtilities.invokeAndWait { }
+            assertFalse("静默检查占用 checking 时菜单项必须禁用，避免点击被静默吞掉", item.isEnabled)
+            assertEquals("正在检查…", item.text)
+            release.countDown()
+            val deadline = System.currentTimeMillis() + 5_000
+            while (System.currentTimeMillis() < deadline && !item.isEnabled) {
+                SwingUtilities.invokeAndWait { }
+                Thread.sleep(30)
+            }
+            assertTrue("静默检查落定后菜单项应恢复可用", item.isEnabled)
+            assertEquals("检查更新…", item.text)
+        } finally {
+            release.countDown()
+            frame.dispose()
+        }
+    }
+
+    @Test
     fun `installer wait script waits for the old pid before launching`() {
         val script = PcInstaller.waitScript(4321, "AirMirror-PC-0.1.0-win-x64-setup.exe")
         assertTrue(
@@ -131,6 +170,10 @@ class PcUpdateMenuTest {
         assertTrue("缺失时写日志", script.contains("installer missing: setup.exe"))
         assertTrue("日志落在安装器目录", script.contains(".airmirror-update.log"))
         assertTrue("脚本结束必须释放更新锁", script.contains("del \"%~dp0.airmirror-update.lock\""))
+        assertTrue(
+            "必须先在命令还能执行时删锁，再删脚本自身（cmd 删掉当前批处理后不会再执行下一行）",
+            script.indexOf("del \"%~dp0.airmirror-update.lock\"") < script.indexOf("del \"%~f0\""),
+        )
     }
 
     @Test
@@ -157,6 +200,17 @@ class PcUpdateMenuTest {
         val script = PcInstaller.waitScript(7, "100%-setup.exe")
         assertTrue(script.contains("start \"\" \"%~dp0100%%-setup.exe\""))
         assertTrue("存在性检查同样要转义", script.contains("if not exist \"%~dp0100%%-setup.exe\""))
+    }
+
+    @Test
+    fun `installer launcher runs the wait script under cmd c instead of cmd k`() {
+        val script = java.nio.file.Path.of("C:\\Temp\\AirMirror-PC-update\\.airmirror-update-123.cmd")
+        val command = PcInstaller.launchCommand(script)
+        assertEquals(listOf("cmd.exe", "/c", "start \"\" /min cmd.exe /c \"$script\""), command)
+        assertFalse(
+            "直接 start 批处理会落到会残留的 cmd /K",
+            command.last().startsWith("start \"\" /min \"$script"),
+        )
     }
 
     @Test

@@ -1,0 +1,13 @@
+T06953/T06955 UI upgrade verification (2026-12-18)
+Old test install: F:\t06953-ui-install (0.1.0-m0.20261211-009 setup + patch jar)
+Patch jar (old tag with final source fixes): 680390 B SHA256=1B792617AD3F7D0410AEF864335DB5F0AC880EDA50351D55BD45ACC46682521E
+Downloaded release asset: AirMirror-PC-0.1.0-m0.20261214-001-win-x64-setup.exe 47637099 B SHA256=F525B02D3E60FDDDE4C2AA0D4509FE10BF40C53D25EA6153F9B8B78219570CAF
+After NSIS wizard:
+  VERSION=0.1.0-m0.20261214-001
+  app\lib\pc-client.jar SHA256=6443405EC0E64FE966705AD0E9AF1B9419C9440D83931AF4FF6751D3C577C89A
+  BUILD-INFO.json commit=2cd46db9f5a18dde8e83702d83ea566142bd6db1 builtAt=2026-12-14T12:06:44.2546606+08:00
+  HKCU\Software\AirMirror\PC Version=0.1.0-m0.20261214-001
+Wait-script cleanup after clicking 立即安装 (menu-run5):
+  .airmirror-update-<pid>.cmd: absent
+  .airmirror-update.lock: absent
+  downloaded setup exe remains in temp update dir (installer payload, not lock/wait script)

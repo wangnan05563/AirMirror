@@ -1,0 +1,6 @@
+T06953/T06955 PC online update unit tests (2026-12-18, Windows, JDK17)
+Command: gradlew.bat :pc-client:test --tests "*PcUpdate*" --offline
+Result: BUILD SUCCESSFUL
+TEST-io.github.wangnan05563.airmirror.pc.update.PcUpdateBannerTest: tests=7 failures=0 errors=0 skipped=0
+TEST-io.github.wangnan05563.airmirror.pc.update.PcUpdateMenuTest: tests=12 failures=0 errors=0 skipped=0
+TEST-io.github.wangnan05563.airmirror.pc.update.PcUpdateTest: tests=30 failures=0 errors=0 skipped=0

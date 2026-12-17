@@ -216,6 +216,25 @@ class PcUpdateTest {
         assertFalse(PcDownload.hostAllowed("https://evil.example.com/x.exe"))
         // 后缀伪装：evilgithub.com 不是 github.com 的子域
         assertFalse(PcDownload.hostAllowed("https://evilgithub.com/x.exe"))
+        // download() 的回调入参是裸 host；默认白名单必须按 host 校验，不能拿它再喂给 hostAllowed(url)
+        assertTrue(PcDownload.isAllowedHost("github.com"))
+        assertTrue(PcDownload.isAllowedHost("objects.githubusercontent.com"))
+        assertFalse(PcDownload.isAllowedHost("evilgithub.com"))
+    }
+
+    @Test
+    fun `default download host gate accepts allowlisted host before network`() {
+        val dir = temp.newFolder("allow-default").toPath()
+        // 端口 1 没有服务：放行后立刻得到连接错误；修复前默认回调把 host 当 URL，
+        // 会在这里直接报「更新包地址不在允许的域名内」——这正是旧版 UI 点击下载必败的根因。
+        val error = runCatching {
+            PcDownload.download("https://github.com:1/x.exe", dir.resolve("x.exe"), timeoutMs = 300)
+        }.exceptionOrNull()
+        assertNotNull(error)
+        assertFalse(
+            "默认白名单不应把裸 host 误判为非白名单，actual=${error?.message}",
+            error?.message?.contains("不在允许的域名内") == true,
+        )
     }
 
     @Test

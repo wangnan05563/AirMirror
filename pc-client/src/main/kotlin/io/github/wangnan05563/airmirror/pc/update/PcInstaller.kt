@@ -67,11 +67,17 @@ object PcInstaller {
             "  exit /b 2",
             ")",
             "start \"\" \"%~dp0$escapedName\"",
-            "del \"%~f0\" >nul 2>nul",
+            // 先释放锁再删脚本自身：cmd 删除正在执行的批处理文件后会立刻停下，后面的命令不会执行。
             "del \"%~dp0$LOCK_NAME\" >nul 2>nul",
+            "del \"%~f0\" >nul 2>nul",
         )
         return lines.joinToString("\r\n", postfix = "\r\n")
     }
+
+    /** 外层 cmd 用 /c 打开最小化窗口，内层再显式用 cmd /c 跑批处理。直接 `start "" /min xx.cmd` 会由
+     *  `cmd /K` 托管，脚本结束后遗留一个隐藏 cmd 窗口并占住脚本文件，锁与脚本都删不掉。 */
+    internal fun launchCommand(script: Path): List<String> =
+        listOf("cmd.exe", "/c", "start \"\" /min cmd.exe /c \"$script\"")
 
     /**
      * 写脚本并以最小化窗口拉起，然后由调用方退出当前进程。
@@ -95,7 +101,7 @@ object PcInstaller {
                 waitScript(pid, absolute.fileName.toString()),
                 StandardCharsets.US_ASCII,
             )
-            ProcessBuilder("cmd.exe", "/c", "start \"\" /min \"$script\"").start()
+            ProcessBuilder(launchCommand(script)).start()
         } catch (e: Exception) {
             runCatching { Files.deleteIfExists(script) }
             runCatching { Files.deleteIfExists(lock) }

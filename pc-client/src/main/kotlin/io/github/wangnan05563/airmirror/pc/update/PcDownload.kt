@@ -51,8 +51,14 @@ object PcDownload {
     }
 
     fun hostAllowed(url: String): Boolean {
-        val host = runCatching { URI(url).host?.lowercase() }.getOrNull() ?: return false
-        return ALLOWED_HOSTS.any { host == it || host.endsWith(".$it") }
+        val host = runCatching { URI(url).host }.getOrNull() ?: return false
+        return isAllowedHost(host)
+    }
+
+    /** download() 的 allowHost 回调拿到的是已解析的 host（不带协议），和 hostAllowed(url) 区分开。 */
+    internal fun isAllowedHost(host: String): Boolean {
+        val normalized = host.trimEnd('.').lowercase()
+        return ALLOWED_HOSTS.any { normalized == it || normalized.endsWith(".$it") }
     }
 
     /** 下载中的临时文件。与目标同目录，保证最后一步 `move` 是同一个卷上的原子改名。 */
@@ -74,13 +80,13 @@ object PcDownload {
      * - 总量未知（total<=0）时也会回调，调用方按不确定进度处理。
      * - [cancel] 在写盘循环里轮询，返回 true 即抛 [PcDownloadCancelled]，`.part` 保留。
      * - [onProgress] 在调用线程上执行——Swing 侧要自己切回 EDT。
-     * - [allowHost] 只为单测注入：真实调用一律用 [hostAllowed]，本地测试服不可能进白名单。
+     * - [allowHost] 只为单测注入：入参是已解析的 host；真实调用走 [isAllowedHost]，本地测试服不可能进白名单。
      */
     fun download(
         url: String,
         target: Path,
         timeoutMs: Int = 30_000,
-        allowHost: (String) -> Boolean = { hostAllowed(it) },
+        allowHost: (String) -> Boolean = { isAllowedHost(it) },
         cancel: () -> Boolean = { false },
         onProgress: (read: Long, total: Long) -> Unit = { _, _ -> },
     ): Long {

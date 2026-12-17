@@ -104,10 +104,9 @@ class PcUpdateMenu(
     private fun runCheck(version: String, silent: Boolean) {
         if (checking) return
         checking = true
-        if (!silent) {
-            updateItem.isEnabled = false
-            updateItem.text = "正在检查…"
-        }
+        // 静默检测也占用 checking；检查期间同步禁用菜单项，避免用户点击被防重入吞掉却无反馈。
+        updateItem.isEnabled = false
+        updateItem.text = "正在检查…"
         object : SwingWorker<PcUpdateResult, Unit>() {
             override fun doInBackground(): PcUpdateResult = checker.check()
 
