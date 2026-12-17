@@ -2,6 +2,8 @@ package io.github.wangnan05563.airmirror.ui
 
 import android.content.Context
 import android.content.res.Configuration
+import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
@@ -41,6 +43,52 @@ class ControlOverlayUiTest {
         assertTrue("左侧留白不足", banner.left >= Theme.dp(context, 10))
         assertTrue("右侧留白不足", overlay.width - banner.right >= Theme.dp(context, 10))
         assertTrue("提示框仍铺满整行：w=${banner.width}/${overlay.width}", banner.width <= overlay.width * 0.7f)
+    }
+
+    @Test
+    fun `top banner drags freely and clamps inside overlay`() {
+        val overlay = layout(ControlUiState(ControlUiPhase.ACTIVE, "书房台式机"))
+        val banner = overlay.topBanner
+        val initialLeft = banner.left
+        val initialTop = banner.top
+
+        drag(banner, 8f, 8f, 8f - 5000f, 8f + 5000f)
+        assertEquals("拖到左下应夹紧左边界", 0f, banner.left + banner.translationX, 0.5f)
+        assertEquals(
+            "拖到下方应停在底部工具条上方",
+            overlay.bottomToolbar.top - banner.height.toFloat(),
+            banner.top + banner.translationY,
+            0.5f,
+        )
+
+        drag(banner, 8f, 8f, 8f + 5000f, 8f - 5000f)
+        assertEquals(
+            "拖到右侧应夹紧右边界",
+            (overlay.width - banner.width).toFloat(),
+            banner.left + banner.translationX,
+            0.5f,
+        )
+        assertEquals("拖到上方应夹紧顶边界", 0f, banner.top + banner.translationY, 0.5f)
+
+        // 新一次控制会话回到默认顶部居中，不复用上次拖拽位置。
+        overlay.hide()
+        overlay.render(ControlUiState(ControlUiPhase.ACTIVE, "书房台式机"))
+        measure(overlay, context)
+        assertEquals(initialLeft.toFloat(), banner.left + banner.translationX, 0.5f)
+        assertEquals(initialTop.toFloat(), banner.top + banner.translationY, 0.5f)
+    }
+
+    private fun drag(view: View, fromX: Float, fromY: Float, toX: Float, toY: Float) {
+        val downTime = SystemClock.uptimeMillis()
+        val down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, fromX, fromY, 0)
+        val move = MotionEvent.obtain(downTime, downTime + 16, MotionEvent.ACTION_MOVE, toX, toY, 0)
+        val up = MotionEvent.obtain(downTime, downTime + 32, MotionEvent.ACTION_UP, toX, toY, 0)
+        view.dispatchTouchEvent(down)
+        view.dispatchTouchEvent(move)
+        view.dispatchTouchEvent(up)
+        down.recycle()
+        move.recycle()
+        up.recycle()
     }
 
     @Test

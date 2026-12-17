@@ -17,7 +17,6 @@ import javax.swing.JSlider
 import javax.swing.JTextArea
 import javax.swing.JTextField
 import javax.swing.SwingUtilities
-import javax.swing.border.EmptyBorder
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -203,18 +202,7 @@ class PcUiUpgradePreviewTest {
     }
 
     private fun renderIndicatorBar() {
-        val stop = JButton("停止控制").apply {
-            font = PcTheme.font(14f, bold = true)
-            foreground = java.awt.Color.WHITE
-            background = java.awt.Color(0xDC2626)
-            putClientProperty("JButton.buttonType", "roundRect")
-            border = EmptyBorder(
-                PcTheme.scale(8),
-                PcTheme.scale(18),
-                PcTheme.scale(8),
-                PcTheme.scale(18),
-            )
-        }
+        val stop = createIndicatorStopButton()
         val bar = PcIndicatorBar(stop)
         bar.setDeviceName("王工的 Pixel 7 Pro")
         SwingUtilities.invokeAndWait {

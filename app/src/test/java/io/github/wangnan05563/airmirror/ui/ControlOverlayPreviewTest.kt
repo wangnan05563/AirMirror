@@ -3,6 +3,8 @@ package io.github.wangnan05563.airmirror.ui
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertTrue
@@ -52,6 +54,52 @@ class ControlOverlayPreviewTest {
             val file = File(outDir, it)
             assertTrue("missing overlay capture: $it", file.isFile && file.length() > 0)
         }
+    }
+
+    @Test
+    fun `capture draggable banner states`() {
+        outDir.mkdirs()
+        captureBanner("t09022-e2e-a2p-controller-default.png", dragged = false)
+        captureBanner("t09022-e2e-a2p-controller-dragged.png", dragged = true)
+        listOf(
+            "t09022-e2e-a2p-controller-default.png",
+            "t09022-e2e-a2p-controller-dragged.png",
+        ).forEach {
+            val file = File(outDir, it)
+            assertTrue("missing banner capture: $it", file.isFile && file.length() > 0)
+        }
+    }
+
+    private fun captureBanner(name: String, dragged: Boolean) {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val width = 1080
+        val height = 1920
+        val overlay = ControlOverlayView(context).apply {
+            render(ControlUiState(ControlUiPhase.ACTIVE, "书房台式机"))
+            hintCardView.visibility = View.GONE
+        }
+        overlay.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
+        )
+        overlay.layout(0, 0, width, height)
+        if (dragged) {
+            val downTime = SystemClock.uptimeMillis()
+            val banner = overlay.topBanner
+            val down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, 8f, 8f, 0)
+            val move = MotionEvent.obtain(downTime, downTime + 16, MotionEvent.ACTION_MOVE, 5008f, 5008f, 0)
+            val up = MotionEvent.obtain(downTime, downTime + 32, MotionEvent.ACTION_UP, 5008f, 5008f, 0)
+            banner.dispatchTouchEvent(down)
+            banner.dispatchTouchEvent(move)
+            banner.dispatchTouchEvent(up)
+            down.recycle()
+            move.recycle()
+            up.recycle()
+        }
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        overlay.draw(Canvas(bitmap))
+        FileOutputStream(File(outDir, name)).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        println("CAPTURED $name ${bitmap.width}x${bitmap.height}")
     }
 
     private fun capture(name: String, tweak: (ControlOverlayView) -> Unit) {

@@ -10,6 +10,7 @@ import android.os.Looper
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.FrameLayout
@@ -72,6 +73,14 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
     private var bottomInset = 0
     private var topInset = 0
     private var toolbarHidden = false
+    private var bannerOffsetX = 0f
+    private var bannerOffsetY = 0f
+    private var bannerDragging = false
+    private var bannerDragStartRawX = 0f
+    private var bannerDragStartRawY = 0f
+    private var bannerDragStartOffsetX = 0f
+    private var bannerDragStartOffsetY = 0f
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     private val hideHint = Runnable { hintCard.visibility = View.GONE }
 
     init {
@@ -134,6 +143,9 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
             leftMargin = dp(10)
             rightMargin = dp(10)
         })
+        // 端到端控制提示统一支持拖拽：顶部胶囊可在画面内自由移动并夹紧在可用区域内。
+        topBar.setOnTouchListener { _, event -> handleBannerTouch(event) }
+        addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> clampBannerOffset() }
 
         bottomBar = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -276,8 +288,11 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
 
     fun render(next: ControlUiState) {
         state = next
-        visibility = if (ControlUiCopy.visible(next)) View.VISIBLE else View.GONE
-        if (!ControlUiCopy.visible(next)) {
+        val wasVisible = visibility == View.VISIBLE
+        val nextVisible = ControlUiCopy.visible(next)
+        visibility = if (nextVisible) View.VISIBLE else View.GONE
+        if (nextVisible && !wasVisible) resetBannerOffset()
+        if (!nextVisible) {
             toolbarHidden = false
             restoreChip.visibility = View.GONE
             return
@@ -352,6 +367,7 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
             View.GONE
         }
         restoreChip.visibility = if (toolbarHidden) View.VISIBLE else View.GONE
+        clampBannerOffset()
     }
 
     /** 页面在停止/断线/退出时同步工具状态；不触发回调，避免与页面收口互相递归。 */
@@ -390,6 +406,8 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
     }
 
     internal val statusTextView: TextView get() = statusText
+    internal val topBanner: View get() = topBar
+    internal val bottomToolbar: View get() = bottomBar
     internal val stopAction: Button get() = stopButton
     internal val exitAction: Button get() = exitButton
     internal val hintAction: Button get() = hintButton
@@ -403,6 +421,81 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
     override fun onDetachedFromWindow() {
         handler.removeCallbacks(hideHint)
         super.onDetachedFromWindow()
+    }
+
+    /**
+     * 顶部状态胶囊拖拽：超过系统 touchSlop 后才开始移动，避免按下停止按钮/轻触时抖动。
+     * 位置以 translation 表达，不改变顶栏测量与默认居中布局；移动范围夹紧在父容器内容区内。
+     */
+    private fun handleBannerTouch(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                bannerDragging = false
+                bannerDragStartRawX = event.rawX
+                bannerDragStartRawY = event.rawY
+                bannerDragStartOffsetX = bannerOffsetX
+                bannerDragStartOffsetY = bannerOffsetY
+                return true
+            }
+
+            MotionEvent.ACTION_MOVE -> {
+                val dx = event.rawX - bannerDragStartRawX
+                val dy = event.rawY - bannerDragStartRawY
+                if (!bannerDragging && kotlin.math.hypot(dx.toDouble(), dy.toDouble()) >= touchSlop) {
+                    bannerDragging = true
+                }
+                if (bannerDragging) {
+                    applyBannerOffset(bannerDragStartOffsetX + dx, bannerDragStartOffsetY + dy)
+                }
+                return true
+            }
+
+            MotionEvent.ACTION_UP,
+            MotionEvent.ACTION_CANCEL,
+            -> {
+                bannerDragging = false
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun clampBannerOffset() {
+        if (width <= 0 || height <= 0 || topBar.width <= 0 || topBar.height <= 0) return
+        applyBannerOffset(bannerOffsetX, bannerOffsetY)
+    }
+
+    private fun applyBannerOffset(dx: Float, dy: Float) {
+        if (topBar.width <= 0 || topBar.height <= 0) return
+        // 布局坐标（left/top）不随 translation 变化，始终是当前顶栏的默认基准位置。
+        val baseLeft = topBar.left.toFloat()
+        val baseTop = topBar.top.toFloat()
+        val contentLeft = paddingLeft.toFloat()
+        val contentTop = paddingTop.toFloat()
+        val contentRight = (width - paddingRight).toFloat()
+        val contentBottom = (height - paddingBottom).toFloat()
+        // 底部工具条可见时，提示条不压住工具条按钮；工具条隐藏后可用区域恢复到底边。
+        val barrierTop = if (bottomBar.visibility == View.VISIBLE && bottomBar.height > 0) {
+            minOf(contentBottom, bottomBar.top.toFloat())
+        } else {
+            contentBottom
+        }
+        val maxLeft = (contentRight - topBar.width).coerceAtLeast(contentLeft)
+        val maxTop = (barrierTop - topBar.height).coerceAtLeast(contentTop)
+        val targetLeft = (baseLeft + dx).coerceIn(contentLeft, maxLeft)
+        val targetTop = (baseTop + dy).coerceIn(contentTop, maxTop)
+        bannerOffsetX = targetLeft - baseLeft
+        bannerOffsetY = targetTop - baseTop
+        topBar.translationX = bannerOffsetX
+        topBar.translationY = bannerOffsetY
+    }
+
+    private fun resetBannerOffset() {
+        bannerDragging = false
+        bannerOffsetX = 0f
+        bannerOffsetY = 0f
+        topBar.translationX = 0f
+        topBar.translationY = 0f
     }
 
     /**
