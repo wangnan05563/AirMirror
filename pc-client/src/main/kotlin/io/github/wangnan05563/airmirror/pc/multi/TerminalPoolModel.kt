@@ -1,0 +1,488 @@
+package io.github.wangnan05563.airmirror.pc.multi
+
+import io.github.wangnan05563.airmirror.pc.MdnsDiscovery
+import io.github.wangnan05563.airmirror.pc.PairedDeviceStore
+import java.nio.file.Path
+import java.util.concurrent.CopyOnWriteArrayList
+
+/**
+ * 多终端设备池模型（PRD §4.1 / FR-01）：
+ * - 设备池上限 16 台；复用 mDNS 发现与 PairedDeviceStore 信任记录做去重与导入，不新增发现协议；
+ * - 维护会话/授权态、同步角色、批量任务态三个正交维度；
+ * - 只有 ACTIVE（已授权）终端可加入同步组，同步组上限 9 台；离开 ACTIVE 立刻移出同步组；
+ * - 断线重连后回到 READ_ONLY，不自动回到同步组；
+ * - 仅持久化布局、别名与顺序（terminals.json），不保存令牌或授权状态。
+ */
+class TerminalPoolModel(
+    prefsFile: Path? = TerminalPrefsStore.defaultFile(),
+    private val nowMs: () -> Long = System::currentTimeMillis,
+) {
+    private val lock = Any()
+    private val listeners = CopyOnWriteArrayList<(TerminalPoolEvent) -> Unit>()
+    private val prefsStore: TerminalPrefsStore? = prefsFile?.let { TerminalPrefsStore(it) }
+    private val entries = LinkedHashMap<String, TerminalEntry>()
+    private var prefs: TerminalPrefs = prefsStore?.load() ?: TerminalPrefs()
+    private var layoutMode: LayoutMode = prefs.layout
+    private var selected: String? = null
+    private var syncOn: Boolean = false
+
+    val layout: LayoutMode get() = synchronized(lock) { layoutMode }
+    val selectedDeviceId: String? get() = synchronized(lock) { selected }
+    val syncEnabled: Boolean get() = synchronized(lock) { syncOn }
+
+    fun addListener(listener: (TerminalPoolEvent) -> Unit) {
+        listeners += listener
+    }
+
+    fun removeListener(listener: (TerminalPoolEvent) -> Unit) {
+        listeners -= listener
+    }
+
+    /** 按展示顺序（order）返回当前全部终端快照。 */
+    fun entries(): List<TerminalEntry> = synchronized(lock) { sortedLocked() }
+
+    fun size(): Int = synchronized(lock) { entries.size }
+
+    fun get(deviceId: String): TerminalEntry? = synchronized(lock) { entries[deviceId] }
+
+    /** 复用已信任设备记录添加终端。 */
+    fun addFromPaired(device: PairedDeviceStore.Device, preconditions: TerminalPreconditions? = null): AddTerminalResult =
+        add(
+            TerminalDescriptor(
+                deviceId = device.deviceId,
+                name = device.name,
+                host = device.host,
+                port = device.port,
+                source = TerminalSource.PAIRED,
+                lastSeenAtMs = device.lastUsedAt,
+            ),
+            preconditions,
+        )
+
+    /** 复用现有 mDNS 发现结果添加终端（指纹作为稳定 deviceId）。 */
+    fun addFromMdns(device: MdnsDiscovery.Device, preconditions: TerminalPreconditions? = null): AddTerminalResult =
+        add(
+            TerminalDescriptor(
+                deviceId = device.fingerprint.ifBlank { "${device.host}:${device.port}" },
+                name = device.name,
+                host = device.host,
+                port = device.port,
+                source = TerminalSource.MDNS,
+                lastSeenAtMs = device.lastSeenAt,
+            ),
+            preconditions,
+        )
+
+    /**
+     * 添加终端：重复设备返回 [AddTerminalResult.AlreadyExists]；池满返回 16 台上限提示；
+     * 带 [preconditions] 时先校验 FR-02 五项前置条件，缺项拒绝入池。
+     */
+    fun add(descriptor: TerminalDescriptor, preconditions: TerminalPreconditions? = null): AddTerminalResult {
+        val events = ArrayList<TerminalPoolEvent>()
+        val result = synchronized(lock) {
+            val host = descriptor.host.trim()
+            if (host.isBlank()) return@synchronized AddTerminalResult.Rejected("终端地址不能为空")
+            if (descriptor.port !in 1..65_535) return@synchronized AddTerminalResult.Rejected("端口不合法：${descriptor.port}")
+            val id = descriptor.deviceId.trim().ifEmpty { "${host.lowercase()}:${descriptor.port}" }
+            entries.values.firstOrNull {
+                it.deviceId == id || (it.host.equals(host, ignoreCase = true) && it.port == descriptor.port)
+            }?.let { return@synchronized AddTerminalResult.AlreadyExists(it) }
+            if (preconditions != null && !preconditions.ok) {
+                return@synchronized AddTerminalResult.Rejected("不满足入池前置条件：缺少${preconditions.missing.joinToString("、")}")
+            }
+            if (entries.size >= MAX_TERMINALS) return@synchronized AddTerminalResult.Rejected(POOL_FULL_MESSAGE)
+
+            val savedOrder = prefs.order.indexOf(id)
+            val order = savedOrder.takeIf { it >= 0 && entries.values.none { e -> e.order == savedOrder } }
+                ?: nextOrderLocked()
+            val entry = TerminalEntry(
+                deviceId = id,
+                name = descriptor.name.trim().ifEmpty { host },
+                host = host,
+                port = descriptor.port,
+                androidVersion = descriptor.androidVersion,
+                alias = prefs.aliases[id]?.takeIf { it.isNotBlank() },
+                source = descriptor.source,
+                sessionState = TerminalSessionState.DISCONNECTED,
+                order = order,
+                addedAtMs = nowMs(),
+                lastSeenAtMs = descriptor.lastSeenAtMs,
+            )
+            entries[id] = entry
+            saveLocked()
+            events += TerminalPoolEvent.Added(entry)
+            AddTerminalResult.Added(entry)
+        }
+        publish(events)
+        return result
+    }
+
+    /** 移除终端：模型层只移除工作区条目并让出同步位；信任记录由 PairedDeviceStore 另行保留。 */
+    fun remove(deviceId: String): TerminalEntry? {
+        val events = ArrayList<TerminalPoolEvent>()
+        val removed = synchronized(lock) {
+            val entry = entries.remove(deviceId) ?: return@synchronized null
+            prefs = prefs.copy(order = prefs.order - deviceId, aliases = prefs.aliases - deviceId)
+            if (selected == deviceId) {
+                selected = sortedLocked().firstOrNull()?.deviceId
+                events += TerminalPoolEvent.SelectionChanged(selected)
+            }
+            events += TerminalPoolEvent.Removed(entry)
+            events += normalizeSyncLocked()
+            saveLocked()
+            entry
+        }
+        publish(events)
+        return removed
+    }
+
+    fun rename(deviceId: String, alias: String): Boolean {
+        val events = ArrayList<TerminalPoolEvent>()
+        val ok = synchronized(lock) {
+            val current = entries[deviceId] ?: return@synchronized false
+            val trimmed = alias.trim().ifEmpty { null }
+            if (current.alias == trimmed) return@synchronized false
+            val updated = current.copy(alias = trimmed)
+            entries[deviceId] = updated
+            saveLocked()
+            events += TerminalPoolEvent.Updated(updated, "rename")
+            true
+        }
+        publish(events)
+        return ok
+    }
+
+    fun updateDeviceInfo(deviceId: String, androidVersion: String?): Boolean {
+        val events = ArrayList<TerminalPoolEvent>()
+        val ok = synchronized(lock) {
+            val current = entries[deviceId] ?: return@synchronized false
+            if (current.androidVersion == androidVersion) return@synchronized false
+            val updated = current.copy(androidVersion = androidVersion)
+            entries[deviceId] = updated
+            events += TerminalPoolEvent.Updated(updated, "device_info")
+            true
+        }
+        publish(events)
+        return ok
+    }
+
+    fun reorder(orderedDeviceIds: List<String>): Boolean {
+        val events = ArrayList<TerminalPoolEvent>()
+        val ok = synchronized(lock) {
+            val desired = orderedDeviceIds.filter { entries.containsKey(it) }.distinct()
+            val rest = sortedLocked().map { it.deviceId }.filter { it !in desired }
+            val newOrder = desired + rest
+            if (newOrder.size != entries.size) return@synchronized false
+            var changed = false
+            newOrder.forEachIndexed { index, id ->
+                val current = entries[id] ?: return@forEachIndexed
+                if (current.order != index) {
+                    val updated = current.copy(order = index)
+                    entries[id] = updated
+                    events += TerminalPoolEvent.Updated(updated, "reorder")
+                    changed = true
+                }
+            }
+            if (changed) {
+                prefs = prefs.copy(order = newOrder + prefs.order.filter { it !in entries })
+                saveLocked()
+            }
+            changed
+        }
+        publish(events)
+        return ok
+    }
+
+    fun setLayout(mode: LayoutMode): Boolean {
+        val changed = synchronized(lock) {
+            if (layoutMode == mode) return@synchronized false
+            layoutMode = mode
+            saveLocked()
+            true
+        }
+        if (changed) publish(listOf(TerminalPoolEvent.LayoutChanged(mode)))
+        return changed
+    }
+
+    fun select(deviceId: String?): Boolean {
+        val changed = synchronized(lock) {
+            if (deviceId != null && !entries.containsKey(deviceId)) return@synchronized false
+            if (selected == deviceId) return@synchronized false
+            selected = deviceId
+            true
+        }
+        if (changed) publish(listOf(TerminalPoolEvent.SelectionChanged(deviceId)))
+        return changed
+    }
+
+    /**
+     * 会话/授权态迁移；非法迁移返回 false 且不改变状态。
+     * 离开 ACTIVE 会立刻移出同步组；组内人数不足 2 时自动关闭同步并给出原因。
+     */
+    fun transition(deviceId: String, next: TerminalSessionState, reason: String? = null): Boolean {
+        val events = ArrayList<TerminalPoolEvent>()
+        val ok = synchronized(lock) {
+            val current = entries[deviceId] ?: return@synchronized false
+            if (current.sessionState == next) return@synchronized false
+            if (!canTransition(current.sessionState, next)) return@synchronized false
+            var updated = current.copy(
+                sessionState = next,
+                lastMessage = reason?.takeIf { it.isNotBlank() } ?: current.lastMessage,
+            )
+            entries[deviceId] = updated
+            events += TerminalPoolEvent.Updated(updated, reason ?: "state:${next.name}")
+            if (next != TerminalSessionState.ACTIVE && updated.syncRole != SyncRole.NOT_IN_GROUP) {
+                updated = updated.copy(syncRole = SyncRole.NOT_IN_GROUP)
+                entries[deviceId] = updated
+                events += TerminalPoolEvent.Updated(updated, "sync_removed:${next.name}")
+            }
+            events += normalizeSyncLocked()
+            true
+        }
+        publish(events)
+        return ok
+    }
+
+    fun setBatchState(deviceId: String, state: BatchTaskState): Boolean {
+        val events = ArrayList<TerminalPoolEvent>()
+        val ok = synchronized(lock) {
+            val current = entries[deviceId] ?: return@synchronized false
+            if (current.batchState == state) return@synchronized false
+            val updated = current.copy(batchState = state)
+            entries[deviceId] = updated
+            events += TerminalPoolEvent.Updated(updated, "batch:${state.label}")
+            true
+        }
+        publish(events)
+        return ok
+    }
+
+    /** 把已授权终端加入同步组；未授权 / 离线终端拒绝，满 9 台拒绝。 */
+    fun joinSync(deviceId: String, asMaster: Boolean = false): SyncMembershipResult {
+        val events = ArrayList<TerminalPoolEvent>()
+        val result = synchronized(lock) {
+            val current = entries[deviceId] ?: return@synchronized SyncMembershipResult.Rejected("终端不存在：$deviceId")
+            if (current.sessionState != TerminalSessionState.ACTIVE) {
+                return@synchronized SyncMembershipResult.Rejected(
+                    "仅已授权（可控制）终端可加入同步组，该终端当前为${current.sessionState.label}",
+                )
+            }
+            if (current.syncRole != SyncRole.NOT_IN_GROUP) return@synchronized SyncMembershipResult.Ok(current)
+            val members = sortedLocked().filter { it.syncRole != SyncRole.NOT_IN_GROUP }
+            if (members.size >= MAX_SYNC_TERMINALS) {
+                return@synchronized SyncMembershipResult.Rejected(SYNC_FULL_MESSAGE)
+            }
+            val needMaster = asMaster || members.isEmpty() || members.none { it.syncRole == SyncRole.MASTER }
+            if (needMaster) {
+                members.filter { it.syncRole == SyncRole.MASTER }.forEach { old ->
+                    val demoted = old.copy(syncRole = SyncRole.SLAVE)
+                    entries[old.deviceId] = demoted
+                    events += TerminalPoolEvent.Updated(demoted, "sync_master_demoted")
+                }
+            }
+            val updated = current.copy(syncRole = if (needMaster) SyncRole.MASTER else SyncRole.SLAVE)
+            entries[deviceId] = updated
+            events += TerminalPoolEvent.Updated(updated, "sync_joined")
+            SyncMembershipResult.Ok(updated)
+        }
+        publish(events)
+        return result
+    }
+
+    /** 暂停该终端同步：保留连接与组内位置，不摘除；若暂停的是主控则自动改选下一名可用成员。 */
+    fun pauseSync(deviceId: String): Boolean {
+        val events = ArrayList<TerminalPoolEvent>()
+        val ok = synchronized(lock) {
+            val current = entries[deviceId] ?: return@synchronized false
+            if (current.syncRole == SyncRole.NOT_IN_GROUP || current.syncRole == SyncRole.PAUSED) return@synchronized false
+            val updated = current.copy(syncRole = SyncRole.PAUSED)
+            entries[deviceId] = updated
+            events += TerminalPoolEvent.Updated(updated, "sync_paused")
+            events += normalizeSyncLocked()
+            true
+        }
+        publish(events)
+        return ok
+    }
+
+    fun resumeSync(deviceId: String): Boolean {
+        val events = ArrayList<TerminalPoolEvent>()
+        val ok = synchronized(lock) {
+            val current = entries[deviceId] ?: return@synchronized false
+            if (current.syncRole != SyncRole.PAUSED || current.sessionState != TerminalSessionState.ACTIVE) {
+                return@synchronized false
+            }
+            val hasMaster = entries.values.any { it.syncRole == SyncRole.MASTER }
+            val updated = current.copy(syncRole = if (hasMaster) SyncRole.SLAVE else SyncRole.MASTER)
+            entries[deviceId] = updated
+            events += TerminalPoolEvent.Updated(updated, "sync_resumed")
+            true
+        }
+        publish(events)
+        return ok
+    }
+
+    fun leaveSync(deviceId: String): Boolean {
+        val events = ArrayList<TerminalPoolEvent>()
+        val ok = synchronized(lock) {
+            val current = entries[deviceId] ?: return@synchronized false
+            if (current.syncRole == SyncRole.NOT_IN_GROUP) return@synchronized false
+            val updated = current.copy(syncRole = SyncRole.NOT_IN_GROUP)
+            entries[deviceId] = updated
+            events += TerminalPoolEvent.Updated(updated, "sync_left")
+            events += normalizeSyncLocked()
+            true
+        }
+        publish(events)
+        return ok
+    }
+
+    /** 指定主控（仅组内 ACTIVE 且未暂停成员）；原主控降为从控。 */
+    fun setMaster(deviceId: String): Boolean {
+        val events = ArrayList<TerminalPoolEvent>()
+        val ok = synchronized(lock) {
+            val current = entries[deviceId] ?: return@synchronized false
+            if (current.syncRole == SyncRole.NOT_IN_GROUP || current.syncRole == SyncRole.PAUSED) return@synchronized false
+            if (current.sessionState != TerminalSessionState.ACTIVE) return@synchronized false
+            if (current.syncRole == SyncRole.MASTER) return@synchronized false
+            entries.values.filter { it.syncRole == SyncRole.MASTER }.forEach { old ->
+                val demoted = old.copy(syncRole = SyncRole.SLAVE)
+                entries[old.deviceId] = demoted
+                events += TerminalPoolEvent.Updated(demoted, "sync_master_demoted")
+            }
+            val promoted = current.copy(syncRole = SyncRole.MASTER)
+            entries[deviceId] = promoted
+            events += TerminalPoolEvent.Updated(promoted, "sync_master_set")
+            true
+        }
+        publish(events)
+        return ok
+    }
+
+    /** 同步开关（AC-04）：至少 2 台已授权成员才可开启；关闭时清空所有同步角色。 */
+    fun setSyncEnabled(enabled: Boolean): SyncToggleResult {
+        val events = ArrayList<TerminalPoolEvent>()
+        val result = synchronized(lock) {
+            if (enabled) {
+                val members = sortedLocked().filter { it.syncRole != SyncRole.NOT_IN_GROUP }
+                if (members.size < 2) {
+                    return@synchronized SyncToggleResult.Rejected(SYNC_NEED_TWO_MESSAGE)
+                }
+                if (members.any { it.sessionState != TerminalSessionState.ACTIVE }) {
+                    return@synchronized SyncToggleResult.Rejected(UNAUTHORIZED_IN_GROUP_MESSAGE)
+                }
+                if (syncOn) return@synchronized SyncToggleResult.Ok(true)
+                events += normalizeSyncLocked()
+                syncOn = true
+                events += TerminalPoolEvent.SyncEnabledChanged(true)
+                SyncToggleResult.Ok(true)
+            } else {
+                if (!syncOn && entries.values.none { it.syncRole != SyncRole.NOT_IN_GROUP }) {
+                    return@synchronized SyncToggleResult.Ok(false)
+                }
+                val wasOn = syncOn
+                syncOn = false
+                entries.values.filter { it.syncRole != SyncRole.NOT_IN_GROUP }.forEach { member ->
+                    val cleared = member.copy(syncRole = SyncRole.NOT_IN_GROUP)
+                    entries[member.deviceId] = cleared
+                    events += TerminalPoolEvent.Updated(cleared, "sync_cleared")
+                }
+                if (wasOn) events += TerminalPoolEvent.SyncEnabledChanged(false)
+                SyncToggleResult.Ok(false)
+            }
+        }
+        publish(events)
+        return result
+    }
+
+    /** 同步组成员（含已暂停成员），按展示顺序。 */
+    fun syncMembers(): List<TerminalEntry> = synchronized(lock) {
+        sortedLocked().filter { it.syncRole != SyncRole.NOT_IN_GROUP }
+    }
+
+    private fun sortedLocked(): List<TerminalEntry> =
+        entries.values.sortedWith(compareBy<TerminalEntry> { it.order }.thenBy { it.addedAtMs }.thenBy { it.deviceId })
+
+    private fun nextOrderLocked(): Int = (entries.values.maxOfOrNull { it.order } ?: -1) + 1
+
+    /** 同步组不变式：成员必须 ACTIVE；组内有成员则必须有主控；已开启同步时人数不足 2 自动关闭。 */
+    private fun normalizeSyncLocked(): List<TerminalPoolEvent> {
+        val out = ArrayList<TerminalPoolEvent>()
+        for (e in entries.values.toList()) {
+            if (e.syncRole != SyncRole.NOT_IN_GROUP && e.sessionState != TerminalSessionState.ACTIVE) {
+                val left = e.copy(syncRole = SyncRole.NOT_IN_GROUP)
+                entries[e.deviceId] = left
+                out += TerminalPoolEvent.Updated(left, "sync_removed")
+            }
+        }
+        var members = sortedLocked().filter { it.syncRole != SyncRole.NOT_IN_GROUP }
+        if (members.isNotEmpty() && members.none { it.syncRole == SyncRole.MASTER }) {
+            val candidate = members.firstOrNull { it.syncRole != SyncRole.PAUSED } ?: members.first()
+            val promoted = candidate.copy(syncRole = SyncRole.MASTER)
+            entries[candidate.deviceId] = promoted
+            out += TerminalPoolEvent.Updated(promoted, "sync_master_promoted")
+            members = sortedLocked().filter { it.syncRole != SyncRole.NOT_IN_GROUP }
+        }
+        if (syncOn && members.size < 2) {
+            for (m in members) {
+                val left = m.copy(syncRole = SyncRole.NOT_IN_GROUP)
+                entries[m.deviceId] = left
+                out += TerminalPoolEvent.Updated(left, "sync_disabled")
+            }
+            syncOn = false
+            out += TerminalPoolEvent.SyncDisabled(SYNC_NEED_TWO_MESSAGE)
+            out += TerminalPoolEvent.SyncEnabledChanged(false)
+        }
+        return out
+    }
+
+    private fun saveLocked() {
+        val existingIds = sortedLocked().map { it.deviceId }
+        val ordered = (prefs.order + existingIds.filter { it !in prefs.order }).distinct()
+        val currentAliases = entries.values.mapNotNull { e ->
+            e.alias?.takeIf { it.isNotBlank() }?.let { e.deviceId to it }
+        }.toMap()
+        // 保留尚未重新加载的已保存终端偏好（重启后逐台加入时不能丢掉其余终端的顺序/别名）
+        val pendingAliases = prefs.aliases.filterKeys { it !in entries }
+        prefs = TerminalPrefs(
+            layout = layoutMode,
+            order = ordered,
+            aliases = pendingAliases + currentAliases,
+        )
+        prefsStore?.save(prefs)
+    }
+
+    private fun publish(events: List<TerminalPoolEvent>) {
+        if (events.isEmpty()) return
+        val snapshot = listeners.toList()
+        for (event in events) {
+            for (listener in snapshot) runCatching { listener(event) }
+        }
+    }
+
+    companion object {
+        const val MAX_TERMINALS = 16
+        const val MAX_SYNC_TERMINALS = 9
+        const val POOL_FULL_MESSAGE = "最多管理 16 台终端，请先移除不用的设备"
+        const val SYNC_FULL_MESSAGE = "最多同时同步 9 台终端，可分批同步"
+        const val SYNC_NEED_TWO_MESSAGE = "至少选择 2 台已授权终端"
+        const val UNAUTHORIZED_IN_GROUP_MESSAGE = "存在未授权终端，无法开启同步"
+
+        /** 会话/授权态合法迁移表；任何跨过授权步骤（如 READ_ONLY→ACTIVE）的迁移都拒绝。 */
+        fun canTransition(from: TerminalSessionState, to: TerminalSessionState): Boolean = when (from) {
+            TerminalSessionState.DISCONNECTED -> to == TerminalSessionState.CONNECTING
+            TerminalSessionState.CONNECTING ->
+                to == TerminalSessionState.READ_ONLY || to == TerminalSessionState.OFFLINE || to == TerminalSessionState.AUTH_INVALID
+            TerminalSessionState.READ_ONLY ->
+                to == TerminalSessionState.REQUESTING || to == TerminalSessionState.OFFLINE || to == TerminalSessionState.AUTH_INVALID
+            TerminalSessionState.REQUESTING ->
+                to == TerminalSessionState.ACTIVE || to == TerminalSessionState.READ_ONLY ||
+                    to == TerminalSessionState.OFFLINE || to == TerminalSessionState.AUTH_INVALID
+            TerminalSessionState.ACTIVE ->
+                to == TerminalSessionState.READ_ONLY || to == TerminalSessionState.OFFLINE || to == TerminalSessionState.AUTH_INVALID
+            TerminalSessionState.AUTH_INVALID ->
+                to == TerminalSessionState.CONNECTING || to == TerminalSessionState.OFFLINE
+            TerminalSessionState.OFFLINE -> to == TerminalSessionState.CONNECTING
+        }
+    }
+}

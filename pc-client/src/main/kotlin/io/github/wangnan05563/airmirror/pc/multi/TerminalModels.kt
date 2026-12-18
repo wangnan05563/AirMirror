@@ -1,0 +1,148 @@
+package io.github.wangnan05563.airmirror.pc.multi
+
+/** 设备来源：复用现有 mDNS 发现与 PairedDeviceStore 信任记录，不引入新发现协议。 */
+enum class TerminalSource(val label: String) {
+    MDNS("mDNS 发现"),
+    PAIRED("已信任设备"),
+    MANUAL("手动添加"),
+}
+
+/**
+ * 会话 / 授权态（FR-04 维度①）。
+ *
+ * 状态迁移表见 [TerminalPoolModel]；未授权终端只能停留在 [READ_ONLY]，
+ * 必须逐台经过 [REQUESTING] 并被该台 Android 端同意后才进入 [ACTIVE]。
+ */
+enum class TerminalSessionState(val label: String) {
+    DISCONNECTED("未连接"),
+    CONNECTING("连接中"),
+    READ_ONLY("只读（未授权）"),
+    REQUESTING("请求授权中"),
+    ACTIVE("可控制"),
+    AUTH_INVALID("权限失效"),
+    OFFLINE("离线"),
+}
+
+/** 同步角色（FR-04 维度②，仅同步开启时展示）。 */
+enum class SyncRole(val label: String) {
+    NOT_IN_GROUP("未加入同步组"),
+    MASTER("主控"),
+    SLAVE("从控"),
+    PAUSED("已暂停同步"),
+}
+
+/** 批量任务态（FR-04 维度③）。 */
+sealed class BatchTaskState {
+    abstract val label: String
+
+    data object Idle : BatchTaskState() { override val label = "空闲" }
+    data object Waiting : BatchTaskState() { override val label = "等待中" }
+    data class Running(val current: Int, val total: Int) : BatchTaskState() {
+        override val label: String get() = "执行中 $current/$total"
+    }
+    data object Success : BatchTaskState() { override val label = "成功" }
+    data class Failed(val reason: String = "") : BatchTaskState() {
+        override val label: String get() = if (reason.isBlank()) "失败" else "失败：$reason"
+    }
+    data object Unauthorized : BatchTaskState() { override val label = "未授权" }
+    data object Cancelled : BatchTaskState() { override val label = "已取消" }
+}
+
+/**
+ * 入池前五项前置检查（FR-02）：API 24+、MediaProjection、AccessibilityService、
+ * 前台服务、安全会话。缺一项就拒绝该终端入池/连接，且不影响其他终端。
+ */
+data class TerminalPreconditions(
+    val apiLevel: Int,
+    val mediaProjectionReady: Boolean,
+    val accessibilityServiceReady: Boolean,
+    val foregroundServiceReady: Boolean,
+    val secureSessionReady: Boolean,
+) {
+    val missing: List<String>
+        get() = buildList {
+            if (apiLevel < MIN_API_LEVEL) add("API 24+（当前 API $apiLevel）")
+            if (!mediaProjectionReady) add("MediaProjection")
+            if (!accessibilityServiceReady) add("AccessibilityService")
+            if (!foregroundServiceReady) add("前台服务")
+            if (!secureSessionReady) add("安全会话")
+        }
+
+    val ok: Boolean get() = missing.isEmpty()
+
+    companion object {
+        const val MIN_API_LEVEL = 24
+        val ALL_READY = TerminalPreconditions(
+            apiLevel = MIN_API_LEVEL,
+            mediaProjectionReady = true,
+            accessibilityServiceReady = true,
+            foregroundServiceReady = true,
+            secureSessionReady = true,
+        )
+    }
+}
+
+/** 添加终端时由发现结果 / 信任记录 / 手动输入转换来的描述。 */
+data class TerminalDescriptor(
+    val deviceId: String = "",
+    val name: String,
+    val host: String,
+    val port: Int,
+    val androidVersion: String? = null,
+    val source: TerminalSource = TerminalSource.MANUAL,
+    val lastSeenAtMs: Long = 0L,
+)
+
+/**
+ * 设备池中的终端条目。展示名称取 [displayName]（别名优先），地址为 `host:port`；
+ * [sessionState] / [syncRole] / [batchState] 三个维度正交，UI 按同步开关组合展示。
+ */
+data class TerminalEntry(
+    val deviceId: String,
+    val name: String,
+    val host: String,
+    val port: Int,
+    val androidVersion: String? = null,
+    val alias: String? = null,
+    val source: TerminalSource = TerminalSource.MANUAL,
+    val sessionState: TerminalSessionState = TerminalSessionState.DISCONNECTED,
+    val syncRole: SyncRole = SyncRole.NOT_IN_GROUP,
+    val batchState: BatchTaskState = BatchTaskState.Idle,
+    val order: Int = 0,
+    val addedAtMs: Long = 0L,
+    val lastSeenAtMs: Long = 0L,
+    val lastMessage: String? = null,
+) {
+    val displayName: String get() = alias?.takeIf { it.isNotBlank() } ?: name
+    val address: String get() = "$host:$port"
+    val inSyncGroup: Boolean get() = syncRole != SyncRole.NOT_IN_GROUP
+    val controllable: Boolean get() = sessionState == TerminalSessionState.ACTIVE
+    val canJoinSync: Boolean get() = controllable
+}
+
+sealed class AddTerminalResult {
+    data class Added(val entry: TerminalEntry) : AddTerminalResult()
+    data class AlreadyExists(val entry: TerminalEntry) : AddTerminalResult()
+    data class Rejected(val reason: String) : AddTerminalResult()
+}
+
+sealed class SyncMembershipResult {
+    data class Ok(val entry: TerminalEntry) : SyncMembershipResult()
+    data class Rejected(val reason: String) : SyncMembershipResult()
+}
+
+sealed class SyncToggleResult {
+    data class Ok(val enabled: Boolean) : SyncToggleResult()
+    data class Rejected(val reason: String) : SyncToggleResult()
+}
+
+/** 设备池事件：供瓦片 / Tab / 同步组列表 / 事件日志实时刷新。 */
+sealed class TerminalPoolEvent {
+    data class Added(val entry: TerminalEntry) : TerminalPoolEvent()
+    data class Removed(val entry: TerminalEntry) : TerminalPoolEvent()
+    data class Updated(val entry: TerminalEntry, val reason: String) : TerminalPoolEvent()
+    data class LayoutChanged(val layout: LayoutMode) : TerminalPoolEvent()
+    data class SelectionChanged(val deviceId: String?) : TerminalPoolEvent()
+    data class SyncEnabledChanged(val enabled: Boolean) : TerminalPoolEvent()
+    data class SyncDisabled(val reason: String) : TerminalPoolEvent()
+}
