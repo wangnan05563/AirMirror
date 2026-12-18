@@ -231,7 +231,10 @@ object SyncUiFormatter {
  * FR-22 同步组侧栏：每行复选框 + 状态点 + 名称 + 角色/授权徽标；
  * 未授权/离线项复选框置灰并给出原因；勾选即加入同步组，取消勾选即摘除。
  */
-class SyncGroupPanel(private val pool: TerminalPoolModel) : JPanel(BorderLayout(0, 6)) {
+class SyncGroupPanel(
+    private val pool: TerminalPoolModel,
+    private val onSyncChanged: () -> Unit = {},
+) : JPanel(BorderLayout(0, 6)) {
     val titleLabel = JLabel("同步组（0/0）").apply {
         name = "sync-group-title"
         font = font.deriveFont(Font.BOLD, 13f)
@@ -303,6 +306,7 @@ class SyncGroupPanel(private val pool: TerminalPoolModel) : JPanel(BorderLayout(
                 } else {
                     pool.leaveSync(entry.deviceId)
                 }
+                onSyncChanged()
                 refresh()
             }
             val tone = TerminalVisualMapper.resolve(entry, pool.syncEnabled).tone
@@ -362,6 +366,7 @@ class SyncGroupPanel(private val pool: TerminalPoolModel) : JPanel(BorderLayout(
                             is SyncPauseResult.Ok -> if (paused) "" else "已暂停 ${entry.displayName} 同步，可继续在本机单机操作"
                             is SyncPauseResult.Rejected -> result.reason
                         }
+                        if (result is SyncPauseResult.Ok) onSyncChanged()
                         refresh()
                     }
                 }

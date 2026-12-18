@@ -163,17 +163,29 @@ class SyncGroupSwitchTest {
                 assertEquals("同步中", slaveTile.syncBadgeLabel.text)
                 assertEquals("主控", view.syncGroupPanel.rowsModel.first { it.entry.deviceId == "dev-1" }.roleBadge)
 
-                // 关闭同步：状态条与角色徽标隐藏，开关回到不可用（组已清空）
+                // FR-28 停止同步：状态条/角色徽标隐藏，但控制授权、同步组勾选与当前角色保留，开关可立即重新开启
                 view.syncToggleButton.doClick()
                 assertFalse(pool.syncEnabled)
                 assertFalse(view.syncStatusBar.isVisible)
-                assertFalse(view.syncToggleButton.isEnabled)
+                assertTrue(view.syncToggleButton.isEnabled)
+                assertFalse(view.syncToggleButton.isSelected)
                 assertEquals("已关闭", view.syncStateLabel.text)
                 val refreshedMaster = view.tileViews["dev-1"]!!
                 assertFalse(refreshedMaster.syncHighlighted)
                 assertFalse(refreshedMaster.roleBadgeLabel.isVisible)
                 assertFalse(refreshedMaster.syncBadgeLabel.isVisible)
-                assertEquals(0, pool.syncMembers().size)
+                assertEquals(2, pool.syncMembers().size)
+                assertEquals(SyncRole.MASTER, pool.get("dev-1")?.syncRole)
+                assertEquals(SyncRole.SLAVE, pool.get("dev-2")?.syncRole)
+                assertTrue(view.syncGroupPanel.checkBoxes["dev-1"]!!.isSelected)
+                assertTrue(view.syncGroupPanel.checkBoxes["dev-2"]!!.isSelected)
+                assertTrue(pool.get("dev-1")!!.controllable)
+                assertTrue(pool.get("dev-2")!!.controllable)
+                // 重新开启无需重新勾选组队
+                view.syncToggleButton.doClick()
+                assertTrue(pool.syncEnabled)
+                assertEquals(2, pool.syncMembers().size)
+                assertEquals("同步中 · 共 2 台 · 主控：终端1 · 主从模式", view.syncStatusLabel.text)
             }
         } finally {
             SwingUtilities.invokeAndWait { view.removeAll() }

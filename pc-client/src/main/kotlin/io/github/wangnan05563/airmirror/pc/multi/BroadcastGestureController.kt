@@ -102,6 +102,8 @@ class BroadcastGestureController(
         when (event) {
             is TerminalPoolEvent.Updated -> handlePoolEntryChange()
             is TerminalPoolEvent.Removed -> handlePoolEntryChange()
+            // FR-28：停止同步/自动关同步时，进行中的同步手势立即收口补 CANCEL，禁止再向目标发送。
+            is TerminalPoolEvent.SyncEnabledChanged -> if (!event.enabled) cancelActive()
             else -> Unit
         }
     }

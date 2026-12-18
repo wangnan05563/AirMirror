@@ -174,7 +174,7 @@ class TerminalPoolModelTest {
     }
 
     @Test
-    fun `sync switch requires two authorized members and disable clears roles`() {
+    fun `sync switch requires two authorized members and stop sync preserves group while clearing pauses`() {
         val pool = pool()
         pool.add(desc(1))
         pool.add(desc(2))
@@ -192,11 +192,20 @@ class TerminalPoolModelTest {
         val on = pool.setSyncEnabled(true)
         assertEquals(SyncToggleResult.Ok(true), on)
         assertTrue(pool.syncEnabled)
+        assertTrue(pool.pauseSync("dev-2"))
+        assertEquals(SyncRole.PAUSED, pool.get("dev-2")?.syncRole)
 
+        // FR-28：停止同步只关广播并清暂停，保留组勾选与角色（不再清空为 NOT_IN_GROUP）
         val off = pool.setSyncEnabled(false)
         assertEquals(SyncToggleResult.Ok(false), off)
         assertFalse(pool.syncEnabled)
-        assertTrue(pool.entries().all { it.syncRole == SyncRole.NOT_IN_GROUP })
+        assertEquals(listOf("dev-1", "dev-2"), pool.syncMembers().map { it.deviceId })
+        assertEquals(SyncRole.MASTER, pool.get("dev-1")?.syncRole)
+        assertEquals(SyncRole.SLAVE, pool.get("dev-2")?.syncRole)
+        assertEquals(SyncBroadcastMode.MASTER_SLAVE, pool.syncMode)
+        // 关闭状态下再次关闭幂等，不产生副作用
+        assertEquals(SyncToggleResult.Ok(false), pool.setSyncEnabled(false))
+        assertEquals(2, pool.syncMembers().size)
     }
 
     @Test

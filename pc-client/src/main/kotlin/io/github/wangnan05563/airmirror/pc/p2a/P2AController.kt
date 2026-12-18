@@ -35,12 +35,18 @@ class P2AController(
     private var seq = 0L
     private var requestedAtMs = 0L
 
+    /** FR-24/FR-28：流式拖动已下发 DOWN 但尚未 UP/CANCEL 时记录末点，供停止时 releaseAll 补 CANCEL。 */
+    private data class ActiveDrag(val x: Double, val y: Double)
+
+    private var activeDrag: ActiveDrag? = null
+
     val isActive: Boolean get() = state == State.ACTIVE
 
     /** 发 control_request；被拒/超时前输入一律不发。 */
     @Synchronized
     fun start(): Boolean {
         if (state != State.IDLE) return false
+        activeDrag = null
         requestedAtMs = nowMs()
         val sent = emit(P2AControlPackets.request(requestId, nonce, from, sid))
         transition(if (sent) State.REQUESTING else State.DENIED, if (sent) "已发送控制请求" else "控制请求发送失败")
@@ -70,6 +76,7 @@ class P2AController(
                 true
             }
             ControlPacketCodec.OP_STOP -> {
+                activeDrag = null
                 if (state == State.REQUESTING || state == State.ACTIVE) {
                     transition(State.STOPPED, "被控端已停止 · ${packet.reason.ifEmpty { "user" }}")
                 }
@@ -128,24 +135,63 @@ class P2AController(
     }
 
     /** FR-24 流式拖动：越过阈值后立即下发 DOWN，后续 MOVE 与抬手 UP 实时续发。 */
+    @Synchronized
     fun dragBegin(x: Double, y: Double, atNs: Long = nowNs()): Boolean {
         if (!isActive) return false
-        return emitInput(ControlPacketCodec.InputKind.DRAG, ControlPacketCodec.InputAction.DOWN, x, y, null, atNs)
+        val sent = emitInput(ControlPacketCodec.InputKind.DRAG, ControlPacketCodec.InputAction.DOWN, x, y, null, atNs)
+        activeDrag = if (sent) ActiveDrag(x, y) else null
+        return sent
     }
 
+    @Synchronized
     fun dragMove(x: Double, y: Double, atNs: Long = nowNs()): Boolean {
         if (!isActive) return false
-        return emitInput(ControlPacketCodec.InputKind.DRAG, ControlPacketCodec.InputAction.MOVE, x, y, null, atNs)
+        val sent = emitInput(ControlPacketCodec.InputKind.DRAG, ControlPacketCodec.InputAction.MOVE, x, y, null, atNs)
+        if (sent) activeDrag = ActiveDrag(x, y)
+        return sent
     }
 
+    @Synchronized
     fun dragEnd(x: Double, y: Double, atNs: Long = nowNs()): Boolean {
         if (!isActive) return false
-        return emitInput(ControlPacketCodec.InputKind.DRAG, ControlPacketCodec.InputAction.UP, x, y, null, atNs)
+        val sent = emitInput(ControlPacketCodec.InputKind.DRAG, ControlPacketCodec.InputAction.UP, x, y, null, atNs)
+        activeDrag = null
+        return sent
     }
 
+    @Synchronized
     fun dragCancel(x: Double, y: Double, atNs: Long = nowNs()): Boolean {
         if (!isActive) return false
-        return emitInput(ControlPacketCodec.InputKind.DRAG, ControlPacketCodec.InputAction.CANCEL, x, y, null, atNs)
+        val sent = emitInput(ControlPacketCodec.InputKind.DRAG, ControlPacketCodec.InputAction.CANCEL, x, y, null, atNs)
+        activeDrag = null
+        return sent
+    }
+
+    /**
+     * FR-28：停止同步/全部停止/异常时的本地手势释放；仅当存在已下发 DOWN 的流式拖动时补一帧 CANCEL。
+     * 完整 tap/long/scroll/drag() 手势同调用内已闭合，不产生额外帧。
+     */
+    @Synchronized
+    fun releaseAll(): Boolean {
+        val drag = activeDrag ?: return false
+        activeDrag = null
+        if (!isActive) return false
+        return emitInput(ControlPacketCodec.InputKind.DRAG, ControlPacketCodec.InputAction.CANCEL, drag.x, drag.y, null, nowNs())
+    }
+
+    /**
+     * 四期可选 `sync_state` 上报：不改变控制状态机，仅受控端声明能力位时由会话层调用。
+     */
+    @Synchronized
+    fun sendSyncState(
+        active: Boolean,
+        mode: ControlPacketCodec.SyncStateMode,
+        role: ControlPacketCodec.SyncRouteRole,
+        group: Int,
+        count: Int,
+    ): Boolean {
+        if (!isActive) return false
+        return emit(P2AControlPackets.syncState(requestId, active, mode, role, group, count))
     }
 
     fun scroll(dy: Int, atNs: Long = nowNs()): Boolean {
@@ -161,6 +207,7 @@ class P2AController(
     /** 主动停止：只在请求中/已授权时发一次 control_stop，状态先收口再发包，避免网络阻塞拖住终态与输入门禁。 */
     fun stop(reason: String = "user"): Boolean {
         val packet = synchronized(this) {
+            activeDrag = null
             if (state != State.REQUESTING && state != State.ACTIVE) return false
             val bytes = P2AControlPackets.stop(requestId, reason)
             transition(State.STOPPED, "已停止 · $reason")
@@ -175,6 +222,7 @@ class P2AController(
      */
     @Synchronized
     fun onPeerDisconnected(reason: String = "disconnected"): Boolean {
+        activeDrag = null
         if (state != State.REQUESTING && state != State.ACTIVE) return false
         transition(State.STOPPED, "被控端已停止 · ${reason.ifEmpty { "disconnected" }}")
         return true

@@ -58,6 +58,28 @@ object P2AControlPackets {
             reason = reason,
         ).encode()
 
+    /**
+     * 四期可选 `sync_state`（FR-28 / PRD §6.2）：仅 Android 被控端声明 `MULTI_SYNC_V1`
+     * 后才发送；停止同步只发 active=0，绝不发送 control_stop。
+     */
+    fun syncState(
+        requestId: String,
+        active: Boolean,
+        mode: ControlPacketCodec.SyncStateMode,
+        role: ControlPacketCodec.SyncRouteRole,
+        group: Int,
+        count: Int,
+    ): ByteArray = ControlPacketCodec.Packet(
+        op = ControlPacketCodec.OP_SYNC_STATE,
+        direction = ControlPacketCodec.Direction.P2A,
+        requestId = requestId,
+        syncActive = active,
+        syncMode = mode,
+        syncRole = role,
+        syncGroup = group,
+        syncCount = count,
+    ).encode()
+
     /** 与 `ControlPacketCodec` 的 requestId/nonce 长度约束同源，测试与生成器共用。 */
     const val MIN_REQUEST_ID_BYTES = 16
     const val MIN_NONCE_BYTES = 16

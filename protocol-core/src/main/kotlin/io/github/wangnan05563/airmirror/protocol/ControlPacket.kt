@@ -33,9 +33,10 @@ object ControlPacketCodec {
     const val OP_STATS = "input_stats"
     const val OP_DISPLAY_LIST = "display_list"
     const val OP_DISPLAY_SWITCH = "display_switch"
+    const val OP_SYNC_STATE = "sync_state"
 
     private val KNOWN_OPS = setOf(
-        OP_REQUEST, OP_RESULT, OP_STOP, OP_INPUT, OP_STATS, OP_DISPLAY_LIST, OP_DISPLAY_SWITCH,
+        OP_REQUEST, OP_RESULT, OP_STOP, OP_INPUT, OP_STATS, OP_DISPLAY_LIST, OP_DISPLAY_SWITCH, OP_SYNC_STATE,
     )
 
     private val COMMON_KEYS = setOf("op", "direction", "requestId")
@@ -46,6 +47,7 @@ object ControlPacketCodec {
     private val STATS_KEYS = COMMON_KEYS + setOf("seq", "injected", "latencyMs", "dropped", "badPayload", "badEvent")
     private val DISPLAY_LIST_KEYS = COMMON_KEYS + setOf("count", "current")
     private val DISPLAY_SWITCH_KEYS = COMMON_KEYS + setOf("index")
+    private val SYNC_STATE_KEYS = COMMON_KEYS + setOf("active", "mode", "role", "group", "count")
 
     private val UNRESERVED =
         "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.~".toSet()
@@ -97,6 +99,29 @@ object ControlPacketCodec {
         }
     }
 
+    /** `sync_state` 的同步模式 wire 值（PRD §6.2：master/broadcast）。 */
+    enum class SyncStateMode(val wire: String) {
+        MASTER("master"),
+        BROADCAST("broadcast");
+
+        companion object {
+            fun parse(value: String): SyncStateMode =
+                entries.firstOrNull { it.wire == value } ?: throw ControlPayloadException("bad_payload: sync mode=$value")
+        }
+    }
+
+    /** `sync_state` 的被控端角色 wire 值（全广播成员统一为 member）。 */
+    enum class SyncRouteRole(val wire: String) {
+        MASTER("master"),
+        SLAVE("slave"),
+        MEMBER("member");
+
+        companion object {
+            fun parse(value: String): SyncRouteRole =
+                entries.firstOrNull { it.wire == value } ?: throw ControlPayloadException("bad_payload: sync role=$value")
+        }
+    }
+
     enum class InputAction(val wire: String) {
         DOWN("down"),
         MOVE("move"),
@@ -140,6 +165,11 @@ object ControlPacketCodec {
         val count: Int? = null,
         val current: Int? = null,
         val index: Int? = null,
+        val syncActive: Boolean? = null,
+        val syncMode: SyncStateMode? = null,
+        val syncRole: SyncRouteRole? = null,
+        val syncGroup: Int? = null,
+        val syncCount: Int? = null,
     ) {
         /** 编码为线协议 CONTROL 载荷；字段顺序固定，方便日志与跨端测试向量复核。 */
         fun encode(): ByteArray {
@@ -160,6 +190,7 @@ object ControlPacketCodec {
                 OP_STATS -> fillStatsFields(fields)
                 OP_DISPLAY_LIST -> fillDisplayListFields(fields)
                 OP_DISPLAY_SWITCH -> fillDisplaySwitchFields(fields)
+                OP_SYNC_STATE -> fillSyncStateFields(fields)
                 else -> throw ControlPayloadException("bad_payload: unknown op=$op")
             }
         }
@@ -235,6 +266,21 @@ object ControlPacketCodec {
             putRequired(fields, "requestId", requestId)
             fields["index"] = (index ?: throw ControlPayloadException("bad_payload: index missing")).toString()
         }
+
+        private fun fillSyncStateFields(fields: MutableMap<String, String>) {
+            putRequired(fields, "requestId", requestId)
+            fields["active"] = if ((syncActive ?: throw ControlPayloadException("bad_payload: active missing"))) "1" else "0"
+            fields["mode"] = (syncMode ?: throw ControlPayloadException("bad_payload: mode missing")).wire
+            fields["role"] = (syncRole ?: throw ControlPayloadException("bad_payload: role missing")).wire
+            val group = syncGroup ?: throw ControlPayloadException("bad_payload: group missing")
+            val count = syncCount ?: throw ControlPayloadException("bad_payload: count missing")
+            if (group !in 0..MAX_SYNC_GROUP || count !in 0..MAX_SYNC_GROUP) {
+                throw ControlPayloadException("bad_payload: sync group/count out of range")
+            }
+            if (count > group) throw ControlPayloadException("bad_payload: count > group")
+            fields["group"] = group.toString()
+            fields["count"] = count.toString()
+        }
     }
 
     /** 已知 op 但字段非法时抛出；[code] 统一为 bad_payload/bad_event，调用方据此计数。 */
@@ -256,6 +302,7 @@ object ControlPacketCodec {
             OP_INPUT -> INPUT_KEYS
             OP_DISPLAY_LIST -> DISPLAY_LIST_KEYS
             OP_DISPLAY_SWITCH -> DISPLAY_SWITCH_KEYS
+            OP_SYNC_STATE -> SYNC_STATE_KEYS
             else -> STATS_KEYS
         }
         for (key in fields.keys) {
@@ -268,8 +315,30 @@ object ControlPacketCodec {
             OP_INPUT -> decodeInput(fields)
             OP_DISPLAY_LIST -> decodeDisplayList(fields)
             OP_DISPLAY_SWITCH -> decodeDisplaySwitch(fields)
+            OP_SYNC_STATE -> decodeSyncState(fields)
             else -> decodeStats(fields)
         }
+    }
+
+    private fun decodeSyncState(fields: Map<String, String>): Packet {
+        val direction = Direction.parse(required(fields, "direction"))
+        val requestId = required(fields, "requestId").also { validateRequestId(it) }
+        val active = boolean(fields, "active")
+        val mode = SyncStateMode.parse(required(fields, "mode"))
+        val role = SyncRouteRole.parse(required(fields, "role"))
+        val group = integer(required(fields, "group"), "group", 0, MAX_SYNC_GROUP)
+        val count = integer(required(fields, "count"), "count", 0, MAX_SYNC_GROUP)
+        if (count > group) throw ControlPayloadException("bad_payload: count > group")
+        return Packet(
+            op = OP_SYNC_STATE,
+            direction = direction,
+            requestId = requestId,
+            syncActive = active,
+            syncMode = mode,
+            syncRole = role,
+            syncGroup = group,
+            syncCount = count,
+        )
     }
 
     private fun decodeDisplayList(fields: Map<String, String>): Packet {
@@ -562,6 +631,8 @@ object ControlPacketCodec {
             else append('%').append("%02X".format(numeric))
         }
     }
+
+    private const val MAX_SYNC_GROUP = 9
 
     private val STOP_REASONS = setOf(
         "user", "timeout", "lock", "error", "conflict", "projection_revoked", "accessibility_revoked",

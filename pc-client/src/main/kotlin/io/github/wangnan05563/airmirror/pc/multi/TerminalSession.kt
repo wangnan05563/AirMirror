@@ -4,11 +4,15 @@ import io.github.wangnan05563.airmirror.pc.p2a.P2AControlPackets
 import io.github.wangnan05563.airmirror.pc.p2a.P2AController
 import io.github.wangnan05563.airmirror.pc.p2a.P2AMetrics
 import io.github.wangnan05563.airmirror.protocol.ControlPacketCodec
+import io.github.wangnan05563.airmirror.protocol.Handshake
 
 /** 单台终端的字节发送通道；生产环境由现有 AMRC 会话连接适配，测试用内存实现。 */
 interface TerminalTransport {
     fun send(bytes: ByteArray): Boolean
     fun close()
+
+    /** 握手协商后对端声明的能力位；默认 0 表示旧端/测试假通道，不发送可选 sync_state。 */
+    val peerCapabilities: Int get() = 0
 }
 
 sealed class SessionConnectResult {
@@ -47,9 +51,18 @@ interface TerminalSession {
     fun dragEnd(x: Double, y: Double, atNs: Long = System.nanoTime()): Boolean = false
     fun dragCancel(x: Double, y: Double, atNs: Long = System.nanoTime()): Boolean = false
 
-    /** 释放进行中的手势；当前 P2A 手势接口每次调用都发送完整 DOWN/UP，无悬挂指针时返回 false。 */
+    /** 释放进行中的手势；流式拖动已下发 DOWN 未闭合时补 CANCEL，无悬挂手势时返回 false。 */
     fun releaseAll(): Boolean
     fun stop(reason: String = "user"): Boolean
+
+    /** 四期可选 sync_state（PRD §6.2）：仅对端声明 MULTI_SYNC_V1 且当前 ACTIVE 时发送。 */
+    fun sendSyncState(
+        active: Boolean,
+        mode: ControlPacketCodec.SyncStateMode,
+        role: ControlPacketCodec.SyncRouteRole,
+        group: Int,
+        count: Int,
+    ): Boolean = false
     fun onPeerDisconnected(reason: String = "disconnected"): Boolean
     fun close()
 }
@@ -243,7 +256,22 @@ class P2ATerminalSession(
         return active.dragCancel(x, y, atNs)
     }
 
-    override fun releaseAll(): Boolean = false
+    override fun releaseAll(): Boolean {
+        val active = synchronized(lock) { controller } ?: return false
+        return active.releaseAll()
+    }
+
+    override fun sendSyncState(
+        active: Boolean,
+        mode: ControlPacketCodec.SyncStateMode,
+        role: ControlPacketCodec.SyncRouteRole,
+        group: Int,
+        count: Int,
+    ): Boolean {
+        if (transport.peerCapabilities and Handshake.Capability.MULTI_SYNC_V1 == 0) return false
+        val controller = synchronized(lock) { if (sessionState == TerminalSessionState.ACTIVE) controller else null } ?: return false
+        return controller.sendSyncState(active, mode, role, group, count)
+    }
 
     override fun stop(reason: String): Boolean {
         val active = synchronized(lock) { controller } ?: return false
@@ -508,8 +536,53 @@ class TerminalSessionManager(
         return result
     }
 
-    fun stopAll(reason: String = "close") {
-        synchronized(lock) { sessions.values.toList() }.forEach { runCatching { it.stop(reason) } }
+    /**
+     * FR-28 全部停止：只向在线且已授权的 ACTIVE 会话发送 `control_stop(reason=user)` 并结束控制会话，
+     * 先补齐未闭合流式拖动的 CANCEL；只读/请求中/离线会话不发送。返回实际结束的会话数。
+     */
+    fun stopAll(reason: String = "user"): Int {
+        val safeReason = reason.ifBlank { "user" }
+        val targets = synchronized(lock) {
+            sessions.filterValues { it.state == TerminalSessionState.ACTIVE }.values.toList()
+        }
+        var stopped = 0
+        targets.forEach { session ->
+            runCatching { session.releaseAll() }
+            if (runCatching { session.stop(safeReason) }.getOrDefault(false)) stopped++
+        }
+        return stopped
+    }
+
+    /**
+     * 四期可选 sync_state 广播（PRD §4.5.3 / §6.2）：只发给同步组内 ACTIVE 且对端声明能力位的会话。
+     * active=0 时 count 恒为 0；角色按当前模式映射（全广播成员统一 member）。
+     */
+    fun notifySyncState(): Int {
+        val group = pool.syncMembers()
+        if (group.isEmpty()) return 0
+        val active = pool.syncEnabled
+        val mode = when (pool.syncMode) {
+            SyncBroadcastMode.MASTER_SLAVE -> ControlPacketCodec.SyncStateMode.MASTER
+            SyncBroadcastMode.ALL_BROADCAST -> ControlPacketCodec.SyncStateMode.BROADCAST
+        }
+        val broadcastCount = if (active) {
+            group.count { it.sessionState == TerminalSessionState.ACTIVE && it.syncRole != SyncRole.PAUSED }
+        } else {
+            0
+        }
+        var sent = 0
+        val poolMaster = group.firstOrNull { it.syncRole == SyncRole.MASTER }?.deviceId
+        for (entry in group) {
+            if (entry.sessionState != TerminalSessionState.ACTIVE) continue
+            val role = when {
+                mode == ControlPacketCodec.SyncStateMode.BROADCAST -> ControlPacketCodec.SyncRouteRole.MEMBER
+                entry.deviceId == poolMaster -> ControlPacketCodec.SyncRouteRole.MASTER
+                else -> ControlPacketCodec.SyncRouteRole.SLAVE
+            }
+            val session = session(entry.deviceId) ?: continue
+            if (runCatching { session.sendSyncState(active, mode, role, group.size, broadcastCount) }.getOrDefault(false)) sent++
+        }
+        return sent
     }
 
     fun closeAll() {

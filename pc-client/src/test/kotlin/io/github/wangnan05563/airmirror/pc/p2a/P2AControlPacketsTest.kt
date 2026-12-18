@@ -51,4 +51,26 @@ class P2AControlPacketsTest {
         assertNotNull(packet)
         assertEquals(longName, packet!!.from)
     }
+
+    @Test
+    fun `sync state packet carries optional FR28 fields and fits payload limit`() {
+        val payload = P2AControlPackets.syncState(
+            requestId = P2AControlPackets.newRequestId(),
+            active = false,
+            mode = ControlPacketCodec.SyncStateMode.MASTER,
+            role = ControlPacketCodec.SyncRouteRole.SLAVE,
+            group = 8,
+            count = 0,
+        )
+        assertTrue(payload.size <= ControlPacketCodec.MAX_PAYLOAD_BYTES)
+        val packet = ControlPacketCodec.decode(payload)
+        assertNotNull(packet)
+        assertEquals(ControlPacketCodec.OP_SYNC_STATE, packet!!.op)
+        assertEquals(ControlPacketCodec.Direction.P2A, packet.direction)
+        assertEquals(false, packet.syncActive)
+        assertEquals(ControlPacketCodec.SyncStateMode.MASTER, packet.syncMode)
+        assertEquals(ControlPacketCodec.SyncRouteRole.SLAVE, packet.syncRole)
+        assertEquals(8, packet.syncGroup)
+        assertEquals(0, packet.syncCount)
+    }
 }

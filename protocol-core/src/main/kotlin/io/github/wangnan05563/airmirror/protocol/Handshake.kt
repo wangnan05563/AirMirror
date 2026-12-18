@@ -44,14 +44,21 @@ object Handshake {
          */
         const val CLIPBOARD_SYNC = 1 shl 8
 
+        /**
+         * 四期多安卓控制可选同步状态能力位（FR-28 / PRD §6.2）：
+         * 被控端声明后，PC 才会发送 `CONTROL sync_state` 更新读屏描述与同步状态；
+         * 未声明的老端保持现有单设备提示条，且必须按未知 op 忽略而不报错。
+         */
+        const val MULTI_SYNC_V1 = 1 shl 9
+
         /** 旧版安全集合：不包含控制位，避免未实现注入链路的端误报“可被控制”。 */
         const val ALL = VIDEO_H264 or AUDIO_AAC or TOUCH_INPUT
 
         /** 控制位集合，便于按会话条件拼装声明。 */
         const val CONTROL = CONTROL_A2P or CONTROL_P2A
 
-        /** 本协议已定义的全部能力位（含控制位、文件位与文本/剪贴板位）；仅用于解析/测试，不要直接当生产声明。 */
-        const val KNOWN = ALL or CONTROL or FILE_TRANSFER or FILE_ACCESS or TEXT_INPUT or CLIPBOARD_SYNC
+        /** 本协议已定义的全部能力位（含控制位、文件位、文本/剪贴板与多设备同步位）；仅用于解析/测试，不要直接当生产声明。 */
+        const val KNOWN = ALL or CONTROL or FILE_TRANSFER or FILE_ACCESS or TEXT_INPUT or CLIPBOARD_SYNC or MULTI_SYNC_V1
     }
 
     data class Hello(

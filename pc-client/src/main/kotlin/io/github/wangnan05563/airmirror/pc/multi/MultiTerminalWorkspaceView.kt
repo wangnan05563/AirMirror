@@ -56,7 +56,14 @@ class MultiTerminalWorkspaceView(
     val syncModeGroup: ButtonGroup = ButtonGroup()
     val syncStatusBar: JPanel
     val syncStatusLabel: JLabel
-    val syncGroupPanel: SyncGroupPanel = SyncGroupPanel(pool)
+    /** FR-28：状态条内的「停止同步」按钮：只关同步广播，保留控制授权与同步组勾选。 */
+    val stopSyncButton: JButton
+    /** FR-28：工具栏常驻红色「全部停止」按钮：结束全部已授权控制会话并清空同步组。 */
+    val stopAllButton: JButton
+    val syncGroupPanel: SyncGroupPanel = SyncGroupPanel(
+        pool,
+        onSyncChanged = { sessionManager?.notifySyncState() },
+    )
     val pagerBar: JPanel
     val pagerPrevButton: JButton
     val pagerLabel: JLabel
@@ -191,11 +198,17 @@ class MultiTerminalWorkspaceView(
             isFocusPainted = false
             addActionListener {
                 val desired = isSelected
-                val result = pool.setSyncEnabled(desired)
-                if (result is SyncToggleResult.Rejected) {
-                    toolTipText = result.reason
+                if (!desired) {
+                    stopSyncFromUi()
+                } else {
+                    val result = pool.setSyncEnabled(true)
+                    if (result is SyncToggleResult.Rejected) {
+                        toolTipText = result.reason
+                    } else {
+                        sessionManager?.notifySyncState()
+                    }
+                    refresh()
                 }
-                refresh()
             }
         }
         syncStateLabel = JLabel(SyncUiFormatter.SYNC_OFF_SUFFIX).apply {
@@ -213,7 +226,11 @@ class MultiTerminalWorkspaceView(
                 addActionListener {
                     if (SyncUiFormatter.modeSelector(pool).enabled) {
                         val result = pool.setSyncMode(broadcastMode)
-                        if (result is SyncModeSwitchResult.Rejected) toolTipText = result.reason
+                        if (result is SyncModeSwitchResult.Rejected) {
+                            toolTipText = result.reason
+                        } else {
+                            sessionManager?.notifySyncState()
+                        }
                     }
                     refresh()
                 }
@@ -224,10 +241,26 @@ class MultiTerminalWorkspaceView(
         }
         syncModeButtons = modeButtons
 
+        stopAllButton = JButton("全部停止").apply {
+            name = "stop-all"
+            isFocusPainted = false
+            background = Color(0xDC2626)
+            foreground = Color.WHITE
+            toolTipText = "立即停止全部控制：释放所有手势、结束全部已授权会话并清空同步组"
+            addActionListener { stopAllFromUi() }
+        }
+        toolbar.add(stopAllButton)
+
         syncStatusLabel = JLabel("").apply {
             name = "sync-status-label"
             foreground = Color(0x1D4ED8)
             font = font.deriveFont(Font.BOLD, 12f)
+        }
+        stopSyncButton = JButton("停止同步").apply {
+            name = "stop-sync"
+            isFocusPainted = false
+            toolTipText = "仅关闭同步开关并停止广播；保留控制授权与同步组勾选"
+            addActionListener { stopSyncFromUi() }
         }
         syncStatusBar = JPanel(BorderLayout()).apply {
             name = "sync-status-bar"
@@ -237,6 +270,7 @@ class MultiTerminalWorkspaceView(
                 BorderFactory.createEmptyBorder(5, 10, 5, 10),
             )
             add(syncStatusLabel, BorderLayout.CENTER)
+            add(stopSyncButton, BorderLayout.EAST)
             isVisible = false
         }
 
@@ -358,6 +392,48 @@ class MultiTerminalWorkspaceView(
         return tile
     }
 
+    /**
+     * FR-28 停止同步（AC-08）：仅关闭同步开关、停止广播并清空暂停标记；
+     * 保留每台的控制授权与同步组勾选，不发 control_stop；进行中的手势先本地收口。
+     * 对端声明 MULTI_SYNC_V1 时补发 sync_state active=0。
+     */
+    fun stopSyncFromUi(): Boolean {
+        val wasOn = pool.syncEnabled
+        gestureController?.cancelActive()
+        applyPointerMirror(null)
+        if (wasOn) pool.setSyncEnabled(false)
+        if (sessionManager != null) {
+            sessionManager.notifySyncState()
+            if (wasOn) sessionManager.eventLog.record("sync_stopped", "user", pool.syncMembers().size, 0L)
+        }
+        val message = "已停止同步：控制授权与同步组保留"
+        lastSyncNotice = message
+        syncGroupPanel.noticeLabel.text = message
+        onSyncNotice(message)
+        refresh()
+        return wasOn
+    }
+
+    /**
+     * FR-28 全部停止（AC-08）：1s 内立即停止广播、释放所有设备手势、向所有在线已授权（ACTIVE）会话
+     * 发送 control_stop(reason=user) 结束控制（被控端回只读），并清空同步组勾选与暂停状态；不弹确认。
+     */
+    fun stopAllFromUi(): Int {
+        val startedNs = System.nanoTime()
+        gestureController?.cancelActive()
+        applyPointerMirror(null)
+        val stopped = sessionManager?.stopAll("user") ?: 0
+        pool.clearSyncAfterStopAll()
+        val elapsedMs = (System.nanoTime() - startedNs) / 1_000_000L
+        sessionManager?.eventLog?.record("stop_all", "user", stopped, elapsedMs)
+        val message = "已全部停止：$stopped 台控制会话结束，被控端回到只读；同步组已清空"
+        lastSyncNotice = message
+        syncGroupPanel.noticeLabel.text = message
+        onSyncNotice(message)
+        refresh()
+        return stopped
+    }
+
     /** FR-25：瓦片覆盖层主操作。PAUSE_SYNC / RESUME_SYNC 由工作区直接校验并执行，其余透传。 */
     private fun dispatchPrimaryAction(deviceId: String, action: TerminalPrimaryAction) {
         when (action) {
@@ -386,6 +462,7 @@ class MultiTerminalWorkspaceView(
                 lastSyncNotice = result.notice
                 syncGroupPanel.noticeLabel.text = result.notice
                 onSyncNotice(result.notice)
+                sessionManager?.notifySyncState()
             }
             is SyncMasterSwitchResult.Rejected -> {
                 lastSyncNotice = result.reason
@@ -403,6 +480,7 @@ class MultiTerminalWorkspaceView(
             is SyncPauseResult.Ok -> {
                 lastSyncNotice = null
                 syncGroupPanel.noticeLabel.text = if (result.resumed) "" else "已暂停同步，可继续在本机单机操作"
+                sessionManager?.notifySyncState()
             }
             is SyncPauseResult.Rejected -> {
                 lastSyncNotice = result.reason

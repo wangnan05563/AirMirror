@@ -106,10 +106,14 @@ class SyncModeSwitchTest {
         assertEquals("主控", SyncUiFormatter.rows(pool).first { it.entry.deviceId == "dev-2" }.roleBadge)
         assertEquals("从控", SyncUiFormatter.rows(pool).first { it.entry.deviceId == "dev-3" }.roleBadge)
 
-        // 关闭同步后模式回到默认主从
+        // FR-28：停止同步保留当前模式（不再强行重置主从）与同步组，并清空暂停标记
         assertTrue(pool.setSyncMode(SyncBroadcastMode.ALL_BROADCAST) is SyncModeSwitchResult.Ok)
         assertTrue(pool.setSyncEnabled(false) is SyncToggleResult.Ok)
-        assertEquals(SyncBroadcastMode.MASTER_SLAVE, pool.syncMode)
+        assertEquals(SyncBroadcastMode.ALL_BROADCAST, pool.syncMode)
+        assertEquals(3, pool.syncMembers().size)
+        assertTrue(pool.syncMembers().none { it.syncRole == SyncRole.PAUSED })
+        assertTrue(pool.setSyncEnabled(true) is SyncToggleResult.Ok)
+        assertEquals(SyncBroadcastMode.ALL_BROADCAST, pool.syncMode)
     }
 
     private class FakeTransport : TerminalTransport {

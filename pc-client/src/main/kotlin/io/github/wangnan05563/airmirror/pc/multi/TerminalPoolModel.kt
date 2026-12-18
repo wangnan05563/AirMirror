@@ -567,7 +567,13 @@ class TerminalPoolModel(
         return result
     }
 
-    /** 同步开关（AC-04）：至少 2 台已授权成员才可开启；关闭时清空所有同步角色。 */
+    /**
+     * 同步开关（AC-04 / FR-28）：
+     * - 开启：至少 2 台已授权成员才可开启；
+     * - 显式关闭（停止同步）：只关广播、清空暂停状态，**保留控制授权、同步组勾选与当前模式**，
+     *   不发 control_stop、不清空角色；自动失效（成员离线/不足 2 台）仍走 [normalizeSyncLocked] 清空。
+     * - 全部停止清组由 [clearSyncAfterStopAll] 负责。
+     */
     fun setSyncEnabled(enabled: Boolean): SyncToggleResult {
         val events = ArrayList<TerminalPoolEvent>()
         val result = synchronized(lock) {
@@ -585,23 +591,44 @@ class TerminalPoolModel(
                 events += TerminalPoolEvent.SyncEnabledChanged(true)
                 SyncToggleResult.Ok(true)
             } else {
-                if (!syncOn && entries.values.none { it.syncRole != SyncRole.NOT_IN_GROUP }) {
-                    return@synchronized SyncToggleResult.Ok(false)
-                }
-                val wasOn = syncOn
+                if (!syncOn) return@synchronized SyncToggleResult.Ok(false)
                 syncOn = false
-                entries.values.filter { it.syncRole != SyncRole.NOT_IN_GROUP }.forEach { member ->
-                    val cleared = member.copy(syncRole = SyncRole.NOT_IN_GROUP)
-                    entries[member.deviceId] = cleared
-                    events += TerminalPoolEvent.Updated(cleared, "sync_cleared")
+                entries.values.filter { it.syncRole == SyncRole.PAUSED }.forEach { paused ->
+                    val resumed = paused.copy(syncRole = SyncRole.SLAVE)
+                    entries[paused.deviceId] = resumed
+                    events += TerminalPoolEvent.Updated(resumed, "sync_pause_cleared")
                 }
-                resetModeLocked(events)
-                if (wasOn) events += TerminalPoolEvent.SyncEnabledChanged(false)
+                events += TerminalPoolEvent.SyncEnabledChanged(false)
                 SyncToggleResult.Ok(false)
             }
         }
         publish(events)
         return result
+    }
+
+    /**
+     * FR-28 全部停止：清空同步开关、同步组勾选与暂停状态（重新授权后需重新勾选组队）。
+     * 返回是否确有同步状态被清理。
+     */
+    fun clearSyncAfterStopAll(): Boolean {
+        val events = ArrayList<TerminalPoolEvent>()
+        val changed = synchronized(lock) {
+            var had = syncOn || mode != SyncBroadcastMode.MASTER_SLAVE
+            val members = sortedLocked().filter { it.syncRole != SyncRole.NOT_IN_GROUP }
+            if (members.isNotEmpty()) had = true
+            for (member in members) {
+                val cleared = member.copy(syncRole = SyncRole.NOT_IN_GROUP)
+                entries[member.deviceId] = cleared
+                events += TerminalPoolEvent.Updated(cleared, "sync_cleared")
+            }
+            val wasOn = syncOn
+            syncOn = false
+            resetModeLocked(events)
+            if (wasOn) events += TerminalPoolEvent.SyncEnabledChanged(false)
+            had
+        }
+        publish(events)
+        return changed
     }
 
     /**
