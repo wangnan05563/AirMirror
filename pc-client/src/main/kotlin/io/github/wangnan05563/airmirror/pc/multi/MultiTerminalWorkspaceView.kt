@@ -148,9 +148,26 @@ class MultiTerminalWorkspaceView(
     var lastBatchProgressDialog: BatchCheckinProgressDialog? = null
         private set
 
+    /** FR-20：最近一次打开的批量签到结果弹窗（成功/失败/未授权/已取消汇总 + 明细 + 重试）。 */
+    var lastBatchResultDialog: BatchCheckinResultDialog? = null
+        private set
+
+    /** FR-20：最近一次失败项重试轮次提交的目标终端列表。 */
+    var lastBatchRetryTargets: List<String>? = null
+        private set
+
+    /** FR-20：最近一轮已结束的批量签到快照，供结果弹窗与测试复核。 */
+    var lastBatchCompletedSnapshot: BatchCheckinSnapshot? = null
+        private set
+
     /** FR-18：内置签到序列执行器；由 [runBatchTick]/Swing Timer 周期驱动。 */
     val batchRunner: BatchCheckinRunner? = sessionManager?.let { manager ->
-        BatchCheckinRunner(pool, manager, onUpdate = { snapshot -> dispatchBatchSnapshot(snapshot) })
+        BatchCheckinRunner(
+            pool,
+            manager,
+            onUpdate = { snapshot -> dispatchBatchSnapshot(snapshot) },
+            onFinished = { snapshot -> dispatchBatchFinished(snapshot) },
+        )
     }
     private val batchTickTimer: Timer? = batchRunner?.let {
         Timer(BATCH_TICK_INTERVAL_MS) { runBatchTick() }.apply { isRepeats = true }
@@ -190,6 +207,31 @@ class MultiTerminalWorkspaceView(
     private fun dispatchBatchSnapshot(snapshot: BatchCheckinSnapshot) {
         val update = Runnable { lastBatchProgressDialog?.render(snapshot) }
         if (SwingUtilities.isEventDispatchThread()) update.run() else SwingUtilities.invokeLater(update)
+    }
+
+    private fun dispatchBatchFinished(snapshot: BatchCheckinSnapshot) {
+        val update = Runnable { handleBatchFinished(snapshot) }
+        if (SwingUtilities.isEventDispatchThread()) update.run() else SwingUtilities.invokeLater(update)
+    }
+
+    /** FR-20：批量签到结束后的收口：事件日志（脱敏）+ 结果弹窗（汇总/明细/失败项重试）。 */
+    private fun handleBatchFinished(snapshot: BatchCheckinSnapshot) {
+        lastBatchCompletedSnapshot = snapshot
+        val summary = BatchCheckinResultPresenter.summarize(snapshot)
+        val durationMs = ((snapshot.finishedAtMs ?: snapshot.startedAtMs) - snapshot.startedAtMs).coerceAtLeast(0L)
+        sessionManager?.eventLog?.record(
+            eventType = EVENT_BATCH_CHECKIN,
+            resultCode = summary.resultCode(),
+            terminalCount = snapshot.items.size,
+            durationMs = durationMs,
+        )
+        val result = buildBatchCheckinResultDialog(snapshot)
+        val previous = lastBatchResultDialog
+        lastBatchResultDialog = result
+        if (previous != null && previous !== result) previous.dispose()
+        result.setLocationRelativeTo(this)
+        result.isVisible = true
+        lastBatchProgressDialog?.dispose()
     }
 
     override fun addNotify() {
@@ -676,25 +718,8 @@ class MultiTerminalWorkspaceView(
     /** FR-17：构建批量签到确认面板（默认同步组内 ACTIVE 终端，可增删目标）。 */
     fun buildBatchCheckinDialog(): BatchCheckinConfirmDialog =
         BatchCheckinConfirmDialog(SwingUtilities.getWindowAncestor(this), pool) { targets ->
-            lastBatchStartTargets = targets
-            onBatchStart(targets)
             // FR-18/FR-19：确认后立即启动内置签到序列，并打开逐台进度面板（可取消剩余）。
-            val runner = batchRunner
-            if (runner != null) {
-                val progress = buildBatchCheckinProgressDialog()
-                val previous = lastBatchProgressDialog
-                lastBatchProgressDialog = progress
-                if (previous != null && previous !== progress) previous.dispose()
-                if (runner.start(targets)) {
-                    progress.setLocationRelativeTo(this)
-                    progress.isVisible = true
-                } else {
-                    progress.dispose()
-                    if (lastBatchProgressDialog === progress) lastBatchProgressDialog = null
-                }
-            } else {
-                batchRunner?.start(targets)
-            }
+            startBatchRound(targets, isRetry = false)
         }
 
     /** FR-19：构建逐台进度面板；「取消剩余」直接驱动 [BatchCheckinRunner.cancelRemaining]。 */
@@ -704,6 +729,68 @@ class MultiTerminalWorkspaceView(
             pool,
             onCancelRemaining = { batchRunner?.cancelRemaining() },
         )
+
+    /** FR-20：构建汇总结果弹窗；「重试失败项」只重跑失败/超时/未授权终端。 */
+    fun buildBatchCheckinResultDialog(snapshot: BatchCheckinSnapshot): BatchCheckinResultDialog =
+        BatchCheckinResultDialog(
+            SwingUtilities.getWindowAncestor(this),
+            pool,
+            snapshot,
+            onRetry = { retryBatchFailed() },
+        )
+
+    /**
+     * FR-20：一键重试上一轮失败/超时/未授权的终端，重新执行完整内置序列；
+     * 已完成/已取消终端不重跑，设备池中已完成终端的批量状态保持不变。
+     */
+    fun retryBatchFailed(): Boolean {
+        val runner = batchRunner ?: return false
+        if (runner.isRunning) return false
+        val snapshot = lastBatchCompletedSnapshot ?: runner.snapshot()
+        val targets = BatchCheckinResultPresenter.retryableDeviceIds(snapshot)
+        if (targets.isEmpty()) return false
+        return startBatchRound(targets, isRetry = true)
+    }
+
+    private fun startBatchRound(targets: List<String>, isRetry: Boolean): Boolean {
+        val distinctTargets = targets.distinct()
+        if (distinctTargets.isEmpty()) return false
+        val runner = batchRunner
+        if (runner != null && runner.isRunning) return false
+        if (isRetry) {
+            lastBatchRetryTargets = distinctTargets
+        } else {
+            lastBatchStartTargets = distinctTargets
+            lastBatchRetryTargets = null
+        }
+        onBatchStart(distinctTargets)
+        if (runner == null) return false
+        val progress = buildBatchCheckinProgressDialog()
+        val previousProgress = lastBatchProgressDialog
+        lastBatchProgressDialog = progress
+        if (previousProgress != null && previousProgress !== progress) previousProgress.dispose()
+        val previousResult = lastBatchResultDialog
+        lastBatchResultDialog = null
+        if (previousResult != null) previousResult.dispose()
+        val started = runner.start(distinctTargets)
+        if (!started) {
+            progress.dispose()
+            if (lastBatchProgressDialog === progress) lastBatchProgressDialog = null
+            return false
+        }
+        if (runner.isRunning) {
+            progress.setLocationRelativeTo(this)
+            progress.isVisible = true
+        } else {
+            // 目标全部在启动时即判定失败/未授权时，onFinished 可能在 start 内已同步触发。
+            progress.dispose()
+            lastBatchResultDialog?.let {
+                it.setLocationRelativeTo(this)
+                it.isVisible = true
+            }
+        }
+        return true
+    }
 
     /** FR-17：点击工具栏「批量签到」弹出确认面板。 */
     fun openBatchCheckinDialog(): BatchCheckinConfirmDialog {
@@ -750,5 +837,8 @@ class MultiTerminalWorkspaceView(
 
         /** FR-18：批量签到状态机推进周期（统计到达、步骤间隔与超时判定的检查粒度）。 */
         const val BATCH_TICK_INTERVAL_MS = 50
+
+        /** FR-20/FR-29：批量签到结果的事件日志类型（只含结果码/台数/耗时）。 */
+        const val EVENT_BATCH_CHECKIN = "batch_checkin"
     }
 }

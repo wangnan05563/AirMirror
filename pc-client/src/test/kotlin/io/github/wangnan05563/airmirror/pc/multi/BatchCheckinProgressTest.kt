@@ -391,6 +391,7 @@ class BatchCheckinProgressTest {
         } finally {
             SwingUtilities.invokeAndWait {
                 view.lastBatchProgressDialog?.dispose()
+                view.lastBatchResultDialog?.dispose()
                 confirm?.dispose()
             }
             view.removeAll()
