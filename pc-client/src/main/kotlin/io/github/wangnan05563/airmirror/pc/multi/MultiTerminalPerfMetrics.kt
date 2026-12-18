@@ -62,4 +62,60 @@ object MultiTerminalPerfMetrics {
             detail = "${summary.success}/${summary.total}",
         )
     }
+
+    /**
+     * NFR-01 单向送达时延估算：`(t1 - t0 - latencyMs) / 2`，
+     * 其中 `ackMs = t1 - t0` 来自 `input_stats` 回传时刻与 PC 发出时刻之差，`latencyMs` 为被控端回报的本机注入耗时。
+     * 协议 v1 无发送时间戳，该值只是近似值。
+     */
+    fun estimatedOneWayLatencyMs(ackMs: Long, injectedLatencyMs: Long): Double =
+        (ackMs - injectedLatencyMs).coerceAtLeast(0L) / 2.0
+
+    /** P95（最近秩，空样本返回 0），样本越少越保守。 */
+    fun p95(values: List<Double>): Double {
+        if (values.isEmpty()) return 0.0
+        val sorted = values.sorted()
+        val index = (kotlin.math.ceil(sorted.size * 0.95).toInt() - 1).coerceIn(0, sorted.size - 1)
+        return sorted[index]
+    }
+
+    fun p95Long(values: List<Long>): Double = p95(values.map { it.toDouble() })
+
+    /** NFR-01 同步指令延迟门禁：样本数不少于 300 才判定，P95 ≤ 150ms。 */
+    fun syncLatencyGate(estimatedOneWayMs: List<Double>): GateResult {
+        val measured = p95(estimatedOneWayMs)
+        return GateResult(
+            id = "NFR-01",
+            measured = measured,
+            threshold = NFR01_SYNC_LATENCY_P95_MS,
+            passed = estimatedOneWayMs.size >= NFR01_MIN_SAMPLES && measured <= NFR01_SYNC_LATENCY_P95_MS,
+            detail = "samples=${estimatedOneWayMs.size}",
+        )
+    }
+
+    const val NFR01_MIN_SAMPLES = 300
+
+    /** 采集同步指令送达估算样本，按 NFR-01 口径输出 P95 与门禁结果。 */
+    class SyncLatencySampler(private val capacity: Int = 8192) {
+        private val samples = ArrayDeque<Double>()
+
+        fun recordFromAck(ackMs: Long, injectedLatencyMs: Long): Double {
+            val estimate = estimatedOneWayLatencyMs(ackMs, injectedLatencyMs)
+            synchronized(samples) {
+                if (samples.size >= capacity.coerceAtLeast(1)) samples.removeFirst()
+                samples.addLast(estimate)
+            }
+            return estimate
+        }
+
+        fun count(): Int = synchronized(samples) { samples.size }
+
+        fun snapshot(): List<Double> = synchronized(samples) { samples.toList() }
+
+        fun estimatedP95Ms(): Double = p95(snapshot())
+
+        fun gate(): GateResult = syncLatencyGate(snapshot())
+
+        fun meetsNfr01(): Boolean = gate().passed
+    }
 }

@@ -69,6 +69,8 @@ data class BroadcastDispatchResult(
     val pointerMirror: PointerMirrorState? = null,
     val path: List<Pair<Double, Double>> = emptyList(),
     val droppedMoves: Int = 0,
+    /** 本次事件已成功写入各会话的最后一个 input seq，用于把 input_stats 与同一事件组关联（NFR-01/02）。 */
+    val deliveredSeqs: Map<String, Long> = emptyMap(),
 )
 
 /**
@@ -227,6 +229,7 @@ class BroadcastGestureController(
             singleMachine = gesture.singleMachine,
             pointerMirror = mirror,
             droppedMoves = gesture.droppedMoves,
+            deliveredSeqs = gesture.deliveredSeqs.toMap(),
         )
     }
 
@@ -296,6 +299,7 @@ class BroadcastGestureController(
             pointerMirror = null,
             path = gesture.path.toList(),
             droppedMoves = gesture.droppedMoves,
+            deliveredSeqs = gesture.deliveredSeqs.toMap(),
         )
         recordGestureLog(gesture, kind, outcome, duration)
         finish(gesture)
@@ -417,12 +421,16 @@ class BroadcastGestureController(
         sessions.session(deviceId)?.let { session ->
             val ok = runCatching { action(session, atNs) }.getOrDefault(false)
             gesture.sourceDelivered = ok && session.state == TerminalSessionState.ACTIVE
+            if (gesture.sourceDelivered) recordDeliveredSeq(gesture, deviceId, session)
         }
         if (gesture.sourceDelivered) gesture.delivered += deviceId
         for (targetId in targets) {
             val session = sessions.session(targetId) ?: continue
             val ok = runCatching { action(session, atNs) }.getOrDefault(false)
-            if (ok && session.state == TerminalSessionState.ACTIVE) gesture.delivered += targetId
+            if (ok && session.state == TerminalSessionState.ACTIVE) {
+                gesture.delivered += targetId
+                recordDeliveredSeq(gesture, targetId, session)
+            }
         }
         if (notice != null) onNotice(notice)
         val delivered = gesture.delivered.toList()
@@ -446,30 +454,45 @@ class BroadcastGestureController(
             notice = notice,
             gestureKind = kind,
             singleMachine = singleMachine,
+            deliveredSeqs = gesture.deliveredSeqs.toMap(),
         )
     }
 
     private fun executeWhole(gesture: ActiveGesture, sample: PointerSample, isTap: Boolean, isLong: Boolean, atNs: Long) {
         val x = sample.x
         val y = sample.y
-        gesture.sourceDelivered = executeSession(gesture.sourceId, atNs) { session ->
-            when {
-                isTap -> session.tap(x, y, atNs)
-                isLong -> session.longPress(x, y, atNs)
+        val localSession = sessions.session(gesture.sourceId)
+        val localOk = runCatching {
+            localSession != null && when {
+                isTap -> localSession.tap(x, y, atNs)
+                isLong -> localSession.longPress(x, y, atNs)
                 else -> false
             }
+        }.getOrDefault(false)
+        gesture.sourceDelivered = localOk && localSession?.state == TerminalSessionState.ACTIVE
+        if (gesture.sourceDelivered) {
+            gesture.delivered += gesture.sourceId
+            localSession?.let { recordDeliveredSeq(gesture, gesture.sourceId, it) }
         }
-        if (gesture.sourceDelivered) gesture.delivered += gesture.sourceId
         for (targetId in gesture.targets) {
-            val ok = executeSession(targetId, atNs) { session ->
+            val session = sessions.session(targetId) ?: continue
+            val ok = runCatching {
                 when {
                     isTap -> session.tap(x, y, atNs)
                     isLong -> session.longPress(x, y, atNs)
                     else -> false
                 }
+            }.getOrDefault(false)
+            if (ok && session.state == TerminalSessionState.ACTIVE) {
+                gesture.delivered += targetId
+                recordDeliveredSeq(gesture, targetId, session)
             }
-            if (ok) gesture.delivered += targetId
         }
+    }
+
+    private fun recordDeliveredSeq(gesture: ActiveGesture, deviceId: String, session: TerminalSession) {
+        val seq = session.currentInputSeq()
+        if (seq > 0L) gesture.deliveredSeqs[deviceId] = seq
     }
 
     private fun emitStream(
@@ -496,6 +519,7 @@ class BroadcastGestureController(
         if (localOk) {
             gesture.sourceDelivered = true
             gesture.delivered += gesture.sourceId
+            sessions.session(gesture.sourceId)?.let { recordDeliveredSeq(gesture, gesture.sourceId, it) }
         }
         for (targetId in gesture.targets) {
             if (isMove && !allowMove(targetId, sample.atMs)) {
@@ -513,14 +537,11 @@ class BroadcastGestureController(
                 if (sent) recordSent(targetId, sample.atMs)
                 sent
             }.getOrDefault(false)
-            if (ok) gesture.delivered += targetId
+            if (ok) {
+                gesture.delivered += targetId
+                sessions.session(targetId)?.let { recordDeliveredSeq(gesture, targetId, it) }
+            }
         }
-    }
-
-    private fun executeSession(deviceId: String, atNs: Long, block: (TerminalSession) -> Boolean): Boolean {
-        val session = sessions.session(deviceId) ?: return false
-        val ok = runCatching { block(session) }.getOrDefault(false)
-        return ok && session.state == TerminalSessionState.ACTIVE
     }
 
     private fun allowMove(deviceId: String, atMs: Long): Boolean {
@@ -653,6 +674,7 @@ class BroadcastGestureController(
     ) {
         val path = ArrayList<Pair<Double, Double>>()
         val delivered = LinkedHashSet<String>()
+        val deliveredSeqs = LinkedHashMap<String, Long>()
         var isDrag: Boolean = false
         var sourceDelivered: Boolean = false
         var kind: String? = null

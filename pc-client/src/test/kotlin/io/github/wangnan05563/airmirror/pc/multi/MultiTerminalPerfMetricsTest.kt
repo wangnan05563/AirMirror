@@ -24,6 +24,8 @@ class MultiTerminalPerfMetricsTest {
         val pool: TerminalPoolModel,
         val transports: Map<String, FakeTransport>,
         val manager: TerminalSessionManager,
+        val clock: java.util.concurrent.atomic.AtomicLong,
+        val requestIds: Map<String, String>,
     ) {
         fun clearSent() = transports.values.forEach { it.sent.clear() }
 
@@ -50,20 +52,23 @@ class MultiTerminalPerfMetricsTest {
             )
         }
         val transports = LinkedHashMap<String, FakeTransport>()
+        val requestIds = LinkedHashMap<String, String>()
         var requestSeq = 0
+        val clock = java.util.concurrent.atomic.AtomicLong(1_000L)
         val manager = TerminalSessionManager(
             pool = pool,
             transportFactory = { entry -> FakeTransport().also { transports[entry.deviceId] = it } },
             newRequestId = { "req-${++requestSeq}-0123456789abcdef" },
             newNonce = { "nonce-0123456789ab" },
-            nowMs = { 1_000L },
-            nowNs = { 1_000_000_000L },
+            nowMs = { clock.get() },
+            nowNs = { clock.get() * 1_000_000L },
         )
         manager.connectAll()
         for (i in 1..count) {
             val id = "dev-$i"
             assertTrue(manager.requestControl(id))
             val request = ControlPacketCodec.decode(transports[id]!!.sent.last())!!
+            requestIds[id] = request.requestId!!
             val allow = ControlPacketCodec.Packet(
                 op = ControlPacketCodec.OP_RESULT,
                 direction = ControlPacketCodec.Direction.P2A,
@@ -75,8 +80,25 @@ class MultiTerminalPerfMetricsTest {
             assertTrue(manager.handleControlPayload(id, allow))
             assertEquals(TerminalSessionState.ACTIVE, pool.get(id)?.sessionState)
         }
-        return Harness(pool, transports, manager)
+        return Harness(pool, transports, manager, clock, requestIds)
     }
+
+    private fun statsPayload(
+        requestId: String,
+        seq: Long,
+        injected: Long = 1L,
+        latencyMs: Long = 20L,
+    ): ByteArray = ControlPacketCodec.Packet(
+        op = ControlPacketCodec.OP_STATS,
+        direction = ControlPacketCodec.Direction.P2A,
+        requestId = requestId,
+        seq = seq,
+        injected = injected,
+        latencyMs = latencyMs,
+        dropped = 0L,
+        badPayload = 0L,
+        badEvent = 0L,
+    ).encode()
 
     private fun Harness.masterSlaveGroup(count: Int = 3) {
         for (i in 1..count) {
@@ -156,5 +178,55 @@ class MultiTerminalPerfMetricsTest {
         val empty = P2AMetrics(nowNs = { 0L }, cpuNs = { 0L })
         assertEquals(0.0, empty.inputSuccessRate(), 0.0)
         assertFalse(empty.meetsInputSuccessRate())
+    }
+
+    @Test
+    fun `NFR 01 collects per-target input seq and gates estimated one-way latency P95`() {
+        val h = harness(3)
+        try {
+            h.masterSlaveGroup(3)
+            val gestures = BroadcastGestureController(h.pool, h.manager)
+            h.clock.set(1_000L)
+            val result = tap(gestures, "dev-1", 500L)
+            assertEquals(BroadcastOutcome.ACCEPTED_BROADCAST, result.outcome)
+            assertEquals(setOf("dev-1", "dev-2", "dev-3"), result.deliveredSeqs.keys)
+            assertTrue(result.deliveredSeqs.values.all { it > 0L })
+
+            // PC 发出 t0=1000ms，t1=1100ms 收到各台 input_stats（rtt=100ms），注入耗时 20ms。
+            h.clock.set(1_100L)
+            val sampler = MultiTerminalPerfMetrics.SyncLatencySampler()
+            for ((deviceId, seq) in result.deliveredSeqs) {
+                assertTrue(
+                    h.manager.handleControlPayload(
+                        deviceId,
+                        statsPayload(h.requestIds.getValue(deviceId), seq, injected = 1L, latencyMs = 20L),
+                    ),
+                )
+                val session = h.manager.session(deviceId) as P2ATerminalSession
+                val stat = session.metrics.latestStat(seq)!!
+                assertEquals(100L, stat.rttMs)
+                assertEquals(20L, stat.latencyMs)
+                val estimate = sampler.recordFromAck(stat.rttMs!!, stat.latencyMs)
+                assertEquals(40.0, estimate, 0.0)
+            }
+            assertEquals(3, sampler.count())
+            assertTrue(sampler.snapshot().all { it == 40.0 })
+            assertFalse("少于 300 样本不得判定达标", sampler.meetsNfr01())
+
+            val passSampler = MultiTerminalPerfMetrics.SyncLatencySampler()
+            repeat(285) { passSampler.recordFromAck(100L, 20L) }
+            repeat(15) { passSampler.recordFromAck(400L, 20L) }
+            assertEquals(300, passSampler.count())
+            assertEquals(40.0, passSampler.estimatedP95Ms(), 0.0)
+            assertTrue(passSampler.meetsNfr01())
+
+            val failSampler = MultiTerminalPerfMetrics.SyncLatencySampler()
+            repeat(284) { failSampler.recordFromAck(100L, 20L) }
+            repeat(16) { failSampler.recordFromAck(400L, 20L) }
+            assertEquals(190.0, failSampler.estimatedP95Ms(), 0.0)
+            assertFalse(failSampler.meetsNfr01())
+        } finally {
+            h.manager.closeAll()
+        }
     }
 }
