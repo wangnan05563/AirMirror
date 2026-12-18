@@ -45,6 +45,8 @@ class MultiTerminalWorkspaceView(
     private val onSyncNotice: (String) -> Unit = {},
     /** FR-27：会话管理器用于周期驱动会话健康检查（>1.5s 滞后 / 3 次超时或 >5s 自动暂停）。 */
     private val sessionManager: TerminalSessionManager? = null,
+    /** FR-17：确认面板点击「开始签到」后的目标终端列表回调（按设备池顺序）。 */
+    private val onBatchStart: (List<String>) -> Unit = {},
 ) : JPanel(BorderLayout(0, 8)) {
 
     val layoutButtons: Map<LayoutMode, JToggleButton>
@@ -58,6 +60,8 @@ class MultiTerminalWorkspaceView(
     val syncStatusLabel: JLabel
     /** FR-28：状态条内的「停止同步」按钮：只关同步广播，保留控制授权与同步组勾选。 */
     val stopSyncButton: JButton
+    /** FR-17：工具栏「批量签到」按钮（描边/浅主色），打开确认面板。 */
+    val batchCheckinButton: JButton
     /** FR-28：工具栏常驻红色「全部停止」按钮：结束全部已授权控制会话并清空同步组。 */
     val stopAllButton: JButton
     val syncGroupPanel: SyncGroupPanel = SyncGroupPanel(
@@ -88,6 +92,14 @@ class MultiTerminalWorkspaceView(
 
     /** 最近一次由空白格打开的添加终端列表对话框。 */
     var lastAddDialog: AddTerminalDialog? = null
+        private set
+
+    /** FR-17：最近一次打开的批量签到确认面板。 */
+    var lastBatchCheckinDialog: BatchCheckinConfirmDialog? = null
+        private set
+
+    /** FR-17：最近一次确认面板点击「开始签到」提交的目标（按设备池顺序）；取消时保持 null。 */
+    var lastBatchStartTargets: List<String>? = null
         private set
 
     /** 最近一次渲染的瓦片覆盖层，按 deviceId 索引，供状态断言与操作回调。 */
@@ -240,6 +252,16 @@ class MultiTerminalWorkspaceView(
             modeButtons[broadcastMode] = modeButton
         }
         syncModeButtons = modeButtons
+
+        batchCheckinButton = JButton("批量签到").apply {
+            name = "batch-checkin"
+            isFocusPainted = false
+            background = Color(0xEFF6FF)
+            foreground = Color(0x1D4ED8)
+            toolTipText = "打开批量签到确认面板（目标终端、内置序列摘要与预计耗时）"
+            addActionListener { openBatchCheckinDialog() }
+        }
+        toolbar.add(batchCheckinButton)
 
         stopAllButton = JButton("全部停止").apply {
             name = "stop-all"
@@ -621,6 +643,22 @@ class MultiTerminalWorkspaceView(
         lastAddDialog = dialog
         dialog.setLocationRelativeTo(this)
         dialog.isVisible = true
+    }
+
+    /** FR-17：构建批量签到确认面板（默认同步组内 ACTIVE 终端，可增删目标）。 */
+    fun buildBatchCheckinDialog(): BatchCheckinConfirmDialog =
+        BatchCheckinConfirmDialog(SwingUtilities.getWindowAncestor(this), pool) { targets ->
+            lastBatchStartTargets = targets
+            onBatchStart(targets)
+        }
+
+    /** FR-17：点击工具栏「批量签到」弹出确认面板。 */
+    fun openBatchCheckinDialog(): BatchCheckinConfirmDialog {
+        val dialog = buildBatchCheckinDialog()
+        lastBatchCheckinDialog = dialog
+        dialog.setLocationRelativeTo(this)
+        dialog.isVisible = true
+        return dialog
     }
 
     private fun emptySlotTile(slotIndex: Int, layout: LayoutMode): JPanel {
