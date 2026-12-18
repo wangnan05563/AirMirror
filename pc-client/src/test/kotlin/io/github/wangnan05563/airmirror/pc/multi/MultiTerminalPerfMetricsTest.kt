@@ -327,4 +327,69 @@ class MultiTerminalPerfMetricsTest {
         memFail.record(10.0, 151.0)
         assertFalse("内存增量峰值越线应失败", memFail.meetsNfr05())
     }
+
+    @Test
+    fun `NFR 06 AC 02 layout switch renders first frame under 15 seconds without restarting sessions`() {
+        val h = harness(9)
+        try {
+            h.masterSlaveGroup(9)
+            val controller = WorkspaceLayoutController(h.pool)
+            val sessionsBefore = (1..9).associate { "dev-$it" to h.manager.session("dev-$it")!! }
+            val visibleEvents = ArrayList<Set<String>>()
+            val observed = WorkspaceLayoutController(
+                pool = h.pool,
+                onVisibleTerminalsChanged = { visibleEvents += it },
+            )
+            h.clearSent()
+
+            val gridStartNs = System.nanoTime()
+            assertTrue(observed.setLayout(LayoutMode.GRID_3X3))
+            val gridElapsedMs = (System.nanoTime() - gridStartNs) / 1_000_000L
+            val gridGate = MultiTerminalPerfMetrics.firstFrameGate(gridElapsedMs)
+            assertTrue("3×3 首帧应在 1.5s 内: ${gridGate.detail} ${gridGate.measured}ms", gridGate.passed)
+            assertEquals(9, observed.visibleTerminalIds().size)
+            assertEquals(MultiTerminalPerfMetrics.NFR06_FIRST_FRAME_MAX_MS, gridGate.threshold.toLong())
+
+            assertTrue(observed.selectTab("dev-4"))
+            val singleStartNs = System.nanoTime()
+            assertTrue(observed.setLayout(LayoutMode.SINGLE_TAB))
+            val singleElapsedMs = (System.nanoTime() - singleStartNs) / 1_000_000L
+            val singleGate = MultiTerminalPerfMetrics.firstFrameGate(singleElapsedMs)
+            assertTrue("单屏首帧应在 1.5s 内: ${singleGate.detail} ${singleGate.measured}ms", singleGate.passed)
+            assertEquals("dev-4", observed.focusedDeviceId())
+            assertEquals(9, observed.visibleTerminalIds().size)
+            val singleQuality = observed.qualityPlan()
+            assertEquals(1, singleQuality.values.count { it.decodeEnabled })
+            assertTrue(singleQuality.getValue("dev-4").fps >= MultiTerminalPerfMetrics.NFR04_FOCUSED_MIN_FPS)
+            assertFalse(observed.showPager)
+
+            // 每次布局切换只回调可见集合，不重建会话对象、不改变授权或同步组、不发控制/重连包。
+            assertTrue(visibleEvents.isNotEmpty())
+            for (i in 1..9) {
+                val id = "dev-$i"
+                assertTrue("$id 会话对象不得重建", sessionsBefore.getValue(id) === h.manager.session(id))
+                assertEquals(TerminalSessionState.ACTIVE, h.manager.session(id)?.state)
+                assertTrue(h.pool.get(id)!!.controllable)
+                assertTrue("$id 布局切换不得发送控制包", h.transports.getValue(id).sent.isEmpty())
+            }
+            assertEquals(9, h.pool.syncMembers().size)
+            assertEquals(SyncRole.MASTER, h.pool.get("dev-1")?.syncRole)
+            assertTrue(h.pool.syncEnabled)
+
+            // 切回 3×3 仍不重启任何会话。
+            assertTrue(observed.setLayout(LayoutMode.GRID_3X3))
+            assertEquals(9, observed.visibleTerminalIds().size)
+            for (i in 1..9) {
+                val id = "dev-$i"
+                assertTrue(sessionsBefore.getValue(id) === h.manager.session(id))
+                assertTrue(h.transports.getValue(id).sent.isEmpty())
+            }
+            assertTrue(controller.setLayout(LayoutMode.SINGLE_TAB))
+            assertTrue(MultiTerminalPerfMetrics.firstFrameGate(1_500L).passed)
+            assertFalse(MultiTerminalPerfMetrics.firstFrameGate(1_501L).passed)
+            assertFalse(MultiTerminalPerfMetrics.firstFrameGate(100L, restartedSessions = 1).passed)
+        } finally {
+            h.manager.closeAll()
+        }
+    }
 }

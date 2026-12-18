@@ -279,4 +279,16 @@ object MultiTerminalPerfMetrics {
 
         fun meetsNfr05(): Boolean = gate().passed
     }
+
+    /**
+     * NFR-06 / AC-02 布局切换或单屏首帧门禁：≤1500ms，且不得重启/重建任何会话。
+     * [restartedSessions] > 0 表示切换过程断开或重建了会话，直接判失败。
+     */
+    fun firstFrameGate(firstFrameMs: Long, restartedSessions: Int = 0): GateResult = GateResult(
+        id = "NFR-06/AC-02",
+        measured = firstFrameMs.toDouble(),
+        threshold = NFR06_FIRST_FRAME_MAX_MS.toDouble(),
+        passed = restartedSessions == 0 && firstFrameMs in 0L..NFR06_FIRST_FRAME_MAX_MS,
+        detail = "restartedSessions=$restartedSessions",
+    )
 }
