@@ -180,6 +180,13 @@ class MultiTerminalWorkflowTest {
         assertEquals(TerminalVisualTone.WARNING, lagging.tone)
         assertEquals(TerminalPrimaryAction.PAUSE_SYNC, lagging.primaryAction)
         assertEquals("主控", lagging.syncLabel)
+        assertEquals("空闲", lagging.batchLabel)
+
+        val batchRunning = TerminalVisualMapper.resolve(
+            base.copy(sessionState = TerminalSessionState.ACTIVE, batchState = BatchTaskState.Running(2, 6)),
+        )
+        assertEquals("执行中 2/6", batchRunning.batchLabel)
+        assertEquals("可控制", batchRunning.statusLabel)
 
         val pausedLag = TerminalVisualMapper.resolve(
             base.copy(sessionState = TerminalSessionState.ACTIVE, lagging = true, syncRole = SyncRole.PAUSED),

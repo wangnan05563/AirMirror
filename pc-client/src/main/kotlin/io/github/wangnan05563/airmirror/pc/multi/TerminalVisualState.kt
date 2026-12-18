@@ -34,6 +34,8 @@ data class TerminalVisualState(
     val primaryAction: TerminalPrimaryAction = TerminalPrimaryAction.NONE,
     val primaryActionLabel: String? = null,
     val syncLabel: String? = null,
+    /** 批量任务态（FR-04 维度③）：与授权态、同步角色正交组合展示。 */
+    val batchLabel: String? = null,
 )
 
 object TerminalVisualMapper {
@@ -111,6 +113,7 @@ object TerminalVisualMapper {
         }
         return base.copy(
             syncLabel = if (syncEnabled || entry.inSyncGroup) entry.syncRole.label else null,
+            batchLabel = entry.batchState.label,
         )
     }
 

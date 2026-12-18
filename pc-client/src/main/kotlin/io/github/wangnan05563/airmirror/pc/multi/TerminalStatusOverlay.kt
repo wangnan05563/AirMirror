@@ -39,7 +39,7 @@ class TerminalStatusOverlay(
     fun render(visual: TerminalVisualState) {
         badgeLabel.text = visual.badge ?: visual.statusLabel
         badgeLabel.foreground = toneColor(visual.tone)
-        val text = listOfNotNull(visual.overlayText ?: visual.statusLabel, visual.syncLabel)
+        val text = listOfNotNull(visual.overlayText ?: visual.statusLabel, visual.syncLabel, visual.batchLabel)
             .distinct()
             .joinToString(" · ")
         messageLabel.text = text
