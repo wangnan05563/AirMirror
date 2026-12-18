@@ -1,0 +1,122 @@
+[listen] port=41523 name=DESKTOP-N204S3J cap=028892
+[p2a] mode=controller 等待 Android 声明 CONTROL_P2A（手机需开启「允许被控制」）
+[code] 028892 ttl=60s
+[qr] airmirror://pair?id=pc-fcfae4c8b9bc04d7&t=028892&n=DESKTOP-N204S3J&h=10.88.165.3&p=41523
+提示：手机「投屏到电脑」填本机 IPv4 与上面的码；首次连接需在防火墙弹窗点「允许访问」。
+[stats] idle code=028892 locked=false
+[p2a] cpu=101.0% p95=0ms n=0 max=0ms videoDrop=0 decodeFail=0 gapMax=0ms state=none peer=
+[stats] idle code=028892 locked=false
+[p2a] cpu=18.3% p95=0ms n=0 max=0ms videoDrop=0 decodeFail=0 gapMax=0ms state=none peer=
+[stats] idle code=028892 locked=false
+[p2a] cpu=0.7% p95=0ms n=0 max=0ms videoDrop=0 decodeFail=0 gapMax=0ms state=none peer=
+[stats] idle code=028892 locked=false
+[p2a] cpu=0.0% p95=0ms n=0 max=0ms videoDrop=0 decodeFail=0 gapMax=0ms state=none peer=
+[stats] idle code=028892 locked=false
+[p2a] cpu=0.0% p95=0ms n=0 max=0ms videoDrop=0 decodeFail=0 gapMax=0ms state=none peer=
+[stats] idle code=028892 locked=false
+[p2a] cpu=0.0% p95=0ms n=0 max=0ms videoDrop=0 decodeFail=0 gapMax=0ms state=none peer=
+[stats] idle code=028892 locked=false
+[p2a] cpu=0.7% p95=0ms n=0 max=0ms videoDrop=0 decodeFail=0 gapMax=0ms state=none peer=
+[stats] idle code=028892 locked=false
+[p2a] cpu=0.7% p95=0ms n=0 max=0ms videoDrop=0 decodeFail=0 gapMax=0ms state=none peer=
+[stats] idle code=028892 locked=false
+[p2a] cpu=0.0% p95=0ms n=0 max=0ms videoDrop=0 decodeFail=0 gapMax=0ms state=none peer=
+[stats] idle code=028892 locked=false
+[p2a] cpu=0.0% p95=0ms n=0 max=0ms videoDrop=0 decodeFail=0 gapMax=0ms state=none peer=
+[auth] peer=SM-G9980 device=am-dfe81453fff84fa7 ver=1 caps=0x13 secure=true
+[p2a] state=requesting 已发送控制请求
+[decode] backend=FfmpegStreamDecoder
+[stats] recv=16 decoded=0 rendered=0 fps=0.0 winFps=0.0 gapMax=0ms gapWin=0ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=5 size=- open=true
+[p2a] cpu=34.6% p95=0ms n=0 max=0ms videoDrop=11 decodeFail=0 gapMax=0ms state=requesting peer=SM-G9980
+[stats] recv=30 decoded=0 rendered=0 fps=0.0 winFps=0.0 gapMax=0ms gapWin=0ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=21 size=- open=true
+[p2a] cpu=1.5% p95=0ms n=0 max=0ms videoDrop=9 decodeFail=0 gapMax=0ms state=requesting peer=SM-G9980
+[stats] recv=44 decoded=0 rendered=0 fps=0.0 winFps=0.0 gapMax=0ms gapWin=0ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=38 size=- open=true
+[p2a] cpu=1.5% p95=0ms n=0 max=0ms videoDrop=6 decodeFail=0 gapMax=0ms state=requesting peer=SM-G9980
+[stats] recv=56 decoded=5 rendered=5 fps=0.7 winFps=2.5 gapMax=0ms gapWin=204ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=true
+[p2a] cpu=16.9% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=0ms state=requesting peer=SM-G9980
+[stats] recv=68 decoded=17 rendered=17 fps=1.9 winFps=5.9 gapMax=0ms gapWin=205ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=true
+[p2a] cpu=6.9% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=0ms state=requesting peer=SM-G9980
+[stats] recv=80 decoded=29 rendered=29 fps=2.6 winFps=6.0 gapMax=0ms gapWin=205ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=true
+[p2a] cpu=8.4% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=0ms state=requesting peer=SM-G9980
+[stats] recv=95 decoded=44 rendered=44 fps=3.4 winFps=7.4 gapMax=0ms gapWin=203ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=true
+[p2a] cpu=6.9% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=0ms state=requesting peer=SM-G9980
+[stats] recv=112 decoded=61 rendered=61 fps=4.0 winFps=8.4 gapMax=0ms gapWin=199ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=true
+[p2a] cpu=13.1% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=0ms state=requesting peer=SM-G9980
+[stats] recv=127 decoded=76 rendered=76 fps=4.4 winFps=7.4 gapMax=0ms gapWin=200ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=true
+[p2a] cpu=11.5% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=0ms state=requesting peer=SM-G9980
+[stats] recv=143 decoded=92 rendered=92 fps=4.8 winFps=7.9 gapMax=0ms gapWin=222ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=true
+[p2a] cpu=5.3% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=0ms state=requesting peer=SM-G9980
+[stats] recv=159 decoded=108 rendered=108 fps=5.1 winFps=7.9 gapMax=0ms gapWin=217ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=true
+[p2a] cpu=10.0% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=0ms state=requesting peer=SM-G9980
+[stats] recv=174 decoded=123 rendered=123 fps=5.3 winFps=7.4 gapMax=0ms gapWin=214ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=true
+[p2a] cpu=8.4% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=0ms state=requesting peer=SM-G9980
+[stats] recv=186 decoded=135 rendered=135 fps=5.3 winFps=6.0 gapMax=0ms gapWin=204ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=true
+[p2a] cpu=6.1% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=0ms state=requesting peer=SM-G9980
+[stats] recv=199 decoded=148 rendered=148 fps=5.4 winFps=6.4 gapMax=0ms gapWin=217ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=true
+[p2a] cpu=8.5% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=0ms state=requesting peer=SM-G9980
+[stats] recv=211 decoded=160 rendered=160 fps=5.5 winFps=5.9 gapMax=0ms gapWin=220ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=true
+[p2a] cpu=9.2% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=0ms state=requesting peer=SM-G9980
+[p2a] state=denied 被拒绝 · timeout
+[stats] recv=229 decoded=178 rendered=178 fps=5.7 winFps=8.8 gapMax=0ms gapWin=206ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=true
+[p2a] cpu=23.7% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=0ms state=denied peer=SM-G9980
+[stats] recv=243 decoded=192 rendered=192 fps=5.8 winFps=6.9 gapMax=0ms gapWin=202ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=true
+[p2a] cpu=4.6% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=0ms state=denied peer=SM-G9980
+[stats] recv=257 decoded=206 rendered=206 fps=5.8 winFps=6.9 gapMax=0ms gapWin=212ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=true
+[p2a] cpu=14.7% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=0ms state=denied peer=SM-G9980
+[stats] recv=269 decoded=218 rendered=218 fps=5.8 winFps=5.9 gapMax=0ms gapWin=205ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=true
+[p2a] cpu=6.9% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=0ms state=denied peer=SM-G9980
+[stats] recv=282 decoded=231 rendered=231 fps=5.9 winFps=6.4 gapMax=0ms gapWin=218ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=true
+[p2a] cpu=30.9% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=0ms state=denied peer=SM-G9980
+[code] 327607 ttl=60s
+[qr] airmirror://pair?id=pc-fcfae4c8b9bc04d7&t=327607&n=DESKTOP-N204S3J&h=10.88.165.3&p=41523
+[stats] recv=294 decoded=243 rendered=243 fps=5.9 winFps=5.9 gapMax=197ms gapWin=214ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=true
+[p2a] cpu=27.7% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=197ms state=denied peer=SM-G9980
+[stats] recv=307 decoded=256 rendered=256 fps=5.9 winFps=6.4 gapMax=221ms gapWin=221ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=true
+[p2a] cpu=5.4% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=221ms state=denied peer=SM-G9980
+[stats] recv=321 decoded=270 rendered=270 fps=5.9 winFps=6.9 gapMax=234ms gapWin=234ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=true
+[p2a] cpu=5.4% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=234ms state=denied peer=SM-G9980
+[stats] recv=334 decoded=283 rendered=283 fps=6.0 winFps=6.4 gapMax=234ms gapWin=215ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=true
+[p2a] cpu=3.8% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=234ms state=denied peer=SM-G9980
+[stats] recv=346 decoded=295 rendered=295 fps=6.0 winFps=5.9 gapMax=234ms gapWin=216ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=true
+[p2a] cpu=5.4% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=234ms state=denied peer=SM-G9980
+[stats] recv=359 decoded=308 rendered=308 fps=6.0 winFps=6.4 gapMax=234ms gapWin=202ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=true
+[p2a] cpu=4.6% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=234ms state=denied peer=SM-G9980
+[stats] recv=371 decoded=320 rendered=320 fps=6.0 winFps=5.9 gapMax=234ms gapWin=212ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=true
+[p2a] cpu=6.9% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=234ms state=denied peer=SM-G9980
+[stats] recv=382 decoded=331 rendered=331 fps=5.9 winFps=5.4 gapMax=234ms gapWin=204ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=true
+[p2a] cpu=3.8% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=234ms state=denied peer=SM-G9980
+[stats] recv=392 decoded=341 rendered=341 fps=5.9 winFps=4.9 gapMax=234ms gapWin=206ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=true
+[p2a] cpu=4.6% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=234ms state=denied peer=SM-G9980
+[stats] recv=402 decoded=351 rendered=351 fps=5.9 winFps=5.0 gapMax=234ms gapWin=220ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=true
+[p2a] cpu=3.8% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=234ms state=denied peer=SM-G9980
+[stats] recv=412 decoded=361 rendered=361 fps=5.9 winFps=4.9 gapMax=234ms gapWin=216ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=true
+[p2a] cpu=2.3% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=234ms state=denied peer=SM-G9980
+[stats] recv=425 decoded=374 rendered=374 fps=5.9 winFps=6.4 gapMax=234ms gapWin=206ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=true
+[p2a] cpu=5.3% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=234ms state=denied peer=SM-G9980
+[stats] recv=437 decoded=386 rendered=386 fps=5.9 winFps=5.9 gapMax=234ms gapWin=206ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=true
+[p2a] cpu=4.6% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=234ms state=denied peer=SM-G9980
+[stats] recv=450 decoded=399 rendered=399 fps=5.9 winFps=6.4 gapMax=234ms gapWin=218ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=true
+[p2a] cpu=14.6% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=234ms state=denied peer=SM-G9980
+[p2a] exit control
+[error] SocketException: Socket closed
+[session] closed peer=SM-G9980 decoded=404 rendered=404
+[stats] recv=455 decoded=404 rendered=404 fps=5.8 winFps=2.5 gapMax=234ms gapWin=202ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=false
+[p2a] cpu=8.4% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=234ms state=denied peer=SM-G9980
+[stats] recv=455 decoded=404 rendered=404 fps=5.6 winFps=0.0 gapMax=234ms gapWin=0ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=false
+[p2a] cpu=0.0% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=234ms state=denied peer=SM-G9980
+[stats] recv=455 decoded=404 rendered=404 fps=5.5 winFps=0.0 gapMax=234ms gapWin=0ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=false
+[p2a] cpu=0.0% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=234ms state=denied peer=SM-G9980
+[stats] recv=455 decoded=404 rendered=404 fps=5.3 winFps=0.0 gapMax=234ms gapWin=0ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=false
+[p2a] cpu=0.7% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=234ms state=denied peer=SM-G9980
+[stats] recv=455 decoded=404 rendered=404 fps=5.2 winFps=0.0 gapMax=234ms gapWin=0ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=false
+[p2a] cpu=0.0% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=234ms state=denied peer=SM-G9980
+[stats] recv=455 decoded=404 rendered=404 fps=5.1 winFps=0.0 gapMax=234ms gapWin=0ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=false
+[p2a] cpu=0.0% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=234ms state=denied peer=SM-G9980
+[stats] recv=455 decoded=404 rendered=404 fps=4.9 winFps=0.0 gapMax=234ms gapWin=0ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=false
+[p2a] cpu=0.0% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=234ms state=denied peer=SM-G9980
+[stats] recv=455 decoded=404 rendered=404 fps=4.8 winFps=0.0 gapMax=234ms gapWin=0ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=false
+[p2a] cpu=0.0% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=234ms state=denied peer=SM-G9980
+[stats] recv=455 decoded=404 rendered=404 fps=4.7 winFps=0.0 gapMax=234ms gapWin=0ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=false
+[p2a] cpu=0.7% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=234ms state=denied peer=SM-G9980
+[stats] recv=455 decoded=404 rendered=404 fps=4.6 winFps=0.0 gapMax=234ms gapWin=0ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=384x852 open=false
+[p2a] cpu=0.0% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=234ms state=denied peer=SM-G9980

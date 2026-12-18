@@ -311,6 +311,7 @@ class PcReceiveEngine(
             metrics = metrics,
             onState = { state, message ->
                 onLine("[p2a] state=${state.label} $message")
+                p2aStatus = message
                 if (state == P2AController.State.STOPPED) window?.markStopped(message) else window?.setStatus(message)
                 if (state == P2AController.State.ACTIVE) {
                     window?.bindController(ctrl)
@@ -413,10 +414,15 @@ class PcReceiveEngine(
 
     @Volatile private var currentStats: SessionStats = SessionStats()
 
+    /** P2A 控制状态文案（请求中/已授权/被拒绝/超时）；视频帧刷新不得把它盖回“已连接”。 */
+    @Volatile private var p2aStatus: String? = null
+
     private fun render(image: BufferedImage, stats: SessionStats): Boolean {
         val win = window ?: return false
+        // 存在 P2A 控制会话时，画面持续到达也只保留控制状态文案；普通投屏才显示“已连接”。
+        val status = p2aWindowStatus(controller != null, p2aStatus, stats.peerName)
         return try {
-            win.showFrame(image, "已连接 · ${stats.peerName}")
+            win.showFrame(image, status)
             true
         } catch (_: Throwable) {
             false
@@ -586,6 +592,10 @@ class PcReceiveEngine(
 }
 
 internal data class PendingVideo(val config: ByteArray, val payload: ByteArray)
+
+/** 视频帧刷新时的窗口状态文案：P2A 会话已产生控制状态时保留控制文案（等待授权/已授权/被拒绝/超时），普通投屏才显示已连接。 */
+internal fun p2aWindowStatus(hasController: Boolean, p2aStatus: String?, peerName: String): String =
+    if (hasController && p2aStatus != null) p2aStatus else "已连接 · $peerName"
 
 /** 有界有序帧队列：解码线程按序消费；旧解码器预热偏慢时保留足够连续帧，只有积压溢出才丢最旧帧。 */
 internal class VideoFrameQueue(private val capacity: Int = 240) {
