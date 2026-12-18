@@ -57,6 +57,15 @@ class WorkspaceLayoutController(
         return changed
     }
 
+    /** FR-15：上移一台终端并持久化顺序（已在首位返回 false）。 */
+    fun moveTerminalUp(deviceId: String): Boolean = pool.moveUp(deviceId)
+
+    /** FR-15：下移一台终端并持久化顺序（已在末位返回 false）。 */
+    fun moveTerminalDown(deviceId: String): Boolean = pool.moveDown(deviceId)
+
+    /** FR-15：按当前顺序紧凑填充格位并持久化；已紧凑时幂等返回 false。 */
+    fun autoArrange(): Boolean = pool.autoArrange()
+
     /** 单屏 Tab 当前聚焦设备；未选中时回退到首台，空池返回 null（FR-10）。 */
     fun focusedDeviceId(): String? {
         val list = entries

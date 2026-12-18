@@ -94,8 +94,12 @@ class TerminalPoolModel(
             if (entries.size >= MAX_TERMINALS) return@synchronized AddTerminalResult.Rejected(POOL_FULL_MESSAGE)
 
             val savedOrder = prefs.order.indexOf(id)
-            val order = savedOrder.takeIf { it >= 0 && entries.values.none { e -> e.order == savedOrder } }
-                ?: nextOrderLocked()
+            // 已保存设备恢复原格位；新设备追加到所有已保存顺序之后，避免先加入的新设备抢占尚未加载设备的格位
+            val order = if (savedOrder >= 0) {
+                savedOrder
+            } else {
+                maxOf(nextOrderLocked(), prefs.order.size)
+            }
             val entry = TerminalEntry(
                 deviceId = id,
                 name = descriptor.name.trim().ifEmpty { host },

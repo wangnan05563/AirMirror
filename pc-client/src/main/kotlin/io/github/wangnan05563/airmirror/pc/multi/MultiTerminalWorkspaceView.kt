@@ -10,7 +10,9 @@ import javax.swing.BorderFactory
 import javax.swing.ButtonGroup
 import javax.swing.JButton
 import javax.swing.JLabel
+import javax.swing.JMenuItem
 import javax.swing.JPanel
+import javax.swing.JPopupMenu
 import javax.swing.JToggleButton
 import javax.swing.SwingConstants
 import javax.swing.SwingUtilities
@@ -32,6 +34,7 @@ class MultiTerminalWorkspaceView(
 ) : JPanel(BorderLayout(0, 8)) {
 
     val layoutButtons: Map<LayoutMode, JToggleButton>
+    val autoArrangeButton: JButton
     val pagerBar: JPanel
     val pagerPrevButton: JButton
     val pagerLabel: JLabel
@@ -98,6 +101,13 @@ class MultiTerminalWorkspaceView(
             buttons[mode] = button
         }
         layoutButtons = buttons
+        autoArrangeButton = JButton("自动排列").apply {
+            name = "auto-arrange"
+            toolTipText = "按当前顺序紧凑填充格位并保存顺序"
+            isFocusPainted = false
+            addActionListener { controller.autoArrange() }
+        }
+        toolbar.add(autoArrangeButton)
 
         pagerPrevButton = JButton(WorkspaceLayoutController.PAGER_PREV_LABEL).apply {
             name = "pager-prev"
@@ -173,12 +183,47 @@ class MultiTerminalWorkspaceView(
 
     private fun terminalTile(entry: TerminalEntry): TerminalTileView {
         val tile = TerminalTileView(
+            onMenu = { deviceId -> showTileMenu(deviceId) },
             onPrimaryAction = { deviceId, action -> onPrimaryAction(deviceId, action) },
         )
         tile.render(entry, pool.syncEnabled)
         tileViews[entry.deviceId] = tile
         tileOverlays[entry.deviceId] = tile.overlay
         return tile
+    }
+
+    /**
+     * 瓦片「⋯」菜单（FR-15）：上移 / 下移调整顺序并持久化；自动排列紧凑填充当前档位格位。
+     * 顺序变化由设备池事件统一刷新视图，无需重建会话。
+     */
+    fun buildTileMenu(deviceId: String): JPopupMenu? {
+        val list = controller.entries
+        val index = list.indexOfFirst { it.deviceId == deviceId }
+        if (index < 0) return null
+        return JPopupMenu().apply {
+            name = "tile-menu-$deviceId"
+            add(JMenuItem("上移").apply {
+                name = "tile-menu-up-$deviceId"
+                isEnabled = index > 0
+                addActionListener { controller.moveTerminalUp(deviceId) }
+            })
+            add(JMenuItem("下移").apply {
+                name = "tile-menu-down-$deviceId"
+                isEnabled = index < list.lastIndex
+                addActionListener { controller.moveTerminalDown(deviceId) }
+            })
+            addSeparator()
+            add(JMenuItem("自动排列").apply {
+                name = "tile-menu-auto-arrange-$deviceId"
+                addActionListener { controller.autoArrange() }
+            })
+        }
+    }
+
+    private fun showTileMenu(deviceId: String) {
+        val menu = buildTileMenu(deviceId) ?: return
+        val anchor = tileViews[deviceId]?.menuButton ?: this
+        menu.show(anchor, 0, anchor.height)
     }
 
     private fun emptySlotButton(slotIndex: Int): JButton = JButton(WorkspaceLayoutController.EMPTY_SLOT_LABEL).apply {
