@@ -31,6 +31,9 @@ class MultiTerminalWorkspaceView(
     private val onPrimaryAction: (deviceId: String, action: TerminalPrimaryAction) -> Unit = { _, _ -> },
     private val syncController: TabSyncController? = null,
     private val onQuickAction: (ControlPacketCodec.InputAction) -> Unit = {},
+    /** FR-16：提供设备池/发现候选时，点击空白格打开选择列表对话框。 */
+    private val deviceCandidateSource: (() -> List<TerminalCandidate>)? = null,
+    private val onRefreshDiscovery: () -> Unit = {},
 ) : JPanel(BorderLayout(0, 8)) {
 
     val layoutButtons: Map<LayoutMode, JToggleButton>
@@ -50,6 +53,16 @@ class MultiTerminalWorkspaceView(
 
     /** 最近一次渲染产生的空格「＋ 添加终端」按钮。 */
     val emptySlotButtons: MutableList<JButton> = ArrayList()
+
+    /** FR-16：最近一次渲染产生的空格剩余格位提示标签（与 [emptySlotButtons] 一一对应）。 */
+    val emptySlotHints: MutableList<JLabel> = ArrayList()
+
+    /** FR-16：最近一次渲染产生的空白格容器（按钮 + 剩余格位提示）。 */
+    val emptySlotTiles: MutableList<JPanel> = ArrayList()
+
+    /** 最近一次由空白格打开的添加终端列表对话框。 */
+    var lastAddDialog: AddTerminalDialog? = null
+        private set
 
     /** 最近一次渲染的瓦片覆盖层，按 deviceId 索引，供状态断言与操作回调。 */
     val tileOverlays: MutableMap<String, TerminalStatusOverlay> = LinkedHashMap()
@@ -144,6 +157,8 @@ class MultiTerminalWorkspaceView(
         layoutButtons[pool.layout]?.isSelected = true
         contentPanel.removeAll()
         emptySlotButtons.clear()
+        emptySlotHints.clear()
+        emptySlotTiles.clear()
         tileOverlays.clear()
         tileViews.clear()
 
@@ -168,7 +183,7 @@ class MultiTerminalWorkspaceView(
             val grid = JPanel(GridLayout(page.layout.rows, page.layout.columns, 8, 8))
             page.slots.forEach { slot ->
                 val entry = slot.terminal
-                grid.add(if (entry != null) terminalTile(entry) else emptySlotButton(slot.indexInPage))
+                grid.add(if (entry != null) terminalTile(entry) else emptySlotTile(slot.indexInPage, page.layout))
             }
             contentPanel.add(grid, BorderLayout.CENTER)
         }
@@ -226,11 +241,46 @@ class MultiTerminalWorkspaceView(
         menu.show(anchor, 0, anchor.height)
     }
 
-    private fun emptySlotButton(slotIndex: Int): JButton = JButton(WorkspaceLayoutController.EMPTY_SLOT_LABEL).apply {
-        name = "empty-slot-$slotIndex"
-        isFocusPainted = false
-        preferredSize = Dimension(160, 120)
-        addActionListener { onAddTerminal(slotIndex) }
-        emptySlotButtons += this
+    /** FR-16：在当前空白格打开设备池/发现列表；未配置候选来源时返回 null。 */
+    fun buildAddTerminalDialog(): AddTerminalDialog? {
+        val source = deviceCandidateSource ?: return null
+        return AddTerminalDialog(SwingUtilities.getWindowAncestor(this), pool, source, onRefreshDiscovery)
+    }
+
+    private fun showAddTerminalDialog() {
+        val dialog = buildAddTerminalDialog() ?: return
+        lastAddDialog = dialog
+        dialog.setLocationRelativeTo(this)
+        dialog.isVisible = true
+    }
+
+    private fun emptySlotTile(slotIndex: Int, layout: LayoutMode): JPanel {
+        val button = JButton(WorkspaceLayoutController.EMPTY_SLOT_LABEL).apply {
+            name = "empty-slot-$slotIndex"
+            isFocusPainted = false
+            toolTipText = "打开设备池/发现列表添加终端"
+            addActionListener {
+                onAddTerminal(slotIndex)
+                if (deviceCandidateSource != null) showAddTerminalDialog()
+            }
+        }
+        val hint = JLabel(controller.emptySlotHint(layout) ?: "").apply {
+            name = "empty-slot-hint-$slotIndex"
+            horizontalAlignment = SwingConstants.CENTER
+            font = font.deriveFont(12f)
+        }
+        emptySlotButtons += button
+        emptySlotHints += hint
+        return JPanel(BorderLayout(0, 4)).apply {
+            name = "empty-slot-tile-$slotIndex"
+            preferredSize = Dimension(160, 120)
+            border = BorderFactory.createCompoundBorder(
+                BorderFactory.createDashedBorder(java.awt.Color(0xE2E8F0.toInt()), 1f, 4f, 4f, true),
+                BorderFactory.createEmptyBorder(4, 4, 4, 4),
+            )
+            add(button, BorderLayout.CENTER)
+            add(hint, BorderLayout.SOUTH)
+            emptySlotTiles += this
+        }
     }
 }

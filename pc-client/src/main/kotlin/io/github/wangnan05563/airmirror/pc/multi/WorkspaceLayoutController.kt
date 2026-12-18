@@ -44,6 +44,13 @@ class WorkspaceLayoutController(
         return page
     }
 
+    /** FR-16：当前网格档位的空格剩余格位提示；单屏 Tab 无网格格位，返回 null。 */
+    fun emptySlotHint(mode: LayoutMode = effectiveLayout): String? =
+        if (mode.isGrid) "${mode.label} 网格剩余格位" else null
+
+    /** 当前页剩余空格数量（单屏 Tab 返回 0）。 */
+    fun remainingEmptySlots(): Int = currentPage()?.slots?.count { it.terminal == null } ?: 0
+
     fun visibleTerminalIds(): Set<String> =
         LayoutEngine.visibleTerminalIds(effectiveLayout, entries, pageIndex)
 
@@ -189,6 +196,7 @@ class WorkspaceLayoutController(
 
     companion object {
         const val EMPTY_SLOT_LABEL = "＋ 添加终端"
+        const val EMPTY_SLOT_HINT_SUFFIX = "网格剩余格位"
         const val PAGER_PREV_LABEL = "◀"
         const val PAGER_NEXT_LABEL = "▶"
 
