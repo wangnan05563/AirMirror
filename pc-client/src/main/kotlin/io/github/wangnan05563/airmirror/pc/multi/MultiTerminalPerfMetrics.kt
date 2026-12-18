@@ -178,4 +178,52 @@ object MultiTerminalPerfMetrics {
 
         fun meetsNfr02(): Boolean = gate().passed
     }
+
+    /** NFR-04 / AC-14 帧率目标：从控 ≥10fps，主控/聚焦瓦片 ≥20fps；不可见瓦片不参与解码帧率判定。 */
+    fun previewFpsThreshold(role: TileQualityRole): Int = when (role) {
+        TileQualityRole.SLAVE -> NFR04_SLAVE_MIN_FPS
+        TileQualityRole.FOCUSED, TileQualityRole.MASTER -> NFR04_FOCUSED_MIN_FPS
+        TileQualityRole.HIDDEN -> 0
+    }
+
+    fun previewFpsGate(role: TileQualityRole, fpsSamples: List<Double>): GateResult {
+        val threshold = previewFpsThreshold(role)
+        val measured = if (fpsSamples.isEmpty()) 0.0 else fpsSamples.sum() / fpsSamples.size
+        return GateResult(
+            id = "NFR-04",
+            measured = measured,
+            threshold = threshold.toDouble(),
+            passed = when (role) {
+                TileQualityRole.HIDDEN -> true
+                else -> fpsSamples.isNotEmpty() && measured >= threshold
+            },
+            detail = "role=$role samples=${fpsSamples.size}",
+        )
+    }
+
+    /** 由帧回调时间戳（毫秒）统计平均帧率；时间跨度不足时返回 0。 */
+    class PreviewFpsSampler(private val capacity: Int = 4096) {
+        private val frameTimesMs = ArrayDeque<Long>()
+
+        fun recordFrame(atMs: Long) {
+            synchronized(frameTimesMs) {
+                if (frameTimesMs.isNotEmpty() && atMs <= frameTimesMs.last()) return
+                if (frameTimesMs.size >= capacity.coerceAtLeast(2)) frameTimesMs.removeFirst()
+                frameTimesMs.addLast(atMs)
+            }
+        }
+
+        fun frameCount(): Int = synchronized(frameTimesMs) { frameTimesMs.size }
+
+        fun fps(): Double = synchronized(frameTimesMs) {
+            if (frameTimesMs.size < 2) return 0.0
+            val spanMs = frameTimesMs.last() - frameTimesMs.first()
+            if (spanMs <= 0L) return 0.0
+            (frameTimesMs.size - 1).toDouble() * 1_000.0 / spanMs.toDouble()
+        }
+
+        fun gate(role: TileQualityRole): GateResult = previewFpsGate(role, listOf(fps()))
+
+        fun meetsNfr04(role: TileQualityRole): Boolean = gate(role).passed
+    }
 }

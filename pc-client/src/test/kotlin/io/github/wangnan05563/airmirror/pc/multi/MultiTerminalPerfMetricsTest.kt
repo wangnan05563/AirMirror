@@ -258,4 +258,49 @@ class MultiTerminalPerfMetricsTest {
         failSampler.recordGroup(listOf(100L, 300L), listOf(10L, 10L))
         assertEquals(190L, MultiTerminalPerfMetrics.crossDeviceRangeMs(listOf(100L, 300L), listOf(10L, 20L)))
     }
+
+    @Test
+    fun `NFR 04 nine-grid quality plan keeps slave fps at least 10 and focused at least 20`() {
+        val h = harness(9)
+        try {
+            h.masterSlaveGroup(9)
+            val layout = WorkspaceLayoutController(h.pool)
+            assertTrue(layout.setLayout(LayoutMode.GRID_3X3))
+            assertTrue(layout.selectTab("dev-2"))
+            val quality = layout.qualityPlan(focusedId = "dev-2")
+            assertEquals(9, quality.size)
+            assertTrue(quality.values.all { it.decodeEnabled })
+            assertTrue(quality.getValue("dev-1").fps >= MultiTerminalPerfMetrics.NFR04_FOCUSED_MIN_FPS)
+            assertTrue(quality.getValue("dev-2").fps >= MultiTerminalPerfMetrics.NFR04_FOCUSED_MIN_FPS)
+            for (i in 3..9) {
+                assertTrue(
+                    "dev-$i 从控帧率应 ≥10fps，实际 ${quality.getValue("dev-$i").fps}",
+                    quality.getValue("dev-$i").fps >= MultiTerminalPerfMetrics.NFR04_SLAVE_MIN_FPS,
+                )
+            }
+            // 切到单屏后只有聚焦 Tab 解码，其余瓦片立即暂停解码（AC-14 资源回落）。
+            assertTrue(layout.setLayout(LayoutMode.SINGLE_TAB))
+            val singleQuality = layout.qualityPlan(focusedId = layout.focusedDeviceId())
+            assertEquals(1, singleQuality.values.count { it.decodeEnabled })
+            assertTrue(singleQuality.getValue("dev-2").fps >= MultiTerminalPerfMetrics.NFR04_FOCUSED_MIN_FPS)
+            assertFalse(singleQuality.getValue("dev-1").decodeEnabled)
+
+            assertTrue(MultiTerminalPerfMetrics.previewFpsGate(TileQualityRole.SLAVE, listOf(10.0, 12.0)).passed)
+            assertFalse(MultiTerminalPerfMetrics.previewFpsGate(TileQualityRole.SLAVE, listOf(8.0, 9.0)).passed)
+            assertFalse(MultiTerminalPerfMetrics.previewFpsGate(TileQualityRole.FOCUSED, listOf(18.0, 19.0)).passed)
+            assertTrue(MultiTerminalPerfMetrics.previewFpsGate(TileQualityRole.FOCUSED, listOf(20.0, 24.0)).passed)
+            assertTrue(MultiTerminalPerfMetrics.previewFpsGate(TileQualityRole.HIDDEN, emptyList()).passed)
+
+            val sampler = MultiTerminalPerfMetrics.PreviewFpsSampler()
+            sampler.recordFrame(0L)
+            sampler.recordFrame(16L)
+            sampler.recordFrame(33L)
+            sampler.recordFrame(50L)
+            assertEquals(60.0, sampler.fps(), 1.0)
+            assertTrue(sampler.meetsNfr04(TileQualityRole.SLAVE))
+            assertTrue(sampler.meetsNfr04(TileQualityRole.MASTER))
+        } finally {
+            h.manager.closeAll()
+        }
+    }
 }
