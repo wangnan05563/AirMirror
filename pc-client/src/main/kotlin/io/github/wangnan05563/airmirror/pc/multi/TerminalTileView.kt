@@ -203,6 +203,14 @@ class TerminalTileView(
     var lastContent: TerminalTileContent? = null
         private set
 
+    /** FR-22：同步开启且该瓦片为可广播成员时显示主色同步描边。 */
+    var syncHighlighted: Boolean = false
+        private set
+
+    /** FR-22/FR-25：同步开启且该台已暂停时显示灰色暂停描边。 */
+    var syncPaused: Boolean = false
+        private set
+
     init {
         border = BorderFactory.createLineBorder(Color(0xD1, 0xD5, 0xDB))
 
@@ -297,6 +305,19 @@ class TerminalTileView(
 
         overlay.render(visual)
         overlay.isVisible = content.overlayText != null
+        syncHighlighted = syncEnabled && content.syncBadge != null
+        syncPaused = syncEnabled && entry.syncRole == SyncRole.PAUSED
+        border = when {
+            syncHighlighted -> BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(Color(0x2563EB), 2),
+                BorderFactory.createEmptyBorder(1, 1, 1, 1),
+            )
+            syncPaused -> BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(Color(0x9CA3AF), 2),
+                BorderFactory.createEmptyBorder(1, 1, 1, 1),
+            )
+            else -> BorderFactory.createLineBorder(Color(0xD1D5DB))
+        }
         revalidate()
         repaint()
     }

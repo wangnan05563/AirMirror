@@ -2,6 +2,7 @@ package io.github.wangnan05563.airmirror.pc.multi
 
 import io.github.wangnan05563.airmirror.protocol.ControlPacketCodec
 import java.awt.BorderLayout
+import java.awt.Color
 import java.awt.Dimension
 import java.awt.FlowLayout
 import java.awt.Font
@@ -34,10 +35,16 @@ class MultiTerminalWorkspaceView(
     /** FR-16：提供设备池/发现候选时，点击空白格打开选择列表对话框。 */
     private val deviceCandidateSource: (() -> List<TerminalCandidate>)? = null,
     private val onRefreshDiscovery: () -> Unit = {},
+    private val syncModeProvider: () -> SyncBroadcastMode = { SyncBroadcastMode.MASTER_SLAVE },
 ) : JPanel(BorderLayout(0, 8)) {
 
     val layoutButtons: Map<LayoutMode, JToggleButton>
     val autoArrangeButton: JButton
+    val syncToggleButton: JToggleButton
+    val syncStateLabel: JLabel
+    val syncStatusBar: JPanel
+    val syncStatusLabel: JLabel
+    val syncGroupPanel: SyncGroupPanel = SyncGroupPanel(pool)
     val pagerBar: JPanel
     val pagerPrevButton: JButton
     val pagerLabel: JLabel
@@ -121,6 +128,40 @@ class MultiTerminalWorkspaceView(
             addActionListener { controller.autoArrange() }
         }
         toolbar.add(autoArrangeButton)
+        syncToggleButton = JToggleButton(SyncUiFormatter.SWITCH_LABEL).apply {
+            name = "sync-toggle"
+            isFocusPainted = false
+            addActionListener {
+                val desired = isSelected
+                val result = pool.setSyncEnabled(desired)
+                if (result is SyncToggleResult.Rejected) {
+                    toolTipText = result.reason
+                }
+                refresh()
+            }
+        }
+        syncStateLabel = JLabel(SyncUiFormatter.SYNC_OFF_SUFFIX).apply {
+            name = "sync-state-label"
+            font = font.deriveFont(12f)
+        }
+        toolbar.add(syncToggleButton)
+        toolbar.add(syncStateLabel)
+
+        syncStatusLabel = JLabel("").apply {
+            name = "sync-status-label"
+            foreground = Color(0x1D4ED8)
+            font = font.deriveFont(Font.BOLD, 12f)
+        }
+        syncStatusBar = JPanel(BorderLayout()).apply {
+            name = "sync-status-bar"
+            background = Color(0xEFF6FF)
+            border = BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(Color(0xBFDBFE)),
+                BorderFactory.createEmptyBorder(5, 10, 5, 10),
+            )
+            add(syncStatusLabel, BorderLayout.CENTER)
+            isVisible = false
+        }
 
         pagerPrevButton = JButton(WorkspaceLayoutController.PAGER_PREV_LABEL).apply {
             name = "pager-prev"
@@ -144,8 +185,16 @@ class MultiTerminalWorkspaceView(
             isVisible = false
         }
 
-        add(toolbar, BorderLayout.NORTH)
+        add(
+            JPanel(BorderLayout(0, 6)).apply {
+                name = "workspace-north"
+                add(toolbar, BorderLayout.NORTH)
+                add(syncStatusBar, BorderLayout.CENTER)
+            },
+            BorderLayout.NORTH,
+        )
         add(contentPanel, BorderLayout.CENTER)
+        add(syncGroupPanel, BorderLayout.EAST)
         add(pagerBar, BorderLayout.SOUTH)
 
         pool.addListener(poolListener)
@@ -192,8 +241,21 @@ class MultiTerminalWorkspaceView(
         pagerLabel.text = controller.pagerLabel
         pagerPrevButton.isEnabled = controller.canGoPrev
         pagerNextButton.isEnabled = controller.canGoNext
+        updateSyncControls()
         contentPanel.revalidate()
         contentPanel.repaint()
+    }
+
+    /** FR-22：刷新工具栏同步开关（禁用原因 tooltip/状态文字）、同步状态条与同步组侧栏。 */
+    private fun updateSyncControls() {
+        val toggle = SyncUiFormatter.toggleState(pool)
+        syncToggleButton.isSelected = pool.syncEnabled
+        syncToggleButton.isEnabled = toggle.canToggle
+        syncToggleButton.toolTipText = toggle.tooltip
+        syncStateLabel.text = toggle.stateLabel
+        syncStatusBar.isVisible = pool.syncEnabled
+        syncStatusLabel.text = if (pool.syncEnabled) SyncUiFormatter.statusText(pool, syncModeProvider()) else ""
+        syncGroupPanel.refresh()
     }
 
     private fun terminalTile(entry: TerminalEntry): TerminalTileView {

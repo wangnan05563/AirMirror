@@ -1,0 +1,232 @@
+package io.github.wangnan05563.airmirror.pc.multi
+
+import java.awt.BorderLayout
+import java.awt.Color
+import java.awt.Dimension
+import java.awt.FlowLayout
+import java.awt.Font
+import javax.swing.BorderFactory
+import javax.swing.BoxLayout
+import javax.swing.JCheckBox
+import javax.swing.JLabel
+import javax.swing.JPanel
+import javax.swing.SwingUtilities
+
+/** 工具栏同步开关的展示状态（FR-22）：是否可切换、禁用原因 tooltip、状态文字。 */
+data class SyncToggleUiState(
+    val canToggle: Boolean,
+    val enabled: Boolean,
+    val stateLabel: String,
+    val tooltip: String?,
+)
+
+/** 同步组列表的一行纯模型（FR-22 / §4.7.3）。 */
+data class SyncGroupRowModel(
+    val entry: TerminalEntry,
+    val checked: Boolean,
+    val checkEnabled: Boolean,
+    val disabledReason: String?,
+    val roleBadge: String?,
+    val roleBadgeVisible: Boolean,
+    val authLabel: String,
+    val showAuthLabel: Boolean,
+)
+
+/** FR-22 同步组/同步开关/状态条文案计算（无头可断言）。 */
+object SyncUiFormatter {
+    const val SYNC_TITLE = "同步组"
+    const val SWITCH_LABEL = "同步操作"
+    const val SYNC_ON_SUFFIX = "已开启"
+    const val SYNC_OFF_SUFFIX = "已关闭"
+
+    fun toggleState(pool: TerminalPoolModel): SyncToggleUiState {
+        val members = pool.syncMembers()
+        if (pool.syncEnabled) {
+            return SyncToggleUiState(
+                canToggle = true,
+                enabled = true,
+                stateLabel = SYNC_ON_SUFFIX,
+                tooltip = "关闭同步操作（停止广播，保留控制授权）",
+            )
+        }
+        val available = members.count { it.controllable && it.syncRole != SyncRole.PAUSED }
+        val canEnable = available >= 2 && members.size >= 2 &&
+            members.all { it.sessionState == TerminalSessionState.ACTIVE && !it.security.restricted }
+        val tip = if (canEnable) {
+            "开启同步操作"
+        } else {
+            "${TerminalPoolModel.SYNC_NEED_TWO_MESSAGE}（当前 $available 台可同步）"
+        }
+        return SyncToggleUiState(canToggle = canEnable, enabled = false, stateLabel = SYNC_OFF_SUFFIX, tooltip = tip)
+    }
+
+    /** 同步状态条文案：主从模式含主控，全广播不显示主控；含暂停计数与仅剩 1 台可广播提示。 */
+    fun statusText(pool: TerminalPoolModel, mode: SyncBroadcastMode): String {
+        val members = pool.syncMembers()
+        val paused = members.count { it.syncRole == SyncRole.PAUSED }
+        val broadcastable = members.count {
+            it.sessionState == TerminalSessionState.ACTIVE && !it.security.restricted && it.syncRole != SyncRole.PAUSED
+        }
+        val base = if (mode == SyncBroadcastMode.ALL_BROADCAST) {
+            "同步中 · 全广播 · 共 ${members.size} 台"
+        } else {
+            val master = members.firstOrNull { it.syncRole == SyncRole.MASTER }?.displayName ?: "—"
+            "同步中 · 共 ${members.size} 台 · 主控：$master · ${mode.label}"
+        }
+        val extras = ArrayList<String>()
+        if (paused > 0) extras += "已暂停 $paused 台"
+        if (broadcastable <= 1) extras += "当前仅 $broadcastable 台可广播成员，恢复其他成员后恢复同步广播"
+        return (listOf(base) + extras).joinToString(" · ")
+    }
+
+    fun rows(pool: TerminalPoolModel): List<SyncGroupRowModel> {
+        val entries = pool.entries()
+        val members = entries.filter { it.syncRole != SyncRole.NOT_IN_GROUP }
+        val memberCount = members.size
+        val syncOn = pool.syncEnabled
+        return entries.map { entry ->
+            val checked = entry.syncRole != SyncRole.NOT_IN_GROUP
+            val denial = entry.security.denialReason()
+            val reason = when {
+                checked -> null
+                denial != null -> denial
+                entry.sessionState != TerminalSessionState.ACTIVE ->
+                    "仅已授权（可控制）终端可加入同步组，当前为${entry.sessionState.label}"
+                memberCount >= TerminalPoolModel.MAX_SYNC_TERMINALS -> TerminalPoolModel.SYNC_FULL_MESSAGE
+                else -> null
+            }
+            val roleText = when (entry.syncRole) {
+                SyncRole.MASTER -> "主控"
+                SyncRole.SLAVE -> "从控"
+                SyncRole.PAUSED -> "已暂停同步"
+                SyncRole.NOT_IN_GROUP -> ""
+            }
+            SyncGroupRowModel(
+                entry = entry,
+                checked = checked,
+                checkEnabled = checked || reason == null,
+                disabledReason = reason,
+                roleBadge = roleText.takeIf { syncOn && it.isNotEmpty() },
+                roleBadgeVisible = syncOn && checked,
+                authLabel = TerminalTileMapper.authHint(entry),
+                showAuthLabel = !syncOn,
+            )
+        }
+    }
+}
+
+/**
+ * FR-22 同步组侧栏：每行复选框 + 状态点 + 名称 + 角色/授权徽标；
+ * 未授权/离线项复选框置灰并给出原因；勾选即加入同步组，取消勾选即摘除。
+ */
+class SyncGroupPanel(private val pool: TerminalPoolModel) : JPanel(BorderLayout(0, 6)) {
+    val titleLabel = JLabel("同步组（0/0）").apply {
+        name = "sync-group-title"
+        font = font.deriveFont(Font.BOLD, 13f)
+    }
+    val rowsContainer = JPanel().apply {
+        name = "sync-group-rows"
+        layout = BoxLayout(this, BoxLayout.Y_AXIS)
+        isOpaque = false
+    }
+    val noticeLabel = JLabel("").apply {
+        name = "sync-group-notice"
+        foreground = Color(0xB45309)
+        font = font.deriveFont(12f)
+    }
+
+    val checkBoxes: MutableMap<String, JCheckBox> = LinkedHashMap()
+    var rowsModel: List<SyncGroupRowModel> = emptyList()
+        private set
+
+    private val poolListener: (TerminalPoolEvent) -> Unit = {
+        SwingUtilities.invokeLater { refresh() }
+    }
+
+    init {
+        name = "sync-group-panel"
+        preferredSize = Dimension(250, 360)
+        border = BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(Color(0xE2E8F0)),
+            BorderFactory.createEmptyBorder(8, 8, 8, 8),
+        )
+        add(titleLabel, BorderLayout.NORTH)
+        add(rowsContainer, BorderLayout.CENTER)
+        add(noticeLabel, BorderLayout.SOUTH)
+        pool.addListener(poolListener)
+        refresh()
+    }
+
+    fun refresh() {
+        rowsModel = SyncUiFormatter.rows(pool)
+        rowsContainer.removeAll()
+        checkBoxes.clear()
+        titleLabel.text = "${SyncUiFormatter.SYNC_TITLE}（${rowsModel.count { it.checked }}/${rowsModel.size}）"
+        for (row in rowsModel) {
+            val entry = row.entry
+            val rowPanel = JPanel(BorderLayout(4, 0)).apply {
+                name = "sync-row-${entry.deviceId}"
+                isOpaque = false
+                border = BorderFactory.createEmptyBorder(2, 0, 2, 0)
+                maximumSize = Dimension(Int.MAX_VALUE, 30)
+            }
+            val check = JCheckBox().apply {
+                name = "sync-check-${entry.deviceId}"
+                isSelected = row.checked
+                isEnabled = row.checkEnabled
+                toolTipText = row.disabledReason ?: if (row.checked) "取消勾选以移出同步组" else "勾选加入同步组"
+                isFocusPainted = false
+            }
+            check.addActionListener {
+                noticeLabel.text = ""
+                if (check.isSelected) {
+                    when (val result = pool.joinSync(entry.deviceId)) {
+                        is SyncMembershipResult.Ok -> Unit
+                        is SyncMembershipResult.Rejected -> noticeLabel.text = result.reason
+                    }
+                } else {
+                    pool.leaveSync(entry.deviceId)
+                }
+                refresh()
+            }
+            val tone = TerminalVisualMapper.resolve(entry, pool.syncEnabled).tone
+            val dot = JLabel("●").apply {
+                foreground = TerminalStatusOverlay.toneColor(tone)
+                font = font.deriveFont(11f)
+            }
+            val nameLabel = JLabel(entry.displayName).apply {
+                name = "sync-name-${entry.deviceId}"
+                font = font.deriveFont(12f)
+            }
+            val badge = JLabel(
+                when {
+                    row.showAuthLabel -> row.authLabel
+                    else -> row.roleBadge.orEmpty()
+                },
+            ).apply {
+                name = "sync-badge-${entry.deviceId}"
+                font = font.deriveFont(Font.BOLD, 11f)
+                foreground = when {
+                    row.showAuthLabel -> Color(0x64748B)
+                    entry.syncRole == SyncRole.PAUSED -> Color(0xB45309)
+                    else -> Color(0x1D4ED8)
+                }
+                isVisible = row.showAuthLabel || row.roleBadgeVisible
+            }
+            rowPanel.add(check, BorderLayout.WEST)
+            rowPanel.add(
+                JPanel(FlowLayout(FlowLayout.LEFT, 4, 0)).apply {
+                    isOpaque = false
+                    add(dot)
+                    add(nameLabel)
+                    add(badge)
+                },
+                BorderLayout.CENTER,
+            )
+            checkBoxes[entry.deviceId] = check
+            rowsContainer.add(rowPanel)
+        }
+        rowsContainer.revalidate()
+        rowsContainer.repaint()
+    }
+}
