@@ -168,10 +168,18 @@ class SingleScreenTabView(
     private val controller: WorkspaceLayoutController,
     private val onAddTerminal: (slotIndex: Int) -> Unit = {},
     private val onPrimaryAction: (deviceId: String, action: TerminalPrimaryAction) -> Unit = { _, _ -> },
+    private val syncController: TabSyncController? = null,
 ) : JPanel(BorderLayout(0, 8)) {
 
     val tabBar: JPanel = JPanel(FlowLayout(FlowLayout.LEFT, 6, 2))
     val contentHost: JPanel = JPanel(BorderLayout())
+    /** 单屏大画面同步联动提示（FR-11：从控被阻止 / 暂停或未入组仅本机执行）。 */
+    val syncNoticeLabel: JLabel = JLabel().apply {
+        name = "single-tab-sync-notice"
+        foreground = Color(0xB45309)
+        border = BorderFactory.createEmptyBorder(0, 6, 2, 6)
+        isVisible = false
+    }
 
     var renderedItems: List<SingleScreenTabItem> = emptyList()
         private set
@@ -192,11 +200,23 @@ class SingleScreenTabView(
         contentHost.name = "single-tab-content"
         add(tabBar, BorderLayout.NORTH)
         add(contentHost, BorderLayout.CENTER)
+        add(syncNoticeLabel, BorderLayout.SOUTH)
         installKeyBindings()
+    }
+
+    /** 处理一次大画面手势：交给同步路由器分发，并把从控阻止/单机提示显示在视图底部（FR-11 / AC-05）。 */
+    fun performGesture(gesture: SyncGesture): SyncDispatchResult? {
+        val sync = syncController ?: return null
+        val result = sync.dispatch(gesture)
+        syncNoticeLabel.text = result.notice.orEmpty()
+        syncNoticeLabel.isVisible = result.notice != null
+        return result
     }
 
     /** 按当前设备池状态重建 Tab 栏与大画面；返回本次渲染的 Tab 标题。 */
     fun refresh(): List<String> {
+        syncNoticeLabel.isVisible = false
+        syncNoticeLabel.text = ""
         tabBar.removeAll()
         contentHost.removeAll()
         tabButtons.clear()
