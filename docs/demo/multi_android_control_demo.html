@@ -678,7 +678,7 @@
           members: DEVICE_SEED.map(s => s.id), // Demo 演示便利：初始预勾选 6 台
           paused: []
         },
-        batch: { running: false, items: [], cancelRequested: false, simulateFailId: null },
+        batch: { running: false, items: [], cancelRequested: false, simulateFailId: null, pausedSync: false },
         modal: null
       };
     }
@@ -800,7 +800,7 @@
         overlay = `<div class="state-overlay">
           <svg class="ic ic-lg"><use href="#i-lock"></use></svg>
           <strong>只读 · 未授权控制</strong>
-          <span>重连后需重新授权才能加入同步组</span>
+          <span>需重新授权控制后才能加入同步组</span>
           <button type="button" class="btn btn-primary" data-action="request-control" data-id="${d.id}">请求控制（演示）</button>
         </div>`;
       }
@@ -877,16 +877,16 @@
       $$('#modeSeg button').forEach(b => {
         b.setAttribute('aria-pressed', String(b.dataset.mode === state.sync.mode));
         b.disabled = modeLocked;
-        b.title = !state.sync.enabled ? '开启同步操作后可切换模式' : state.batch.running ? '批量任务执行中不可切换模式' : '';
+        b.title = state.batch.running ? '批量任务执行中不可切换模式' : !state.sync.enabled ? '开启同步操作后可切换模式' : '';
       });
       const toggle = $('#btnSyncToggle');
       toggle.setAttribute('aria-checked', String(state.sync.enabled));
       $('#syncToggleState').textContent = state.sync.enabled ? '已开启' : '已关闭';
       const validCount = activeMemberIds().length;
-      const toggleDisabled = !state.sync.enabled && (state.batch.running || validCount < 2);
+      const toggleDisabled = state.batch.running || (!state.sync.enabled && validCount < 2);
       toggle.disabled = toggleDisabled;
       toggle.title = toggleDisabled
-        ? (state.batch.running ? '批量任务执行中，请稍候（Alt+S）' : `至少选择 2 台已授权终端才能开启同步（当前 ${validCount} 台）`)
+        ? (state.batch.running ? '批量任务执行中，同步配置已锁定，请稍候（Alt+S）' : `至少选择 2 台已授权终端才能开启同步（当前 ${validCount} 台）`)
         : '开启/关闭同步操作（Alt+S）';
       const perPage = state.layout === 'grid4' ? 4 : 9;
       const pages = Math.max(1, Math.ceil(state.order.length / perPage));
@@ -902,19 +902,30 @@
       if (!state.sync.enabled) { bar.hidden = true; bar.classList.remove('is-paused'); return; }
       bar.hidden = false;
       const batchPaused = state.batch.running;
+      const batch = state.batch;
       bar.classList.toggle('is-paused', batchPaused);
       $('#syncBarTitle').textContent = batchPaused ? '已暂停（批量签到中）' : '同步中';
       const memberCount = state.sync.members.length;
       const master = currentMaster();
       const isMasterMode = state.sync.mode === 'master';
       const pausedCount = state.sync.paused.length;
+      const availableCount = availableBroadcastIds().length;
       $('#syncBarCount').textContent = memberCount;
       $('#syncBarMode').textContent = isMasterMode ? '主从模式' : '全广播模式';
       $('#syncBarMasterWrap').hidden = !isMasterMode;
       $('#syncBarMaster').textContent = master ? master.name : '—';
+      const stopBtn = bar.querySelector('[data-action="stop-sync"]');
+      if (stopBtn) {
+        stopBtn.disabled = state.batch.running;
+        stopBtn.title = state.batch.running ? '批量任务执行中，同步配置已锁定' : '仅关闭同步广播，保留控制授权与同步组勾选';
+      }
       let hint;
       if (batchPaused) {
-        hint = '批量签到进行中，手势广播已暂停，任务结束后自动恢复';
+        hint = batch.pausedSync
+          ? '批量签到进行中，手势广播已暂停，任务结束后自动恢复'
+          : '当前未开启同步操作；批量任务执行期间同步配置锁定，结束后保持关闭';
+      } else if (availableCount < 2) {
+        hint = `当前仅 ${availableCount} 台可广播成员（其余已暂停），恢复其他成员后恢复同步广播；该台仍可单机操作`;
       } else {
         hint = isMasterMode
           ? `在主控「${master ? master.name : '—'}」画面上点击、拖动或滚动，组内可用成员同步执行`
@@ -1039,16 +1050,17 @@
       const member = isMember(d.id);
       const master = state.sync.mode === 'master' && d.id === state.sync.masterId;
       const masterLocked = state.sync.enabled && state.sync.mode === 'master' && master;
+      const batchLocked = state.batch.running;
       const paused = isPaused(d.id);
       const active = deviceState(d) === 'active';
       const showSetMaster = state.sync.enabled && state.sync.mode === 'master' && member;
       const setMasterBtn = showSetMaster
-        ? `<button type="button" role="menuitem" data-action="menu-act" data-act="set-master" data-id="${d.id}" ${active && !paused && !master ? '' : 'disabled'}>${master ? '已是主控' : '设为主控'}</button>`
+        ? `<button type="button" role="menuitem" data-action="menu-act" data-act="set-master" data-id="${d.id}" ${!batchLocked && active && !paused && !master ? '' : 'disabled'}>${master ? '已是主控' : '设为主控'}</button>`
         : '';
       return `<div class="tile-menu" role="menu" data-menu-for="${d.id}">
         ${setMasterBtn}
-        <button type="button" role="menuitem" data-action="menu-act" data-act="toggle-pause" data-id="${d.id}" ${member && state.sync.enabled && !masterLocked ? '' : 'disabled'}>${paused ? '恢复同步' : '暂停同步'}</button>
-        <button type="button" role="menuitem" data-action="menu-act" data-act="toggle-member" data-id="${d.id}" ${member || active ? '' : 'disabled'}>${member ? '移出同步组' : '加入同步组'}</button>
+        <button type="button" role="menuitem" data-action="menu-act" data-act="toggle-pause" data-id="${d.id}" ${!batchLocked && member && state.sync.enabled && !masterLocked ? '' : 'disabled'}>${paused ? '恢复同步' : '暂停同步'}</button>
+        <button type="button" role="menuitem" data-action="menu-act" data-act="toggle-member" data-id="${d.id}" ${!batchLocked && (member || active) ? '' : 'disabled'}>${member ? '移出同步组' : '加入同步组'}</button>
         <hr>
         <button type="button" role="menuitem" data-action="menu-act" data-act="open-single" data-id="${d.id}">单独打开（单屏 Tab）</button>
         <button type="button" role="menuitem" data-action="menu-act" data-act="toggle-online" data-id="${d.id}" class="${d.online ? 'danger' : ''}">${d.online ? '模拟断线' : '重新连接'}</button>
@@ -1094,7 +1106,8 @@
         const member = isMember(id);
         const master = syncOn && member && id === state.sync.masterId && state.sync.mode === 'master';
         const paused = syncOn && member && isPaused(id);
-        const disabled = !member && st !== 'active';
+        const batchLocked = state.batch.running;
+        const disabled = batchLocked || (!member && st !== 'active');
         let tail = '';
         if (syncOn && member) {
           if (master) tail = '<span class="badge badge-master">主控</span>';
@@ -1109,10 +1122,12 @@
         }
         let pauseBtn = '';
         if (syncOn && member) {
-          pauseBtn = `<button type="button" class="mini-btn" data-action="toggle-pause" data-id="${id}" title="${paused ? '恢复同步' : master ? '主控不可暂停' : '暂停同步'}" aria-label="${paused ? '恢复同步' : '暂停同步'}" ${master ? 'disabled' : ''}>${paused ? '▶' : '⏸'}</button>`;
+          const pauseTitle = batchLocked ? '批量任务执行中，同步配置已锁定' : (paused ? '恢复同步' : master ? '主控不可暂停' : '暂停同步');
+          pauseBtn = `<button type="button" class="mini-btn" data-action="toggle-pause" data-id="${id}" title="${pauseTitle}" aria-label="${paused ? '恢复同步' : '暂停同步'}" ${batchLocked || master ? 'disabled' : ''}>${paused ? '▶' : '⏸'}</button>`;
         }
-        const tip = disabled ? (st === 'offline' ? '终端离线，无法加入同步组' : '终端未授权控制，无法加入同步组') : `点击聚焦 ${d.name}`;
-        const checkTitle = disabled ? (st === 'offline' ? '终端离线，无法加入同步组' : '终端未授权控制，无法加入同步组') : '加入 / 移出同步组';
+        const disabledReason = batchLocked ? '批量任务执行中，同步配置已锁定' : (st === 'offline' ? '终端离线，无法加入同步组' : '终端未授权控制，无法加入同步组');
+        const tip = disabled ? disabledReason : `点击聚焦 ${d.name}`;
+        const checkTitle = disabled ? disabledReason : '加入 / 移出同步组';
         return `<li class="sync-item">
           <label class="check-wrap" title="${checkTitle}"><input type="checkbox" data-sync-check data-id="${id}" ${member ? 'checked' : ''} ${disabled ? 'disabled' : ''} aria-label="${d.name} 加入同步组"></label>
           <span class="dot ${st === 'active' ? 'ok' : st === 'readonly' ? 'warn' : 'err'}"></span>
@@ -1218,6 +1233,20 @@
     }
     function clearGestureLockHint() {
       $$('.gesture-lock').forEach(el => el.remove());
+    }
+    function showGestureBusyToast() {
+      const now = performance.now();
+      if (now - lastLockToastAt > 700) {
+        lastLockToastAt = now;
+        toast('当前手势尚未结束，请先抬起指针再操作', 'info');
+      }
+    }
+    /** 手势独占闸门：指针、滚轮、屏幕 Enter、工具栏模拟手势与导航键共用（PRD §4.5.3） */
+    function blockIfGestureActive() {
+      if (!activeGesture) return false;
+      if (state.sync.enabled && state.sync.mode === 'broadcast') showGestureLockHint(activeGesture.sourceId);
+      else showGestureBusyToast();
+      return true;
     }
     function updateLiveFeedback(g, nx, ny, moved) {
       if (!moved) return;
@@ -1350,6 +1379,7 @@
       const screenEl = target.closest('.screen');
       if (!screenEl) return;
       const id = screenEl.dataset.screen;
+      if (blockIfGestureActive()) return;
       const perm = canSourceFrom(id);
       if (!perm.ok) {
         toast(perm.reason, 'warn');
@@ -1360,11 +1390,6 @@
           card.classList.add('shake');
           setTimeout(() => card.classList.remove('shake'), 360);
         }
-        return;
-      }
-      if (activeGesture) {
-        // 手势独占：全广播模式下其余输入被忽略，并在其他瓦片输入区显示「同步操作进行中…」(PRD §4.5.3)
-        if (state.sync.enabled) showGestureLockHint(activeGesture.sourceId);
         return;
       }
       const p = normalizedPos(screenEl, e.clientX, e.clientY);
@@ -1430,6 +1455,7 @@
       if (!screenEl) return;
       if (state.batch.running) return;
       e.preventDefault();
+      if (blockIfGestureActive()) return;
       const id = screenEl.dataset.screen;
       const perm = canSourceFrom(id);
       if (!perm.ok) {
@@ -1447,8 +1473,12 @@
     function onScreenKeydown(e) {
       if (e.key !== 'Enter') return;
       const target = e.target instanceof Element ? e.target : null;
-      const screenEl = target && target.closest ? target.closest('.screen') : null;
+      if (!target || !target.closest) return;
+      // 不拦截屏幕覆盖层内的按钮/输入控件，避免 Enter 同时触发按钮点击与屏幕点击
+      if (target.closest('button, input, a, .tile-menu')) return;
+      const screenEl = target.closest('.screen');
       if (!screenEl) return;
+      if (blockIfGestureActive()) return;
       e.preventDefault();
       const id = screenEl.dataset.screen;
       const perm = canSourceFrom(id);
@@ -1494,6 +1524,7 @@
 
     /** 停止同步：仅关闭广播，保留控制授权与同步组勾选 */
     function stopSync() {
+      if (state.batch.running) { toast('批量任务执行中，同步配置已锁定，请稍候', 'warn'); return; }
       if (!state.sync.enabled) { toast('当前未开启同步操作', 'info'); return; }
       clearAllGestureFeedback();
       state.sync.enabled = false;
@@ -1549,9 +1580,10 @@
       }
       state.sync.enabled = false;
       state.sync.paused = [];
+      state.sync.members = [];
       sessions.forEach(id => { state.devices[id].authorized = false; });
-      addLog(`全部停止：已释放全部手势并向 ${sessions.length} 台发送 control_stop，控制会话结束（被控端回到只读）`, 'warn');
-      toast(`已全部停止：${sessions.length} 台控制会话结束，被控端回到只读`, 'success');
+      addLog(`全部停止：已释放全部手势并向 ${sessions.length} 台发送 control_stop，控制会话结束（被控端回到只读），同步组已清空`, 'warn');
+      toast(`已全部停止：${sessions.length} 台控制会话结束，被控端回到只读；同步组已清空`, 'success');
       render();
     }
 
@@ -1594,6 +1626,7 @@
     }
 
     function onSyncCheck(id, checked) {
+      if (state.batch.running) { toast('批量任务执行中，同步配置已锁定，请稍候', 'warn'); render(); return; }
       const d = state.devices[id];
       if (!d) return;
       if (checked) {
@@ -1637,6 +1670,7 @@
     }
 
     function togglePause(id) {
+      if (state.batch.running) { toast('批量任务执行中，同步配置已锁定，请稍候', 'warn'); return; }
       const d = state.devices[id];
       if (!d) return;
       if (!state.sync.enabled) { toast('请先开启同步操作后再暂停单台', 'warn'); return; }
@@ -1724,6 +1758,11 @@
       const d = state.devices[id];
       openMenuId = null;
       if (!d) { render(); return; }
+      if (state.batch.running && ['set-master', 'toggle-pause', 'toggle-member'].includes(act)) {
+        toast('批量任务执行中，同步配置已锁定，请稍候', 'warn');
+        render();
+        return;
+      }
       if (act === 'set-master') {
         if (!state.sync.enabled || state.sync.mode !== 'master') { toast('仅主从模式可设为主控', 'warn'); render(); return; }
         if (!isMember(id)) { toast('请先将该终端加入同步组', 'warn'); render(); return; }
@@ -1758,6 +1797,7 @@
 
     function simulateGesture(kind) {
       if (state.batch.running) { toast('批量任务执行中，请稍候', 'warn'); return; }
+      if (blockIfGestureActive()) return;
       const sourceId = currentToolbarSourceId();
       if (!sourceId) { toast('没有可用的终端', 'warn'); return; }
       const perm = canSourceFrom(sourceId);
@@ -1767,6 +1807,8 @@
     }
 
     function sendGlobalNav(nav) {
+      if (state.batch.running) { toast('批量任务执行中，请稍候', 'warn'); return; }
+      if (blockIfGestureActive()) return;
       const sourceId = state.activeTab || state.focusedId;
       if (!sourceId) { toast('没有可用的终端', 'warn'); return; }
       const perm = canSourceFrom(sourceId);
@@ -1835,7 +1877,7 @@
       const simFail = !!(state.modal && state.modal.simulateFail);
       return `<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
         <div class="modal-head"><h2 id="modalTitle">批量签到</h2><button type="button" class="icon-btn" data-action="close-modal" aria-label="关闭">✕</button></div>
-        <p class="modal-desc">对选中的终端依次执行内置默认签到序列（演示：打开签到页 → 点击签到，共 2 步）。执行期间自动暂停同步广播，结束后恢复；MVP「成功」= 协议层注入成功，不代表业务页面已完成签到。</p>
+        <p class="modal-desc">对选中的终端依次执行内置默认签到序列（演示：打开签到页 → 点击签到，共 2 步）。执行期间禁止手势广播并锁定同步配置：启动时同步已开启则自动暂停、结束后恢复；未开启则保持关闭。MVP「成功」= 协议层注入成功，不代表业务页面已完成签到。</p>
         <ul class="modal-targets">${rows}</ul>
         <label class="modal-option"><input type="checkbox" data-batch-simulate-fail ${simFail ? 'checked' : ''}><span>演示：模拟 1 台注入失败（用于演示失败汇总与重试）</span></label>
         <p class="modal-desc" id="batchEta">预计耗时约 <strong id="batchEtaVal">${eta}</strong> 秒（演示加速：2 步 × 约 0.6 秒/台）。</p>
@@ -1870,17 +1912,22 @@
     }
 
     function progressModalHTML() {
-      const items = state.batch.items || [];
+      const batch = state.batch;
+      const items = batch.items || [];
       const done = items.filter(x => x.status !== 'waiting' && x.status !== 'running').length;
       const pct = items.length ? Math.round(done / items.length * 100) : 0;
+      const syncDesc = batch.pausedSync
+        ? '同步广播已暂停（状态条显示「已暂停（批量签到中）」），任务结束后自动恢复'
+        : '当前未开启同步操作；任务期间同步配置已锁定，结束后保持关闭、不会自动开启';
+      const canceling = !!batch.cancelRequested;
       return `<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
         <div class="modal-head"><h2 id="modalTitle">正在批量签到</h2><span class="modal-count">${done} / ${items.length}</span></div>
-        <p class="modal-desc">同步广播已暂停（状态条显示「已暂停（批量签到中）」），任务结束后自动恢复；正在按 2 步序列逐台执行。</p>
+        <p class="modal-desc">${syncDesc}；正在按 2 步序列逐台执行。</p>
         <div class="progress"><i style="width:${pct}%"></i></div>
         <ul class="batch-rows" aria-live="polite">${batchRowsHTML()}</ul>
         <div class="modal-foot">
           <span class="modal-count">已完成 ${done} / ${items.length} 台</span>
-          <button type="button" class="btn" data-action="cancel-batch">取消剩余</button>
+          <button type="button" class="btn" data-action="cancel-batch" ${canceling ? 'disabled' : ''}>${canceling ? '正在取消剩余…' : '取消剩余'}</button>
         </div>
       </div>`;
     }
@@ -1943,7 +1990,8 @@
         running: true,
         items: targets.map(id => ({ id, status: 'waiting', step: 0, totalSteps: 2, reason: '' })),
         cancelRequested: false,
-        simulateFailId
+        simulateFailId,
+        pausedSync: state.sync.enabled
       };
       state.batch = batch;
       state.modal = { mode: 'progress' };
@@ -1951,7 +1999,8 @@
       renderModal();
       const cancelBtn = document.querySelector('#modalHost [data-action="cancel-batch"]');
       if (cancelBtn) cancelBtn.focus({ preventScroll: true });
-      addLog(`批量签到开始：共 ${targets.length} 台（内置默认序列 2 步；同步广播已自动暂停）`, 'info');
+      const syncNote = batch.pausedSync ? '同步广播已自动暂停' : '同步未开启，执行期间锁定同步配置';
+      addLog(`批量签到开始：共 ${targets.length} 台（内置默认序列 2 步；${syncNote}）`, 'info');
       runBatch(batch);
     }
 
@@ -1973,12 +2022,18 @@
         if (state.batch !== batch || !batch.running) return;
         batch.running = false;
         const { summary, hasIssue } = buildParts();
+        const hadCancel = batch.items.some(x => x.status === 'cancelled');
+        const syncNote = batch.pausedSync ? '，同步广播已恢复' : '，同步保持关闭';
         state.modal = { mode: 'done' };
+        render();
         renderModal();
-        updateToolbar();
-        updateSyncBar();
-        addLog(`批量签到完成：${summary}（同步广播已恢复）`, hasIssue ? 'warn' : 'ok');
-        toast(`批量签到完成：${summary}`, hasIssue ? 'warn' : 'success');
+        if (hadCancel) {
+          addLog(`批量签到已取消剩余：${summary}${syncNote}`, 'warn');
+          toast(`已取消剩余：${summary}`, 'warn');
+        } else {
+          addLog(`批量签到完成：${summary}${syncNote}`, hasIssue ? 'warn' : 'ok');
+          toast(`批量签到完成：${summary}`, hasIssue ? 'warn' : 'success');
+        }
       };
       const next = () => {
         if (state.batch !== batch || !batch.running) return;
@@ -2028,18 +2083,22 @@
 
     function cancelBatch() {
       const batch = state.batch;
-      if (!batch || !batch.running) return;
+      if (!batch || !batch.running || batch.cancelRequested) return;
       batch.cancelRequested = true;
-      markRemainingCancelled(batch);
-      batch.running = false;
-      const ok = batch.items.filter(x => x.status === 'success').length;
-      const cancelled = batch.items.filter(x => x.status === 'cancelled').length;
-      state.modal = { mode: 'done' };
+      // 未开始终端立即标已取消；执行中终端保留 running，完成当前步骤后在 runBatch 边界收口（不重发后续步骤）
+      batch.items.forEach(it => {
+        if (it.status === 'waiting') {
+          it.status = 'cancelled';
+          it.reason = '用户取消剩余';
+        }
+      });
       renderModal();
       updateToolbar();
       updateSyncBar();
-      addLog(`批量签到已取消剩余：成功 ${ok} 台，已取消 ${cancelled} 台（同步广播已恢复）`, 'warn');
-      toast(`已取消剩余：成功 ${ok} 台，已取消 ${cancelled} 台`, 'warn');
+      const card = document.querySelector('#modalHost .modal-card');
+      if (card) { card.setAttribute('tabindex', '-1'); card.focus({ preventScroll: true }); }
+      addLog('已请求取消剩余：未开始终端已取消，执行中终端完成当前步骤后停止', 'warn');
+      toast('已取消剩余：执行中终端完成当前步骤后停止', 'info');
     }
 
     function retryFailedBatch() {
@@ -2051,7 +2110,8 @@
         running: true,
         items: retryIds.map(id => ({ id, status: 'waiting', step: 0, totalSteps: 2, reason: '' })),
         cancelRequested: false,
-        simulateFailId: null
+        simulateFailId: null,
+        pausedSync: state.sync.enabled
       };
       state.batch = batch;
       state.modal = { mode: 'progress' };
@@ -2059,7 +2119,8 @@
       renderModal();
       const cancelBtn = document.querySelector('#modalHost [data-action="cancel-batch"]');
       if (cancelBtn) cancelBtn.focus({ preventScroll: true });
-      addLog(`重试失败项：共 ${retryIds.length} 台（重新执行完整 2 步序列）`, 'info');
+      const syncNote = batch.pausedSync ? '同步广播已自动暂停' : '同步未开启，执行期间锁定同步配置';
+      addLog(`重试失败项：共 ${retryIds.length} 台（重新执行完整 2 步序列；${syncNote}）`, 'info');
       runBatch(batch);
     }
 
@@ -2095,6 +2156,7 @@
       openMenuId = null;
       modalSelection = [];
       lastWheelAt = 0;
+      lastLockToastAt = 0;
       prevFocusBeforeModal = null;
       modalWasOpen = false;
       renderModal();
