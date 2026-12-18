@@ -246,6 +246,14 @@
     .fx-layer { position: absolute; inset: 0; z-index: 5; pointer-events: none; overflow: hidden; }
     .screen:focus-visible { box-shadow: 0 0 0 3px rgba(37, 99, 235, .55); z-index: 2; }
 
+    /* 全广播模式并发输入锁：其余瓦片输入区的提示（PRD §4.5.3） */
+    .gesture-lock {
+      position: absolute; left: 50%; bottom: 8%; transform: translateX(-50%); z-index: 8;
+      padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 1.4;
+      color: #fff; background: rgba(15, 23, 42, .86); white-space: nowrap; pointer-events: none;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, .28);
+    }
+
     .tile-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 18px; padding: 0 3px; font-size: 12px; color: var(--subtle); white-space: nowrap; }
     .tile-foot .role-hint { color: var(--muted); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 
@@ -681,6 +689,7 @@
     let openMenuId = null;      // 当前展开的瓦片菜单
     let modalSelection = [];    // 批量签到确认面板中勾选的终端
     let lastWheelAt = 0;        // 滚轮事件节流时间戳
+    let lastLockToastAt = 0;    // 「同步操作进行中」toast 节流时间戳
     let modalWasOpen = false;   // 弹窗打开状态（用于关闭后归还焦点）
     let prevFocusBeforeModal = null;
 
@@ -1186,6 +1195,29 @@
       if (activeGesture) { clearLiveFeedback(activeGesture); activeGesture = null; }
       $$('.live-dot').forEach(el => el.remove());
       $$('.swipe-line.live').forEach(el => el.remove());
+      clearGestureLockHint();
+    }
+
+    /** 全广播模式手势独占：在除源之外的瓦片输入区显示「同步操作进行中…」(PRD §4.5.3) */
+    function showGestureLockHint(sourceId) {
+      const srcEls = getScreenEls(sourceId);
+      state.order.forEach(id => {
+        getScreenEls(id).forEach(el => {
+          if (srcEls.indexOf(el) >= 0 || el.querySelector('.gesture-lock')) return;
+          const tip = document.createElement('span');
+          tip.className = 'gesture-lock';
+          tip.textContent = '同步操作进行中…';
+          el.appendChild(tip);
+        });
+      });
+      const now = performance.now();
+      if (now - lastLockToastAt > 700) {
+        lastLockToastAt = now;
+        toast('同步操作进行中，请先抬起当前手势再操作其他终端', 'info');
+      }
+    }
+    function clearGestureLockHint() {
+      $$('.gesture-lock').forEach(el => el.remove());
     }
     function updateLiveFeedback(g, nx, ny, moved) {
       if (!moved) return;
@@ -1330,7 +1362,11 @@
         }
         return;
       }
-      if (activeGesture) return; // 一次只允许一个手势源（手势独占）
+      if (activeGesture) {
+        // 手势独占：全广播模式下其余输入被忽略，并在其他瓦片输入区显示「同步操作进行中…」(PRD §4.5.3)
+        if (state.sync.enabled) showGestureLockHint(activeGesture.sourceId);
+        return;
+      }
       const p = normalizedPos(screenEl, e.clientX, e.clientY);
       const scopeInfo = resolveGestureScope(id);
       activeGesture = {
@@ -1364,6 +1400,7 @@
       const g = activeGesture;
       activeGesture = null;
       clearLiveFeedback(g);
+      clearGestureLockHint();
       const p = normalizedPos(g.screenEl, e.clientX, e.clientY);
       const distPx = Math.hypot(e.clientX - g.startX, e.clientY - g.startY);
       const dt = performance.now() - g.startedAt;
@@ -1381,6 +1418,7 @@
     function onPointerCancel(e) {
       if (!activeGesture || e.pointerId !== activeGesture.pointerId) return;
       clearLiveFeedback(activeGesture);
+      clearGestureLockHint();
       activeGesture = null;
     }
 
