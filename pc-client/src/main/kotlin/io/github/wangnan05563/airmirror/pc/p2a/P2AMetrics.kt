@@ -175,6 +175,17 @@ class P2AMetrics(
 
     fun failedCount(): Long = synchronized(stateLock) { failedCount }
 
+    /** NFR-03：注入成功数 / 已回传统计的注入尝试数；暂无统计时返回 0，不伪造成功率。 */
+    fun inputSuccessRate(): Double = synchronized(stateLock) {
+        val total = injectedCount + failedCount
+        if (total <= 0L) 0.0 else injectedCount.toDouble() / total
+    }
+
+    fun meetsInputSuccessRate(target: Double = 0.99): Boolean = synchronized(stateLock) {
+        val total = injectedCount + failedCount
+        total > 0L && injectedCount.toDouble() / total >= target
+    }
+
     fun lastStatsReceivedAtMs(): Long = synchronized(stateLock) { lastStatsAtMs }
 
     /** 仅清空卡顿相关挂起状态（重连时调用）；累计统计保留供诊断。 */
