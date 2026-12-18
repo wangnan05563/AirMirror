@@ -1,7 +1,6 @@
 package io.github.wangnan05563.airmirror.pc.multi
 
 import java.awt.BorderLayout
-import java.awt.Color
 import java.awt.Dimension
 import java.awt.FlowLayout
 import java.awt.Font
@@ -49,6 +48,9 @@ class MultiTerminalWorkspaceView(
 
     /** 最近一次渲染的瓦片覆盖层，按 deviceId 索引，供状态断言与操作回调。 */
     val tileOverlays: MutableMap<String, TerminalStatusOverlay> = LinkedHashMap()
+
+    /** 最近一次渲染的完整瓦片视图（标题栏/画面区/底部指标/覆盖层），按 deviceId 索引。 */
+    val tileViews: MutableMap<String, TerminalTileView> = LinkedHashMap()
 
     private val contentPanel = JPanel(BorderLayout())
 
@@ -117,6 +119,7 @@ class MultiTerminalWorkspaceView(
         contentPanel.removeAll()
         emptySlotButtons.clear()
         tileOverlays.clear()
+        tileViews.clear()
 
         val page = controller.currentPage()
         if (page == null) {
@@ -151,20 +154,13 @@ class MultiTerminalWorkspaceView(
         contentPanel.repaint()
     }
 
-    private fun terminalTile(entry: TerminalEntry): JPanel {
-        val tile = JPanel(BorderLayout(0, 4)).apply {
-            name = "tile-${entry.deviceId}"
-            border = BorderFactory.createLineBorder(Color(0xD1, 0xD5, 0xDB))
-        }
-        val header = JLabel(entry.displayName).apply {
-            font = font.deriveFont(Font.BOLD, 13f)
-            border = BorderFactory.createEmptyBorder(6, 8, 0, 8)
-        }
-        val overlay = TerminalStatusOverlay { action -> onPrimaryAction(entry.deviceId, action) }
-        overlay.render(TerminalVisualMapper.resolve(entry, pool.syncEnabled))
-        tileOverlays[entry.deviceId] = overlay
-        tile.add(header, BorderLayout.NORTH)
-        tile.add(overlay, BorderLayout.CENTER)
+    private fun terminalTile(entry: TerminalEntry): TerminalTileView {
+        val tile = TerminalTileView(
+            onPrimaryAction = { deviceId, action -> onPrimaryAction(deviceId, action) },
+        )
+        tile.render(entry, pool.syncEnabled)
+        tileViews[entry.deviceId] = tile
+        tileOverlays[entry.deviceId] = tile.overlay
         return tile
     }
 
