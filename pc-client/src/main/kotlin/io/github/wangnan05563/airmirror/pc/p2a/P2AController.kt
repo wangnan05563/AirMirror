@@ -42,6 +42,10 @@ class P2AController(
 
     val isActive: Boolean get() = state == State.ACTIVE
 
+    /** FR-18：当前已发出的最后一条 input seq；批量任务据此等待对应 seq 的 input_stats。 */
+    @Synchronized
+    fun currentInputSeq(): Long = seq
+
     /** 发 control_request；被拒/超时前输入一律不发。 */
     @Synchronized
     fun start(): Boolean {

@@ -144,6 +144,12 @@ class MultiTerminalWorkspaceView(
         Timer(HEALTH_CHECK_INTERVAL_MS) { runHealthCheck() }.apply { isRepeats = true }
     }
 
+    /** FR-18：内置签到序列执行器；由 [runBatchTick]/Swing Timer 周期驱动。 */
+    val batchRunner: BatchCheckinRunner? = sessionManager?.let { BatchCheckinRunner(pool, it) }
+    private val batchTickTimer: Timer? = batchRunner?.let {
+        Timer(BATCH_TICK_INTERVAL_MS) { runBatchTick() }.apply { isRepeats = true }
+    }
+
     private val poolListener: (TerminalPoolEvent) -> Unit = { event ->
         val update = Runnable {
             if (event is TerminalPoolEvent.Notice && event.isUserVisibleNotice()) {
@@ -166,13 +172,20 @@ class MultiTerminalWorkspaceView(
         sessionManager?.checkHealthAll(nowMs)
     }
 
+    /** FR-18：批量签到状态机推进入口；测试可直接传时钟调用，无需等待 Swing Timer。 */
+    fun runBatchTick(nowMs: Long = System.currentTimeMillis()) {
+        batchRunner?.tick(nowMs)
+    }
+
     override fun addNotify() {
         super.addNotify()
         healthCheckTimer?.let { if (!it.isRunning) it.start() }
+        batchTickTimer?.let { if (!it.isRunning) it.start() }
     }
 
     override fun removeNotify() {
         healthCheckTimer?.stop()
+        batchTickTimer?.stop()
         super.removeNotify()
     }
 
@@ -650,6 +663,8 @@ class MultiTerminalWorkspaceView(
         BatchCheckinConfirmDialog(SwingUtilities.getWindowAncestor(this), pool) { targets ->
             lastBatchStartTargets = targets
             onBatchStart(targets)
+            // FR-18：确认后立即启动内置签到序列（逐台/逐步骤状态由 batchRunner 推进）。
+            batchRunner?.start(targets)
         }
 
     /** FR-17：点击工具栏「批量签到」弹出确认面板。 */
@@ -694,5 +709,8 @@ class MultiTerminalWorkspaceView(
     companion object {
         /** FR-27：200ms 周期足以让 1.5s 滞后与 5s 自动暂停在 1s 内呈现与收口。 */
         const val HEALTH_CHECK_INTERVAL_MS = 200
+
+        /** FR-18：批量签到状态机推进周期（统计到达、步骤间隔与超时判定的检查粒度）。 */
+        const val BATCH_TICK_INTERVAL_MS = 50
     }
 }

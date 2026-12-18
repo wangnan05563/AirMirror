@@ -15,17 +15,27 @@ import javax.swing.JLabel
 import javax.swing.JPanel
 import javax.swing.JScrollPane
 
+/** FR-18：内置序列手势（仅回放已授权的 P2A 点击手势，不做截图/OCR 或脚本执行）。 */
+sealed class CheckinGesture {
+    /** 归一化坐标点击（x/y 为 0..1 屏幕比例）。 */
+    data class Tap(val x: Double, val y: Double) : CheckinGesture()
+}
+
 /** FR-18：MVP 内置固定签到序列的步骤摘要（v4.1 才支持录制/自定义）。 */
 data class CheckinStepSummary(
     val index: Int,
     val label: String,
+    val gesture: CheckinGesture? = null,
 )
 
 object BatchCheckinBuiltIn {
-    /** 内置默认签到序列：打开签到页 → 点击签到。 */
+    /**
+     * 内置默认签到序列：打开签到页 → 点击签到。
+     * 两步均为固定归一化点击（底部导航「签到页」入口与页面签到按钮），不含文字输入/脚本/OCR。
+     */
     val STEPS: List<CheckinStepSummary> = listOf(
-        CheckinStepSummary(1, "打开签到页"),
-        CheckinStepSummary(2, "点击签到"),
+        CheckinStepSummary(1, "打开签到页", CheckinGesture.Tap(0.5, 0.82)),
+        CheckinStepSummary(2, "点击签到", CheckinGesture.Tap(0.5, 0.72)),
     )
 
     const val SEQUENCE_NAME: String = "默认签到"

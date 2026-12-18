@@ -45,6 +45,12 @@ interface TerminalSession {
     fun scroll(dy: Int, atNs: Long = System.nanoTime()): Boolean
     fun global(action: ControlPacketCodec.InputAction, atNs: Long = System.nanoTime()): Boolean
 
+    /** FR-18：该会话当前已发出的最后一条 input seq（无输入为 0），供批量任务按步骤核对 input_stats。 */
+    fun currentInputSeq(): Long = 0L
+
+    /** FR-18：读取指定 input seq 对应的有效 input_stats；未收到返回 null。 */
+    fun inputStat(seq: Long): P2AMetrics.InputStat? = null
+
     /** FR-24：流式拖动（越过 8px 阈值后下发 DOWN → MOVE… → UP/CANCEL），供多瓦片同步控制器逐事件广播。 */
     fun dragBegin(x: Double, y: Double, atNs: Long = System.nanoTime()): Boolean = false
     fun dragMove(x: Double, y: Double, atNs: Long = System.nanoTime()): Boolean = false
@@ -235,6 +241,10 @@ class P2ATerminalSession(
         val active = activeControllerForInput() ?: return false
         return active.global(action, atNs)
     }
+
+    override fun currentInputSeq(): Long = synchronized(lock) { controller?.currentInputSeq() ?: 0L }
+
+    override fun inputStat(seq: Long): P2AMetrics.InputStat? = metrics.latestStat(seq)
 
     override fun dragBegin(x: Double, y: Double, atNs: Long): Boolean {
         val active = activeControllerForInput() ?: return false
