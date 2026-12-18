@@ -35,7 +35,8 @@ class FfmpegStreamDecoder(private val ffmpeg: File) : P2AVideoDecoder {
         return try {
             active.process.outputStream.write(annex)
             active.process.outputStream.flush()
-            active.frames.poll(1_000, TimeUnit.MILLISECONDS)
+            // 预热阶段快速喂帧：1 秒阻塞会让 47 帧的 H.264 启动过程拖到 40+ 秒，并连带延迟 CONTROL 回包。
+            active.frames.poll(120, TimeUnit.MILLISECONDS)
         } catch (_: Throwable) {
             stop()
             null

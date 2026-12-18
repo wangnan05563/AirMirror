@@ -55,6 +55,8 @@ class P2AController(
         if (packet.requestId != requestId) return false
         return when (packet.op) {
             ControlPacketCodec.OP_RESULT -> {
+                // 请求超时/已停止后迟到的 allow 不得把状态机重新拉回 ACTIVE。
+                if (state != State.REQUESTING) return true
                 if (packet.allow == true) {
                     transition(State.ACTIVE, "已授权 · ${packet.reason.ifEmpty { "ok" }}")
                 } else {
@@ -63,7 +65,9 @@ class P2AController(
                 true
             }
             ControlPacketCodec.OP_STOP -> {
-                transition(State.STOPPED, "被控端已停止 · ${packet.reason.ifEmpty { "user" }}")
+                if (state == State.REQUESTING || state == State.ACTIVE) {
+                    transition(State.STOPPED, "被控端已停止 · ${packet.reason.ifEmpty { "user" }}")
+                }
                 true
             }
             ControlPacketCodec.OP_STATS -> true

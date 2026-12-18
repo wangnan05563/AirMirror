@@ -5,6 +5,7 @@ import java.awt.Color
 import java.awt.Dimension
 import java.awt.Graphics
 import java.awt.Graphics2D
+import java.awt.GraphicsEnvironment
 import java.awt.RenderingHints
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
@@ -106,6 +107,7 @@ class P2AVideoWindow(private val deviceName: String) : JFrame("远程 Android ·
     private var seq = 0L
     private var stopStartedNs = 0L
     private var stopLatencyMs: Long? = null
+    @Volatile private var stopped = false
 
     /** 工具条导航回调；外部传输层可用 [bindSession] 自动发包，也可在这里接管。 */
     var onNavigate: ((P2AControlAction) -> Unit)? = null
@@ -121,7 +123,6 @@ class P2AVideoWindow(private val deviceName: String) : JFrame("远程 Android ·
     private val dragPoints = ArrayList<Pair<Double, Double>>()
 
     init {
-        minimumSize = Dimension(1024, 720)
         defaultCloseOperation = DISPOSE_ON_CLOSE
         contentPane.layout = BorderLayout()
         contentPane.background = P2AColors.surface
@@ -191,8 +192,26 @@ class P2AVideoWindow(private val deviceName: String) : JFrame("远程 Android ·
             }
         })
         pack()
-        size = Dimension(1024, 720)
-        setLocationRelativeTo(null)
+        fitInitialWindow()
+    }
+
+    /** 默认窗口按可用屏幕收敛并居中，避免 1280×800@150% 等小屏下越界裁掉底部工具条。 */
+    private fun fitInitialWindow() {
+        val bounds = runCatching { GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds }.getOrNull()
+        if (bounds == null || bounds.width <= 0 || bounds.height <= 0) {
+            minimumSize = Dimension(640, 460)
+            size = Dimension(1024, 720)
+            setLocationRelativeTo(null)
+            return
+        }
+        val width = 1024.coerceAtMost((bounds.width - WINDOW_MARGIN * 2).coerceAtLeast(640))
+        val height = 720.coerceAtMost((bounds.height - WINDOW_MARGIN * 2).coerceAtLeast(460))
+        minimumSize = Dimension(minOf(640, width), minOf(460, height))
+        size = Dimension(width, height)
+        setLocation(
+            bounds.x + ((bounds.width - width) / 2).coerceAtLeast(0),
+            bounds.y + ((bounds.height - height) / 2).coerceAtLeast(0),
+        )
     }
 
     /** 绑定当前 P2A 请求；工具条导航/停止将按协议编码后交给传输层。 */
@@ -203,6 +222,7 @@ class P2AVideoWindow(private val deviceName: String) : JFrame("远程 Android ·
         seq = 0L
         stopStartedNs = 0L
         stopLatencyMs = null
+        stopped = false
     }
 
     /** 生产入口：工具条与画面手势统一交给控制器编码，鼠标与按钮共用同一条 seq。 */
@@ -213,6 +233,7 @@ class P2AVideoWindow(private val deviceName: String) : JFrame("远程 Android ·
         seq = 0L
         stopStartedNs = 0L
         stopLatencyMs = null
+        stopped = false
         onPointer = { gesture ->
             when (gesture) {
                 is P2APointerGesture.Tap -> controller.tap(gesture.x, gesture.y, gesture.atNs)
@@ -230,8 +251,8 @@ class P2AVideoWindow(private val deviceName: String) : JFrame("远程 Android ·
             return
         }
         videoView.setFrame(image)
-        setStatus(status)
-        toolbar.reveal()
+        // 停止后的终态文案不能再被后续视频帧的“已连接”覆盖。
+        if (!stopped) setStatus(status)
     }
 
     fun setStatus(status: String) {
@@ -251,13 +272,21 @@ class P2AVideoWindow(private val deviceName: String) : JFrame("远程 Android ·
     }
 
     /** 传输层确认 control_stop 已发/已断链后调用；记录 1 秒验收的真实耗时。 */
-    fun markStopped() {
+    fun markStopped(terminalMessage: String? = null) {
+        stopped = true
         val elapsed = if (stopStartedNs <= 0L) 0L else
             ((System.nanoTime() - stopStartedNs) / 1_000_000L).coerceAtLeast(0L)
         stopLatencyMs = elapsed
-        setStatus(if (elapsed <= 1_000L) "已停止 · ${elapsed}ms" else "已停止 · ${elapsed}ms（超过 1 秒）")
+        val message = terminalMessage ?: if (elapsed <= 1_000L) {
+            "已停止 · ${elapsed}ms"
+        } else {
+            "已停止 · ${elapsed}ms（超过 1 秒）"
+        }
+        setStatus(message)
         toolbar.hideDock()
     }
+
+    internal fun statusText(): String = statusLabel.text
 
     fun lastStopLatencyMs(): Long? = stopLatencyMs
 
@@ -359,5 +388,6 @@ class P2AVideoWindow(private val deviceName: String) : JFrame("远程 Android ·
         const val DRAG_SAMPLE_STEP = 0.01
         const val MAX_DRAG_POINTS = 10
         const val LONG_PRESS_MS = 600L
+        const val WINDOW_MARGIN = 12
     }
 }

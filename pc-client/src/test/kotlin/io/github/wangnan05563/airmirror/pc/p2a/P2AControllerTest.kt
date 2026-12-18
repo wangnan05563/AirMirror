@@ -116,6 +116,31 @@ class P2AControllerTest {
     }
 
     @Test
+    fun `late allow result after timeout does not reactivate request`() {
+        val states = ArrayList<P2AController.State>()
+        val c = P2AController(
+            requestId = "req-0123456789abcdef",
+            nonce = "nonce-0123456789ab",
+            from = "PC-01",
+            sid = "pc-sid",
+            send = { sent += it },
+            metrics = metrics,
+            nowNs = { now },
+            nowMs = { nowMs },
+            onState = { state, _ -> states += state },
+        )
+        c.start()
+        nowMs = 1_000L + P2AController.REQUEST_TIMEOUT_MS + 1L
+        assertTrue(c.checkTimeout())
+        val before = sent.size
+        assertTrue(c.onControlPayload(result(allow = true)))
+        assertEquals(P2AController.State.TIMEOUT, c.state)
+        assertEquals(P2AController.State.TIMEOUT, states.last())
+        assertFalse(c.tap(0.5, 0.5))
+        assertEquals(before, sent.size)
+    }
+
+    @Test
     fun `timeout only fires for a pending request`() {
         val c = controller()
         nowMs = 1_000L

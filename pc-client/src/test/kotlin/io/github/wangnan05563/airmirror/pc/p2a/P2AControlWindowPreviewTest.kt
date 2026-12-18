@@ -6,6 +6,7 @@ import java.awt.image.BufferedImage
 import java.io.File
 import javax.imageio.ImageIO
 import javax.swing.SwingUtilities
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeFalse
@@ -21,6 +22,8 @@ class P2AControlWindowPreviewTest {
         SwingUtilities.invokeAndWait {
             val w = P2AVideoWindow("Pixel 7")
             w.setSize(1024, 720)
+            // 预览窗移出真实桌面，避免共享桌面鼠标移动触发 toolbar.reveal() 干扰自动隐藏计时。
+            w.setLocation(-4000, -4000)
             w.showFrame(fakeFrame(), "已连接 · Android 已授权")
             w.setLatency(42)
             w.isVisible = true
@@ -60,6 +63,33 @@ class P2AControlWindowPreviewTest {
             assertTrue(initial.isFile && initial.length() > 0)
             assertTrue(hidden.isFile && hidden.length() > 0)
             assertTrue(restored.isFile && restored.length() > 0)
+        } finally {
+            SwingUtilities.invokeAndWait { window?.dispose() }
+        }
+    }
+
+    @Test
+    fun `initial window fits screen and stopped status survives later frames`() {
+        assumeFalse(GraphicsEnvironment.isHeadless())
+        var window: P2AVideoWindow? = null
+        try {
+            SwingUtilities.invokeAndWait {
+                val w = P2AVideoWindow("Pixel 7")
+                window = w
+                val bounds = GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
+                val initial = w.bounds
+                assertTrue("初始窗口超出屏幕可用区: $initial vs $bounds", initial.x >= bounds.x && initial.y >= bounds.y)
+                assertTrue(initial.x + initial.width <= bounds.x + bounds.width)
+                assertTrue(initial.y + initial.height <= bounds.y + bounds.height)
+
+                w.showFrame(fakeFrame(), "已连接 · Pixel 7")
+                w.markStopped("已停止 · 12ms")
+                assertFalse("停止后工具条应立即隐藏", w.toolbar.isVisible)
+                // 后续视频帧不得重新唤出工具条（自动隐藏与停止终态都须稳定）。
+                w.showFrame(fakeFrame(), "已连接 · Pixel 7")
+                assertEquals("P2A · 已停止 · 12ms", w.statusText())
+                assertFalse("后续帧不得覆盖停止后的工具条隐藏态", w.toolbar.isVisible)
+            }
         } finally {
             SwingUtilities.invokeAndWait { window?.dispose() }
         }

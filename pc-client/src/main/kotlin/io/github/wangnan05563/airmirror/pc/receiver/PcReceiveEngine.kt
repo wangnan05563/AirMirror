@@ -105,6 +105,7 @@ class PcReceiveEngine(
     @Volatile private var server: ServerSocket? = null
     @Volatile private var window: P2AVideoWindow? = null
     @Volatile private var controller: P2AController? = null
+    @Volatile private var activeConn: PcReceiverConnection? = null
     @Volatile private var advertiser: MdnsAdvertiser? = null
     @Volatile private var qrPage: PairingQrPage? = null
     @Volatile private var soakThread: Thread? = null
@@ -206,7 +207,10 @@ class PcReceiveEngine(
 
     private fun handle(socket: Socket, stats: SessionStats) {
         val conn = PcReceiverConnection(socket)
+        activeConn = conn
         var decoder: P2AVideoDecoder? = null
+        var videoQueue: VideoFrameQueue? = null
+        var videoWorker: Thread? = null
         try {
             val session = conn.acceptSession(
                 deviceName = deviceName,
@@ -231,13 +235,28 @@ class PcReceiveEngine(
             val dec = P2ADecoderFactory.create(preferFfmpeg = true)
             decoder = dec
             onLine("[decode] backend=${dec::class.java.simpleName}")
+            val queue = VideoFrameQueue()
+            videoQueue = queue
+            videoWorker = Thread({ videoPump(dec, queue, stats) }, "airmirror-pc-video").apply {
+                isDaemon = true
+                start()
+            }
             var config: ByteArray? = null
             while (running.get()) {
                 val frame = conn.receive() ?: break
                 when (frame.type) {
                     Protocol.Type.VIDEO -> {
-                        val newConfig = videoFrame(conn, dec, frame, config, stats)
-                        if (newConfig != null) config = newConfig
+                        stats.received.incrementAndGet()
+                        if (frame.flags and Protocol.Flags.CONFIG != 0) {
+                            val newConfig = onVideoConfig(conn, frame, stats, System.nanoTime())
+                            if (newConfig != null) config = newConfig
+                        } else if (frame.flags and Protocol.Flags.CODEC_HEVC != 0) {
+                            stats.hevcSkipped.incrementAndGet()
+                        } else {
+                            // 解码放独立线程：FFmpeg 预热期单帧可阻塞 1 秒，不能卡住同一条 socket 上的 CONTROL 回包。
+                            val cfg = config ?: continue
+                            queue.put(PendingVideo(cfg, frame.payload))
+                        }
                     }
                     Protocol.Type.AUDIO -> {
                         stats.audioFrames.incrementAndGet()
@@ -262,7 +281,10 @@ class PcReceiveEngine(
         } catch (e: Exception) {
             onLine("[error] ${e.javaClass.simpleName}: ${e.message}")
         } finally {
+            if (activeConn === conn) activeConn = null
             stats.open = false
+            videoQueue?.close()
+            runCatching { videoWorker?.join(1_500L) }
             runCatching { conn.send(Protocol.Frame(Protocol.Type.BYE)) }
             runCatching { conn.close() }
             runCatching { decoder?.close() }
@@ -289,7 +311,7 @@ class PcReceiveEngine(
             metrics = metrics,
             onState = { state, message ->
                 onLine("[p2a] state=${state.label} $message")
-                window?.setStatus(message)
+                if (state == P2AController.State.STOPPED) window?.markStopped(message) else window?.setStatus(message)
                 if (state == P2AController.State.ACTIVE) {
                     window?.bindController(ctrl)
                     if (p2aHomeOnce) {
@@ -334,30 +356,25 @@ class PcReceiveEngine(
         }, "airmirror-p2a-soak").apply { isDaemon = true; start() }
     }
 
-    /** 返回新的 config 帧载荷（只在收到 CONFIG 时），供后续切片带上 SPS/PPS。 */
-    private fun videoFrame(
-        conn: PcReceiverConnection,
-        decoder: P2AVideoDecoder,
-        frame: Protocol.Frame,
-        config: ByteArray?,
-        stats: SessionStats,
-    ): ByteArray? {
-        stats.received.incrementAndGet()
-        val now = System.nanoTime()
-        if (frame.flags and Protocol.Flags.CONFIG != 0) return onVideoConfig(conn, frame, stats, now)
-        if (frame.flags and Protocol.Flags.CODEC_HEVC != 0) {
-            stats.hevcSkipped.incrementAndGet()
-            return null
+    /** 解码工作线程：只保留最新待解码帧，慢解码或预热时自动丢弃过期画面，不反压 socket 读线程。 */
+    private fun videoPump(decoder: P2AVideoDecoder, queue: VideoFrameQueue, stats: SessionStats) {
+        while (true) {
+            val work = queue.take() ?: break
+            videoFrame(decoder, work.config, work.payload, stats)
         }
-        if (config == null) return null
+    }
+
+    /** 返回新的 config 帧载荷（只在收到 CONFIG 时），供后续切片带上 SPS/PPS。 */
+    private fun videoFrame(decoder: P2AVideoDecoder, config: ByteArray, payload: ByteArray, stats: SessionStats) {
+        val now = System.nanoTime()
         val image = try {
-            decoder.decode(config, frame.payload)
+            decoder.decode(config, payload)
         } catch (_: Exception) {
             null
         }
         if (image == null) {
             if (stats.decoded.get() < 240) stats.decodeWarmup.incrementAndGet() else stats.decodeFailed.incrementAndGet()
-            return null
+            return
         }
         stats.decoded.incrementAndGet()
         if (stats.decodedSize.isEmpty()) stats.decodedSize = "${image.width}x${image.height}"
@@ -365,7 +382,6 @@ class PcReceiveEngine(
         recordFrameGap(stats, now)
         stats.lastFrameNs = now
         if (render(image, stats)) stats.rendered.incrementAndGet()
-        return null
     }
 
     private fun onVideoConfig(
@@ -498,12 +514,26 @@ class PcReceiveEngine(
         if (window != null) return
         window = try {
             val win = P2AVideoWindow(peerName)
+            win.onStop = { win.markStopped() }
+            win.onExit = {
+                onLine("[p2a] exit control")
+                closeActiveSession()
+                if (window === win) window = null
+            }
             SwingUtilities.invokeLater { win.isVisible = true }
             win
         } catch (_: Throwable) {
             onLine("[warn] 无法创建视频窗口（无图形界面？），改用 --headless 口径只统计")
             null
         }
+    }
+
+    /** 退出远程 Android：先停止控制，再向手机发 BYE 并关会话套接字，让采集端一起收尾。 */
+    private fun closeActiveSession() {
+        runCatching { controller?.stop("user") }
+        val conn = activeConn ?: return
+        runCatching { conn.send(Protocol.Frame(Protocol.Type.BYE)) }
+        runCatching { conn.close() }
     }
 
     override fun close() {
@@ -552,5 +582,43 @@ class PcReceiveEngine(
         } catch (_: Throwable) {
             "pc-" + deviceName.hashCode().toString(16)
         }
+    }
+}
+
+internal data class PendingVideo(val config: ByteArray, val payload: ByteArray)
+
+/** 有界有序帧队列：解码线程按序消费；旧解码器预热偏慢时保留足够连续帧，只有积压溢出才丢最旧帧。 */
+internal class VideoFrameQueue(private val capacity: Int = 240) {
+    private val lock = Object()
+    private val frames = ArrayDeque<PendingVideo>()
+    private var closed = false
+
+    fun put(frame: PendingVideo) = synchronized(lock) {
+        if (closed) return@synchronized
+        if (frames.size >= capacity) frames.removeFirst()
+        frames.addLast(frame)
+        lock.notifyAll()
+    }
+
+    fun take(): PendingVideo? {
+        synchronized(lock) {
+            while (frames.isEmpty() && !closed) {
+                try {
+                    lock.wait()
+                } catch (_: InterruptedException) {
+                    return null
+                }
+            }
+            if (frames.isEmpty()) return null
+            return frames.removeFirst()
+        }
+    }
+
+    internal fun size(): Int = synchronized(lock) { frames.size }
+
+    fun close() = synchronized(lock) {
+        closed = true
+        frames.clear()
+        lock.notifyAll()
     }
 }
