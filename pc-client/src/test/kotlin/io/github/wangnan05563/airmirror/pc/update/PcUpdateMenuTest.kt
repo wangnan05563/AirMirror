@@ -154,8 +154,8 @@ class PcUpdateMenuTest {
         )
         assertTrue("进程还在时必须回到等待标签", script.contains("if not defined running goto run"))
         assertTrue("每轮必须清空 running，否则进程退出后仍会等到超时", script.contains("set \"running=\""))
-        assertTrue("必须从脚本所在目录拉起安装器，避免中文临时目录被 cmd 代码页破坏",
-            script.contains("start \"\" \"%~dp0AirMirror-PC-0.1.0-win-x64-setup.exe\""))
+        assertTrue("必须从脚本所在目录拉起安装器并等待其结束（锁保持到安装完成），避免中文临时目录被 cmd 代码页破坏",
+            script.contains("start \"\" /wait \"%~dp0AirMirror-PC-0.1.0-win-x64-setup.exe\""))
         assertTrue("等待逻辑必须在启动安装器之前", script.indexOf(":wait") < script.indexOf("start \"\""))
         assertTrue("cmd 批处理需要 CRLF", script.contains("\r\n"))
     }
@@ -198,7 +198,7 @@ class PcUpdateMenuTest {
     @Test
     fun `installer wait script escapes percent signs in the file name`() {
         val script = PcInstaller.waitScript(7, "100%-setup.exe")
-        assertTrue(script.contains("start \"\" \"%~dp0100%%-setup.exe\""))
+        assertTrue(script.contains("start \"\" /wait \"%~dp0100%%-setup.exe\""))
         assertTrue("存在性检查同样要转义", script.contains("if not exist \"%~dp0100%%-setup.exe\""))
     }
 

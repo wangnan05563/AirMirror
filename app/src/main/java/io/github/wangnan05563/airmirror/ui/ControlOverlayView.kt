@@ -5,6 +5,8 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
+import android.graphics.drawable.StateListDrawable
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
@@ -18,6 +20,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.widget.TooltipCompat
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.drawable.DrawableCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -80,6 +83,7 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
     private var bannerDragStartRawY = 0f
     private var bannerDragStartOffsetX = 0f
     private var bannerDragStartOffsetY = 0f
+    private var bannerActivePointerId = MotionEvent.INVALID_POINTER_ID
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     private val hideHint = Runnable { hintCard.visibility = View.GONE }
 
@@ -91,8 +95,8 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
         topBar = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            // 2026-12-11 更正：紧贴屏幕顶部，只与左右留 10dp；内边距压到 4dp，尽量少遮挡画面。
-            setPadding(dp(12), dp(4), dp(4), dp(4))
+            // 停止按钮触控区扩到 48dp，视觉圆仍用 InsetDrawable 保持 36dp；纵向 padding 收到 0，横幅总高仍 <=48dp。
+            setPadding(dp(12), 0, dp(4), 0)
             background = rounded(Theme.SCRIM_STRONG, Theme.RADIUS_DIALOG_DP)
         }
         val statusBlock = LinearLayout(context).apply {
@@ -118,15 +122,15 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
         topBar.addView(statusBlock)
 
         stopButton = Button(context).apply {
-            minWidth = dp(36)
-            minHeight = dp(36)
-            minimumWidth = dp(36)
-            minimumHeight = dp(36)
+            minWidth = dp(48)
+            minHeight = dp(48)
+            minimumWidth = dp(48)
+            minimumHeight = dp(48)
             isAllCaps = false
             text = ""
             setPadding(0, 0, 0, 0)
             stateListAnimator = null
-            background = rounded(Theme.DANGER, 18)
+            background = stopButtonBackground()
             A11y.describe(this, ControlUiCopy.stopControlDescription())
             TooltipCompat.setTooltipText(this, ControlUiCopy.stopLabel(state))
             installPressFeedback(this)
@@ -136,8 +140,8 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
                 onStop?.invoke()
             }
         }
-        topBar.addView(stopButton, LinearLayout.LayoutParams(dp(36), dp(36)).apply {
-            marginStart = dp(8)
+        topBar.addView(stopButton, LinearLayout.LayoutParams(dp(48), dp(48)).apply {
+            marginStart = dp(4)
         })
         addView(topBar, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
             leftMargin = dp(10)
@@ -146,12 +150,18 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
         // 端到端控制提示统一支持拖拽：顶部胶囊可在画面内自由移动并夹紧在可用区域内。
         topBar.setOnTouchListener { _, event -> handleBannerTouch(event) }
         addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> clampBannerOffset() }
+        topBar.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
+            if (l != ol || t != ot || r != or || b != ob) clampBannerOffset()
+        }
 
         bottomBar = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setPadding(dp(1), dp(3), dp(3), dp(3))
             background = rounded(Theme.SCRIM, 25)
+        }
+        bottomBar.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
+            if (l != ol || t != ot || r != or || b != ob) clampBannerOffset()
         }
         virtualMouseButton = iconToolButton(
             R.drawable.ic_control_mouse,
@@ -265,23 +275,27 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
 
         // T08745：三键导航/手势条会把底栏按钮下缘吞进系统热区（实测 y≈3088 触发「最近任务」）。
         // 以 navigationBars 与 systemGestures 的较大值上移底栏，提示卡跟着抬，避免互相压住。
-        ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
+        ViewCompat.setOnApplyWindowInsetsListener(this) { v, insets ->
             val navigation = insets.getInsets(
                 WindowInsetsCompat.Type.navigationBars() or WindowInsetsCompat.Type.systemGestures(),
             )
+            var layoutChanged = false
             if (navigation.bottom != bottomInset) {
                 bottomInset = navigation.bottom
                 bottomBarParams.bottomMargin = bottomInset + dp(6)
                 hintCardParams.bottomMargin = bottomInset + dp(58)
                 bottomBar.layoutParams = bottomBarParams
                 hintCard.layoutParams = hintCardParams
+                layoutChanged = true
             }
             val status = insets.getInsets(WindowInsetsCompat.Type.statusBars())
             if (status.top != topInset) {
                 topInset = status.top
                 restoreChipParams.topMargin = topInset + dp(8)
                 restoreChip.layoutParams = restoreChipParams
+                layoutChanged = true
             }
+            if (layoutChanged) v.post { clampBannerOffset() }
             insets
         }
     }
@@ -316,8 +330,8 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
         }
         if (nextStopIcon != stopIconRes) {
             stopIconRes = nextStopIcon
-            // 顶部停止钮是 36dp 小圆，居中补偿要按它的边长算，不能套用底栏 44dp。
-            stopButton.applyToolIcon(nextStopIcon, StatusColors.overlayText(), boxDp = 36)
+            // 顶部停止钮是 48dp 触控容器，背景圆缩进 6dp 保持 36dp 视觉；图标按 48dp 居中。
+            stopButton.applyToolIcon(nextStopIcon, StatusColors.overlayText(), boxDp = 48)
         }
         bottomBar.visibility = if (next.phase == ControlUiPhase.ACTIVE || next.phase == ControlUiPhase.GRANTED) {
             View.VISIBLE
@@ -431,16 +445,18 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 bannerDragging = false
-                bannerDragStartRawX = event.rawX
-                bannerDragStartRawY = event.rawY
-                bannerDragStartOffsetX = bannerOffsetX
-                bannerDragStartOffsetY = bannerOffsetY
+                bannerActivePointerId = event.getPointerId(0)
+                beginBannerDrag(event, 0)
                 return true
             }
 
+            MotionEvent.ACTION_POINTER_DOWN -> return true
+
             MotionEvent.ACTION_MOVE -> {
-                val dx = event.rawX - bannerDragStartRawX
-                val dy = event.rawY - bannerDragStartRawY
+                val index = event.findPointerIndex(bannerActivePointerId)
+                if (index < 0) return true
+                val dx = pointerRawX(event, index) - bannerDragStartRawX
+                val dy = pointerRawY(event, index) - bannerDragStartRawY
                 if (!bannerDragging && kotlin.math.hypot(dx.toDouble(), dy.toDouble()) >= touchSlop) {
                     bannerDragging = true
                 }
@@ -450,15 +466,41 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
                 return true
             }
 
+            MotionEvent.ACTION_POINTER_UP -> {
+                val upIndex = event.actionIndex
+                if (event.getPointerId(upIndex) == bannerActivePointerId) {
+                    // 当前拖拽指抬起即结束本次拖拽，剩余手指不接管，避免横幅跳变。
+                    bannerActivePointerId = MotionEvent.INVALID_POINTER_ID
+                    bannerDragging = false
+                }
+                return true
+            }
+
             MotionEvent.ACTION_UP,
             MotionEvent.ACTION_CANCEL,
             -> {
+                bannerActivePointerId = MotionEvent.INVALID_POINTER_ID
                 bannerDragging = false
                 return true
             }
         }
         return false
     }
+
+    private fun beginBannerDrag(event: MotionEvent, pointerIndex: Int) {
+        bannerDragStartRawX = pointerRawX(event, pointerIndex)
+        bannerDragStartRawY = pointerRawY(event, pointerIndex)
+        bannerDragStartOffsetX = bannerOffsetX
+        bannerDragStartOffsetY = bannerOffsetY
+    }
+
+    private fun pointerRawX(event: MotionEvent, pointerIndex: Int): Float =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) event.getRawX(pointerIndex)
+        else event.getX(pointerIndex) + (event.rawX - event.getX(0))
+
+    private fun pointerRawY(event: MotionEvent, pointerIndex: Int): Float =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) event.getRawY(pointerIndex)
+        else event.getY(pointerIndex) + (event.rawY - event.getY(0))
 
     private fun clampBannerOffset() {
         if (width <= 0 || height <= 0 || topBar.width <= 0 || topBar.height <= 0) return
@@ -471,7 +513,7 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
         val baseLeft = topBar.left.toFloat()
         val baseTop = topBar.top.toFloat()
         val contentLeft = paddingLeft.toFloat()
-        val contentTop = paddingTop.toFloat()
+        val contentTop = maxOf(paddingTop, topInset).toFloat()
         val contentRight = (width - paddingRight).toFloat()
         val contentBottom = (height - paddingBottom).toFloat()
         // 底部工具条可见时，提示条不压住工具条按钮；工具条隐藏后可用区域恢复到底边。
@@ -583,6 +625,44 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
     private fun rounded(color: Int, radiusDp: Int): GradientDrawable = GradientDrawable().apply {
         setColor(color)
         cornerRadius = dp(radiusDp).toFloat()
+    }
+
+    /** 36dp 视觉圆 + 48dp 触控容器；按下/聚焦/禁用均有独立状态，避免静态 drawable 无反馈。 */
+    private fun stopButtonBackground(): InsetDrawable {
+        val radius = dp(18).toFloat()
+        val states = StateListDrawable().apply {
+            addState(
+                intArrayOf(android.R.attr.state_focused),
+                GradientDrawable().apply {
+                    setColor(ColorUtils.blendARGB(Theme.DANGER, Color.WHITE, 0.16f))
+                    cornerRadius = radius
+                    setStroke(dp(2), Theme.TEXT_PRIMARY)
+                },
+            )
+            addState(
+                intArrayOf(android.R.attr.state_pressed),
+                GradientDrawable().apply {
+                    setColor(ColorUtils.blendARGB(Theme.DANGER, Color.BLACK, 0.18f))
+                    cornerRadius = radius
+                },
+            )
+            addState(
+                intArrayOf(android.R.attr.state_enabled),
+                GradientDrawable().apply {
+                    setColor(Theme.DANGER)
+                    cornerRadius = radius
+                },
+            )
+            addState(
+                intArrayOf(),
+                GradientDrawable().apply {
+                    setColor(ColorUtils.setAlphaComponent(Theme.DANGER, 0x66))
+                    cornerRadius = radius
+                },
+            )
+        }
+        val inset = dp(6)
+        return InsetDrawable(states, inset, inset, inset, inset)
     }
 
     private fun dp(value: Int): Int = Theme.dp(context, value)

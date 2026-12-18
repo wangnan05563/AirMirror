@@ -246,6 +246,8 @@ class PcUpdateMenu(
                 PcDownload.download(
                     url = release.asset.url,
                     target = target,
+                    expectedSize = release.asset.sizeBytes.takeIf { it > 0 },
+                    expectedSha256 = release.asset.digest,
                     cancel = { cancelled.get() },
                     onProgress = { read, total -> publish(read to total) },
                 )

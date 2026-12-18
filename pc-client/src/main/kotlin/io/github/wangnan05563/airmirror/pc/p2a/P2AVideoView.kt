@@ -101,12 +101,12 @@ class P2AVideoWindow(private val deviceName: String) : JFrame("远程 Android ·
         preferredSize = Dimension(0, P2AControlToolbar.HEIGHT_DP)
         add(toolbar, BorderLayout.CENTER)
     }
-    private var requestId = ""
-    private var send: ((ByteArray) -> Unit)? = null
-    private var controller: P2AController? = null
+    @Volatile private var requestId = ""
+    @Volatile private var send: ((ByteArray) -> Unit)? = null
+    @Volatile private var controller: P2AController? = null
     private var seq = 0L
-    private var stopStartedNs = 0L
-    private var stopLatencyMs: Long? = null
+    @Volatile private var stopStartedNs = 0L
+    @Volatile private var stopLatencyMs: Long? = null
     @Volatile private var stopped = false
 
     /** 工具条导航回调；外部传输层可用 [bindSession] 自动发包，也可在这里接管。 */
@@ -115,7 +115,7 @@ class P2AVideoWindow(private val deviceName: String) : JFrame("远程 Android ·
     var onExit: (() -> Unit)? = null
 
     /** 画面手势回调；未绑定控制器时为空，鼠标只用于唤出工具条。 */
-    var onPointer: ((P2APointerGesture) -> Unit)? = null
+    @Volatile var onPointer: ((P2APointerGesture) -> Unit)? = null
 
     private var pressPoint: Pair<Double, Double>? = null
     private var pressNs = 0L
@@ -214,11 +214,34 @@ class P2AVideoWindow(private val deviceName: String) : JFrame("远程 Android ·
         )
     }
 
+    /** 复用窗口承接新会话时清掉上一台设备的画面、标题、控制绑定与终态。 */
+    fun resetForSession(peerName: String) {
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater { resetForSession(peerName) }
+            return
+        }
+        title = "远程 Android · $peerName"
+        deviceLabel.text = "远程 Android · ${clip(peerName)}"
+        statusLabel.text = "P2A · 等待画面"
+        latencyLabel.text = "延迟 —"
+        videoView.clear()
+        requestId = ""
+        send = null
+        controller = null
+        onPointer = null
+        seq = 0L
+        stopStartedNs = 0L
+        stopLatencyMs = null
+        stopped = false
+        toolbar.reveal()
+    }
+
     /** 绑定当前 P2A 请求；工具条导航/停止将按协议编码后交给传输层。 */
     fun bindSession(requestId: String, send: (ByteArray) -> Unit) {
         this.requestId = requestId
         this.send = send
         this.controller = null
+        this.onPointer = null
         seq = 0L
         stopStartedNs = 0L
         stopLatencyMs = null
@@ -273,9 +296,14 @@ class P2AVideoWindow(private val deviceName: String) : JFrame("远程 Android ·
 
     /** 传输层确认 control_stop 已发/已断链后调用；记录 1 秒验收的真实耗时。 */
     fun markStopped(terminalMessage: String? = null) {
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater { markStopped(terminalMessage) }
+            return
+        }
         stopped = true
-        val elapsed = if (stopStartedNs <= 0L) 0L else
-            ((System.nanoTime() - stopStartedNs) / 1_000_000L).coerceAtLeast(0L)
+        val started = stopStartedNs
+        val elapsed = if (started <= 0L) 0L else
+            ((System.nanoTime() - started) / 1_000_000L).coerceAtLeast(0L)
         stopLatencyMs = elapsed
         val message = terminalMessage ?: if (elapsed <= 1_000L) {
             "已停止 · ${elapsed}ms"
@@ -286,11 +314,20 @@ class P2AVideoWindow(private val deviceName: String) : JFrame("远程 Android ·
         toolbar.hideDock()
     }
 
-    internal fun statusText(): String = statusLabel.text
+    internal fun statusText(): String {
+        if (!SwingUtilities.isEventDispatchThread()) {
+            var text = ""
+            runCatching { SwingUtilities.invokeAndWait { text = statusLabel.text } }
+            return text
+        }
+        return statusLabel.text
+    }
 
     fun lastStopLatencyMs(): Long? = stopLatencyMs
 
     fun requestControlId(): String = requestId
+
+    fun hasController(): Boolean = controller != null
 
     private fun dispatch(action: P2AControlAction) {
         when (action) {
@@ -349,11 +386,22 @@ class P2AVideoWindow(private val deviceName: String) : JFrame("远程 Android ·
     }
 
     private fun sendStop() {
-        controller?.stop("user")
+        val ctrl = controller
+        if (ctrl != null) {
+            // 停止发包不能阻塞 Swing EDT；状态收口在 stop() 内先行完成，终态由 onState 回写。
+            Thread({ runCatching { ctrl.stop("user") } }, "airmirror-p2a-stop").apply {
+                isDaemon = true
+                start()
+            }
+            return
+        }
         if (requestId.isBlank()) return
         val sink = send ?: return
-        runCatching { P2AControlCommands.stop(requestId) }
-            .onSuccess { bytes -> runCatching { sink(bytes) } }
+        val payload = runCatching { P2AControlCommands.stop(requestId) }.getOrNull() ?: return
+        Thread({ runCatching { sink(payload) } }, "airmirror-p2a-stop").apply {
+            isDaemon = true
+            start()
+        }
     }
 
     private fun header(): JPanel = JPanel(BorderLayout(8, 0)).apply {
@@ -369,9 +417,11 @@ class P2AVideoWindow(private val deviceName: String) : JFrame("远程 Android ·
         add(latencyLabel, BorderLayout.EAST)
     }
 
-    private fun clip(value: String): String {
-        val safe = value.ifBlank { "Android 设备" }
-        return if (safe.length <= 24) safe else safe.take(24)
+    private fun clip(value: String): String = clipCodePoints(value.ifBlank { "Android 设备" }, 24)
+
+    private fun clipCodePoints(value: String, maxCodePoints: Int): String {
+        if (value.codePointCount(0, value.length) <= maxCodePoints) return value
+        return value.substring(0, value.offsetByCodePoints(0, maxCodePoints))
     }
 
     private fun distance(a: Pair<Double, Double>, b: Pair<Double, Double>): Double {

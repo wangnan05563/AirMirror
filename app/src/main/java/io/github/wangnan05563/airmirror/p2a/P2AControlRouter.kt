@@ -62,6 +62,7 @@ class P2AControlRouter(
     private val sink: P2AInputSink,
     private val requestAllowed: () -> Boolean = { true },
 ) {
+    @Synchronized
     fun route(payload: ByteArray): P2ARouteResult {
         val packet = try {
             ControlPacketCodec.decode(payload)

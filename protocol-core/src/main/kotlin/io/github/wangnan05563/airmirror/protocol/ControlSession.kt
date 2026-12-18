@@ -46,12 +46,15 @@ class ControlSessionStateMachine {
     private val usedRequestIds = HashSet<String>()
     private val usedNonces = HashSet<String>()
 
+    @Synchronized
     fun snapshot(): Snapshot = current
 
     /** 只读查询：用于在冷却拦截前区分「重放」与「新请求」。 */
+    @Synchronized
     fun isKnown(requestId: String, nonce: String): Boolean =
         requestId in usedRequestIds || nonce in usedNonces
 
+    @Synchronized
     fun request(
         direction: ControlPacketCodec.Direction,
         requestId: String,
@@ -78,18 +81,21 @@ class ControlSessionStateMachine {
         return Decision(ok = true, state = current.state)
     }
 
+    @Synchronized
     fun grant(requestId: String): Decision = transition(
         expected = State.REQUESTED,
         next = State.GRANTED,
         requestId = requestId,
     )
 
+    @Synchronized
     fun activate(requestId: String): Decision = transition(
         expected = State.GRANTED,
         next = State.ACTIVE,
         requestId = requestId,
     )
 
+    @Synchronized
     fun deny(requestId: String): Decision {
         if (current.state != State.REQUESTED) {
             return staleOrInvalid(requestId)
@@ -97,6 +103,7 @@ class ControlSessionStateMachine {
         return transition(expected = State.REQUESTED, next = State.DENIED, requestId = requestId)
     }
 
+    @Synchronized
     fun stop(requestId: String, direction: ControlPacketCodec.Direction? = null): Decision {
         if (current.state != State.REQUESTED && current.state != State.GRANTED && current.state != State.ACTIVE) {
             return staleOrInvalid(requestId)
@@ -109,11 +116,13 @@ class ControlSessionStateMachine {
         )
     }
 
+    @Synchronized
     fun fail(requestId: String): Decision {
         if (current.state == State.IDLE) return reject(Error.INVALID_STATE)
         return transition(expected = current.state, next = State.ERROR, requestId = requestId)
     }
 
+    @Synchronized
     fun canInject(direction: ControlPacketCodec.Direction, requestId: String): Boolean =
         current.state == State.ACTIVE &&
             current.direction == direction &&

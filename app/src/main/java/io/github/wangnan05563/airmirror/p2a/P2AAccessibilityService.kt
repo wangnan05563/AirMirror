@@ -9,6 +9,8 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Path
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import androidx.annotation.RequiresApi
@@ -82,12 +84,15 @@ class P2AAccessibilityService : AccessibilityService(), P2AInputSink {
     private var overlay: P2AControlOverlayController? = null
     private var pendingRequest: P2ARouteEvent.Request? = null
     private var activeRequest: P2ARouteEvent.Request? = null
+    private var tornDown = false
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     /** 锁屏/息屏监听；只用于停止注入，不恢复授权。 */
     private var screenReceiver: BroadcastReceiver? = null
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        tornDown = false
         connected = true
         val metrics = resources.displayMetrics
         translator = P2AGestureTranslator(metrics.widthPixels, metrics.heightPixels)
@@ -136,16 +141,34 @@ class P2AAccessibilityService : AccessibilityService(), P2AInputSink {
     /** 由传输层拿到 CONTROL payload 后调用；返回错误码供 PC 回写。 */
     fun onControlPayload(payload: ByteArray): String = router.route(payload).error
 
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        overlay?.onConfigurationChanged()
+    }
+
     override fun onRequest(event: P2ARouteEvent.Request) {
-        pendingRequest = event
-        P2AControlInbox.activeRequestId = ""
-        val shown = overlay?.showRequest(event.from) ?: false
-        if (!shown) {
-            // 无障碍浮层加不上时宁可拒绝，也不让用户在没有可见授权的情况下被控。
-            denyPending("error")
-            return
+        runOnMain {
+            if (tornDown) {
+                runCatching { router.deny(event.requestId) }
+                sendResult(event, false, "error")
+                return@runOnMain
+            }
+            pendingRequest = event
+            P2AControlInbox.activeRequestId = ""
+            val current = overlay
+            if (current == null) {
+                denyPending("error")
+                return@runOnMain
+            }
+            current.showRequest(event.from) { shown ->
+                if (shown) {
+                    P2AControlInbox.listener?.onRequest(event)
+                } else {
+                    // 浮层 attach 失败必须立刻拒绝并清掉 REQUESTED，不能把 PC 挂在 35 秒超时上。
+                    denyPending("error")
+                }
+            }
         }
-        P2AControlInbox.listener?.onRequest(event)
     }
 
     override fun onResult(event: P2ARouteEvent.Result) {
@@ -219,39 +242,61 @@ class P2AAccessibilityService : AccessibilityService(), P2AInputSink {
     }
 
     private fun allowPending() {
-        val request = pendingRequest ?: return
-        pendingRequest = null
-        if (!router.authorize(request.requestId)) {
-            overlay?.showTerminal("error")
-            sendResult(request, false, "error")
-            return
+        runOnMain {
+            val request = pendingRequest ?: return@runOnMain
+            pendingRequest = null
+            if (tornDown) {
+                sendResult(request, false, "error")
+                return@runOnMain
+            }
+            val current = overlay
+            if (current == null || !current.showActive(request.from)) {
+                router.deny(request.requestId)
+                current?.showTerminal("error")
+                sendResult(request, false, "error")
+                P2AControlInbox.listener?.onResult(P2ARouteEvent.Result(request.requestId, false, "error"))
+                return@runOnMain
+            }
+            if (!router.authorize(request.requestId)) {
+                current.showTerminal("error")
+                sendResult(request, false, "error")
+                P2AControlInbox.listener?.onResult(P2ARouteEvent.Result(request.requestId, false, "error"))
+                return@runOnMain
+            }
+            activeRequest = request
+            P2AControlInbox.activeRequestId = request.requestId
+            sendResult(request, true, "ok")
+            P2AControlInbox.listener?.onResult(P2ARouteEvent.Result(request.requestId, true, "ok"))
         }
-        activeRequest = request
-        P2AControlInbox.activeRequestId = request.requestId
-        overlay?.showActive(request.from)
-        sendResult(request, true, "ok")
-        P2AControlInbox.listener?.onResult(P2ARouteEvent.Result(request.requestId, true, "ok"))
     }
 
     private fun denyPending(reason: String) {
-        val request = pendingRequest ?: return
-        pendingRequest = null
-        router.deny(request.requestId)
-        overlay?.showTerminal(reason)
-        sendResult(request, false, reason)
-        P2AControlInbox.listener?.onResult(P2ARouteEvent.Result(request.requestId, false, reason))
+        runOnMain {
+            val request = pendingRequest ?: return@runOnMain
+            pendingRequest = null
+            router.deny(request.requestId)
+            overlay?.showTerminal(reason)
+            sendResult(request, false, reason)
+            P2AControlInbox.listener?.onResult(P2ARouteEvent.Result(request.requestId, false, reason))
+        }
     }
 
     private fun localStop() {
-        val request = activeRequest
-        activeRequest = null
-        pendingRequest = null
-        if (request != null) {
-            router.stop(request.requestId, "user")
-            sendStop(request)
+        runOnMain {
+            val request = activeRequest
+            activeRequest = null
+            pendingRequest = null
+            if (request != null) {
+                router.stop(request.requestId, "user")
+                sendStop(request)
+            }
+            P2AControlInbox.activeRequestId = ""
+            overlay?.hide()
         }
-        P2AControlInbox.activeRequestId = ""
-        overlay?.hide()
+    }
+
+    private fun runOnMain(block: () -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) block() else mainHandler.post(block)
     }
 
     private fun sendResult(request: P2ARouteEvent.Request, allow: Boolean, reason: String) {
@@ -287,6 +332,8 @@ class P2AAccessibilityService : AccessibilityService(), P2AInputSink {
     }
 
     private fun teardown() {
+        tornDown = true
+        mainHandler.removeCallbacksAndMessages(null)
         P2AControlInbox.controller = null
         P2AControlInbox.stopper = null
         P2AControlInbox.activeRequestId = ""
@@ -323,14 +370,16 @@ class P2AAccessibilityService : AccessibilityService(), P2AInputSink {
     }
 
     override fun onStop(reason: String) {
-        val wasActive = activeRequest != null
-        activeRequest = null
-        pendingRequest = null
-        // lock 的 control_stop 仍在 onScreenLocked 中发送；其余停止立即失效 requestId。
-        if (reason != "lock") P2AControlInbox.activeRequestId = ""
-        translator?.reset()
-        if (wasActive) overlay?.showTerminal(reason)
-        P2AControlInbox.listener?.onStop(reason)
+        runOnMain {
+            val wasActive = activeRequest != null
+            activeRequest = null
+            pendingRequest = null
+            // lock 的 control_stop 仍在 onScreenLocked 中发送；其余停止立即失效 requestId。
+            if (reason != "lock") P2AControlInbox.activeRequestId = ""
+            translator?.reset()
+            if (wasActive) overlay?.showTerminal(reason)
+            P2AControlInbox.listener?.onStop(reason)
+        }
     }
 
     override fun onStats(event: P2ARouteEvent.Stats) = Unit

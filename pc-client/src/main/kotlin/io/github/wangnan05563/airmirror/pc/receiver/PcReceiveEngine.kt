@@ -205,9 +205,10 @@ class PcReceiveEngine(
         page?.update(link, image)
     }
 
+    private val sessionLock = Any()
+
     private fun handle(socket: Socket, stats: SessionStats) {
         val conn = PcReceiverConnection(socket)
-        activeConn = conn
         var decoder: P2AVideoDecoder? = null
         var videoQueue: VideoFrameQueue? = null
         var videoWorker: Thread? = null
@@ -219,6 +220,22 @@ class PcReceiveEngine(
                 supportedCapabilities = Handshake.Capability.VIDEO_H264 or Handshake.Capability.AUDIO_AAC or
                     if (p2a) Handshake.Capability.CONTROL_P2A else 0,
             )
+            val claimed = synchronized(sessionLock) {
+                if (activeConn != null && activeConn !== conn) {
+                    false
+                } else {
+                    activeConn = conn
+                    controller = null
+                    p2aStatus = null
+                    true
+                }
+            }
+            if (!claimed) {
+                onLine("[warn] 已有投屏/控制会话，拒绝并发连接 peer=${session.peerName}")
+                runCatching { conn.close() }
+                stats.open = false
+                return
+            }
             stats.authNs = System.nanoTime()
             stats.peerName = session.peerName
             stats.deviceId = session.deviceId
@@ -256,7 +273,7 @@ class PcReceiveEngine(
                         } else {
                             // 解码放独立线程：FFmpeg 预热期单帧可阻塞 1 秒，不能卡住同一条 socket 上的 CONTROL 回包。
                             val cfg = config ?: continue
-                            queue.put(PendingVideo(cfg, frame.payload))
+                            queue.put(PendingVideo(cfg, frame.payload, frame.flags, System.nanoTime()))
                         }
                     }
                     Protocol.Type.AUDIO -> {
@@ -286,12 +303,13 @@ class PcReceiveEngine(
             // 进程被杀/系统回收时对端来不及发 control_stop：本端按断链立即收口，窗口不能停在“已授权”。
             if (sessionController != null && controller === sessionController) {
                 runCatching { sessionController.onPeerDisconnected("disconnected") }
+                controller = null
             }
             stats.open = false
             videoQueue?.close()
-            runCatching { videoWorker?.join(1_500L) }
             runCatching { conn.send(Protocol.Frame(Protocol.Type.BYE)) }
             runCatching { conn.close() }
+            runCatching { videoWorker?.join(1_500L) }
             runCatching { decoder?.close() }
             onLine("[session] closed peer=${stats.peerName} decoded=${stats.decoded.get()} rendered=${stats.rendered.get()}")
         }
@@ -523,10 +541,14 @@ class PcReceiveEngine(
 
     fun openWindow(peerName: String) {
         if (headless) return
-        if (window != null) return
+        val existing = window
+        if (existing != null) {
+            existing.resetForSession(peerName)
+            return
+        }
         window = try {
             val win = P2AVideoWindow(peerName)
-            win.onStop = { win.markStopped() }
+            win.onStop = { if (!win.hasController()) win.markStopped() }
             win.onExit = {
                 onLine("[p2a] exit control")
                 closeActiveSession()
@@ -542,20 +564,33 @@ class PcReceiveEngine(
 
     /** 退出远程 Android：先停止控制，再向手机发 BYE 并关会话套接字，让采集端一起收尾。 */
     private fun closeActiveSession() {
-        runCatching { controller?.stop("user") }
-        val conn = activeConn ?: return
-        runCatching { conn.send(Protocol.Frame(Protocol.Type.BYE)) }
-        runCatching { conn.close() }
+        val ctrl = controller
+        val conn = activeConn
+        if (ctrl == null && conn == null) return
+        Thread({
+            runCatching { ctrl?.stop("user") }
+            if (conn != null) {
+                runCatching { conn.send(Protocol.Frame(Protocol.Type.BYE)) }
+                runCatching { conn.close() }
+            }
+        }, "airmirror-pc-close-session").apply {
+            isDaemon = true
+            start()
+        }
     }
 
     override fun close() {
         running.set(false)
         runCatching { controller?.stop("close") }
         controller = null
+        p2aStatus = null
         if (p2a) emitP2AMetrics(sessions.lastOrNull())
         runCatching { server?.close() }
         runCatching { advertiser?.close() }
         advertiser = null
+        val conn = activeConn
+        activeConn = null
+        runCatching { conn?.close() }
         runCatching { window?.dispose() }
         window = null
         qrPage?.closeQuietly()
@@ -597,21 +632,66 @@ class PcReceiveEngine(
     }
 }
 
-internal data class PendingVideo(val config: ByteArray, val payload: ByteArray)
+internal data class PendingVideo(
+    val config: ByteArray,
+    val payload: ByteArray,
+    val flags: Int = 0,
+    val enqueuedAtNs: Long = System.nanoTime(),
+) {
+    val isKeyFrame: Boolean get() = flags and Protocol.Flags.KEY_FRAME != 0
+}
 
 /** 视频帧刷新时的窗口状态文案：P2A 会话已产生控制状态时保留控制文案（等待授权/已授权/被拒绝/超时），普通投屏才显示已连接。 */
 internal fun p2aWindowStatus(hasController: Boolean, p2aStatus: String?, peerName: String): String =
     if (hasController && p2aStatus != null) p2aStatus else "已连接 · $peerName"
 
-/** 有界有序帧队列：解码线程按序消费；旧解码器预热偏慢时保留足够连续帧，只有积压溢出才丢最旧帧。 */
-internal class VideoFrameQueue(private val capacity: Int = 240) {
+/**
+ * 有界有序帧队列：解码线程按序消费；旧解码器预热偏慢时保留足够连续帧。
+ * 积压/超龄时不盲目丢最旧 P 帧（会破坏参考链导致持续花屏），而是优先裁到队列中
+ * 最新的关键帧；整段都没有可用关键帧时清空并进入“丢弃至下一个关键帧”状态，从
+ * 关键帧重新建立连续解码链。停顿换稳定画面优先于持续解码损坏帧。
+ */
+internal class VideoFrameQueue(
+    private val capacity: Int = 240,
+    private val maxAgeNs: Long = 2_000_000_000L,
+) {
     private val lock = Object()
     private val frames = ArrayDeque<PendingVideo>()
     private var closed = false
+    private var droppingUntilKeyFrame = false
 
     fun put(frame: PendingVideo) = synchronized(lock) {
         if (closed) return@synchronized
-        if (frames.size >= capacity) frames.removeFirst()
+        if (droppingUntilKeyFrame) {
+            if (!frame.isKeyFrame) return@synchronized
+            droppingUntilKeyFrame = false
+            frames.clear()
+            frames.addLast(frame)
+            lock.notifyAll()
+            return@synchronized
+        }
+        val oldest = frames.firstOrNull()
+        val overflow = frames.size >= capacity ||
+            (oldest != null && frame.enqueuedAtNs - oldest.enqueuedAtNs > maxAgeNs)
+        if (overflow) {
+            val newestKey = frames.indexOfLast { it.isKeyFrame }
+            if (newestKey > 0) {
+                repeat(newestKey) { frames.removeFirst() }
+            }
+            val head = frames.firstOrNull()
+            val stillTooBig = frames.size >= capacity ||
+                (head != null && frame.enqueuedAtNs - head.enqueuedAtNs > maxAgeNs)
+            if (stillTooBig || (head == null && newestKey < 0)) {
+                frames.clear()
+                if (frame.isKeyFrame) {
+                    frames.addLast(frame)
+                    lock.notifyAll()
+                } else {
+                    droppingUntilKeyFrame = true
+                }
+                return@synchronized
+            }
+        }
         frames.addLast(frame)
         lock.notifyAll()
     }

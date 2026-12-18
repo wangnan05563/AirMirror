@@ -19,28 +19,62 @@ interface P2AVideoDecoder : AutoCloseable {
 class FfmpegStreamDecoder(private val ffmpeg: File) : P2AVideoDecoder {
     private data class Video(val width: Int, val height: Int, val process: Process, val frames: LinkedBlockingQueue<BufferedImage>)
 
-    private var video: Video? = null
+    @Volatile private var video: Video? = null
+    @Volatile private var closed = false
+    private val stateLock = Any()
 
-    @Synchronized
     override fun decode(config: ByteArray?, payload: ByteArray): BufferedImage? {
+        if (closed) return null
         val annex = buildAnnex(config, payload)
         if (annex.isEmpty()) return null
         val width = configWidth(config) ?: video?.width ?: return null
         val height = configHeight(config) ?: video?.height ?: return null
-        if (video == null || video!!.width != width || video!!.height != height) {
-            stop()
-            video = start(width, height)
-        }
-        val active = video ?: return null
+        val active = acquireVideo(width, height) ?: return null
         return try {
             active.process.outputStream.write(annex)
             active.process.outputStream.flush()
             // 预热阶段快速喂帧：1 秒阻塞会让 47 帧的 H.264 启动过程拖到 40+ 秒，并连带延迟 CONTROL 回包。
             active.frames.poll(120, TimeUnit.MILLISECONDS)
         } catch (_: Throwable) {
-            stop()
+            retire(active)
             null
         }
+    }
+
+    /** 创建/复用 FFmpeg 进程；不持有 stateLock 做管道写入或等待，close 不会被阻塞的 decode 卡住。 */
+    private fun acquireVideo(width: Int, height: Int): Video? {
+        val old: Video? = synchronized(stateLock) {
+            if (closed) return null
+            val current = video
+            if (current != null && current.width == width && current.height == height) return current
+            video = null
+            current
+        }
+        destroy(old)
+        val started = start(width, height) ?: return null
+        synchronized(stateLock) {
+            if (closed) {
+                // 竞态期间已 close：锁外销毁刚启动的进程，不留下孤儿 FFmpeg。
+            } else {
+                video = started
+                return started
+            }
+        }
+        destroy(started)
+        return null
+    }
+
+    private fun retire(active: Video) {
+        synchronized(stateLock) {
+            if (video === active) video = null
+        }
+        destroy(active)
+    }
+
+    private fun destroy(target: Video?) {
+        if (target == null) return
+        runCatching { target.process.outputStream.close() }
+        runCatching { target.process.destroyForcibly() }
     }
 
     private fun start(width: Int, height: Int): Video? {
@@ -82,7 +116,12 @@ class FfmpegStreamDecoder(private val ffmpeg: File) : P2AVideoDecoder {
                     if (n < 0) return
                     read += n
                 }
-                frames.offer(toImage(bytes, width, height))
+                val image = toImage(bytes, width, height)
+                if (!frames.offer(image)) {
+                    // 输出积压时丢最旧帧，始终让消费端拿到最新解码画面。
+                    frames.poll()
+                    frames.offer(image)
+                }
             }
         } catch (_: Throwable) {
             // 进程退出或解码失败，decode 侧返回 null 并回退。
@@ -109,17 +148,14 @@ class FfmpegStreamDecoder(private val ffmpeg: File) : P2AVideoDecoder {
         runCatching { input.use { it.copyTo(java.io.OutputStream.nullOutputStream()) } }
     }
 
-    @Synchronized
     override fun close() {
-        stop()
-    }
-
-    private fun stop() {
-        video?.process?.let { process ->
-            runCatching { process.outputStream.close() }
-            runCatching { process.destroyForcibly() }
+        closed = true
+        val current = synchronized(stateLock) {
+            val v = video
+            video = null
+            v
         }
-        video = null
+        destroy(current)
     }
 
     private fun buildAnnex(config: ByteArray?, payload: ByteArray): ByteArray {

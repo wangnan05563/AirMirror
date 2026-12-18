@@ -69,7 +69,13 @@ object PcVersionOrder {
 }
 
 /** 一个可下载的发布资产。size 来自 GitHub API，缺失时为 0（下载进度按未知总量处理）。 */
-data class PcAsset(val name: String, val url: String, val sizeBytes: Long) {
+data class PcAsset(
+    val name: String,
+    val url: String,
+    val sizeBytes: Long,
+    /** GitHub Release API 提供的 `sha256:<hex>` 摘要；旧响应没有该字段时为 null。 */
+    val digest: String? = null,
+) {
     /** 安装器优先：用户点一次就能装完，不必自己解压覆盖。 */
     val isInstaller: Boolean get() = name.endsWith("-setup.exe", ignoreCase = true)
 }
@@ -105,7 +111,8 @@ object PcReleaseParser {
             val installable = name.endsWith(".exe", ignoreCase = true) || name.endsWith(".zip", ignoreCase = true)
             if (!installable) return@mapNotNull null
             val size = (asset.field("size") as? JsonValue.Num)?.raw?.toLongOrNull() ?: 0L
-            PcAsset(name = name, url = url, sizeBytes = size)
+            val digest = asset.text("digest")?.trim()?.takeIf { it.isNotEmpty() }
+            PcAsset(name = name, url = url, sizeBytes = size, digest = digest)
         }
         if (candidates.isEmpty()) return null
         val chosen = candidates.firstOrNull { it.isInstaller }

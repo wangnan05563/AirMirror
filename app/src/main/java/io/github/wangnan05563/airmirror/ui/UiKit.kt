@@ -100,8 +100,22 @@ object UiKit {
             setPadding(0, 0, 0, 0)
             minWidth = px(TOUCH_TARGET_DP)
             minimumWidth = px(TOUCH_TARGET_DP)
-            // 只在显式传色时固定 tint；不传则保留矢量自带颜色（送给 Material 的默认色素仍可用于禁用态）。
-            iconTint = tint?.let { ColorStateList.valueOf(it) }
+            // 显式 tint 也要带禁用/聚焦状态；不传 tint 时完全不动 iconTint，
+            // 交给 MaterialButton 保留主题自带的状态 ColorStateList（旧代码传 null 会把禁用态冲掉）。
+            if (tint != null) {
+                iconTint = ColorStateList(
+                    arrayOf(
+                        intArrayOf(-android.R.attr.state_enabled),
+                        intArrayOf(android.R.attr.state_focused),
+                        intArrayOf(),
+                    ),
+                    intArrayOf(
+                        Color.argb(0x66, Color.red(tint), Color.green(tint), Color.blue(tint)),
+                        androidx.core.graphics.ColorUtils.blendARGB(tint, Color.WHITE, 0.24f),
+                        tint,
+                    ),
+                )
+            }
             TooltipCompat.setTooltipText(this, label)
             A11y.describe(this, description)
         }

@@ -1,9 +1,12 @@
 package io.github.wangnan05563.airmirror.p2a
 
 import android.content.Context
+import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
+import android.graphics.drawable.StateListDrawable
+import android.os.Build
 import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
@@ -17,6 +20,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.widget.TooltipCompat
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.drawable.DrawableCompat
 import io.github.wangnan05563.airmirror.R
 import io.github.wangnan05563.airmirror.ui.A11y
@@ -42,6 +46,7 @@ class P2AControlOverlayView(context: Context) : FrameLayout(context) {
     private var bannerDragDownX = 0f
     private var bannerDragDownY = 0f
     private var bannerDragging = false
+    private var bannerActivePointerId = MotionEvent.INVALID_POINTER_ID
 
     private val promptLayer: FrameLayout
     private val promptCard: LinearLayout
@@ -134,8 +139,8 @@ class P2AControlOverlayView(context: Context) : FrameLayout(context) {
             visibility = View.GONE
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            // T09022：只容纳一句状态和一枚 36dp 图标按钮；内边距压到 4dp，整条约 44dp 高。
-            setPadding(dp(12), dp(4), dp(4), dp(4))
+            // T09022：只容纳一句状态和一枚 48dp 触控容器（36dp 视觉圆）；纵向 padding 为 0，整条高 48dp。
+            setPadding(dp(12), 0, dp(4), 0)
             background = rounded(Theme.SCRIM_STRONG, Theme.RADIUS_DIALOG_DP)
             setOnTouchListener { _, event -> handleBannerTouch(event) }
         }
@@ -148,14 +153,14 @@ class P2AControlOverlayView(context: Context) : FrameLayout(context) {
         stopAction = Button(context).apply {
             text = ""
             isAllCaps = false
-            minWidth = dp(36)
-            minHeight = dp(36)
-            minimumWidth = dp(36)
-            minimumHeight = dp(36)
+            minWidth = dp(48)
+            minHeight = dp(48)
+            minimumWidth = dp(48)
+            minimumHeight = dp(48)
             setPadding(0, 0, 0, 0)
             gravity = Gravity.CENTER
             stateListAnimator = null
-            background = rounded(Theme.DANGER, 18)
+            background = stopButtonBackground()
             A11y.describe(this, P2AControlOverlayCopy.stopDescription())
             TooltipCompat.setTooltipText(this, P2AControlOverlayCopy.stopLabel())
             applyStopIcon()
@@ -165,8 +170,8 @@ class P2AControlOverlayView(context: Context) : FrameLayout(context) {
             ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
         ))
-        banner.addView(stopAction, LinearLayout.LayoutParams(dp(36), dp(36)).apply {
-            marginStart = dp(8)
+        banner.addView(stopAction, LinearLayout.LayoutParams(dp(48), dp(48)).apply {
+            marginStart = dp(4)
         })
         // 宽度按内容收缩；窗口位置由 Controller 按屏幕宽度居中/拖拽，不再用内边距占位。
         addView(banner, LayoutParams(
@@ -272,14 +277,19 @@ class P2AControlOverlayView(context: Context) : FrameLayout(context) {
         if (!bannerVisible()) return false
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                bannerDragDownX = event.rawX
-                bannerDragDownY = event.rawY
+                bannerDragDownX = pointerRawX(event, 0)
+                bannerDragDownY = pointerRawY(event, 0)
+                bannerActivePointerId = event.getPointerId(0)
                 bannerDragging = false
             }
 
+            MotionEvent.ACTION_POINTER_DOWN -> Unit
+
             MotionEvent.ACTION_MOVE -> {
-                val dx = event.rawX - bannerDragDownX
-                val dy = event.rawY - bannerDragDownY
+                val index = event.findPointerIndex(bannerActivePointerId)
+                if (index < 0) return true
+                val dx = pointerRawX(event, index) - bannerDragDownX
+                val dy = pointerRawY(event, index) - bannerDragDownY
                 if (!bannerDragging && dx * dx + dy * dy >= (touchSlop * touchSlop).toFloat()) {
                     bannerDragging = true
                     onBannerDragStart?.invoke()
@@ -287,9 +297,22 @@ class P2AControlOverlayView(context: Context) : FrameLayout(context) {
                 if (bannerDragging) onBannerDrag?.invoke(dx.toInt(), dy.toInt())
             }
 
+            MotionEvent.ACTION_POINTER_UP -> {
+                val upIndex = event.actionIndex
+                if (event.getPointerId(upIndex) == bannerActivePointerId) {
+                    // 当前拖拽指抬起就结束本次拖拽；剩余手指继续移动不会带着横幅跳动。
+                    bannerActivePointerId = MotionEvent.INVALID_POINTER_ID
+                    if (bannerDragging) {
+                        bannerDragging = false
+                        onBannerDragEnd?.invoke()
+                    }
+                }
+            }
+
             MotionEvent.ACTION_UP,
             MotionEvent.ACTION_CANCEL,
             -> {
+                bannerActivePointerId = MotionEvent.INVALID_POINTER_ID
                 if (bannerDragging) {
                     bannerDragging = false
                     onBannerDragEnd?.invoke()
@@ -301,12 +324,20 @@ class P2AControlOverlayView(context: Context) : FrameLayout(context) {
         return true
     }
 
+    private fun pointerRawX(event: MotionEvent, pointerIndex: Int): Float =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) event.getRawX(pointerIndex)
+        else event.getX(pointerIndex) + (event.rawX - event.getX(0))
+
+    private fun pointerRawY(event: MotionEvent, pointerIndex: Int): Float =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) event.getRawY(pointerIndex)
+        else event.getY(pointerIndex) + (event.rawY - event.getY(0))
+
     private fun Button.applyStopIcon() {
         val icon = ContextCompat.getDrawable(context, R.drawable.ic_control_stop)?.mutate() ?: return
         DrawableCompat.setTint(icon, Theme.TEXT_ON_DARK)
-        // 与 ControlOverlayView 一致：用 InsetDrawable 把 24dp 图标在 36dp 圆内居中，
+        // 与 ControlOverlayView 一致：用 InsetDrawable 把 24dp 图标在 48dp 触控容器内居中，
         // 空文本的 Button 不依赖 gravity 排 compound drawable，避免实测偏左。
-        val box = dp(36)
+        val box = dp(48)
         val inset = ((box - icon.intrinsicWidth) / 2).coerceAtLeast(0)
         setCompoundDrawablesWithIntrinsicBounds(InsetDrawable(icon, inset, 0, inset, 0), null, null, null)
     }
@@ -330,7 +361,50 @@ class P2AControlOverlayView(context: Context) : FrameLayout(context) {
         minWidth = dp(88)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, Theme.PHONE_BUTTON_SP)
         setTextColor(Theme.TEXT_PRIMARY)
-        background = rounded(color, Theme.RADIUS_BUTTON_DP)
+        background = buttonBackground(color)
+    }
+
+    /** 授权卡按钮：按下/聚焦/禁用态都有明确视觉反馈，避免静态 GradientDrawable 像不可点击。 */
+    private fun buttonBackground(color: Int): StateListDrawable {
+        val radius = dp(Theme.RADIUS_BUTTON_DP).toFloat()
+        return StateListDrawable().apply {
+            addState(
+                intArrayOf(android.R.attr.state_focused),
+                GradientDrawable().apply {
+                    setColor(ColorUtils.blendARGB(color, Color.WHITE, 0.16f))
+                    cornerRadius = radius
+                    setStroke(dp(2), Theme.TEXT_PRIMARY)
+                },
+            )
+            addState(
+                intArrayOf(android.R.attr.state_pressed),
+                GradientDrawable().apply {
+                    setColor(ColorUtils.blendARGB(color, Color.BLACK, 0.20f))
+                    cornerRadius = radius
+                },
+            )
+            addState(
+                intArrayOf(android.R.attr.state_enabled),
+                GradientDrawable().apply {
+                    setColor(color)
+                    cornerRadius = radius
+                },
+            )
+            addState(
+                intArrayOf(),
+                GradientDrawable().apply {
+                    setColor(ColorUtils.setAlphaComponent(color, 0x66))
+                    cornerRadius = radius
+                },
+            )
+        }
+    }
+
+    /** 36dp 视觉圆 + 48dp 触控容器；按下/聚焦/禁用有独立状态。 */
+    private fun stopButtonBackground(): InsetDrawable {
+        val states = buttonBackground(Theme.DANGER)
+        val inset = dp(6)
+        return InsetDrawable(states, inset, inset, inset, inset)
     }
 
     private fun rounded(color: Int, radiusDp: Int): GradientDrawable = GradientDrawable().apply {

@@ -110,7 +110,8 @@ class PcControlIndicatorControllerTest {
             assertEquals("停止控制", stop.accessibleContext.accessibleName)
             assertEquals("停止控制", stop.toolTipText)
             assertNotNull("停止按钮缺图标", stop.icon)
-            assertEquals(PcTheme.scale(36), stop.preferredSize.width)
+            assertEquals(PcTheme.scale(48), stop.preferredSize.width)
+            assertEquals(PcTheme.scale(48), stop.preferredSize.height)
             assertTrue(bar.descriptionForTest().contains("王工的 Pixel 7 Pro"))
             assertTrue(
                 bar.accessibleContext.accessibleName?.toString().orEmpty().contains("王工的 Pixel 7 Pro"),

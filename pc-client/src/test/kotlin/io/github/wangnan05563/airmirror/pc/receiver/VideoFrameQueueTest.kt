@@ -1,5 +1,6 @@
 package io.github.wangnan05563.airmirror.pc.receiver
 
+import io.github.wangnan05563.airmirror.protocol.Protocol
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -10,15 +11,46 @@ import org.junit.Test
 
 class VideoFrameQueueTest {
 
+    private fun key(seq: Int) = PendingVideo(
+        byteArrayOf(seq.toByte()),
+        byteArrayOf(seq.toByte()),
+        Protocol.Flags.KEY_FRAME,
+        seq.toLong(),
+    )
+
+    private fun p(seq: Int) = PendingVideo(
+        byteArrayOf(seq.toByte()),
+        byteArrayOf(seq.toByte()),
+        0,
+        seq.toLong(),
+    )
+
     @Test
-    fun `preserves frame order and drops oldest when full`() {
+    fun `overflow trims stale gop to newest keyframe instead of dropping p frames mid chain`() {
+        val queue = VideoFrameQueue(capacity = 4)
+        queue.put(key(0))
+        queue.put(p(1))
+        queue.put(key(2))
+        queue.put(p(3))
+        queue.put(p(4))
+        assertEquals(3, queue.size())
+        assertArrayEquals(byteArrayOf(2), queue.take()!!.payload)
+        assertArrayEquals(byteArrayOf(3), queue.take()!!.payload)
+        assertArrayEquals(byteArrayOf(4), queue.take()!!.payload)
+    }
+
+    @Test
+    fun `overflow without room for a full gop waits for next keyframe`() {
         val queue = VideoFrameQueue(capacity = 2)
-        queue.put(PendingVideo(byteArrayOf(1), byteArrayOf(10)))
-        queue.put(PendingVideo(byteArrayOf(2), byteArrayOf(20)))
-        queue.put(PendingVideo(byteArrayOf(3), byteArrayOf(30)))
-        assertEquals(2, queue.size())
-        assertArrayEquals(byteArrayOf(20), queue.take()!!.payload)
-        assertArrayEquals(byteArrayOf(30), queue.take()!!.payload)
+        queue.put(key(0))
+        queue.put(p(1))
+        queue.put(p(2))
+        assertEquals(0, queue.size())
+        queue.put(p(3))
+        assertEquals(0, queue.size())
+        queue.put(key(4))
+        assertEquals(1, queue.size())
+        assertArrayEquals(byteArrayOf(4), queue.take()!!.payload)
     }
 
     @Test

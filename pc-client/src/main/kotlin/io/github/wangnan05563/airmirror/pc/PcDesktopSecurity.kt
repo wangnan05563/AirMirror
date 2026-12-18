@@ -52,24 +52,28 @@ class PcDesktopLockWatch(
     @Volatile private var lastAvailable = true
     @Volatile private var interrupted = false
     @Volatile private var running = false
-    private val executor: ScheduledExecutorService =
-        Executors.newSingleThreadScheduledExecutor { runnable ->
-            Thread(runnable, "airmirror-desktop-lock").apply { isDaemon = true }
-        }
+    @Volatile private var executor: ScheduledExecutorService? = null
 
     init {
         require(periodMs in 1L..1000L) { "period must be within 1..1000ms to meet the 1s release line" }
     }
 
+    @Synchronized
     fun start() {
         if (running) return
         running = true
-        executor.scheduleWithFixedDelay({ poll() }, 0L, periodMs, TimeUnit.MILLISECONDS)
+        val created = Executors.newSingleThreadScheduledExecutor { runnable ->
+            Thread(runnable, "airmirror-desktop-lock").apply { isDaemon = true }
+        }
+        executor = created
+        created.scheduleWithFixedDelay({ poll() }, 0L, periodMs, TimeUnit.MILLISECONDS)
     }
 
+    @Synchronized
     fun stop() {
         running = false
-        executor.shutdownNow()
+        executor?.shutdownNow()
+        executor = null
     }
 
     /** 返回本次探测是否可注入；探测异常按不可用处理。 */
@@ -79,12 +83,18 @@ class PcDesktopLockWatch(
         } catch (_: Throwable) {
             false
         }
-        if (!available && lastAvailable) {
-            releaseAll()
-            onLocked()
+        if (!available) {
+            val wasAvailable = lastAvailable
+            // 先翻转门禁再回调 stopActiveControl，避免回调/并发输入看到旧的可注入状态。
+            interrupted = true
+            lastAvailable = false
+            if (wasAvailable) {
+                releaseAll()
+                onLocked()
+            }
+        } else {
+            lastAvailable = true
         }
-        if (!available) interrupted = true
-        lastAvailable = available
         return available
     }
 
@@ -93,6 +103,7 @@ class PcDesktopLockWatch(
 
     /** 新的 control_result 通过后显式解除闩锁；旧授权不得自动恢复。 */
     fun markAuthorized() {
+        lastAvailable = true
         interrupted = false
     }
 

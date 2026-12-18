@@ -180,6 +180,27 @@ class P2AControllerTest {
     }
 
     @Test
+    fun `user stop sends stop once and a late allow cannot revive the session`() {
+        val c = controller()
+        c.start()
+        c.onControlPayload(result(allow = true))
+        val before = sent.size
+        assertTrue(c.stop("user"))
+        assertEquals(before + 1, sent.size)
+        assertEquals(ControlPacketCodec.OP_STOP, decode().op)
+        assertEquals(P2AController.State.STOPPED, c.state)
+
+        val afterStop = sent.size
+        assertTrue(c.onControlPayload(result(allow = true)))
+        assertEquals(P2AController.State.STOPPED, c.state)
+        assertFalse(c.isActive)
+        assertFalse(c.tap(0.5, 0.5))
+        assertEquals("迟到的 allow 不应再发包", afterStop, sent.size)
+        assertFalse("已停止状态重复 stop 不应再发 OP_STOP", c.stop("user"))
+        assertEquals(afterStop, sent.size)
+    }
+
+    @Test
     fun `timeout only fires for a pending request`() {
         val c = controller()
         nowMs = 1_000L

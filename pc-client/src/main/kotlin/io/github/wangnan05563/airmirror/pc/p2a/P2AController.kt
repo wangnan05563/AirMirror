@@ -37,6 +37,7 @@ class P2AController(
     val isActive: Boolean get() = state == State.ACTIVE
 
     /** 发 control_request；被拒/超时前输入一律不发。 */
+    @Synchronized
     fun start(): Boolean {
         if (state != State.IDLE) return false
         requestedAtMs = nowMs()
@@ -49,6 +50,7 @@ class P2AController(
      * 处理对端 CONTROL 载荷；返回 true 表示是本请求的 P2A 事件（已消费）。
      * 非 P2A / 非本 requestId 的载荷原样放行，不改变状态。
      */
+    @Synchronized
     fun onControlPayload(payload: ByteArray): Boolean {
         val packet = runCatching { ControlPacketCodec.decode(payload) }.getOrNull() ?: return false
         if (packet.direction != ControlPacketCodec.Direction.P2A) return false
@@ -76,6 +78,7 @@ class P2AController(
     }
 
     /** 请求超过 35 秒没有任何回应（Android 授权浮层 30 秒超时 + 链路余量）时收口，避免永久挂在 REQUESTING。 */
+    @Synchronized
     fun checkTimeout(nowMs: Long = this.nowMs()): Boolean {
         if (state != State.REQUESTING) return false
         if (nowMs - requestedAtMs < REQUEST_TIMEOUT_MS) return false
@@ -118,24 +121,26 @@ class P2AController(
         return emitInput(ControlPacketCodec.InputKind.GLOBAL, action, null, null, null, atNs)
     }
 
-    /** 主动停止：只在已请求/已授权时发一次 control_stop，状态立刻收口。 */
+    /** 主动停止：只在请求中/已授权时发一次 control_stop，状态先收口再发包，避免网络阻塞拖住终态与输入门禁。 */
     fun stop(reason: String = "user"): Boolean {
-        if (state == State.IDLE || state == State.STOPPED || state == State.DENIED) return false
-        val sent = emit(P2AControlPackets.stop(requestId, reason))
-        transition(State.STOPPED, "已停止 · $reason")
-        return sent
+        val packet = synchronized(this) {
+            if (state != State.REQUESTING && state != State.ACTIVE) return false
+            val bytes = P2AControlPackets.stop(requestId, reason)
+            transition(State.STOPPED, "已停止 · $reason")
+            bytes
+        }
+        return emit(packet)
     }
 
     /**
      * 对端连接已断开（进程被杀、MediaProjection 系统回收等来不及发 control_stop 的情况）：
      * 不再发包，只把进行中的请求/授权状态收口为 STOPPED，保证 PC 窗口与指标不残留 active。
      */
+    @Synchronized
     fun onPeerDisconnected(reason: String = "disconnected"): Boolean {
-        synchronized(this) {
-            if (state != State.REQUESTING && state != State.ACTIVE) return false
-            transition(State.STOPPED, "被控端已停止 · ${reason.ifEmpty { "disconnected" }}")
-            return true
-        }
+        if (state != State.REQUESTING && state != State.ACTIVE) return false
+        transition(State.STOPPED, "被控端已停止 · ${reason.ifEmpty { "disconnected" }}")
+        return true
     }
 
     private fun emitInput(

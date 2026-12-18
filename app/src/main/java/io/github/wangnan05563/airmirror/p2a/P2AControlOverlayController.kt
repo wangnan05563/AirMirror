@@ -33,6 +33,7 @@ class P2AControlOverlayController(private val service: AccessibilityService) {
     private val windowManager = service.getSystemService(WindowManager::class.java)
     private var view: P2AControlOverlayView? = null
     private var layoutParams: WindowManager.LayoutParams? = null
+    private var destroyed = false
     private var remaining = 0
     private var terminalHide: Runnable? = null
     private var bannerMode = false
@@ -57,44 +58,66 @@ class P2AControlOverlayController(private val service: AccessibilityService) {
         handler.postDelayed(tick, 1000L)
     }
 
-    fun showRequest(from: String, seconds: Int = P2AControlOverlayCopy.COUNTDOWN_SECONDS): Boolean {
+    fun showRequest(
+        from: String,
+        seconds: Int = P2AControlOverlayCopy.COUNTDOWN_SECONDS,
+        onResult: ((Boolean) -> Unit)? = null,
+    ): Boolean {
+        if (destroyed) {
+            onResult?.invoke(false)
+            return false
+        }
         // P2A 的 control_request 从 socket 读线程进来，addView 必须回主线程，否则
         // ViewRootImpl 直接抛 CalledFromWrongThreadException（实测 attach failed: RuntimeException）。
         if (Looper.myLooper() != Looper.getMainLooper()) {
-            handler.post { showRequest(from, seconds) }
+            handler.post { showRequest(from, seconds, onResult) }
             return true
         }
-        if (!ensureView()) return false
+        if (destroyed || !ensureView()) {
+            onResult?.invoke(false)
+            return false
+        }
         switchToRequestWindow()
         terminalHide?.let(handler::removeCallbacks)
         terminalHide = null
         remaining = seconds
         view?.showRequest(from, seconds)
         handler.postDelayed(tick, 1000L)
+        onResult?.invoke(true)
         return true
     }
 
-    fun showActive(from: String) {
+    fun showActive(from: String, onResult: ((Boolean) -> Unit)? = null): Boolean {
+        if (destroyed) {
+            onResult?.invoke(false)
+            return false
+        }
         if (Looper.myLooper() != Looper.getMainLooper()) {
-            handler.post { showActive(from) }
-            return
+            handler.post { showActive(from, onResult) }
+            return true
         }
         stopCountdown()
         terminalHide?.let(handler::removeCallbacks)
         terminalHide = null
-        if (!ensureView()) return
+        if (destroyed || !ensureView()) {
+            onResult?.invoke(false)
+            return false
+        }
         val wasBanner = bannerMode
         view?.showActive(from)
         switchToBannerWindow(resetPosition = !wasBanner)
+        onResult?.invoke(true)
+        return true
     }
 
     fun showTerminal(reason: String, autoHideMs: Long = 2500L) {
+        if (destroyed) return
         if (Looper.myLooper() != Looper.getMainLooper()) {
             handler.post { showTerminal(reason, autoHideMs) }
             return
         }
         stopCountdown()
-        if (!ensureView()) return
+        if (destroyed || !ensureView()) return
         val wasBanner = bannerMode
         view?.showTerminal(reason)
         switchToBannerWindow(resetPosition = !wasBanner || !bannerDragged)
@@ -105,6 +128,11 @@ class P2AControlOverlayController(private val service: AccessibilityService) {
     }
 
     fun hide() {
+        if (destroyed) return
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            handler.post { hide() }
+            return
+        }
         stopCountdown()
         terminalHide?.let(handler::removeCallbacks)
         terminalHide = null
@@ -112,11 +140,28 @@ class P2AControlOverlayController(private val service: AccessibilityService) {
     }
 
     fun destroy() {
-        hide()
+        if (destroyed) return
+        destroyed = true
+        handler.removeCallbacksAndMessages(null)
+        stopCountdown()
         view?.let { runCatching { windowManager.removeView(it) } }
         view = null
         layoutParams = null
         bannerMode = false
+        onAllow = null
+        onDeny = null
+        onTimeout = null
+        onStop = null
+    }
+
+    /** 旋转/字体或安全区变化后重算小窗尺寸并重新夹紧，避免沿用旧方向缓存把提示框留在屏外。 */
+    fun onConfigurationChanged() {
+        if (destroyed || !bannerMode || view == null) return
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            handler.post { onConfigurationChanged() }
+            return
+        }
+        switchToBannerWindow(resetPosition = !bannerDragged)
     }
 
     private fun stopCountdown() {
@@ -125,6 +170,7 @@ class P2AControlOverlayController(private val service: AccessibilityService) {
     }
 
     private fun ensureView(): Boolean {
+        if (destroyed) return false
         view?.let { return true }
         val next = P2AControlOverlayView(service).apply {
             onAllow = { this@P2AControlOverlayController.onAllow?.invoke() }
@@ -153,7 +199,7 @@ class P2AControlOverlayController(private val service: AccessibilityService) {
         }
     }
 
-    /** 授权弹窗/终态需要全屏聚焦，才能展示完整范围与「拒绝/允许」并让 D-pad/TalkBack 落入。 */
+    /** 授权弹窗使用全屏聚焦，才能展示完整范围与「拒绝/允许」并让 D-pad/TalkBack 落入。 */
     private fun switchToRequestWindow() {
         bannerMode = false
         val current = view ?: return

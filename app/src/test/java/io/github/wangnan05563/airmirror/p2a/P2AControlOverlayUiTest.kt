@@ -77,8 +77,8 @@ class P2AControlOverlayUiTest {
         // 停止按钮去文字改无名称开源图标，触控区与长按提示/读屏名仍保留。
         assertEquals("", overlay.stopAction.text.toString())
         assertNotNull("停止按钮缺图标", overlay.stopAction.compoundDrawables[0])
-        assertEquals(Theme.dp(context, 36), overlay.stopAction.width)
-        assertTrue(overlay.stopAction.height >= Theme.dp(context, 36))
+        assertEquals(Theme.dp(context, 48), overlay.stopAction.width)
+        assertTrue(overlay.stopAction.height >= Theme.dp(context, 48))
         assertEquals("停止控制", overlay.stopAction.tooltipText.toString())
         assertTrue(overlay.stopAction.contentDescription.toString().contains("立即释放"))
         // 尺寸收窄：不再铺满整行，整条高度压到 48dp 内。

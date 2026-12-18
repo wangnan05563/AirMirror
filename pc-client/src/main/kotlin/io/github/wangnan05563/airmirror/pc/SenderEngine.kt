@@ -180,6 +180,8 @@ class SenderEngine(
 
     /** A2P 被控端路由：状态机与报文决策；注入器只认 ACTIVE。 */
     private val controlRouter = PcControlRouter()
+    /** 串行化授权完成/停止/锁屏收口，保证 grant+activate、markAuthorized 与停止不会交叉。 */
+    private val controlLock = Any()
     /** 500ms 轮询 Windows 交互桌面：UAC/锁屏出现立即释放按键并吊销旧控制会话。 */
     private val desktopLockWatch: PcDesktopLockWatch = PcDesktopLockWatch(
         releaseAll = { controlInjector.releaseAll() },
@@ -291,27 +293,29 @@ class SenderEngine(
      * PC 本端主动停止当前控制（常驻条停止按钮/锁屏/UAC/关闭窗口）：状态机收口、
      * 同步释放鼠标键盘、通知手机 OP_STOP，返回是否真的停掉了一个占用中的会话。
      */
-    @Synchronized
     fun stopActiveControl(reason: String = "user"): Boolean {
-        if (!controlRouter.hasActiveControl()) {
-            controlInjector.releaseAll()
-            return false
-        }
-        val requestId = controlRouter.release(reason)
+        // 安全桌面/用户停止都先立刻抬键，再收口状态机；网络发包/审计放到锁外，避免阻塞释放。
         controlInjector.releaseAll()
+        val requestId = synchronized(controlLock) {
+            if (!controlRouter.hasActiveControl()) return false
+            val stopped = controlRouter.release(reason)
+            if (stopped.isNotEmpty()) closeTextClipboardSession()
+            stopped
+        }
         if (requestId.isEmpty()) return false
-        closeTextClipboardSession()
         recordAudit(ControlAuditLog.Kind.STOP, requestId, reason)
-        connection?.let { conn ->
-            sendControl(
-                conn,
-                ControlPacketCodec.Packet(
-                    op = ControlPacketCodec.OP_STOP,
-                    direction = ControlPacketCodec.Direction.A2P,
-                    requestId = requestId,
-                    reason = reason,
-                ),
+        val conn = connection
+        if (conn != null) {
+            val packet = ControlPacketCodec.Packet(
+                op = ControlPacketCodec.OP_STOP,
+                direction = ControlPacketCodec.Direction.A2P,
+                requestId = requestId,
+                reason = reason,
             )
+            Thread({ runCatching { sendControl(conn, packet) } }, "airmirror-control-stop").apply {
+                isDaemon = true
+                start()
+            }
         }
         controlStoppedHandler?.invoke(reason)
         return true
@@ -976,20 +980,31 @@ class SenderEngine(
         request: PcControlRequest,
         choice: PcControlDecision,
     ) {
-        val desktopAvailable = WindowsInteractiveDesktop.isAvailable()
-        val allow = choice == PcControlDecision.ALLOW && desktopAvailable
-        val reason = when {
-            allow -> "ok"
-            choice == PcControlDecision.DENY -> "denied"
-            choice == PcControlDecision.TIMEOUT -> "timeout"
-            else -> "desktop_locked"
+        val completed: PcControlRouter.Completed
+        val reason: String
+        synchronized(controlLock) {
+            val desktopAvailable = WindowsInteractiveDesktop.isAvailable()
+            val allow = choice == PcControlDecision.ALLOW && desktopAvailable
+            reason = when {
+                allow -> "ok"
+                choice == PcControlDecision.DENY -> "denied"
+                choice == PcControlDecision.TIMEOUT -> "timeout"
+                else -> "desktop_locked"
+            }
+            completed = controlRouter.complete(
+                decision.requestId,
+                decision.nonce,
+                allow,
+                reason,
+            )
+            if (completed.activated) {
+                // 新授权通过后才解除桌面中断闩锁：解锁不会让旧控制会话自动恢复注入。
+                desktopLockWatch.markAuthorized()
+                lastControlPongAt.set(System.nanoTime())
+                // 必须在控制锁内发布“显示常驻条”，保证后续停止回调一定排在其后。
+                controlActiveHandler?.invoke(decision.requestId, request.requesterName)
+            }
         }
-        val completed = controlRouter.complete(
-            decision.requestId,
-            decision.nonce,
-            allow,
-            reason,
-        )
         recordAudit(
             if (completed.activated) ControlAuditLog.Kind.GRANT else ControlAuditLog.Kind.DENY,
             decision.requestId,
@@ -998,10 +1013,6 @@ class SenderEngine(
         )
         sendControl(conn, completed.reply)
         if (!completed.activated) return
-        // 新授权通过后才解除桌面中断闩锁：解锁不会让旧控制会话自动恢复注入。
-        desktopLockWatch.markAuthorized()
-        lastControlPongAt.set(System.nanoTime())
-        controlActiveHandler?.invoke(decision.requestId, request.requesterName)
         // 授权后立即下发显示器列表，接收端据此决定是否展示切换入口。
         sendDisplayList(conn, decision.requestId)
     }
@@ -1016,9 +1027,11 @@ class SenderEngine(
     }
 
     private fun handleControlStop(packet: ControlPacketCodec.Packet) {
-        if (controlRouter.onStop(packet).isEmpty()) return
+        val stopped = synchronized(controlLock) { controlRouter.onStop(packet).isNotEmpty() }
+        if (!stopped) return
         recordAudit(ControlAuditLog.Kind.STOP, packet.requestId, packet.reason)
         controlInjector.releaseAll()
+        closeTextClipboardSession()
         controlStoppedHandler?.invoke(packet.reason)
     }
 
@@ -1171,8 +1184,8 @@ class SenderEngine(
 
     /** 停止、断线、退出统一入口：状态机收口 + 释放按键，避免卡键。 */
     private fun releaseControl(reason: String) {
-        val requestId = controlRouter.release(reason)
         controlInjector.releaseAll()
+        val requestId = synchronized(controlLock) { controlRouter.release(reason) }
         // 文本/剪贴板会话一并收口：缓存与已写入的剪贴板不得跨会话残留。
         closeTextClipboardSession()
         if (requestId.isNotEmpty()) {

@@ -552,11 +552,15 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
                 decide(requestControl(request, secure, guest = false, hasActiveControl = false))
             }
         }
-        sender.controlActiveHandler = { requestId, name -> showControlIndicator(requestId, name) }
+        sender.controlActiveHandler = { requestId, name ->
+            SwingUtilities.invokeLater { showControlIndicator(requestId, name) }
+        }
         // 本端 stopActiveControl 已先置空 activeRequestId，回流时不能递归再停一次；
         // 手机端 OP_STOP/断线由引擎回调到这里，才需要收起 PC 常驻条。
         sender.controlStoppedHandler = { reason ->
-            if (controlIndicator.isActive()) stopControlIndicator(reason)
+            SwingUtilities.invokeLater {
+                if (controlIndicator.isActive()) stopControlIndicator(reason)
+            }
         }
         sender.start()
     }

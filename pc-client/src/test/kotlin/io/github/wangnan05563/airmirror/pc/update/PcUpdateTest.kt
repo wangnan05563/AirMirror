@@ -84,6 +84,18 @@ class PcUpdateTest {
     }
 
     @Test
+    fun `release parser keeps github asset sha256 digest`() {
+        val digest = "sha256:" + "a".repeat(64)
+        val body = """
+            {"tag_name": "v1.0.0", "assets": [
+              {"name": "AirMirror-PC-1.0.0-win-x64-setup.exe",
+               "browser_download_url": "https://github.com/o/r/releases/download/v1.0.0/s.exe","size":3,
+               "digest": "$digest"}]}
+        """.trimIndent()
+        assertEquals(digest, PcReleaseParser.parse(body)?.asset?.digest)
+    }
+
+    @Test
     fun `release with only android assets is unusable on pc`() {
         val body = """
             {"tag_name":"v1.0.0","assets":[
@@ -262,9 +274,11 @@ class PcUpdateTest {
     fun `resume continues from the partial file`() {
         val body = ByteArray(300_000) { (it % 241).toByte() }
         var sawRange: String? = null
+        var sawIfRange: String? = null
         val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress(0), 0)
         server.createContext("/resume.zip") { exchange ->
             sawRange = exchange.requestHeaders.getFirst("Range")
+            sawIfRange = exchange.requestHeaders.getFirst("If-Range")
             val start = sawRange?.removePrefix("bytes=")?.removeSuffix("-")?.toIntOrNull() ?: 0
             val remaining = body.size - start
             exchange.responseHeaders.add("Content-Range", "bytes $start-${body.size - 1}/${body.size}")
@@ -277,12 +291,14 @@ class PcUpdateTest {
             val target = dir.resolve("resume.zip")
             // 上次已经下到 120000：续传只能要剩下的 180000
             Files.write(PcDownload.partialOf(target), body.copyOfRange(0, 120_000))
+            Files.writeString(dir.resolve("resume.zip.part.etag"), "\"v1\"")
             val written = PcDownload.download(
                 url = "http://127.0.0.1:${server.address.port}/resume.zip",
                 target = target,
                 allowHost = { true },
             )
             assertEquals("bytes=120000-", sawRange)
+            assertEquals("断点续传必须携带 ETag 的 If-Range，防止远端同名包变化后拼接错内容", "\"v1\"", sawIfRange)
             assertEquals(body.size.toLong(), written)
             assertArrayEquals(body, Files.readAllBytes(target))
             assertFalse("续传成功后不该留下 .part", Files.exists(PcDownload.partialOf(target)))
@@ -372,6 +388,100 @@ class PcUpdateTest {
             assertEquals(10L, Files.size(PcDownload.partialOf(target)))
         } finally {
             server.stop(0)
+        }
+    }
+
+    @Test
+    fun `redirect to a non allowlisted host is refused before fetching it`() {
+        val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress(0), 0)
+        server.createContext("/jump.zip") { exchange ->
+            exchange.responseHeaders.add("Location", "https://evil.example.com/x.zip")
+            exchange.sendResponseHeaders(302, -1)
+            exchange.close()
+        }
+        server.start()
+        try {
+            val dir = temp.newFolder("redirect-deny").toPath()
+            val error = runCatching {
+                PcDownload.download(
+                    url = "http://127.0.0.1:${server.address.port}/jump.zip",
+                    target = dir.resolve("x.zip"),
+                    allowHost = { it == "127.0.0.1" },
+                )
+            }.exceptionOrNull()
+            assertTrue(error is IOException)
+            assertTrue(error?.message.orEmpty().contains("不在允许的域名内"))
+            assertFalse(Files.exists(dir.resolve("x.zip")))
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun `same host relative redirect is followed with Range intact`() {
+        val body = ByteArray(80_000) { (it % 113).toByte() }
+        val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress(0), 0)
+        server.createContext("/start.zip") { exchange ->
+            exchange.responseHeaders.add("Location", "/final.zip")
+            exchange.sendResponseHeaders(302, -1)
+            exchange.close()
+        }
+        server.createContext("/final.zip") { exchange ->
+            exchange.sendResponseHeaders(200, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        server.start()
+        try {
+            val target = temp.newFolder("redirect-ok").toPath().resolve("x.zip")
+            val written = PcDownload.download(
+                url = "http://127.0.0.1:${server.address.port}/start.zip",
+                target = target,
+                allowHost = { true },
+            )
+            assertEquals(body.size.toLong(), written)
+            assertArrayEquals(body, Files.readAllBytes(target))
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun `sha256 mismatch discards downloaded bytes instead of installing them`() {
+        val body = ByteArray(12_000) { 7 }
+        withServer("/sha.zip", body) { base ->
+            val dir = temp.newFolder("sha-bad").toPath()
+            val target = dir.resolve("x.zip")
+            val error = runCatching {
+                PcDownload.download(
+                    url = "$base/sha.zip",
+                    target = target,
+                    allowHost = { true },
+                    expectedSha256 = "sha256:" + "0".repeat(64),
+                )
+            }.exceptionOrNull()
+            assertTrue(error is IOException)
+            assertTrue(error?.message.orEmpty().contains("SHA-256"))
+            assertFalse("摘要不匹配不能产出可安装文件", Files.exists(target))
+            assertFalse("错误内容不能留给续传", Files.exists(PcDownload.partialOf(target)))
+        }
+    }
+
+    @Test
+    fun `declared size mismatch is rejected`() {
+        val body = ByteArray(12_000) { 3 }
+        withServer("/size.zip", body) { base ->
+            val dir = temp.newFolder("size-bad").toPath()
+            val target = dir.resolve("x.zip")
+            val error = runCatching {
+                PcDownload.download(
+                    url = "$base/size.zip",
+                    target = target,
+                    allowHost = { true },
+                    expectedSize = body.size + 1L,
+                )
+            }.exceptionOrNull()
+            assertTrue(error is IOException)
+            assertFalse(Files.exists(target))
         }
     }
 

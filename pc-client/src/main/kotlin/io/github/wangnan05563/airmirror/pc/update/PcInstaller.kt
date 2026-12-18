@@ -64,9 +64,11 @@ object PcInstaller {
             "if not exist \"%~dp0$escapedName\" (",
             "  echo [%date% %time%] installer missing: $escapedName>>\"%LOG%\"",
             "  del \"%~dp0$LOCK_NAME\" >nul 2>nul",
+            "  del \"%~f0\" >nul 2>nul",
             "  exit /b 2",
             ")",
-            "start \"\" \"%~dp0$escapedName\"",
+            // /wait：安装器真正退出前不释放锁，避免第二个客户端在 NSIS 覆盖中途再次启动安装器。
+            "start \"\" /wait \"%~dp0$escapedName\"",
             // 先释放锁再删脚本自身：cmd 删除正在执行的批处理文件后会立刻停下，后面的命令不会执行。
             "del \"%~dp0$LOCK_NAME\" >nul 2>nul",
             "del \"%~f0\" >nul 2>nul",
@@ -115,19 +117,43 @@ object PcInstaller {
      */
     internal fun acquireLock(dir: Path): Path {
         val lock = dir.resolve(LOCK_NAME)
-        try {
-            Files.createFile(lock)
-            return lock
-        } catch (e: FileAlreadyExistsException) {
+        var attempt = 0
+        while (attempt < 2) {
+            attempt++
+            if (tryCreateLock(lock)) return lock
             val age = runCatching {
                 System.currentTimeMillis() - Files.getLastModifiedTime(lock).toMillis()
             }.getOrDefault(Long.MAX_VALUE)
-            if (age > STALE_LOCK_MS) {
-                Files.deleteIfExists(lock)
-                Files.createFile(lock)
-                return lock
+            if (age <= STALE_LOCK_MS) {
+                throw IllegalStateException("已有更新正在进行中（$lock），请稍后再试")
             }
-            throw IllegalStateException("已有更新正在进行中（$lock），请稍后再试")
+            if (reclaimStaleLock(lock)) {
+                if (tryCreateLock(lock)) return lock
+            }
+        }
+        throw IllegalStateException("已有更新正在进行中（$lock），请稍后再试")
+    }
+
+    private fun tryCreateLock(lock: Path): Boolean = try {
+        Files.createFile(lock)
+        true
+    } catch (_: FileAlreadyExistsException) {
+        false
+    }
+
+    /**
+     * 通过原子改名抢占陈旧锁：两个并发客户端只有一个能 move 成功，另一个回到
+     * createFile 竞争，避免「双方都 delete 再 create」互相覆盖锁。
+     */
+    private fun reclaimStaleLock(lock: Path): Boolean {
+        val stale = lock.resolveSibling("${LOCK_NAME}.stale-${ProcessHandle.current().pid()}-${System.nanoTime()}")
+        return try {
+            Files.move(lock, stale, java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+            runCatching { Files.deleteIfExists(stale) }
+            true
+        } catch (_: Exception) {
+            runCatching { Files.deleteIfExists(stale) }
+            false
         }
     }
 }
