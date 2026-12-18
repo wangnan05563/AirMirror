@@ -238,12 +238,25 @@ class PcUpdateMenuTest {
         assumeTrue(System.getProperty("os.name").lowercase().contains("win"))
         val dir = Files.createTempDirectory("am-update-script")
         try {
-            val fakeInstaller = dir.resolve("fake-setup.cmd")
-            Files.writeString(fakeInstaller, "@echo off\r\necho done>\"%~dp0marker.txt\"\r\n")
+            // 假安装器用 VBS（wscript 无控制台窗口）模拟真实 .exe 的 start 路径；
+            // 若用 .cmd，Windows 的 start 会落到 cmd /K 托管，测试结束后残留空白 cmd 窗口。
+            val fakeInstaller = dir.resolve("fake-setup.vbs")
+            Files.writeString(
+                fakeInstaller,
+                listOf(
+                    "Set fso = CreateObject(\"Scripting.FileSystemObject\")",
+                    "folder = fso.GetParentFolderName(WScript.ScriptFullName)",
+                    "Set f = fso.CreateTextFile(folder & \"\\marker.tmp\", True)",
+                    "f.WriteLine \"done\"",
+                    "f.Close",
+                    // 先关闭文件再改名：测试看到 marker.txt 时不会再遇到 wscript 仍占用句柄导致临时目录删不掉。
+                    "fso.MoveFile folder & \"\\marker.tmp\", folder & \"\\marker.txt\"",
+                ).joinToString("\r\n", postfix = "\r\n"),
+            )
             // 3 秒后自然退出的子进程，模拟旧客户端
             val child = ProcessBuilder("powershell", "-NoProfile", "-Command", "Start-Sleep -Seconds 3").start()
             val script = dir.resolve("wait.cmd")
-            Files.writeString(script, PcInstaller.waitScript(child.pid(), "fake-setup.cmd"))
+            Files.writeString(script, PcInstaller.waitScript(child.pid(), "fake-setup.vbs"))
 
             val startedAt = System.currentTimeMillis()
             val cmd = ProcessBuilder("cmd.exe", "/c", script.toString()).start()
