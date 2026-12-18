@@ -609,4 +609,177 @@ class MultiTerminalPerfMetricsTest {
             h.manager.closeAll()
         }
     }
+
+    private class SoakTransport : TerminalTransport {
+        var sentCount = 0L
+        var lastBytes: ByteArray? = null
+        override fun send(bytes: ByteArray): Boolean {
+            sentCount++
+            lastBytes = bytes
+            return true
+        }
+        override fun close() = Unit
+    }
+
+    @Test
+    fun `NFR 08 thirty minute nine-device soak has no stuck gesture drift drop or crash`() {
+        val pool = TerminalPoolModel(prefsFile = null)
+        for (i in 1..9) {
+            pool.add(
+                TerminalDescriptor(
+                    deviceId = "dev-$i",
+                    name = "终端$i",
+                    host = "192.168.1.$i",
+                    port = 4000 + i,
+                    androidVersion = "Android 14",
+                    security = TerminalSecurity.SECURE,
+                ),
+            )
+        }
+        val transports = LinkedHashMap<String, SoakTransport>()
+        var seq = 0
+        val clock = java.util.concurrent.atomic.AtomicLong(0L)
+        val manager = TerminalSessionManager(
+            pool = pool,
+            transportFactory = { entry -> SoakTransport().also { transports[entry.deviceId] = it } },
+            newRequestId = { "req-${++seq}-0123456789abcdef" },
+            newNonce = { "nonce-0123456789ab" },
+            nowMs = { clock.get() },
+            nowNs = { clock.get() * 1_000_000L },
+        )
+        manager.connectAll()
+        for (i in 1..9) {
+            val id = "dev-$i"
+            assertTrue(manager.requestControl(id))
+            val request = ControlPacketCodec.decode(transports.getValue(id).lastBytes!!)!!
+            val allow = ControlPacketCodec.Packet(
+                op = ControlPacketCodec.OP_RESULT,
+                direction = ControlPacketCodec.Direction.P2A,
+                requestId = request.requestId,
+                nonce = request.nonce,
+                allow = true,
+                reason = "ok",
+            ).encode()
+            assertTrue(manager.handleControlPayload(id, allow))
+            assertTrue(pool.joinSync(id, asMaster = i == 1) is SyncMembershipResult.Ok)
+        }
+        assertTrue(pool.setSyncEnabled(true) is SyncToggleResult.Ok)
+
+        val gestures = BroadcastGestureController(pool, manager)
+        var syncOffCount = 0
+        var syncOnCount = 0
+        var dragMoves = 0L
+        var clicks = 0L
+        var stuck = 0
+        var drift = 0
+        var dropped = 0L
+        var crashes = 0
+        val totalSeconds = 30 * 60
+        try {
+            for (second in 0 until totalSeconds) {
+                val baseMs = second * 1_000L
+                clock.set(baseMs)
+                try {
+                    val startX = 20.0 + ((second * 7) % 100)
+                    val startY = 80.0 + ((second * 11) % 120)
+                    gestures.pointerDown("dev-1", sample(startX, startY, baseMs))
+                    // 约 60Hz：每秒 58 帧 MOVE（16ms 采样）。
+                    for (frame in 1..58) {
+                        val px = 20.0 + ((second * 3 + frame * 2) % 160)
+                        val py = 60.0 + ((second * 5 + frame * 3) % 200)
+                        val atMs = baseMs + frame * 16L
+                        val result = gestures.pointerMove("dev-1", sample(px, py, atMs))
+                        dragMoves++
+                        dropped += result.droppedMoves
+                        if (result.outcome != BroadcastOutcome.ACCEPTED_BROADCAST ||
+                            result.pointerMirror?.participants?.size != 9 ||
+                            (result.localExecuted && result.deliveredSeqs.size != 9)
+                        ) {
+                            drift++
+                        }
+                        val mirror = result.pointerMirror
+                        if (mirror == null ||
+                            kotlin.math.abs(mirror.x - px / 200.0) > 1e-9 ||
+                            kotlin.math.abs(mirror.y - py / 400.0) > 1e-9
+                        ) {
+                            drift++
+                        }
+                    }
+                    val endResult = gestures.pointerUp("dev-1", sample(180.0, 260.0, baseMs + 950L))
+                    if (endResult.outcome != BroadcastOutcome.ACCEPTED_BROADCAST || endResult.delivered.size != 9) {
+                        drift++
+                    }
+                    if (gestures.isGestureActive || gestures.activeMirror != null) stuck++
+
+                    // 周期点击：每秒一次整手势 tap，9 台全部送达。
+                    gestures.pointerDown("dev-1", sample(100.0, 200.0, baseMs + 970L))
+                    val tapResult = gestures.pointerUp("dev-1", sample(101.0, 201.0, baseMs + 990L))
+                    clicks++
+                    if (tapResult.gestureKind != "tap" ||
+                        tapResult.outcome != BroadcastOutcome.ACCEPTED_BROADCAST ||
+                        tapResult.delivered.size != 9 ||
+                        gestures.isGestureActive
+                    ) {
+                        stuck++
+                    }
+
+                    clock.set(baseMs + 999L)
+                    if ((second + 1) % 180 == 0) {
+                        assertTrue(pool.setSyncEnabled(false) is SyncToggleResult.Ok)
+                        syncOffCount++
+                        assertFalse(pool.syncEnabled)
+                        assertTrue(pool.setSyncEnabled(true) is SyncToggleResult.Ok)
+                        syncOnCount++
+                        assertTrue(pool.syncEnabled)
+                    }
+                } catch (t: Throwable) {
+                    crashes++
+                    if (crashes >= 3) throw t
+                }
+            }
+            assertFalse(gestures.isGestureActive)
+            assertNull(gestures.activeMirror)
+            assertEquals(9, pool.syncMembers().size)
+            for (i in 1..9) {
+                assertEquals(TerminalSessionState.ACTIVE, manager.session("dev-$i")?.state)
+            }
+            val report = MultiTerminalPerfMetrics.StabilitySoakReport(
+                durationMs = totalSeconds * 1_000L,
+                deviceCount = 9,
+                syncOffCount = syncOffCount,
+                syncOnCount = syncOnCount,
+                dragMoves = dragMoves,
+                clickCount = clicks,
+                stuckGestures = stuck,
+                driftEvents = drift,
+                droppedMoves = dropped,
+                crashes = crashes,
+            )
+            val gate = MultiTerminalPerfMetrics.stabilitySoakGate(report)
+            assertTrue("NFR-08 门禁应通过: ${gate.detail}", gate.passed)
+            assertEquals(30.0, gate.measured, 0.0)
+            assertEquals(10, syncOffCount)
+            assertEquals(10, syncOnCount)
+            assertEquals(0, stuck)
+            assertEquals(0, drift)
+            assertEquals(0L, dropped)
+            assertEquals(0, crashes)
+            assertEquals(totalSeconds.toLong(), clicks)
+            assertTrue(dragMoves > totalSeconds.toLong() * 50L)
+            assertTrue("虚拟 30 分钟应发送大量输入包", transports.values.sumOf { it.sentCount } > 500_000L)
+
+            // 门禁负向边界：少一分钟、少一台、开关不足、卡键/漂移/丢弃/崩溃均判失败。
+            assertFalse(MultiTerminalPerfMetrics.stabilitySoakGate(report.copy(durationMs = 29 * 60_000L)).passed)
+            assertFalse(MultiTerminalPerfMetrics.stabilitySoakGate(report.copy(deviceCount = 8)).passed)
+            assertFalse(MultiTerminalPerfMetrics.stabilitySoakGate(report.copy(syncOffCount = 9)).passed)
+            assertFalse(MultiTerminalPerfMetrics.stabilitySoakGate(report.copy(syncOnCount = 9)).passed)
+            assertFalse(MultiTerminalPerfMetrics.stabilitySoakGate(report.copy(stuckGestures = 1)).passed)
+            assertFalse(MultiTerminalPerfMetrics.stabilitySoakGate(report.copy(driftEvents = 1)).passed)
+            assertFalse(MultiTerminalPerfMetrics.stabilitySoakGate(report.copy(droppedMoves = 1)).passed)
+            assertFalse(MultiTerminalPerfMetrics.stabilitySoakGate(report.copy(crashes = 1)).passed)
+        } finally {
+            gestures.dispose()
+            manager.closeAll()
+        }
+    }
 }

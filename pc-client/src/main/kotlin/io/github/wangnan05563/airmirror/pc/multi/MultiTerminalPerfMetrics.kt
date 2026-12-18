@@ -291,4 +291,41 @@ object MultiTerminalPerfMetrics {
         passed = restartedSessions == 0 && firstFrameMs in 0L..NFR06_FIRST_FRAME_MAX_MS,
         detail = "restartedSessions=$restartedSessions",
     )
+
+    /** NFR-08 长时稳定性运行报告：9 台同步 30 分钟、60Hz 拖动 + 周期点击、同步开关各 10 次。 */
+    data class StabilitySoakReport(
+        val durationMs: Long,
+        val deviceCount: Int,
+        val syncOffCount: Int,
+        val syncOnCount: Int,
+        val dragMoves: Long,
+        val clickCount: Long,
+        val stuckGestures: Int,
+        val driftEvents: Int,
+        val droppedMoves: Long,
+        val crashes: Int,
+    )
+
+    fun stabilitySoakGate(report: StabilitySoakReport): GateResult {
+        val minutes = report.durationMs.toDouble() / 60_000.0
+        val passed = report.durationMs >= NFR08_MIN_MINUTES * 60_000L &&
+            report.deviceCount >= NFR08_MIN_DEVICES &&
+            report.syncOffCount >= NFR08_MIN_SYNC_TOGGLES &&
+            report.syncOnCount >= NFR08_MIN_SYNC_TOGGLES &&
+            report.dragMoves > 0L &&
+            report.clickCount > 0L &&
+            report.stuckGestures == 0 &&
+            report.driftEvents == 0 &&
+            report.droppedMoves == 0L &&
+            report.crashes == 0
+        return GateResult(
+            id = "NFR-08",
+            measured = minutes,
+            threshold = NFR08_MIN_MINUTES.toDouble(),
+            passed = passed,
+            detail = "devices=${report.deviceCount} syncOff=${report.syncOffCount} syncOn=${report.syncOnCount} " +
+                "moves=${report.dragMoves} clicks=${report.clickCount} stuck=${report.stuckGestures} " +
+                "drift=${report.driftEvents} dropped=${report.droppedMoves} crashes=${report.crashes}",
+        )
+    }
 }
