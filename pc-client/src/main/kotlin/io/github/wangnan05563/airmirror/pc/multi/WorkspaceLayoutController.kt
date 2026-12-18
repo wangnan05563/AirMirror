@@ -75,6 +75,21 @@ class WorkspaceLayoutController(
         return true
     }
 
+    /** 当前布局下各终端的画质/帧率解码档位（FR-08 / AC-14）。 */
+    fun qualityPlan(
+        focusedId: String? = pool.selectedDeviceId,
+        config: QualityProfileConfig = QualityProfileConfig(priority = pool.qualityPriority),
+        capabilityFor: (TerminalEntry) -> TerminalCapability = { TerminalCapability() },
+    ): Map<String, StreamQuality> = QualityPolicy.assign(
+        entries = entries,
+        layout = effectiveLayout,
+        visibleIds = visibleTerminalIds(),
+        focusedId = focusedId,
+        syncEnabled = pool.syncEnabled,
+        config = config,
+        capabilityFor = capabilityFor,
+    )
+
     /** 终端增删、重排或窗口宽度变化后调用：保持当前页，越界时收敛。 */
     fun sync(): Boolean {
         val beforeVisible = visibleTerminalIds()

@@ -5,11 +5,12 @@ import java.nio.file.Path
 import java.nio.file.Paths
 import java.nio.file.StandardCopyOption
 
-/** 持久化的设备池偏好：只保存布局、别名与顺序，不保存令牌 / 授权 / 会话等敏感或临时状态。 */
+/** 持久化的设备池偏好：只保存布局、别名、顺序与画质偏好，不保存令牌 / 授权 / 会话等敏感或临时状态。 */
 data class TerminalPrefs(
     val layout: LayoutMode = LayoutMode.GRID_2X2,
     val order: List<String> = emptyList(),
     val aliases: Map<String, String> = emptyMap(),
+    val qualityPriority: QualityPriority = QualityPriority.QUALITY,
 )
 
 /**
@@ -47,6 +48,7 @@ class TerminalPrefsStore(private val file: Path) {
         append("{\n")
         append("  \"version\": 1,\n")
         append("  \"layout\": \"").append(prefs.layout.name).append("\",\n")
+        append("  \"qualityPriority\": \"").append(prefs.qualityPriority.name).append("\",\n")
         append("  \"entries\": [")
         val ordered = prefs.order.distinct()
         ordered.forEachIndexed { index, id ->
@@ -72,10 +74,16 @@ class TerminalPrefsStore(private val file: Path) {
             .find(text)?.groupValues?.get(1)
             ?.let { runCatching { LayoutMode.valueOf(it) }.getOrNull() }
             ?: LayoutMode.GRID_2X2
+        val qualityPriority = Regex("\"qualityPriority\"\\s*:\\s*\"([A-Za-z0-9_]+)\"")
+            .find(text)?.groupValues?.get(1)
+            ?.let { runCatching { QualityPriority.valueOf(it) }.getOrNull() }
+            ?: QualityPriority.QUALITY
         val entriesIdx = text.indexOf("\"entries\"")
-        if (entriesIdx < 0) return TerminalPrefs(layout = layout)
-        val arrayStart = text.indexOf('[', entriesIdx).takeIf { it >= 0 } ?: return TerminalPrefs(layout = layout)
-        val arrayEnd = text.lastIndexOf(']').takeIf { it > arrayStart } ?: return TerminalPrefs(layout = layout)
+        if (entriesIdx < 0) return TerminalPrefs(layout = layout, qualityPriority = qualityPriority)
+        val arrayStart = text.indexOf('[', entriesIdx).takeIf { it >= 0 }
+            ?: return TerminalPrefs(layout = layout, qualityPriority = qualityPriority)
+        val arrayEnd = text.lastIndexOf(']').takeIf { it > arrayStart }
+            ?: return TerminalPrefs(layout = layout, qualityPriority = qualityPriority)
         val body = text.substring(arrayStart + 1, arrayEnd)
         data class Row(val id: String, val alias: String, val order: Int)
 
@@ -91,7 +99,7 @@ class TerminalPrefsStore(private val file: Path) {
             .sortedBy { it.order }
             .toList()
         val aliases = rows.mapNotNull { row -> row.alias.takeIf { it.isNotBlank() }?.let { row.id to it } }.toMap()
-        return TerminalPrefs(layout = layout, order = rows.map { it.id }, aliases = aliases)
+        return TerminalPrefs(layout = layout, order = rows.map { it.id }, aliases = aliases, qualityPriority = qualityPriority)
     }
 
     private fun stringField(obj: String, name: String): String? =

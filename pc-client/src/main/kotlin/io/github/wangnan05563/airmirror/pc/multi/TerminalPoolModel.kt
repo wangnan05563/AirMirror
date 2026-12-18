@@ -29,6 +29,7 @@ class TerminalPoolModel(
     val layout: LayoutMode get() = synchronized(lock) { layoutMode }
     val selectedDeviceId: String? get() = synchronized(lock) { selected }
     val syncEnabled: Boolean get() = synchronized(lock) { syncOn }
+    val qualityPriority: QualityPriority get() = synchronized(lock) { prefs.qualityPriority }
 
     fun addListener(listener: (TerminalPoolEvent) -> Unit) {
         listeners += listener
@@ -242,6 +243,17 @@ class TerminalPoolModel(
             true
         }
         if (changed) publish(listOf(TerminalPoolEvent.LayoutChanged(mode)))
+        return changed
+    }
+
+    fun setQualityPriority(priority: QualityPriority): Boolean {
+        val changed = synchronized(lock) {
+            if (prefs.qualityPriority == priority) return@synchronized false
+            prefs = prefs.copy(qualityPriority = priority)
+            prefsStore?.save(prefs)
+            true
+        }
+        if (changed) publish(listOf(TerminalPoolEvent.QualityPriorityChanged(priority)))
         return changed
     }
 
@@ -502,6 +514,7 @@ class TerminalPoolModel(
             layout = layoutMode,
             order = ordered,
             aliases = pendingAliases + currentAliases,
+            qualityPriority = prefs.qualityPriority,
         )
         prefsStore?.save(prefs)
     }

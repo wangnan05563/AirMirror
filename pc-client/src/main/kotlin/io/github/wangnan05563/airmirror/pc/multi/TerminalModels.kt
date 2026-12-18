@@ -169,6 +169,8 @@ sealed class TerminalPoolEvent {
     data class LayoutChanged(val layout: LayoutMode) : TerminalPoolEvent()
     data class SelectionChanged(val deviceId: String?) : TerminalPoolEvent()
     data class SyncEnabledChanged(val enabled: Boolean) : TerminalPoolEvent()
+    /** FR-08：设置中切换「画质优先 / 流畅优先」。 */
+    data class QualityPriorityChanged(val priority: QualityPriority) : TerminalPoolEvent()
     data class SyncDisabled(val reason: String) : TerminalPoolEvent()
     /** 状态变化提示（FR-27 日志/提示）：只带设备与原因码，不携带坐标或输入文本。 */
     data class Notice(val deviceId: String, val eventType: String, val message: String) : TerminalPoolEvent()
