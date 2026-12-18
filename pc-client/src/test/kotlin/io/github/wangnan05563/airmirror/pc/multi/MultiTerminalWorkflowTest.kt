@@ -178,9 +178,17 @@ class MultiTerminalWorkflowTest {
         )
         assertEquals("滞后", lagging.badge)
         assertEquals(TerminalVisualTone.WARNING, lagging.tone)
-        assertEquals(TerminalPrimaryAction.PAUSE_SYNC, lagging.primaryAction)
+        // FR-25：主控不可暂停
+        assertEquals(TerminalPrimaryAction.NONE, lagging.primaryAction)
         assertEquals("主控", lagging.syncLabel)
         assertEquals("空闲", lagging.batchLabel)
+
+        val slaveLagging = TerminalVisualMapper.resolve(
+            base.copy(sessionState = TerminalSessionState.ACTIVE, lagging = true, syncRole = SyncRole.SLAVE),
+            syncEnabled = true,
+        )
+        assertEquals(TerminalPrimaryAction.PAUSE_SYNC, slaveLagging.primaryAction)
+        assertEquals("暂停该台", slaveLagging.primaryActionLabel)
 
         val batchRunning = TerminalVisualMapper.resolve(
             base.copy(sessionState = TerminalSessionState.ACTIVE, batchState = BatchTaskState.Running(2, 6)),

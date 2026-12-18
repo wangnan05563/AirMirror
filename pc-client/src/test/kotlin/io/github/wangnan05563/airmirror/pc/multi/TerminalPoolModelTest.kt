@@ -209,24 +209,32 @@ class TerminalPoolModelTest {
         pool.joinSync("dev-3")
         assertTrue(pool.setSyncEnabled(true) is SyncToggleResult.Ok)
 
-        // 暂停主控：保留组内名额但改选下一名可用成员为主控
-        assertTrue(pool.pauseSync("dev-1"))
-        assertEquals(SyncRole.PAUSED, pool.get("dev-1")?.syncRole)
-        assertEquals(SyncRole.MASTER, pool.get("dev-2")?.syncRole)
+        // FR-25：主控不可暂停；从控停/恢复保留组内位置
+        val masterPause = pool.pauseSyncDetailed("dev-1")
+        assertTrue(masterPause is SyncPauseResult.Rejected)
+        assertEquals(SyncPauseMessages.MASTER_CANNOT_PAUSE, (masterPause as SyncPauseResult.Rejected).reason)
+        assertFalse(pool.pauseSync("dev-1"))
+        assertEquals(SyncRole.MASTER, pool.get("dev-1")?.syncRole)
+
+        assertTrue(pool.pauseSync("dev-2"))
+        assertEquals(SyncRole.PAUSED, pool.get("dev-2")?.syncRole)
+        assertEquals(SyncRole.MASTER, pool.get("dev-1")?.syncRole)
         assertEquals(3, pool.syncMembers().size)
         assertTrue(pool.syncEnabled)
-        assertTrue(pool.resumeSync("dev-1"))
-        assertEquals(SyncRole.SLAVE, pool.get("dev-1")?.syncRole)
+        assertTrue(pool.resumeSync("dev-2"))
+        assertEquals(SyncRole.SLAVE, pool.get("dev-2")?.syncRole)
 
         // 指定主控：原主控降级
         assertTrue(pool.setMaster("dev-3"))
         assertEquals(SyncRole.MASTER, pool.get("dev-3")?.syncRole)
         assertEquals(SyncRole.SLAVE, pool.get("dev-2")?.syncRole)
 
-        // 主控掉线：摘除并自动改选
+        // 暂停 dev-2 后主控 dev-3 掉线：自动改选可广播的 dev-1，不提升已暂停成员
+        assertTrue(pool.pauseSync("dev-2"))
         assertTrue(pool.transition("dev-3", TerminalSessionState.OFFLINE))
         assertEquals(SyncRole.NOT_IN_GROUP, pool.get("dev-3")?.syncRole)
         assertEquals(SyncRole.MASTER, pool.get("dev-1")?.syncRole)
+        assertEquals(SyncRole.PAUSED, pool.get("dev-2")?.syncRole)
         assertEquals(2, pool.syncMembers().size)
         assertTrue(pool.syncEnabled)
 

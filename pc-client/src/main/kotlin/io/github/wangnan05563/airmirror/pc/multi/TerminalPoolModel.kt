@@ -362,28 +362,67 @@ class TerminalPoolModel(
         return result
     }
 
-    /** 暂停该终端同步：保留连接与组内位置，不摘除；若暂停的是主控则自动改选下一名可用成员。 */
-    fun pauseSync(deviceId: String): Boolean {
+    /**
+     * FR-25：暂停该终端同步（保留连接、画面、授权与组内位置，不摘除）。
+     * - 主从模式下主控不可暂停；
+     * - 至少保留 1 台可广播成员（最后一台不可暂停）；
+     * - 暂停期间该台可在本机单机操作，不广播。
+     */
+    fun pauseSync(deviceId: String): Boolean = pauseSyncDetailed(deviceId) is SyncPauseResult.Ok
+
+    fun pauseSyncDetailed(deviceId: String): SyncPauseResult {
         val events = ArrayList<TerminalPoolEvent>()
-        val ok = synchronized(lock) {
-            val current = entries[deviceId] ?: return@synchronized false
-            if (current.syncRole == SyncRole.NOT_IN_GROUP || current.syncRole == SyncRole.PAUSED) return@synchronized false
+        val result = synchronized(lock) {
+            if (!syncOn) return@synchronized SyncPauseResult.Rejected(SyncPauseMessages.SYNC_OFF)
+            val current = entries[deviceId]
+                ?: return@synchronized SyncPauseResult.Rejected(SyncPauseMessages.NOT_IN_GROUP)
+            if (current.syncRole == SyncRole.NOT_IN_GROUP) {
+                return@synchronized SyncPauseResult.Rejected(SyncPauseMessages.NOT_IN_GROUP)
+            }
+            if (current.syncRole == SyncRole.PAUSED) {
+                return@synchronized SyncPauseResult.Rejected(SyncPauseMessages.ALREADY_PAUSED)
+            }
+            if (current.sessionState != TerminalSessionState.ACTIVE || current.security.restricted) {
+                return@synchronized SyncPauseResult.Rejected(SyncPauseMessages.NOT_CONTROLLABLE)
+            }
+            if (mode == SyncBroadcastMode.MASTER_SLAVE && current.syncRole == SyncRole.MASTER) {
+                return@synchronized SyncPauseResult.Rejected(SyncPauseMessages.MASTER_CANNOT_PAUSE)
+            }
+            val remainingBroadcastable = sortedLocked().count {
+                it.deviceId != deviceId && it.syncRole != SyncRole.NOT_IN_GROUP && it.syncRole != SyncRole.PAUSED &&
+                    it.sessionState == TerminalSessionState.ACTIVE && !it.security.restricted
+            }
+            if (remainingBroadcastable < 1) {
+                return@synchronized SyncPauseResult.Rejected(SyncPauseMessages.LAST_BROADCASTABLE)
+            }
             val updated = current.copy(syncRole = SyncRole.PAUSED)
             entries[deviceId] = updated
             events += TerminalPoolEvent.Updated(updated, "sync_paused")
-            events += normalizeSyncLocked()
-            true
+            SyncPauseResult.Ok(updated)
         }
         publish(events)
-        return ok
+        return result
     }
 
-    fun resumeSync(deviceId: String): Boolean {
+    fun resumeSync(deviceId: String): Boolean = resumeSyncDetailed(deviceId) is SyncPauseResult.Ok
+
+    /** FR-25：恢复同步前重新校验该台仍为 ACTIVE，否则提示重新授权。 */
+    fun resumeSyncDetailed(deviceId: String): SyncPauseResult {
         val events = ArrayList<TerminalPoolEvent>()
-        val ok = synchronized(lock) {
-            val current = entries[deviceId] ?: return@synchronized false
-            if (current.syncRole != SyncRole.PAUSED || current.sessionState != TerminalSessionState.ACTIVE) {
-                return@synchronized false
+        val result = synchronized(lock) {
+            val current = entries[deviceId]
+                ?: return@synchronized SyncPauseResult.Rejected(SyncPauseMessages.NOT_PAUSED)
+            if (current.syncRole != SyncRole.PAUSED) {
+                val reason = if (current.sessionState != TerminalSessionState.ACTIVE || current.security.restricted) {
+                    SyncPauseMessages.RESUME_REQUIRES_CONTROL
+                } else {
+                    SyncPauseMessages.NOT_PAUSED
+                }
+                return@synchronized SyncPauseResult.Rejected(reason)
+            }
+            if (!syncOn) return@synchronized SyncPauseResult.Rejected(SyncPauseMessages.SYNC_OFF)
+            if (current.sessionState != TerminalSessionState.ACTIVE || current.security.restricted) {
+                return@synchronized SyncPauseResult.Rejected(SyncPauseMessages.RESUME_REQUIRES_CONTROL)
             }
             // 全广播模式没有主控概念：恢复后统一为可广播成员（SLAVE 角色仅在主从模式展示为从控）
             val hasMaster = mode == SyncBroadcastMode.MASTER_SLAVE &&
@@ -392,10 +431,10 @@ class TerminalPoolModel(
             val resumed = current.copy(syncRole = resumedRole)
             entries[deviceId] = resumed
             events += TerminalPoolEvent.Updated(resumed, "sync_resumed")
-            true
+            SyncPauseResult.Ok(resumed, resumed = true)
         }
         publish(events)
-        return ok
+        return result
     }
 
     fun leaveSync(deviceId: String): Boolean {
@@ -559,11 +598,14 @@ class TerminalPoolModel(
         var members = sortedLocked().filter { it.syncRole != SyncRole.NOT_IN_GROUP }
         if (mode == SyncBroadcastMode.MASTER_SLAVE) {
             if (members.isNotEmpty() && members.none { it.syncRole == SyncRole.MASTER }) {
-                val candidate = members.firstOrNull { it.canBroadcastLocked() } ?: members.first()
-                val promoted = candidate.copy(syncRole = SyncRole.MASTER)
-                entries[candidate.deviceId] = promoted
-                out += TerminalPoolEvent.Updated(promoted, "sync_master_promoted")
-                members = sortedLocked().filter { it.syncRole != SyncRole.NOT_IN_GROUP }
+                // FR-25/FR-26：只从可广播成员中改选主控，不能把已暂停成员提升为主控
+                val candidate = members.firstOrNull { it.canBroadcastLocked() }
+                if (candidate != null) {
+                    val promoted = candidate.copy(syncRole = SyncRole.MASTER)
+                    entries[candidate.deviceId] = promoted
+                    out += TerminalPoolEvent.Updated(promoted, "sync_master_promoted")
+                    members = sortedLocked().filter { it.syncRole != SyncRole.NOT_IN_GROUP }
+                }
             }
         } else {
             // 全广播模式无主控概念：任何残留主控角色统一降为普通可广播成员
@@ -576,7 +618,9 @@ class TerminalPoolModel(
                 members = sortedLocked().filter { it.syncRole != SyncRole.NOT_IN_GROUP }
             }
         }
-        if (syncOn && members.size < 2) {
+        val broadcastable = members.count { it.canBroadcastLocked() }
+        if (syncOn && (members.size < 2 || broadcastable == 0)) {
+            val reason = if (members.size < 2) SYNC_NEED_TWO_MESSAGE else NO_BROADCASTABLE_MESSAGE
             for (m in members) {
                 val left = m.copy(syncRole = SyncRole.NOT_IN_GROUP)
                 entries[m.deviceId] = left
@@ -584,7 +628,7 @@ class TerminalPoolModel(
             }
             syncOn = false
             resetModeLocked(out)
-            out += TerminalPoolEvent.SyncDisabled(SYNC_NEED_TWO_MESSAGE)
+            out += TerminalPoolEvent.SyncDisabled(reason)
             out += TerminalPoolEvent.SyncEnabledChanged(false)
         }
         return out
@@ -621,6 +665,7 @@ class TerminalPoolModel(
         const val POOL_FULL_MESSAGE = "最多管理 16 台终端，请先移除不用的设备"
         const val SYNC_FULL_MESSAGE = "最多同时同步 9 台终端，可分批同步"
         const val SYNC_NEED_TWO_MESSAGE = "至少选择 2 台已授权终端"
+        const val NO_BROADCASTABLE_MESSAGE = "同步组已无可广播成员，已关闭同步"
         const val UNAUTHORIZED_IN_GROUP_MESSAGE = "存在未授权终端，无法开启同步"
 
         /** 会话/授权态合法迁移表；任何跨过授权步骤（如 READ_ONLY→ACTIVE）的迁移都拒绝。 */

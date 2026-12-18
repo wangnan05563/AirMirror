@@ -90,12 +90,18 @@ class MultiTerminalWorkspaceView(
     var lastGestureResult: BroadcastDispatchResult? = null
         private set
 
+    /** FR-25：最近一次暂停/恢复结果与用户可见提示（拒绝原因）。 */
+    var lastPauseResult: SyncPauseResult? = null
+        private set
+    var lastSyncNotice: String? = null
+        private set
+
     /** 单屏 Tab 视图（FR-10 / AC-03），仅在单屏 Tab 布局时挂载并刷新。 */
     val singleTabView: SingleScreenTabView = SingleScreenTabView(
         pool = pool,
         controller = controller,
         onAddTerminal = onAddTerminal,
-        onPrimaryAction = onPrimaryAction,
+        onPrimaryAction = { deviceId, action -> dispatchPrimaryAction(deviceId, action) },
         syncController = syncController,
         onQuickAction = onQuickAction,
     )
@@ -302,13 +308,47 @@ class MultiTerminalWorkspaceView(
     private fun terminalTile(entry: TerminalEntry): TerminalTileView {
         val tile = TerminalTileView(
             onMenu = { deviceId -> showTileMenu(deviceId) },
-            onPrimaryAction = { deviceId, action -> onPrimaryAction(deviceId, action) },
+            onPrimaryAction = { deviceId, action -> dispatchPrimaryAction(deviceId, action) },
         )
-        tile.render(entry, pool.syncEnabled)
+        tile.render(
+            entry,
+            pool.syncEnabled,
+            canPauseOverride = SyncUiFormatter.canPauseSync(pool, entry.deviceId),
+        )
         attachGestureListeners(entry, tile)
         tileViews[entry.deviceId] = tile
         tileOverlays[entry.deviceId] = tile.overlay
         return tile
+    }
+
+    /** FR-25：瓦片覆盖层主操作。PAUSE_SYNC / RESUME_SYNC 由工作区直接校验并执行，其余透传。 */
+    private fun dispatchPrimaryAction(deviceId: String, action: TerminalPrimaryAction) {
+        when (action) {
+            TerminalPrimaryAction.PAUSE_SYNC -> pauseSyncFromUi(deviceId)
+            TerminalPrimaryAction.RESUME_SYNC -> resumeSyncFromUi(deviceId)
+            else -> onPrimaryAction(deviceId, action)
+        }
+    }
+
+    fun pauseSyncFromUi(deviceId: String): SyncPauseResult = applySyncActionResult(pool.pauseSyncDetailed(deviceId))
+
+    fun resumeSyncFromUi(deviceId: String): SyncPauseResult = applySyncActionResult(pool.resumeSyncDetailed(deviceId))
+
+    private fun applySyncActionResult(result: SyncPauseResult): SyncPauseResult {
+        lastPauseResult = result
+        when (result) {
+            is SyncPauseResult.Ok -> {
+                lastSyncNotice = null
+                syncGroupPanel.noticeLabel.text = if (result.resumed) "" else "已暂停同步，可继续在本机单机操作"
+            }
+            is SyncPauseResult.Rejected -> {
+                lastSyncNotice = result.reason
+                syncGroupPanel.noticeLabel.text = result.reason
+                onSyncNotice(result.reason)
+            }
+        }
+        refresh()
+        return result
     }
 
     private fun attachGestureListeners(entry: TerminalEntry, tile: TerminalTileView) {
@@ -398,6 +438,27 @@ class MultiTerminalWorkspaceView(
                     name = "tile-menu-set-master-$deviceId"
                     addActionListener { pool.setMaster(deviceId) }
                 })
+            }
+            // FR-25：暂停/恢复该台同步（暂停后保留会话、画面、授权与组内位置）
+            val target = pool.get(deviceId)
+            if (pool.syncEnabled && target != null && target.syncRole != SyncRole.NOT_IN_GROUP) {
+                addSeparator()
+                if (target.syncRole == SyncRole.PAUSED) {
+                    val reason = SyncUiFormatter.resumeBlockReason(pool, deviceId)
+                    add(JMenuItem("恢复同步").apply {
+                        name = "tile-menu-resume-$deviceId"
+                        toolTipText = reason ?: "校验该台仍可控制后恢复同步广播"
+                        addActionListener { resumeSyncFromUi(deviceId) }
+                    })
+                } else {
+                    val reason = SyncUiFormatter.pauseBlockReason(pool, deviceId)
+                    add(JMenuItem("暂停同步").apply {
+                        name = "tile-menu-pause-$deviceId"
+                        isEnabled = reason == null
+                        toolTipText = reason ?: "暂停该台同步；可继续在本台单机操作，不广播"
+                        addActionListener { pauseSyncFromUi(deviceId) }
+                    })
+                }
             }
         }
     }

@@ -40,7 +40,12 @@ data class TerminalVisualState(
 
 object TerminalVisualMapper {
 
-    fun resolve(entry: TerminalEntry, syncEnabled: Boolean = false): TerminalVisualState {
+    fun resolve(
+        entry: TerminalEntry,
+        syncEnabled: Boolean = false,
+        /** 由调用方结合终端池提供的暂停可用性（主控/最后一台不可暂停）；缺省按单条目规则判断。 */
+        canPauseOverride: Boolean? = null,
+    ): TerminalVisualState {
         val securityDenial = entry.security.denialReason()
         if (securityDenial != null) {
             val overlay = if (entry.security.guestSession) "访客会话仅观看，不允许控制" else "明文会话不允许控制"
@@ -89,7 +94,7 @@ object TerminalVisualMapper {
                 badge = "等待授权",
                 overlayText = "等待授权（30 秒超时）",
             )
-            TerminalSessionState.ACTIVE -> activeState(entry, syncEnabled)
+            TerminalSessionState.ACTIVE -> activeState(entry, syncEnabled, canPauseOverride)
             TerminalSessionState.AUTH_INVALID -> TerminalVisualState(
                 statusLabel = "权限失效",
                 detail = entry.lastMessage ?: "锁屏或权限撤销，已移出同步组",
@@ -117,7 +122,11 @@ object TerminalVisualMapper {
         )
     }
 
-    private fun activeState(entry: TerminalEntry, syncEnabled: Boolean): TerminalVisualState {
+    private fun activeState(
+        entry: TerminalEntry,
+        syncEnabled: Boolean,
+        canPauseOverride: Boolean?,
+    ): TerminalVisualState {
         val inGroup = entry.syncRole != SyncRole.NOT_IN_GROUP
         if (entry.syncRole == SyncRole.PAUSED) {
             val badge = if (entry.lagging) "已暂停 · 滞后" else "已暂停同步"
@@ -133,7 +142,9 @@ object TerminalVisualMapper {
                 syncLabel = entry.syncRole.label,
             )
         }
-        val canPause = syncEnabled && inGroup
+        // FR-25：主控不可暂停；最后一台可广播成员不可暂停（由调用方结合终端池传入）
+        val canPause = canPauseOverride
+            ?: (syncEnabled && inGroup && entry.syncRole != SyncRole.MASTER)
         if (entry.lagging) {
             return TerminalVisualState(
                 statusLabel = "可控制 · 滞后",

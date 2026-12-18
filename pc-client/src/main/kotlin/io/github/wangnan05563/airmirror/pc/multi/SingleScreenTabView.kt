@@ -324,7 +324,11 @@ class SingleScreenTabView(
             val tile = TerminalTileView(
                 onPrimaryAction = { deviceId, action -> onPrimaryAction(deviceId, action) },
             )
-            tile.render(entry, syncEnabled)
+            tile.render(
+                entry,
+                syncEnabled,
+                canPauseOverride = SyncUiFormatter.canPauseSync(pool, entry.deviceId),
+            )
             currentTileView = tile
             contentHost.add(tile, BorderLayout.CENTER)
         }

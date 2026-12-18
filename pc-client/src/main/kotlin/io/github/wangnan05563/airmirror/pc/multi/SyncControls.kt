@@ -28,7 +28,7 @@ data class SyncModeSelectorState(
     val tooltip: String?,
 )
 
-/** 同步组列表的一行纯模型（FR-22 / §4.7.3）。 */
+/** 同步组列表的一行纯模型（FR-22 / §4.7.3 / FR-25）。 */
 data class SyncGroupRowModel(
     val entry: TerminalEntry,
     val checked: Boolean,
@@ -38,6 +38,10 @@ data class SyncGroupRowModel(
     val roleBadgeVisible: Boolean,
     val authLabel: String,
     val showAuthLabel: Boolean,
+    val canPause: Boolean = false,
+    val pauseDisabledReason: String? = null,
+    val canResume: Boolean = false,
+    val resumeDisabledReason: String? = null,
 )
 
 /** FR-22 同步组/同步开关/状态条文案计算（无头可断言）。 */
@@ -96,6 +100,47 @@ object SyncUiFormatter {
             entry.sessionState == TerminalSessionState.ACTIVE &&
             !entry.security.restricted
     }
+
+    /** FR-25：当前不可暂停的原因；null 表示可暂停（同步开启、非主控、仍保留至少 1 台可广播成员）。 */
+    fun pauseBlockReason(pool: TerminalPoolModel, deviceId: String): String? {
+        if (!pool.syncEnabled) return SyncPauseMessages.SYNC_OFF
+        val entry = pool.get(deviceId) ?: return SyncPauseMessages.NOT_IN_GROUP
+        if (entry.syncRole == SyncRole.NOT_IN_GROUP) return SyncPauseMessages.NOT_IN_GROUP
+        if (entry.syncRole == SyncRole.PAUSED) return SyncPauseMessages.ALREADY_PAUSED
+        if (entry.sessionState != TerminalSessionState.ACTIVE || entry.security.restricted) {
+            return SyncPauseMessages.NOT_CONTROLLABLE
+        }
+        if (pool.syncMode == SyncBroadcastMode.MASTER_SLAVE && entry.syncRole == SyncRole.MASTER) {
+            return SyncPauseMessages.MASTER_CANNOT_PAUSE
+        }
+        val remaining = pool.syncMembers().count {
+            it.deviceId != deviceId && it.syncRole != SyncRole.PAUSED &&
+                it.sessionState == TerminalSessionState.ACTIVE && !it.security.restricted
+        }
+        if (remaining < 1) return SyncPauseMessages.LAST_BROADCASTABLE
+        return null
+    }
+
+    fun canPauseSync(pool: TerminalPoolModel, deviceId: String): Boolean = pauseBlockReason(pool, deviceId) == null
+
+    /** FR-25：恢复同步前校验该台仍为 ACTIVE；否则返回提示重新授权的原因。 */
+    fun resumeBlockReason(pool: TerminalPoolModel, deviceId: String): String? {
+        val entry = pool.get(deviceId) ?: return SyncPauseMessages.NOT_PAUSED
+        if (entry.syncRole != SyncRole.PAUSED) {
+            return if (entry.sessionState != TerminalSessionState.ACTIVE || entry.security.restricted) {
+                SyncPauseMessages.RESUME_REQUIRES_CONTROL
+            } else {
+                SyncPauseMessages.NOT_PAUSED
+            }
+        }
+        if (entry.sessionState != TerminalSessionState.ACTIVE || entry.security.restricted) {
+            return SyncPauseMessages.RESUME_REQUIRES_CONTROL
+        }
+        if (!pool.syncEnabled) return SyncPauseMessages.SYNC_OFF
+        return null
+    }
+
+    fun canResumeSync(pool: TerminalPoolModel, deviceId: String): Boolean = resumeBlockReason(pool, deviceId) == null
 
     /** 同步状态条文案：主从模式含主控，全广播不显示主控；含暂停计数与仅剩 1 台可广播提示。 */
     fun statusText(pool: TerminalPoolModel, mode: SyncBroadcastMode): String {
@@ -156,6 +201,19 @@ object SyncUiFormatter {
                 roleBadgeVisible = syncOn && checked,
                 authLabel = TerminalTileMapper.authHint(entry),
                 showAuthLabel = !syncOn,
+                canPause = syncOn && checked && pauseBlockReason(pool, entry.deviceId) == null,
+                pauseDisabledReason = if (syncOn && checked && entry.syncRole != SyncRole.PAUSED) {
+                    pauseBlockReason(pool, entry.deviceId)
+                } else {
+                    null
+                },
+                canResume = syncOn && checked && entry.syncRole == SyncRole.PAUSED &&
+                    resumeBlockReason(pool, entry.deviceId) == null,
+                resumeDisabledReason = if (syncOn && checked && entry.syncRole == SyncRole.PAUSED) {
+                    resumeBlockReason(pool, entry.deviceId)
+                } else {
+                    null
+                },
             )
         }
     }
@@ -182,6 +240,9 @@ class SyncGroupPanel(private val pool: TerminalPoolModel) : JPanel(BorderLayout(
     }
 
     val checkBoxes: MutableMap<String, JCheckBox> = LinkedHashMap()
+
+    /** FR-25：每行的暂停/恢复按钮，按 deviceId 索引。 */
+    val pauseButtons: MutableMap<String, javax.swing.JButton> = LinkedHashMap()
     var rowsModel: List<SyncGroupRowModel> = emptyList()
         private set
 
@@ -207,6 +268,7 @@ class SyncGroupPanel(private val pool: TerminalPoolModel) : JPanel(BorderLayout(
         rowsModel = SyncUiFormatter.rows(pool)
         rowsContainer.removeAll()
         checkBoxes.clear()
+        pauseButtons.clear()
         titleLabel.text = "${SyncUiFormatter.SYNC_TITLE}（${rowsModel.count { it.checked }}/${rowsModel.size}）"
         for (row in rowsModel) {
             val entry = row.entry
@@ -269,6 +331,35 @@ class SyncGroupPanel(private val pool: TerminalPoolModel) : JPanel(BorderLayout(
                 },
                 BorderLayout.CENTER,
             )
+            if (pool.syncEnabled && row.checked) {
+                val paused = entry.syncRole == SyncRole.PAUSED
+                val actionButton = javax.swing.JButton(if (paused) "恢复" else "暂停").apply {
+                    name = if (paused) "sync-resume-${entry.deviceId}" else "sync-pause-${entry.deviceId}"
+                    font = font.deriveFont(11f)
+                    isFocusPainted = false
+                    margin = java.awt.Insets(0, 5, 0, 5)
+                    isEnabled = if (paused) row.canResume else row.canPause
+                    toolTipText = if (paused) {
+                        row.resumeDisabledReason ?: "恢复该台同步（校验仍为可控制）"
+                    } else {
+                        row.pauseDisabledReason ?: "暂停该台同步（仅本台单机操作，不广播）"
+                    }
+                    addActionListener {
+                        val result = if (paused) {
+                            pool.resumeSyncDetailed(entry.deviceId)
+                        } else {
+                            pool.pauseSyncDetailed(entry.deviceId)
+                        }
+                        noticeLabel.text = when (result) {
+                            is SyncPauseResult.Ok -> if (paused) "" else "已暂停 ${entry.displayName} 同步，可继续在本机单机操作"
+                            is SyncPauseResult.Rejected -> result.reason
+                        }
+                        refresh()
+                    }
+                }
+                pauseButtons[entry.deviceId] = actionButton
+                rowPanel.add(actionButton, BorderLayout.EAST)
+            }
             checkBoxes[entry.deviceId] = check
             rowsContainer.add(rowPanel)
         }

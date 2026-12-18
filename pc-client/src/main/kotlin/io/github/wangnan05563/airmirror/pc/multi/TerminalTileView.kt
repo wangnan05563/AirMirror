@@ -70,8 +70,13 @@ object TerminalTileMapper {
      * - 同步中徽标仅同步开启且为可广播成员（ACTIVE、已入组、非暂停、非受限）时显示；
      * - 底部提示：同步开启显示同步角色，同步关闭显示 已授权/只读/已离线。
      */
-    fun resolve(entry: TerminalEntry, syncEnabled: Boolean, metrics: TileMetrics = TileMetrics()): TerminalTileContent {
-        val visual = TerminalVisualMapper.resolve(entry, syncEnabled)
+    fun resolve(
+        entry: TerminalEntry,
+        syncEnabled: Boolean,
+        metrics: TileMetrics = TileMetrics(),
+        canPauseOverride: Boolean? = null,
+    ): TerminalTileContent {
+        val visual = TerminalVisualMapper.resolve(entry, syncEnabled, canPauseOverride)
         val roleBadge = if (syncEnabled) {
             when (entry.syncRole) {
                 SyncRole.MASTER -> "主控"
@@ -179,6 +184,12 @@ class TilePointerMirrorLayer : JPanel() {
 /** 瓦片画面区：黑底 + 按 [TileAspectFit] 等比绘制内容，允许黑边，不拉伸（FR-07）。 */
 class TileVideoSurface : JPanel() {
     private var frame: BufferedImage? = null
+    private var graySource: BufferedImage? = null
+    private var grayFrame: BufferedImage? = null
+
+    /** FR-25 / §4.5.1：暂停同步时画面降饱和显示。 */
+    var isDesaturated: Boolean = false
+        private set
 
     init {
         background = Color.BLACK
@@ -187,8 +198,19 @@ class TileVideoSurface : JPanel() {
     }
 
     fun showFrame(image: BufferedImage?) {
-        frame = image
+        if (frame !== image) {
+            frame = image
+            graySource = null
+            grayFrame = null
+        }
         repaint()
+    }
+
+    fun setDesaturated(desaturated: Boolean) {
+        if (isDesaturated != desaturated) {
+            isDesaturated = desaturated
+            repaint()
+        }
     }
 
     fun currentFrame(): BufferedImage? = frame
@@ -209,10 +231,34 @@ class TileVideoSurface : JPanel() {
         val f = frame ?: return
         val rect = TileAspectFit.contain(f.width, f.height, width, height)
         if (rect.isEmpty) return
+        val source = if (isDesaturated) desaturatedCopy(f) else f
         val g2 = g.create() as Graphics2D
         g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
-        g2.drawImage(f, rect.x, rect.y, rect.width, rect.height, null)
+        g2.drawImage(source, rect.x, rect.y, rect.width, rect.height, null)
         g2.dispose()
+    }
+
+    private fun desaturatedCopy(source: BufferedImage): BufferedImage {
+        if (graySource === source && grayFrame != null) return grayFrame!!
+        val gray = BufferedImage(source.width, source.height, BufferedImage.TYPE_INT_RGB)
+        for (y in 0 until source.height) {
+            for (x in 0 until source.width) {
+                val rgb = source.getRGB(x, y)
+                val a = (rgb ushr 24) and 0xFF
+                val r = (rgb ushr 16) and 0xFF
+                val gr = (rgb ushr 8) and 0xFF
+                val b = rgb and 0xFF
+                val luma = (r * 299 + gr * 587 + b * 114 + 500) / 1000
+                // 透明像素按黑底合成后再输出灰度
+                val factor = a / 255.0
+                val rr = (luma * factor).toInt().coerceIn(0, 255)
+                val out = (rr shl 16) or (rr shl 8) or rr
+                gray.setRGB(x, y, out)
+            }
+        }
+        graySource = source
+        grayFrame = gray
+        return gray
     }
 }
 
@@ -351,10 +397,15 @@ class TerminalTileView(
     }
 
     /** 按终端当前状态与同步开关刷新瓦片结构与覆盖层。 */
-    fun render(entry: TerminalEntry, syncEnabled: Boolean, metrics: TileMetrics = TileMetrics()) {
+    fun render(
+        entry: TerminalEntry,
+        syncEnabled: Boolean,
+        metrics: TileMetrics = TileMetrics(),
+        canPauseOverride: Boolean? = null,
+    ) {
         deviceId = entry.deviceId
-        val visual = TerminalVisualMapper.resolve(entry, syncEnabled)
-        val content = TerminalTileMapper.resolve(entry, syncEnabled, metrics)
+        val visual = TerminalVisualMapper.resolve(entry, syncEnabled, canPauseOverride)
+        val content = TerminalTileMapper.resolve(entry, syncEnabled, metrics, canPauseOverride)
         lastContent = content
 
         statusDot.text = content.statusIcon
@@ -378,6 +429,7 @@ class TerminalTileView(
         overlay.isVisible = content.overlayText != null
         syncHighlighted = syncEnabled && content.syncBadge != null
         syncPaused = syncEnabled && entry.syncRole == SyncRole.PAUSED
+        videoSurface.setDesaturated(syncPaused)
         border = when {
             syncHighlighted -> BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(Color(0x2563EB), 2),

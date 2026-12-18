@@ -176,6 +176,23 @@ object SyncModeMessages {
     const val MASTER_AUTO_PREFIX = "主控不可用，已自动切换为 "
 }
 
+/** FR-25：单台暂停/恢复同步的结果，拒绝时带用户可见原因。 */
+sealed class SyncPauseResult {
+    data class Ok(val entry: TerminalEntry, val resumed: Boolean = false) : SyncPauseResult()
+    data class Rejected(val reason: String) : SyncPauseResult()
+}
+
+object SyncPauseMessages {
+    const val SYNC_OFF = "同步未开启，无法暂停同步"
+    const val NOT_IN_GROUP = "该终端未加入同步组"
+    const val ALREADY_PAUSED = "该终端已暂停同步"
+    const val NOT_CONTROLLABLE = "该终端当前不可控制，无法暂停同步"
+    const val MASTER_CANNOT_PAUSE = "主控不可暂停"
+    const val LAST_BROADCASTABLE = "至少保留 1 台可广播成员，最后一台不可暂停"
+    const val RESUME_REQUIRES_CONTROL = "终端当前不可控制，请重新授权后再恢复同步"
+    const val NOT_PAUSED = "该终端未处于暂停同步状态"
+}
+
 /** 设备池事件：供瓦片 / Tab / 同步组列表 / 事件日志实时刷新。 */
 sealed class TerminalPoolEvent {
     data class Added(val entry: TerminalEntry) : TerminalPoolEvent()
