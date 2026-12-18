@@ -32,6 +32,9 @@ interface TerminalSession {
     fun handleControlPayload(payload: ByteArray): Boolean
     fun checkTimeout(nowMs: Long = System.currentTimeMillis()): Boolean
 
+    /** FR-27 卡顿评估：>1.5s 无 input_stats 标滞后；连续 3 次超时或 >5s 无统计建议自动暂停。 */
+    fun checkHealth(nowMs: Long = System.currentTimeMillis()): P2AMetrics.InputHealth
+
     fun tap(x: Double, y: Double, atNs: Long = System.nanoTime()): Boolean
     fun drag(points: List<Pair<Double, Double>>, atNs: Long = System.nanoTime()): Boolean
     fun longPress(x: Double, y: Double, atNs: Long = System.nanoTime()): Boolean
@@ -64,15 +67,23 @@ class P2ATerminalSession(
     val metrics: P2AMetrics = P2AMetrics(),
     private val nowNs: () -> Long = System::nanoTime,
     private val nowMs: () -> Long = System::currentTimeMillis,
+    private val securityProvider: () -> TerminalSecurity = { TerminalSecurity.SECURE },
+    private val onSecurityBlocked: (String) -> Unit = {},
+    private val onHealth: (P2AMetrics.InputHealth) -> Unit = {},
+    private val onInputStat: (P2AMetrics.InputStat) -> Unit = {},
 ) : TerminalSession {
     private val lock = Any()
     private var controller: P2AController? = null
+    private var lastStopReason: String = ""
 
     @Volatile
     private var sessionState: TerminalSessionState = TerminalSessionState.DISCONNECTED
 
     @Volatile
     private var peerDisconnected: Boolean = false
+
+    @Volatile
+    private var lastHealth: P2AMetrics.InputHealth = P2AMetrics.InputHealth()
 
     override val state: TerminalSessionState get() = sessionState
     override val controllerState: P2AController.State? get() = synchronized(lock) { controller?.state }
@@ -90,16 +101,24 @@ class P2ATerminalSession(
             return SessionConnectResult.Rejected(missing)
         }
         peerDisconnected = false
+        lastStopReason = ""
         synchronized(lock) { controller = null }
+        metrics.resetHealth()
         setState(TerminalSessionState.CONNECTING, "连接中")
         setState(TerminalSessionState.READ_ONLY, "媒体会话已建立，等待控制授权")
         return SessionConnectResult.Connected
     }
 
     override fun requestControl(): Boolean {
+        securityProvider().denialReason()?.let { denial ->
+            setState(TerminalSessionState.READ_ONLY, denial)
+            onSecurityBlocked(denial)
+            return false
+        }
         val requestController: P2AController
         synchronized(lock) {
             if (sessionState != TerminalSessionState.READ_ONLY) return false
+            lastStopReason = ""
             requestController = P2AController(
                 requestId = newRequestId(),
                 nonce = newNonce(),
@@ -112,6 +131,10 @@ class P2ATerminalSession(
                 nowNs = nowNs,
                 nowMs = nowMs,
                 onState = { state, message -> onControllerState(state, message) },
+                onInputStat = { stat ->
+                    onInputStat(stat)
+                    handleHealth(nowMs())
+                },
             )
             controller = requestController
         }
@@ -122,13 +145,36 @@ class P2ATerminalSession(
     }
 
     override fun handleControlPayload(payload: ByteArray): Boolean {
+        securityProvider().denialReason()?.let { denial ->
+            onSecurityBlocked(denial)
+            return false
+        }
         val active = synchronized(lock) { controller } ?: return false
-        return active.onControlPayload(payload)
+        val packet = runCatching { ControlPacketCodec.decode(payload) }.getOrNull()
+        if (packet?.op == ControlPacketCodec.OP_STOP) {
+            lastStopReason = packet.reason.ifEmpty { "user" }
+        }
+        val consumed = active.onControlPayload(payload)
+        if (consumed && packet?.op == ControlPacketCodec.OP_STATS) {
+            handleHealth(nowMs())
+        }
+        return consumed
     }
 
     override fun checkTimeout(nowMs: Long): Boolean {
         val active = synchronized(lock) { controller } ?: return false
         return active.checkTimeout(nowMs)
+    }
+
+    override fun checkHealth(nowMs: Long): P2AMetrics.InputHealth = handleHealth(nowMs)
+
+    private fun handleHealth(nowMs: Long): P2AMetrics.InputHealth {
+        val health = metrics.evaluateHealth(nowMs)
+        if (health != lastHealth) {
+            lastHealth = health
+            onHealth(health)
+        }
+        return health
     }
 
     override fun tap(x: Double, y: Double, atNs: Long): Boolean {
@@ -173,13 +219,21 @@ class P2ATerminalSession(
 
     override fun close() {
         val active = synchronized(lock) { controller.also { controller = null } }
-        runCatching { active?.stop("close") }
+        // 协议 control_stop 的 reason 枚举不含 close，关闭会话统一按 user 发送，避免对端 bad_payload。
+        runCatching { active?.stop("user") }
         runCatching { transport.close() }
         peerDisconnected = true
         setState(TerminalSessionState.DISCONNECTED, "已关闭")
     }
 
     private fun activeControllerForInput(): P2AController? = synchronized(lock) {
+        securityProvider().denialReason()?.let { denial ->
+            if (sessionState == TerminalSessionState.ACTIVE) {
+                setState(TerminalSessionState.READ_ONLY, denial)
+            }
+            onSecurityBlocked(denial)
+            return null
+        }
         if (sessionState != TerminalSessionState.ACTIVE) return null
         controller
     }
@@ -187,11 +241,25 @@ class P2ATerminalSession(
     private fun onControllerState(state: P2AController.State, message: String) {
         when (state) {
             P2AController.State.REQUESTING -> setState(TerminalSessionState.REQUESTING, message)
-            P2AController.State.ACTIVE -> setState(TerminalSessionState.ACTIVE, message)
+            P2AController.State.ACTIVE -> {
+                val denial = securityProvider().denialReason()
+                if (denial != null) {
+                    runCatching { controller?.stop("error") }
+                    setState(TerminalSessionState.READ_ONLY, denial)
+                    onSecurityBlocked(denial)
+                } else {
+                    setState(TerminalSessionState.ACTIVE, message)
+                }
+            }
             P2AController.State.DENIED -> setState(TerminalSessionState.READ_ONLY, message)
             P2AController.State.TIMEOUT -> setState(TerminalSessionState.READ_ONLY, message)
             P2AController.State.STOPPED ->
-                if (peerDisconnected) setState(TerminalSessionState.OFFLINE, message) else setState(TerminalSessionState.READ_ONLY, message)
+                when {
+                    peerDisconnected -> setState(TerminalSessionState.OFFLINE, message)
+                    lastStopReason in AUTH_INVALIDATING_STOP_REASONS ->
+                        setState(TerminalSessionState.AUTH_INVALID, "权限失效 · ${lastStopReason.ifBlank { "revoked" }}")
+                    else -> setState(TerminalSessionState.READ_ONLY, message)
+                }
             P2AController.State.IDLE -> Unit
         }
     }
@@ -199,7 +267,15 @@ class P2ATerminalSession(
     private fun setState(state: TerminalSessionState, message: String) {
         val changed = sessionState != state
         sessionState = state
-        if (changed) onState(state, message)
+        if (changed) {
+            lastHealth = if (state == TerminalSessionState.ACTIVE) lastHealth else P2AMetrics.InputHealth()
+            onState(state, message)
+        }
+    }
+
+    private companion object {
+        /** 确定性失效类停止原因（FR-27）：映射 AUTH_INVALID 并立刻移出同步组。 */
+        val AUTH_INVALIDATING_STOP_REASONS = setOf("lock", "projection_revoked", "accessibility_revoked", "error")
     }
 }
 
@@ -215,8 +291,11 @@ class TerminalSessionManager(
     private val from: String = "PC",
     private val sid: String = "pc-airmirror",
     private val metricsFactory: (TerminalEntry) -> P2AMetrics = { P2AMetrics() },
+    private val newRequestId: () -> String = { P2AControlPackets.newRequestId() },
+    private val newNonce: () -> String = { P2AControlPackets.newNonce() },
     private val nowNs: () -> Long = System::nanoTime,
     private val nowMs: () -> Long = System::currentTimeMillis,
+    val eventLog: EventLogModel = EventLogModel(nowMs = nowMs),
 ) {
     private val lock = Any()
     private val sessions = LinkedHashMap<String, TerminalSession>()
@@ -268,10 +347,22 @@ class TerminalSessionManager(
             transport = transport,
             from = from,
             sid = sid,
-            onState = { state, message -> pool.transition(deviceId, state, message) },
+            newRequestId = newRequestId,
+            newNonce = newNonce,
+            onState = { state, message ->
+                pool.transition(deviceId, state, message)
+                if (state == TerminalSessionState.AUTH_INVALID || state == TerminalSessionState.OFFLINE) {
+                    eventLog.record("terminal_lost", state.name.lowercase(), 1)
+                }
+            },
             metrics = metricsFactory(entry),
             nowNs = nowNs,
             nowMs = nowMs,
+            securityProvider = { pool.get(deviceId)?.security ?: TerminalSecurity.SECURE },
+            onSecurityBlocked = { reason ->
+                eventLog.record("security_blocked", reason.substringBefore("："), 1)
+            },
+            onHealth = { health -> pool.setLagging(deviceId, health.lagging) },
         )
         synchronized(lock) { sessions[deviceId] = session }
         val result = try {
@@ -290,15 +381,77 @@ class TerminalSessionManager(
 
     fun requestControl(deviceId: String): Boolean = session(deviceId)?.requestControl() ?: false
 
+    /** 逐台请求控制授权：每台独立 requestId/nonce，互不复用；不可请求的终端返回 false。 */
+    fun requestControlAll(): Map<String, Boolean> =
+        pool.entries().associate { entry -> entry.deviceId to requestControl(entry.deviceId) }
+
     fun handleControlPayload(deviceId: String, payload: ByteArray): Boolean =
         session(deviceId)?.handleControlPayload(payload) ?: false
 
     fun checkTimeout(deviceId: String, nowMs: Long = System.currentTimeMillis()): Boolean =
         session(deviceId)?.checkTimeout(nowMs) ?: false
 
+    /**
+     * 评估全部终端卡顿状态（由 UI 定时器周期调用）：
+     * >1.5s 无统计仅标「滞后」；连续 3 次超时或 >5s 无统计自动暂停该台同步（保留连接，可恢复）。
+     */
+    fun checkHealthAll(nowMs: Long = System.currentTimeMillis()): Map<String, P2AMetrics.InputHealth> {
+        val result = LinkedHashMap<String, P2AMetrics.InputHealth>()
+        for ((deviceId, session) in synchronized(lock) { sessions.toMap() }) {
+            val health = runCatching { session.checkHealth(nowMs) }.getOrNull() ?: continue
+            result[deviceId] = health
+            pool.setLagging(deviceId, health.lagging)
+            val entry = pool.get(deviceId)
+            if (health.autoPauseSuggested && entry != null && entry.sessionState == TerminalSessionState.ACTIVE &&
+                entry.syncRole != SyncRole.NOT_IN_GROUP && entry.syncRole != SyncRole.PAUSED
+            ) {
+                if (pool.pauseSync(deviceId)) {
+                    eventLog.record("sync_auto_paused", "lagging", 1)
+                }
+            }
+        }
+        return result
+    }
+
     fun onPeerDisconnected(deviceId: String, reason: String = "disconnected"): Boolean {
         val active = session(deviceId) ?: return false
-        return active.onPeerDisconnected(reason)
+        val result = active.onPeerDisconnected(reason)
+        if (result) eventLog.record("terminal_disconnected", reason.ifBlank { "disconnected" }, 1)
+        return result
+    }
+
+    /** 移除终端（FR-05）：先停止并关闭会话，再移除工作区条目；不删除 PairedDeviceStore 信任记录。 */
+    fun remove(deviceId: String): TerminalEntry? {
+        val session = synchronized(lock) { sessions.remove(deviceId) }
+        if (session != null) {
+            runCatching { session.stop("user") }
+            runCatching { session.close() }
+        }
+        val removed = pool.remove(deviceId)
+        if (removed != null) eventLog.record("terminal_removed", "user_removed", 1)
+        return removed
+    }
+
+    /** 重连（FR-15/FR-27）：重新建立媒体会话并回到 READ_ONLY，不恢复旧授权、不自动回同步组。 */
+    fun reconnect(deviceId: String): SessionConnectResult {
+        val existing = synchronized(lock) { sessions[deviceId] }
+        if (existing != null) {
+            runCatching { existing.close() }
+            synchronized(lock) { sessions.remove(deviceId) }
+        }
+        val result = try {
+            connect(deviceId)
+        } catch (t: Throwable) {
+            val reason = "重连异常：${t.message ?: t.javaClass.simpleName}"
+            pool.transition(deviceId, TerminalSessionState.OFFLINE, reason)
+            SessionConnectResult.Rejected(listOf(reason))
+        }
+        eventLog.record(
+            "terminal_reconnected",
+            if (result is SessionConnectResult.Connected) "connected_read_only" else "failed",
+            1,
+        )
+        return result
     }
 
     fun stopAll(reason: String = "close") {

@@ -107,6 +107,7 @@ class TerminalPoolModel(
                 order = order,
                 addedAtMs = nowMs(),
                 lastSeenAtMs = descriptor.lastSeenAtMs,
+                security = descriptor.security,
             )
             entries[id] = entry
             saveLocked()
@@ -193,6 +194,46 @@ class TerminalPoolModel(
         return ok
     }
 
+    /** 上移一位（调整展示顺序并持久化）；已在首位返回 false。 */
+    fun moveUp(deviceId: String): Boolean = moveBy(deviceId, -1)
+
+    /** 下移一位（调整展示顺序并持久化）；已在末位返回 false。 */
+    fun moveDown(deviceId: String): Boolean = moveBy(deviceId, 1)
+
+    private fun moveBy(deviceId: String, delta: Int): Boolean {
+        val ordered = entries().map { it.deviceId }
+        val index = ordered.indexOf(deviceId)
+        if (index < 0) return false
+        val target = index + delta
+        if (target !in ordered.indices) return false
+        val swapped = ordered.toMutableList()
+        val tmp = swapped[index]
+        swapped[index] = swapped[target]
+        swapped[target] = tmp
+        return reorder(swapped)
+    }
+
+    /** 自动排列（FR-15）：按当前顺序紧凑填充格位并持久化（可清理移除后的空洞）。 */
+    fun autoArrange(): Boolean = reorder(entries().map { it.deviceId })
+
+    /**
+     * 标记/清除卡顿滞后（FR-27）：仅影响展示与提示，不摘除、不改同步角色；
+     * 自动暂停由会话管理器的 evaluateHealth/checkHealthAll 驱动。
+     */
+    fun setLagging(deviceId: String, lagging: Boolean): Boolean {
+        val events = ArrayList<TerminalPoolEvent>()
+        val ok = synchronized(lock) {
+            val current = entries[deviceId] ?: return@synchronized false
+            if (current.lagging == lagging) return@synchronized false
+            val updated = current.copy(lagging = lagging)
+            entries[deviceId] = updated
+            events += TerminalPoolEvent.Updated(updated, if (lagging) "lagging" else "lag_cleared")
+            true
+        }
+        publish(events)
+        return ok
+    }
+
     fun setLayout(mode: LayoutMode): Boolean {
         val changed = synchronized(lock) {
             if (layoutMode == mode) return@synchronized false
@@ -225,12 +266,22 @@ class TerminalPoolModel(
             val current = entries[deviceId] ?: return@synchronized false
             if (current.sessionState == next) return@synchronized false
             if (!canTransition(current.sessionState, next)) return@synchronized false
+            if (next == TerminalSessionState.ACTIVE && current.security.restricted) return@synchronized false
             var updated = current.copy(
                 sessionState = next,
                 lastMessage = reason?.takeIf { it.isNotBlank() } ?: current.lastMessage,
+                lagging = if (next == TerminalSessionState.ACTIVE) current.lagging else false,
             )
             entries[deviceId] = updated
             events += TerminalPoolEvent.Updated(updated, reason ?: "state:${next.name}")
+            if (current.sessionState == TerminalSessionState.ACTIVE && next != TerminalSessionState.ACTIVE) {
+                val notice = when (next) {
+                    TerminalSessionState.AUTH_INVALID -> "控制权限已失效，已移出同步组"
+                    TerminalSessionState.OFFLINE -> "终端已断开，已移出同步组"
+                    else -> "已退出可控制状态，已移出同步组"
+                }
+                events += TerminalPoolEvent.Notice(deviceId, "sync_removed:${next.name}", notice)
+            }
             if (next != TerminalSessionState.ACTIVE && updated.syncRole != SyncRole.NOT_IN_GROUP) {
                 updated = updated.copy(syncRole = SyncRole.NOT_IN_GROUP)
                 entries[deviceId] = updated
@@ -262,6 +313,9 @@ class TerminalPoolModel(
         val events = ArrayList<TerminalPoolEvent>()
         val result = synchronized(lock) {
             val current = entries[deviceId] ?: return@synchronized SyncMembershipResult.Rejected("终端不存在：$deviceId")
+            current.security.denialReason()?.let { denial ->
+                return@synchronized SyncMembershipResult.Rejected(denial)
+            }
             if (current.sessionState != TerminalSessionState.ACTIVE) {
                 return@synchronized SyncMembershipResult.Rejected(
                     "仅已授权（可控制）终端可加入同步组，该终端当前为${current.sessionState.label}",
@@ -368,7 +422,7 @@ class TerminalPoolModel(
                 if (members.size < 2) {
                     return@synchronized SyncToggleResult.Rejected(SYNC_NEED_TWO_MESSAGE)
                 }
-                if (members.any { it.sessionState != TerminalSessionState.ACTIVE }) {
+                if (members.any { it.sessionState != TerminalSessionState.ACTIVE || it.security.restricted }) {
                     return@synchronized SyncToggleResult.Rejected(UNAUTHORIZED_IN_GROUP_MESSAGE)
                 }
                 if (syncOn) return@synchronized SyncToggleResult.Ok(true)
@@ -409,7 +463,7 @@ class TerminalPoolModel(
     private fun normalizeSyncLocked(): List<TerminalPoolEvent> {
         val out = ArrayList<TerminalPoolEvent>()
         for (e in entries.values.toList()) {
-            if (e.syncRole != SyncRole.NOT_IN_GROUP && e.sessionState != TerminalSessionState.ACTIVE) {
+            if (e.syncRole != SyncRole.NOT_IN_GROUP && (e.sessionState != TerminalSessionState.ACTIVE || e.security.restricted)) {
                 val left = e.copy(syncRole = SyncRole.NOT_IN_GROUP)
                 entries[e.deviceId] = left
                 out += TerminalPoolEvent.Updated(left, "sync_removed")

@@ -262,6 +262,7 @@ class TerminalSessionTest {
                     TerminalPreconditions.ALL_READY
                 }
             },
+            newNonce = { "nonce-0123456789ab" },
             nowNs = { 0L },
             nowMs = { 1_000L },
         )
@@ -344,6 +345,7 @@ class TerminalSessionTest {
         val manager = TerminalSessionManager(
             pool = pool,
             transportFactory = { transport },
+            newNonce = { "nonce-0123456789ab" },
             nowMs = { 1_000L },
         )
         assertEquals(SessionConnectResult.Connected, manager.connect("dev-1"))

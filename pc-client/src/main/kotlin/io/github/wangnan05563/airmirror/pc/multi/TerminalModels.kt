@@ -82,6 +82,27 @@ data class TerminalPreconditions(
     }
 }
 
+/**
+ * 会话安全属性（AC-13 基础安全）：访客会话与明文会话即使能力位存在也不得控制，
+ * 更不能加入同步组或触发任何注入。
+ */
+data class TerminalSecurity(
+    val guestSession: Boolean = false,
+    val plaintext: Boolean = false,
+) {
+    val restricted: Boolean get() = guestSession || plaintext
+
+    fun denialReason(): String? = when {
+        guestSession -> "guest_forbidden：访客会话不允许控制"
+        plaintext -> "insecure_session：明文会话不允许控制"
+        else -> null
+    }
+
+    companion object {
+        val SECURE = TerminalSecurity()
+    }
+}
+
 /** 添加终端时由发现结果 / 信任记录 / 手动输入转换来的描述。 */
 data class TerminalDescriptor(
     val deviceId: String = "",
@@ -91,6 +112,7 @@ data class TerminalDescriptor(
     val androidVersion: String? = null,
     val source: TerminalSource = TerminalSource.MANUAL,
     val lastSeenAtMs: Long = 0L,
+    val security: TerminalSecurity = TerminalSecurity.SECURE,
 )
 
 /**
@@ -112,11 +134,14 @@ data class TerminalEntry(
     val addedAtMs: Long = 0L,
     val lastSeenAtMs: Long = 0L,
     val lastMessage: String? = null,
+    val security: TerminalSecurity = TerminalSecurity.SECURE,
+    /** FR-27：>1.5s 未收到该台 input_stats 时标记滞后；仅展示/提示，不因此摘除。 */
+    val lagging: Boolean = false,
 ) {
     val displayName: String get() = alias?.takeIf { it.isNotBlank() } ?: name
     val address: String get() = "$host:$port"
     val inSyncGroup: Boolean get() = syncRole != SyncRole.NOT_IN_GROUP
-    val controllable: Boolean get() = sessionState == TerminalSessionState.ACTIVE
+    val controllable: Boolean get() = sessionState == TerminalSessionState.ACTIVE && !security.restricted
     val canJoinSync: Boolean get() = controllable
 }
 
@@ -145,4 +170,6 @@ sealed class TerminalPoolEvent {
     data class SelectionChanged(val deviceId: String?) : TerminalPoolEvent()
     data class SyncEnabledChanged(val enabled: Boolean) : TerminalPoolEvent()
     data class SyncDisabled(val reason: String) : TerminalPoolEvent()
+    /** 状态变化提示（FR-27 日志/提示）：只带设备与原因码，不携带坐标或输入文本。 */
+    data class Notice(val deviceId: String, val eventType: String, val message: String) : TerminalPoolEvent()
 }
