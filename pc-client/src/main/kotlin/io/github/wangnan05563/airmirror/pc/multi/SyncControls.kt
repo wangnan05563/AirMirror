@@ -52,6 +52,14 @@ object SyncUiFormatter {
     const val SYNC_OFF_SUFFIX = "已关闭"
 
     fun toggleState(pool: TerminalPoolModel): SyncToggleUiState {
+        if (pool.batchTaskActive) {
+            return SyncToggleUiState(
+                canToggle = false,
+                enabled = pool.syncEnabled,
+                stateLabel = if (pool.syncEnabled) SYNC_ON_SUFFIX else SYNC_OFF_SUFFIX,
+                tooltip = BatchSyncMessages.LOCKED,
+            )
+        }
         val members = pool.syncMembers()
         if (pool.syncEnabled) {
             return SyncToggleUiState(
@@ -75,6 +83,14 @@ object SyncUiFormatter {
     /** FR-23：模式选择器仅在同步开启且组内 ≥2 台可用成员时启用；禁用时返回原因。 */
     fun modeSelector(pool: TerminalPoolModel): SyncModeSelectorState {
         val members = pool.syncMembers()
+        if (pool.batchTaskActive) {
+            return SyncModeSelectorState(
+                enabled = false,
+                mode = pool.syncMode,
+                options = SyncBroadcastMode.values().toList(),
+                tooltip = BatchSyncMessages.MODE_LOCKED,
+            )
+        }
         val available = members.count {
             it.sessionState == TerminalSessionState.ACTIVE && !it.security.restricted && it.syncRole != SyncRole.PAUSED
         }
@@ -94,6 +110,7 @@ object SyncUiFormatter {
 
     /** FR-23 / FR-26：「设为主控」仅在主从模式且该台为组内可广播成员（非主控）时可用。 */
     fun setMasterBlockReason(pool: TerminalPoolModel, deviceId: String): String? {
+        if (pool.batchTaskActive) return BatchSyncMessages.LOCKED
         if (!pool.syncEnabled) return SyncMasterMessages.SYNC_OFF
         if (pool.syncMode != SyncBroadcastMode.MASTER_SLAVE) return SyncMasterMessages.ALL_BROADCAST
         val entry = pool.get(deviceId) ?: return SyncMasterMessages.NOT_IN_GROUP
@@ -111,6 +128,7 @@ object SyncUiFormatter {
 
     /** FR-25：当前不可暂停的原因；null 表示可暂停（同步开启、非主控、仍保留至少 1 台可广播成员）。 */
     fun pauseBlockReason(pool: TerminalPoolModel, deviceId: String): String? {
+        if (pool.batchTaskActive) return BatchSyncMessages.LOCKED
         if (!pool.syncEnabled) return SyncPauseMessages.SYNC_OFF
         val entry = pool.get(deviceId) ?: return SyncPauseMessages.NOT_IN_GROUP
         if (entry.syncRole == SyncRole.NOT_IN_GROUP) return SyncPauseMessages.NOT_IN_GROUP
@@ -133,6 +151,7 @@ object SyncUiFormatter {
 
     /** FR-25：恢复同步前校验该台仍为 ACTIVE；否则返回提示重新授权的原因。 */
     fun resumeBlockReason(pool: TerminalPoolModel, deviceId: String): String? {
+        if (pool.batchTaskActive) return BatchSyncMessages.LOCKED
         val entry = pool.get(deviceId) ?: return SyncPauseMessages.NOT_PAUSED
         if (entry.syncRole != SyncRole.PAUSED) {
             return if (entry.sessionState != TerminalSessionState.ACTIVE || entry.security.restricted) {
@@ -152,6 +171,9 @@ object SyncUiFormatter {
 
     /** 同步状态条文案：主从模式含主控，全广播不显示主控；含暂停计数与仅剩 1 台可广播提示。 */
     fun statusText(pool: TerminalPoolModel, mode: SyncBroadcastMode): String {
+        if (pool.batchTaskActive) {
+            return if (pool.syncEnabled) BatchSyncMessages.PAUSED_STATUS else "同步未开启 · 批量任务中保持关闭"
+        }
         val members = pool.syncMembers()
         val paused = members.count { it.syncRole == SyncRole.PAUSED }
         val broadcastable = members.count {
@@ -175,10 +197,12 @@ object SyncUiFormatter {
         val memberCount = members.size
         val syncOn = pool.syncEnabled
         val mode = pool.syncMode
+        val batchLocked = pool.batchTaskActive
         return entries.map { entry ->
             val checked = entry.syncRole != SyncRole.NOT_IN_GROUP
             val denial = entry.security.denialReason()
             val reason = when {
+                batchLocked -> BatchSyncMessages.LOCKED
                 checked -> null
                 denial != null -> denial
                 entry.sessionState != TerminalSessionState.ACTIVE ->
@@ -203,21 +227,25 @@ object SyncUiFormatter {
             SyncGroupRowModel(
                 entry = entry,
                 checked = checked,
-                checkEnabled = checked || reason == null,
+                checkEnabled = !batchLocked && (checked || reason == null),
                 disabledReason = reason,
                 roleBadge = roleText.takeIf { syncOn && it.isNotEmpty() },
                 roleBadgeVisible = syncOn && checked,
                 authLabel = TerminalTileMapper.authHint(entry),
                 showAuthLabel = !syncOn,
-                canPause = syncOn && checked && pauseBlockReason(pool, entry.deviceId) == null,
-                pauseDisabledReason = if (syncOn && checked && entry.syncRole != SyncRole.PAUSED) {
+                canPause = !batchLocked && syncOn && checked && pauseBlockReason(pool, entry.deviceId) == null,
+                pauseDisabledReason = if (batchLocked) {
+                    if (checked) BatchSyncMessages.LOCKED else null
+                } else if (syncOn && checked && entry.syncRole != SyncRole.PAUSED) {
                     pauseBlockReason(pool, entry.deviceId)
                 } else {
                     null
                 },
-                canResume = syncOn && checked && entry.syncRole == SyncRole.PAUSED &&
+                canResume = !batchLocked && syncOn && checked && entry.syncRole == SyncRole.PAUSED &&
                     resumeBlockReason(pool, entry.deviceId) == null,
-                resumeDisabledReason = if (syncOn && checked && entry.syncRole == SyncRole.PAUSED) {
+                resumeDisabledReason = if (batchLocked) {
+                    if (checked) BatchSyncMessages.LOCKED else null
+                } else if (syncOn && checked && entry.syncRole == SyncRole.PAUSED) {
                     resumeBlockReason(pool, entry.deviceId)
                 } else {
                     null

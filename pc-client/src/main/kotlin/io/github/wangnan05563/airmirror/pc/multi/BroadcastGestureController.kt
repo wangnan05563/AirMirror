@@ -104,6 +104,8 @@ class BroadcastGestureController(
             is TerminalPoolEvent.Removed -> handlePoolEntryChange()
             // FR-28：停止同步/自动关同步时，进行中的同步手势立即收口补 CANCEL，禁止再向目标发送。
             is TerminalPoolEvent.SyncEnabledChanged -> if (!event.enabled) cancelActive()
+            // FR-21：批量任务开始即暂停手势广播，进行中的手势立即收口，之后所有手势拦截提示。
+            is TerminalPoolEvent.BatchSyncLockChanged -> if (event.active) cancelActive()
             else -> Unit
         }
     }
@@ -122,6 +124,9 @@ class BroadcastGestureController(
 
     fun pointerDown(deviceId: String, sample: PointerSample): BroadcastDispatchResult = synchronized(lock) {
         val mode = modeProvider()
+        if (pool.batchTaskActive) {
+            return@synchronized ignoredBatch(deviceId, mode, BroadcastGesturePhase.DOWN)
+        }
         if (active != null) {
             return@synchronized ignoredBusy(deviceId, mode, BroadcastGesturePhase.DOWN)
         }
@@ -190,8 +195,11 @@ class BroadcastGestureController(
     }
 
     fun pointerMove(deviceId: String, sample: PointerSample): BroadcastDispatchResult = synchronized(lock) {
-        val gesture = active
         val mode = modeProvider()
+        if (pool.batchTaskActive) {
+            return@synchronized ignoredBatch(deviceId, mode, BroadcastGesturePhase.MOVE)
+        }
+        val gesture = active
         if (gesture == null) return@synchronized noSource(mode, BroadcastGesturePhase.MOVE)
         if (gesture.sourceId != deviceId) return@synchronized ignoredBusy(deviceId, mode, BroadcastGesturePhase.MOVE)
         gesture.last = sample
@@ -223,8 +231,11 @@ class BroadcastGestureController(
     }
 
     fun pointerUp(deviceId: String, sample: PointerSample): BroadcastDispatchResult = synchronized(lock) {
-        val gesture = active
         val mode = modeProvider()
+        if (pool.batchTaskActive) {
+            return@synchronized ignoredBatch(deviceId, mode, BroadcastGesturePhase.UP)
+        }
+        val gesture = active
         if (gesture == null) return@synchronized noSource(mode, BroadcastGesturePhase.UP)
         if (gesture.sourceId != deviceId) return@synchronized ignoredBusy(deviceId, mode, BroadcastGesturePhase.UP)
         gesture.last = sample
@@ -356,6 +367,7 @@ class BroadcastGestureController(
         action: (TerminalSession, Long) -> Boolean,
     ): BroadcastDispatchResult {
         val mode = modeProvider()
+        if (pool.batchTaskActive) return ignoredBatch(deviceId, mode, phase)
         if (active != null) return ignoredBusy(deviceId, mode, phase)
         val source = pool.get(deviceId) ?: return noSource(mode, phase)
         if (pool.syncEnabled && mode == SyncBroadcastMode.MASTER_SLAVE && source.syncRole == SyncRole.SLAVE) {
@@ -575,6 +587,23 @@ class BroadcastGestureController(
     private fun finish(gesture: ActiveGesture) {
         active = null
         mirror = null
+    }
+
+    private fun ignoredBatch(deviceId: String, mode: SyncBroadcastMode, phase: BroadcastGesturePhase): BroadcastDispatchResult {
+        val notice = BatchSyncMessages.GESTURE_BLOCKED
+        onNotice(notice)
+        return BroadcastDispatchResult(
+            eventSeq = ++eventSeq,
+            sourceId = deviceId,
+            sourceRole = pool.get(deviceId)?.syncRole,
+            mode = mode,
+            phase = phase,
+            outcome = BroadcastOutcome.IGNORED_BUSY,
+            localExecuted = false,
+            broadcastTargets = emptyList(),
+            delivered = emptyList(),
+            notice = notice,
+        )
     }
 
     private fun ignoredBusy(deviceId: String, mode: SyncBroadcastMode, phase: BroadcastGesturePhase): BroadcastDispatchResult {

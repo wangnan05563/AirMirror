@@ -29,6 +29,9 @@ enum class SyncDispatchOutcome {
     /** 主从模式下从控尝试操作：提示且不发送（本机与其它终端均不发送）。 */
     BLOCKED_SLAVE,
 
+    /** FR-21：批量任务执行期间禁止手势广播（本机与其它终端均不发送）。 */
+    BLOCKED_BATCH,
+
     /** 当前没有可操作的终端。 */
     NO_SOURCE,
 }
@@ -87,6 +90,20 @@ class TabSyncController(
         val mode = mode
         if (sourceId == null || source == null) {
             return SyncDispatchResult(null, null, mode, SyncDispatchOutcome.NO_SOURCE, false, emptyList(), emptyList(), null)
+        }
+        if (pool.batchTaskActive) {
+            val notice = BatchSyncMessages.GESTURE_BLOCKED
+            onNotice(notice)
+            return SyncDispatchResult(
+                sourceId = sourceId,
+                sourceRole = source.syncRole,
+                mode = mode,
+                outcome = SyncDispatchOutcome.BLOCKED_BATCH,
+                localExecuted = false,
+                broadcastTargets = emptyList(),
+                delivered = emptyList(),
+                notice = notice,
+            )
         }
         val syncOn = pool.syncEnabled
         val inGroup = source.syncRole != SyncRole.NOT_IN_GROUP

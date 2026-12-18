@@ -160,6 +160,17 @@ class MultiTerminalWorkspaceView(
     var lastBatchCompletedSnapshot: BatchCheckinSnapshot? = null
         private set
 
+    /** FR-21：最近一轮批量任务启动时同步开关是否开启（决定结束后恢复还是保持关闭）。 */
+    var lastBatchSyncPausedAtStart: Boolean? = null
+        private set
+
+    /** FR-21：最近一轮批量任务结束时同步广播是否恢复（启动时未开启时为 false）。 */
+    var lastBatchSyncResumed: Boolean? = null
+        private set
+
+    private var batchSyncPausedAtStart: Boolean = false
+    private var batchSyncLockHeld: Boolean = false
+
     /** FR-18：内置签到序列执行器；由 [runBatchTick]/Swing Timer 周期驱动。 */
     val batchRunner: BatchCheckinRunner? = sessionManager?.let { manager ->
         BatchCheckinRunner(
@@ -214,7 +225,7 @@ class MultiTerminalWorkspaceView(
         if (SwingUtilities.isEventDispatchThread()) update.run() else SwingUtilities.invokeLater(update)
     }
 
-    /** FR-20：批量签到结束后的收口：事件日志（脱敏）+ 结果弹窗（汇总/明细/失败项重试）。 */
+    /** FR-20：批量签到结束后的收口：事件日志（脱敏）+ FR-21 恢复/保持同步 + 结果弹窗（汇总/明细/失败项重试）。 */
     private fun handleBatchFinished(snapshot: BatchCheckinSnapshot) {
         lastBatchCompletedSnapshot = snapshot
         val summary = BatchCheckinResultPresenter.summarize(snapshot)
@@ -225,6 +236,7 @@ class MultiTerminalWorkspaceView(
             terminalCount = snapshot.items.size,
             durationMs = durationMs,
         )
+        releaseBatchSyncExclusion()
         val result = buildBatchCheckinResultDialog(snapshot)
         val previous = lastBatchResultDialog
         lastBatchResultDialog = result
@@ -279,6 +291,10 @@ class MultiTerminalWorkspaceView(
             name = "sync-toggle"
             isFocusPainted = false
             addActionListener {
+                if (pool.batchTaskActive) {
+                    showBatchLockedNotice()
+                    return@addActionListener
+                }
                 val desired = isSelected
                 if (!desired) {
                     stopSyncFromUi()
@@ -449,7 +465,7 @@ class MultiTerminalWorkspaceView(
         contentPanel.repaint()
     }
 
-    /** FR-22：刷新工具栏同步开关（禁用原因 tooltip/状态文字）、同步状态条与同步组侧栏。 */
+    /** FR-22：刷新工具栏同步开关（禁用原因 tooltip/状态文字）、同步状态条与同步组侧栏；FR-21 批量期间全部锁定。 */
     private fun updateSyncControls() {
         val toggle = SyncUiFormatter.toggleState(pool)
         syncToggleButton.isSelected = pool.syncEnabled
@@ -465,7 +481,78 @@ class MultiTerminalWorkspaceView(
             button.isEnabled = selector.enabled
             button.toolTipText = selector.tooltip
         }
+        val batchLocked = pool.batchTaskActive
+        stopSyncButton.isEnabled = !batchLocked
+        stopSyncButton.toolTipText = if (batchLocked) {
+            BatchSyncMessages.LOCKED_SHORT
+        } else {
+            "仅关闭同步开关并停止广播；保留控制授权与同步组勾选"
+        }
+        batchCheckinButton.isEnabled = !batchLocked
+        batchCheckinButton.toolTipText = if (batchLocked) {
+            BatchSyncMessages.GESTURE_BLOCKED
+        } else {
+            "打开批量签到确认面板（目标终端、内置序列摘要与预计耗时）"
+        }
         syncGroupPanel.refresh()
+    }
+
+    private fun showBatchLockedNotice(notice: String = BatchSyncMessages.LOCKED) {
+        lastSyncNotice = notice
+        onSyncNotice(notice)
+        refresh()
+        syncGroupPanel.noticeLabel.text = notice
+    }
+
+    /** FR-21：进入批量任务同步排斥期；记录启动时同步状态并立即暂停广播、锁定配置。 */
+    private fun beginBatchSyncExclusion(): Boolean {
+        val pausedAtStart = pool.beginBatchTask()
+        batchSyncLockHeld = true
+        batchSyncPausedAtStart = pausedAtStart
+        lastBatchSyncPausedAtStart = pausedAtStart
+        lastBatchSyncResumed = null
+        val hint = if (pausedAtStart) BatchSyncMessages.PAUSED_HINT else BatchSyncMessages.OFF_HINT
+        lastSyncNotice = hint
+        syncGroupPanel.noticeLabel.text = hint
+        if (pausedAtStart) sessionManager?.notifySyncState()
+        refresh()
+        syncGroupPanel.noticeLabel.text = hint
+        return pausedAtStart
+    }
+
+    /** 启动失败回滚：解除锁定并恢复启动前同步广播状态（不产生批量完成日志）。 */
+    private fun abortBatchSyncExclusion() {
+        if (!batchSyncLockHeld) return
+        batchSyncLockHeld = false
+        val pausedAtStart = batchSyncPausedAtStart
+        batchSyncPausedAtStart = false
+        lastBatchSyncPausedAtStart = null
+        val resumed = pool.endBatchTask()
+        lastBatchSyncResumed = resumed
+        if (pausedAtStart && resumed) sessionManager?.notifySyncState()
+        refresh()
+    }
+
+    /**
+     * FR-21：批量任务完成/取消/失败结束后解除同步锁定：
+     * - 启动时同步开启且开关仍开启 → 自动恢复广播并提示「同步广播已恢复」；
+     * - 启动时同步本就关闭 → 保持关闭、不自动开启，提示文案不得宣称「已恢复」。
+     */
+    private fun releaseBatchSyncExclusion(): Boolean? {
+        if (!batchSyncLockHeld) return null
+        batchSyncLockHeld = false
+        val pausedAtStart = batchSyncPausedAtStart
+        batchSyncPausedAtStart = false
+        val resumed = pool.endBatchTask()
+        lastBatchSyncResumed = resumed
+        val restored = pausedAtStart && resumed
+        val message = if (restored) BatchSyncMessages.RESUMED_NOTICE else BatchSyncMessages.KEPT_OFF_NOTICE
+        if (restored) sessionManager?.notifySyncState()
+        lastSyncNotice = message
+        onSyncNotice(message)
+        refresh()
+        syncGroupPanel.noticeLabel.text = message
+        return resumed
     }
 
     private fun terminalTile(entry: TerminalEntry): TerminalTileView {
@@ -490,6 +577,10 @@ class MultiTerminalWorkspaceView(
      * 对端声明 MULTI_SYNC_V1 时补发 sync_state active=0。
      */
     fun stopSyncFromUi(): Boolean {
+        if (pool.batchTaskActive) {
+            showBatchLockedNotice()
+            return false
+        }
         val wasOn = pool.syncEnabled
         gestureController?.cancelActive()
         applyPointerMirror(null)
@@ -664,13 +755,27 @@ class MultiTerminalWorkspaceView(
                 name = "tile-menu-auto-arrange-$deviceId"
                 addActionListener { controller.autoArrange() }
             })
-            // FR-23 / FR-26：设为主控仅在主从模式且该台为可用从控成员时提供；全广播模式不提供
+            // FR-23 / FR-26：设为主控仅在主从模式且该台为可用从控成员时提供；全广播模式不提供。
+            // FR-21：批量任务期间保留入口但禁用并给出锁定提示。
             if (SyncUiFormatter.canSetMaster(pool, deviceId)) {
                 addSeparator()
                 add(JMenuItem("设为主控").apply {
                     name = "tile-menu-set-master-$deviceId"
                     addActionListener { setMasterFromUi(deviceId) }
                 })
+            } else if (pool.batchTaskActive && pool.syncEnabled && pool.syncMode == SyncBroadcastMode.MASTER_SLAVE) {
+                val batchTarget = pool.get(deviceId)
+                if (batchTarget != null && batchTarget.syncRole == SyncRole.SLAVE &&
+                    batchTarget.sessionState == TerminalSessionState.ACTIVE && !batchTarget.security.restricted
+                ) {
+                    addSeparator()
+                    add(JMenuItem("设为主控").apply {
+                        name = "tile-menu-set-master-$deviceId"
+                        isEnabled = false
+                        toolTipText = BatchSyncMessages.LOCKED
+                        addActionListener { setMasterFromUi(deviceId) }
+                    })
+                }
             }
             // FR-25：暂停/恢复该台同步（暂停后保留会话、画面、授权与组内位置）
             val target = pool.get(deviceId)
@@ -680,6 +785,7 @@ class MultiTerminalWorkspaceView(
                     val reason = SyncUiFormatter.resumeBlockReason(pool, deviceId)
                     add(JMenuItem("恢复同步").apply {
                         name = "tile-menu-resume-$deviceId"
+                        isEnabled = if (pool.batchTaskActive) false else true
                         toolTipText = reason ?: "校验该台仍可控制后恢复同步广播"
                         addActionListener { resumeSyncFromUi(deviceId) }
                     })
@@ -757,6 +863,7 @@ class MultiTerminalWorkspaceView(
         if (distinctTargets.isEmpty()) return false
         val runner = batchRunner
         if (runner != null && runner.isRunning) return false
+        if (pool.batchTaskActive || batchSyncLockHeld) return false
         if (isRetry) {
             lastBatchRetryTargets = distinctTargets
         } else {
@@ -765,6 +872,10 @@ class MultiTerminalWorkspaceView(
         }
         onBatchStart(distinctTargets)
         if (runner == null) return false
+        // FR-21：确认开始/重试前先收口进行中的手势并暂停广播，批量期间锁定全部同步配置。
+        gestureController?.cancelActive()
+        applyPointerMirror(null)
+        beginBatchSyncExclusion()
         val progress = buildBatchCheckinProgressDialog()
         val previousProgress = lastBatchProgressDialog
         lastBatchProgressDialog = progress
@@ -776,6 +887,7 @@ class MultiTerminalWorkspaceView(
         if (!started) {
             progress.dispose()
             if (lastBatchProgressDialog === progress) lastBatchProgressDialog = null
+            abortBatchSyncExclusion()
             return false
         }
         if (runner.isRunning) {

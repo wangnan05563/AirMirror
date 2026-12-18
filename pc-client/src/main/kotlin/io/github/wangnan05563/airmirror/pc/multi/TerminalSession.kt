@@ -570,7 +570,8 @@ class TerminalSessionManager(
     fun notifySyncState(): Int {
         val group = pool.syncMembers()
         if (group.isEmpty()) return 0
-        val active = pool.syncEnabled
+        // FR-21：批量任务暂停期间对端收到 active=0、count=0，结束后恢复 active=1。
+        val active = pool.syncBroadcastActive
         val mode = when (pool.syncMode) {
             SyncBroadcastMode.MASTER_SLAVE -> ControlPacketCodec.SyncStateMode.MASTER
             SyncBroadcastMode.ALL_BROADCAST -> ControlPacketCodec.SyncStateMode.BROADCAST

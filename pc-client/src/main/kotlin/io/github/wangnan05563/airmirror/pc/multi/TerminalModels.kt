@@ -219,6 +219,19 @@ object SyncPauseMessages {
     const val AUTO_PAUSED_SUFFIX = " 已暂停 · 滞后（可恢复）"
 }
 
+/** FR-21：批量任务执行期间同步配置锁定与广播暂停的用户可见文案。 */
+object BatchSyncMessages {
+    const val LOCKED = "批量任务执行中，同步配置已锁定，请稍候"
+    const val LOCKED_SHORT = "批量任务执行中，同步配置已锁定"
+    const val MODE_LOCKED = "批量任务执行中不可切换模式"
+    const val GESTURE_BLOCKED = "批量任务执行中，请稍候再操作"
+    const val PAUSED_STATUS = "已暂停（批量签到中）"
+    const val PAUSED_HINT = "已暂停（批量签到中）：手势广播已暂停，任务结束后自动恢复"
+    const val OFF_HINT = "同步未开启：批量任务执行期间同步配置锁定，结束后保持关闭"
+    const val RESUMED_NOTICE = "批量签到已结束，同步广播已恢复"
+    const val KEPT_OFF_NOTICE = "批量签到已结束：同步保持关闭"
+}
+
 /** 设备池事件：供瓦片 / Tab / 同步组列表 / 事件日志实时刷新。 */
 sealed class TerminalPoolEvent {
     data class Added(val entry: TerminalEntry) : TerminalPoolEvent()
@@ -232,6 +245,8 @@ sealed class TerminalPoolEvent {
     data class SyncDisabled(val reason: String) : TerminalPoolEvent()
     /** FR-23：主从/全广播模式切换；[notice] 用于自动改选主控提示。 */
     data class SyncModeChanged(val mode: SyncBroadcastMode, val notice: String? = null) : TerminalPoolEvent()
+    /** FR-21：批量任务同步排斥锁变化；[pausedSync] 表示进入/离开时同步开关是否开启。 */
+    data class BatchSyncLockChanged(val active: Boolean, val pausedSync: Boolean) : TerminalPoolEvent()
     /** 状态变化提示（FR-27 日志/提示）：只带设备与原因码，不携带坐标或输入文本。 */
     data class Notice(val deviceId: String, val eventType: String, val message: String) : TerminalPoolEvent()
 }

@@ -26,11 +26,18 @@ class TerminalPoolModel(
     private var selected: String? = null
     private var syncOn: Boolean = false
     private var mode: SyncBroadcastMode = SyncBroadcastMode.MASTER_SLAVE
+    private var batchActiveFlag: Boolean = false
 
     val layout: LayoutMode get() = synchronized(lock) { layoutMode }
     val selectedDeviceId: String? get() = synchronized(lock) { selected }
     val syncEnabled: Boolean get() = synchronized(lock) { syncOn }
     val syncMode: SyncBroadcastMode get() = synchronized(lock) { mode }
+    /** FR-21：批量任务执行中（同步配置锁定、手势广播暂停）；同步开关本身保持开启。 */
+    val batchTaskActive: Boolean get() = synchronized(lock) { batchActiveFlag }
+    /** FR-21：批量任务执行中且同步开关仍为开启（状态条显示「已暂停（批量签到中）」）。 */
+    val syncPausedForBatch: Boolean get() = synchronized(lock) { batchActiveFlag && syncOn }
+    /** 当前是否允许向其他终端广播手势：同步开启且不处于批量任务暂停期。 */
+    val syncBroadcastActive: Boolean get() = synchronized(lock) { syncOn && !batchActiveFlag }
     val qualityPriority: QualityPriority get() = synchronized(lock) { prefs.qualityPriority }
 
     fun addListener(listener: (TerminalPoolEvent) -> Unit) {
@@ -328,10 +335,46 @@ class TerminalPoolModel(
         return ok
     }
 
+    /**
+     * FR-21：进入批量任务同步排斥期。返回进入前同步开关是否开启（true 表示已自动暂停广播，
+     * 任务结束后需恢复并提示；false 表示启动时本就关闭，结束后必须保持关闭、不自动开启）。
+     * 重复调用不改变状态并返回 false；同步开关保持开启，仅暂停手势广播与锁定同步配置。
+     */
+    fun beginBatchTask(): Boolean {
+        val events = ArrayList<TerminalPoolEvent>()
+        val pausedSync = synchronized(lock) {
+            if (batchActiveFlag) return@synchronized false
+            batchActiveFlag = true
+            val wasOn = syncOn
+            events += TerminalPoolEvent.BatchSyncLockChanged(active = true, pausedSync = wasOn)
+            wasOn
+        }
+        publish(events)
+        return pausedSync
+    }
+
+    /**
+     * FR-21：结束批量任务同步排斥期并解除配置锁定。返回广播是否恢复（同步开关仍开启则为 true）。
+     * 启动时同步关闭的场景不会自动开启同步。
+     */
+    fun endBatchTask(): Boolean {
+        val events = ArrayList<TerminalPoolEvent>()
+        val resumed = synchronized(lock) {
+            if (!batchActiveFlag) return@synchronized false
+            batchActiveFlag = false
+            val stillOn = syncOn
+            events += TerminalPoolEvent.BatchSyncLockChanged(active = false, pausedSync = stillOn)
+            stillOn
+        }
+        publish(events)
+        return resumed
+    }
+
     /** 把已授权终端加入同步组；未授权 / 离线终端拒绝，满 9 台拒绝。 */
     fun joinSync(deviceId: String, asMaster: Boolean = false): SyncMembershipResult {
         val events = ArrayList<TerminalPoolEvent>()
         val result = synchronized(lock) {
+            if (batchActiveFlag) return@synchronized SyncMembershipResult.Rejected(BatchSyncMessages.LOCKED)
             val current = entries[deviceId] ?: return@synchronized SyncMembershipResult.Rejected("终端不存在：$deviceId")
             current.security.denialReason()?.let { denial ->
                 return@synchronized SyncMembershipResult.Rejected(denial)
@@ -375,6 +418,7 @@ class TerminalPoolModel(
     fun pauseSyncDetailed(deviceId: String): SyncPauseResult {
         val events = ArrayList<TerminalPoolEvent>()
         val result = synchronized(lock) {
+            if (batchActiveFlag) return@synchronized SyncPauseResult.Rejected(BatchSyncMessages.LOCKED)
             if (!syncOn) return@synchronized SyncPauseResult.Rejected(SyncPauseMessages.SYNC_OFF)
             val current = entries[deviceId]
                 ?: return@synchronized SyncPauseResult.Rejected(SyncPauseMessages.NOT_IN_GROUP)
@@ -415,6 +459,7 @@ class TerminalPoolModel(
     fun autoPauseLagging(deviceId: String): SyncPauseResult {
         val events = ArrayList<TerminalPoolEvent>()
         val result = synchronized(lock) {
+            if (batchActiveFlag) return@synchronized SyncPauseResult.Rejected(BatchSyncMessages.LOCKED)
             if (!syncOn) return@synchronized SyncPauseResult.Rejected(SyncPauseMessages.SYNC_OFF)
             val current = entries[deviceId]
                 ?: return@synchronized SyncPauseResult.Rejected(SyncPauseMessages.NOT_IN_GROUP)
@@ -477,6 +522,7 @@ class TerminalPoolModel(
     fun resumeSyncDetailed(deviceId: String): SyncPauseResult {
         val events = ArrayList<TerminalPoolEvent>()
         val result = synchronized(lock) {
+            if (batchActiveFlag) return@synchronized SyncPauseResult.Rejected(BatchSyncMessages.LOCKED)
             val current = entries[deviceId]
                 ?: return@synchronized SyncPauseResult.Rejected(SyncPauseMessages.NOT_PAUSED)
             if (current.syncRole != SyncRole.PAUSED) {
@@ -507,6 +553,7 @@ class TerminalPoolModel(
     fun leaveSync(deviceId: String): Boolean {
         val events = ArrayList<TerminalPoolEvent>()
         val ok = synchronized(lock) {
+            if (batchActiveFlag) return@synchronized false
             val current = entries[deviceId] ?: return@synchronized false
             if (current.syncRole == SyncRole.NOT_IN_GROUP) return@synchronized false
             val updated = current.copy(syncRole = SyncRole.NOT_IN_GROUP)
@@ -531,6 +578,7 @@ class TerminalPoolModel(
     fun setMasterDetailed(deviceId: String): SyncMasterSwitchResult {
         val events = ArrayList<TerminalPoolEvent>()
         val result = synchronized(lock) {
+            if (batchActiveFlag) return@synchronized SyncMasterSwitchResult.Rejected(BatchSyncMessages.LOCKED)
             if (!syncOn) return@synchronized SyncMasterSwitchResult.Rejected(SyncMasterMessages.SYNC_OFF)
             if (mode != SyncBroadcastMode.MASTER_SLAVE) {
                 return@synchronized SyncMasterSwitchResult.Rejected(SyncMasterMessages.ALL_BROADCAST)
@@ -577,6 +625,7 @@ class TerminalPoolModel(
     fun setSyncEnabled(enabled: Boolean): SyncToggleResult {
         val events = ArrayList<TerminalPoolEvent>()
         val result = synchronized(lock) {
+            if (batchActiveFlag) return@synchronized SyncToggleResult.Rejected(BatchSyncMessages.LOCKED)
             if (enabled) {
                 val members = sortedLocked().filter { it.syncRole != SyncRole.NOT_IN_GROUP }
                 if (members.size < 2) {
@@ -639,6 +688,7 @@ class TerminalPoolModel(
     fun setSyncMode(next: SyncBroadcastMode): SyncModeSwitchResult {
         val events = ArrayList<TerminalPoolEvent>()
         val result = synchronized(lock) {
+            if (batchActiveFlag) return@synchronized SyncModeSwitchResult.Rejected(BatchSyncMessages.MODE_LOCKED)
             if (!syncOn) {
                 return@synchronized SyncModeSwitchResult.Rejected(SyncModeMessages.MODE_DISABLED_SYNC_OFF)
             }
