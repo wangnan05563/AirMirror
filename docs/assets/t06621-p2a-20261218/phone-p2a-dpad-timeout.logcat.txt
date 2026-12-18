@@ -1,0 +1,29 @@
+
+12-18 14:40:52.031 I/AirMirrorP2AInput(28128): accessibility connected api=35
+12-18 14:40:55.034 I/AirMirrorCapture(28128): connected to 127.0.0.1:41524 version=1 audio=true media=encrypted
+12-18 14:40:55.056 I/AirMirrorCapture(28128): credential check 22ms accepted=true
+12-18 14:40:55.061 I/AirMirrorCapture(28128): ceiling wait frame=CONTROL
+12-18 14:40:55.063 I/AirMirrorCapture(28128): codec H.264 · 对方无 H.265 硬解
+12-18 14:40:55.064 I/AirMirrorCapture(28128): encode 854x480@6 tier=480p br=2000kbps codec=avc
+12-18 14:40:55.064 I/AirMirrorCapture(28128): peer reader started p2a=true
+12-18 14:40:55.143 I/AirMirrorCapture(28128): encoder up avc 854x480@6 gop=1s bFrames=off
+12-18 14:40:55.143 I/AirMirrorCapture(28128): peer frame CONTROL
+12-18 14:40:55.150 I/AirMirrorCapture(28128): p2a control op=control_request error=none
+12-18 14:40:55.241 I/AirMirrorCapture(28128): sent 1 frames, last=35B key=true config=true
+12-18 14:40:55.243 D/AirMirrorP2AOverlay(28128): allowAt=1656,724 size=176x96 denyAt=1372,28
+12-18 14:40:55.823 I/AirMirrorCapture(28128): sent 60 frames, last=400B key=false config=false encode+10ms
+12-18 14:41:02.098 I/AirMirrorCapture(28128): sent 120 frames, last=400B key=false config=false encode+15ms
+12-18 14:41:09.928 I/AirMirrorCapture(28128): sent 180 frames, last=928B key=false config=false encode+13ms
+12-18 14:41:19.547 I/AirMirrorCapture(28128): sent 240 frames, last=912B key=false config=false encode+21ms
+12-18 14:41:25.277 I/AirMirrorP2AOverlay(28128): banner safe insets top=136 bottom=96 screen=1920x1080
+12-18 14:41:25.531 I/AirMirrorCapture(28128): sent 300 frames, last=2256B key=false config=false encode+14ms
+12-18 14:41:34.744 I/AirMirrorCapture(28128): sent 360 frames, last=208B key=false config=false encode+12ms
+12-18 14:41:44.340 I/AirMirrorCapture(28128): sent 420 frames, last=208B key=false config=false encode+16ms
+12-18 14:41:54.919 I/AirMirrorCapture(28128): sent 480 frames, last=224B key=false config=false encode+19ms
+12-18 14:42:04.329 I/AirMirrorCapture(28128): sent 540 frames, last=240B key=false config=false encode+17ms
+12-18 14:42:13.697 I/AirMirrorCapture(28128): sent 600 frames, last=256B key=false config=false encode+11ms
+12-18 14:42:24.296 I/AirMirrorCapture(28128): sent 660 frames, last=240B key=false config=false encode+18ms
+12-18 14:42:33.776 I/AirMirrorCapture(28128): sent 720 frames, last=256B key=false config=false encode+18ms
+12-18 14:42:43.428 I/AirMirrorCapture(28128): sent 780 frames, last=256B key=false config=false encode+13ms
+12-18 14:42:53.080 I/AirMirrorCapture(28128): sent 840 frames, last=208B key=false config=false encode+17ms
+

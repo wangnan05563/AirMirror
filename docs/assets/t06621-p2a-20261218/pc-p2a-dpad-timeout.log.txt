@@ -1,0 +1,141 @@
+2026-12-18 14:40:29.528 [listen] port=41523 name=DESKTOP-N204S3J cap=475699
+2026-12-18 14:40:29.535 [p2a] mode=controller 等待 Android 声明 CONTROL_P2A（手机需开启「允许被控制」）
+2026-12-18 14:40:29.740 [code] 475699 ttl=60s
+2026-12-18 14:40:29.743 [qr] airmirror://pair?id=pc-fcfae4c8b9bc04d7&t=475699&n=DESKTOP-N204S3J&h=10.88.165.3&p=41523
+2026-12-18 14:40:29.938 提示：手机「投屏到电脑」填本机 IPv4 与上面的码；首次连接需在防火墙弹窗点「允许访问」。
+2026-12-18 14:40:29.941 [stats] idle code=475699 locked=false
+2026-12-18 14:40:29.959 [p2a] cpu=95.5% p95=0ms n=0 max=0ms videoDrop=0 decodeFail=0 gapMax=0ms state=none peer=
+2026-12-18 14:40:30.045 [error] IOException: connection closed during auth
+2026-12-18 14:40:30.054 [session] closed peer= decoded=0 rendered=0
+2026-12-18 14:40:31.993 [stats] recv=0 decoded=0 rendered=0 fps=0.0 winFps=0.0 gapMax=0ms gapWin=0ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=- open=false
+2026-12-18 14:40:32.001 [p2a] cpu=34.9% p95=0ms n=0 max=0ms videoDrop=0 decodeFail=0 gapMax=0ms state=none peer=
+2026-12-18 14:40:34.011 [stats] recv=0 decoded=0 rendered=0 fps=0.0 winFps=0.0 gapMax=0ms gapWin=0ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=- open=false
+2026-12-18 14:40:34.019 [p2a] cpu=2.3% p95=0ms n=0 max=0ms videoDrop=0 decodeFail=0 gapMax=0ms state=none peer=
+2026-12-18 14:40:34.426 [auth] peer=SM-G9980 device=am-dfe81453fff84fa7 ver=1 caps=0x13 secure=true
+2026-12-18 14:40:34.510 [p2a] state=requesting 已发送控制请求
+2026-12-18 14:40:34.516 [decode] backend=FfmpegStreamDecoder
+2026-12-18 14:40:36.031 [stats] recv=79 decoded=0 rendered=0 fps=0.0 winFps=0.0 gapMax=0ms gapWin=0ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=10 size=- open=true
+2026-12-18 14:40:36.033 [p2a] cpu=15.4% p95=0ms n=0 max=0ms videoDrop=69 decodeFail=0 gapMax=0ms state=requesting peer=SM-G9980
+2026-12-18 14:40:38.052 [stats] recv=93 decoded=0 rendered=0 fps=0.0 winFps=0.0 gapMax=0ms gapWin=0ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=27 size=- open=true
+2026-12-18 14:40:38.054 [p2a] cpu=0.7% p95=0ms n=0 max=0ms videoDrop=66 decodeFail=0 gapMax=0ms state=requesting peer=SM-G9980
+2026-12-18 14:40:40.064 [stats] recv=109 decoded=0 rendered=0 fps=0.0 winFps=0.0 gapMax=0ms gapWin=0ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=43 size=- open=true
+2026-12-18 14:40:40.065 [p2a] cpu=2.3% p95=0ms n=0 max=0ms videoDrop=66 decodeFail=0 gapMax=0ms state=requesting peer=SM-G9980
+2026-12-18 14:40:42.076 [stats] recv=125 decoded=74 rendered=74 fps=9.7 winFps=36.8 gapMax=0ms gapWin=102ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:40:42.077 [p2a] cpu=88.5% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=0ms state=requesting peer=SM-G9980
+2026-12-18 14:40:44.090 [stats] recv=140 decoded=89 rendered=89 fps=9.2 winFps=7.4 gapMax=0ms gapWin=202ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:40:44.100 [p2a] cpu=14.7% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=0ms state=requesting peer=SM-G9980
+2026-12-18 14:40:46.112 [stats] recv=157 decoded=106 rendered=106 fps=9.1 winFps=8.4 gapMax=0ms gapWin=203ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:40:46.118 [p2a] cpu=30.9% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=0ms state=requesting peer=SM-G9980
+2026-12-18 14:40:48.125 [stats] recv=172 decoded=121 rendered=121 fps=8.8 winFps=7.5 gapMax=0ms gapWin=221ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:40:48.131 [p2a] cpu=17.0% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=0ms state=requesting peer=SM-G9980
+2026-12-18 14:40:50.137 [stats] recv=185 decoded=134 rendered=134 fps=8.5 winFps=6.5 gapMax=0ms gapWin=229ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:40:50.143 [p2a] cpu=15.5% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=0ms state=requesting peer=SM-G9980
+2026-12-18 14:40:52.152 [stats] recv=197 decoded=146 rendered=146 fps=8.2 winFps=6.0 gapMax=0ms gapWin=225ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:40:52.159 [p2a] cpu=13.9% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=0ms state=requesting peer=SM-G9980
+2026-12-18 14:40:54.164 [stats] recv=209 decoded=158 rendered=158 fps=8.0 winFps=6.0 gapMax=0ms gapWin=219ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:40:54.170 [p2a] cpu=24.0% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=0ms state=requesting peer=SM-G9980
+2026-12-18 14:40:56.175 [stats] recv=222 decoded=171 rendered=171 fps=7.9 winFps=6.5 gapMax=0ms gapWin=223ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:40:56.183 [p2a] cpu=18.6% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=0ms state=requesting peer=SM-G9980
+2026-12-18 14:40:58.196 [stats] recv=235 decoded=184 rendered=184 fps=7.7 winFps=6.4 gapMax=0ms gapWin=210ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:40:58.202 [p2a] cpu=14.6% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=0ms state=requesting peer=SM-G9980
+2026-12-18 14:41:00.209 [stats] recv=248 decoded=197 rendered=197 fps=7.6 winFps=6.5 gapMax=0ms gapWin=216ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:41:00.229 [p2a] cpu=11.6% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=0ms state=requesting peer=SM-G9980
+2026-12-18 14:41:02.238 [stats] recv=261 decoded=210 rendered=210 fps=7.5 winFps=6.4 gapMax=0ms gapWin=218ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:41:02.245 [p2a] cpu=10.7% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=0ms state=requesting peer=SM-G9980
+2026-12-18 14:41:04.251 [stats] recv=274 decoded=223 rendered=223 fps=7.5 winFps=6.5 gapMax=0ms gapWin=204ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:41:04.257 [p2a] cpu=10.0% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=0ms state=requesting peer=SM-G9980
+2026-12-18 14:41:04.657 [p2a] state=denied 被拒绝 · timeout
+2026-12-18 14:41:06.262 [stats] recv=308 decoded=257 rendered=257 fps=8.1 winFps=16.9 gapMax=209ms gapWin=220ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:41:06.270 [p2a] cpu=26.4% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=209ms state=denied peer=SM-G9980
+2026-12-18 14:41:08.276 [stats] recv=323 decoded=272 rendered=272 fps=8.0 winFps=7.4 gapMax=209ms gapWin=207ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:41:08.283 [p2a] cpu=17.0% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=209ms state=denied peer=SM-G9980
+2026-12-18 14:41:10.299 [stats] recv=336 decoded=285 rendered=285 fps=7.9 winFps=6.4 gapMax=218ms gapWin=218ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:41:10.305 [p2a] cpu=17.7% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=218ms state=denied peer=SM-G9980
+2026-12-18 14:41:12.324 [stats] recv=349 decoded=298 rendered=298 fps=7.9 winFps=6.4 gapMax=223ms gapWin=223ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:41:12.330 [p2a] cpu=12.3% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=223ms state=denied peer=SM-G9980
+2026-12-18 14:41:14.339 [stats] recv=361 decoded=310 rendered=310 fps=7.8 winFps=6.0 gapMax=229ms gapWin=229ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:41:14.346 [p2a] cpu=16.2% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=229ms state=denied peer=SM-G9980
+2026-12-18 14:41:16.378 [stats] recv=374 decoded=323 rendered=323 fps=7.7 winFps=6.4 gapMax=229ms gapWin=221ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:41:16.385 [p2a] cpu=16.8% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=229ms state=denied peer=SM-G9980
+2026-12-18 14:41:18.399 [stats] recv=386 decoded=335 rendered=335 fps=7.6 winFps=5.9 gapMax=229ms gapWin=218ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:41:18.400 [p2a] cpu=14.6% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=229ms state=denied peer=SM-G9980
+2026-12-18 14:41:20.419 [stats] recv=399 decoded=348 rendered=348 fps=7.6 winFps=6.4 gapMax=229ms gapWin=220ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:41:20.425 [p2a] cpu=9.2% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=229ms state=denied peer=SM-G9980
+2026-12-18 14:41:22.437 [stats] recv=411 decoded=360 rendered=360 fps=7.5 winFps=5.9 gapMax=229ms gapWin=228ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:41:22.443 [p2a] cpu=10.0% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=229ms state=denied peer=SM-G9980
+2026-12-18 14:41:24.458 [stats] recv=424 decoded=373 rendered=373 fps=7.5 winFps=6.4 gapMax=229ms gapWin=222ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:41:24.464 [p2a] cpu=10.8% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=229ms state=denied peer=SM-G9980
+2026-12-18 14:41:26.482 [stats] recv=434 decoded=383 rendered=383 fps=7.4 winFps=4.9 gapMax=229ms gapWin=228ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:41:26.487 [p2a] cpu=9.2% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=229ms state=denied peer=SM-G9980
+2026-12-18 14:41:28.492 [stats] recv=445 decoded=394 rendered=394 fps=7.3 winFps=5.5 gapMax=229ms gapWin=226ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:41:28.498 [p2a] cpu=6.9% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=229ms state=denied peer=SM-G9980
+2026-12-18 14:41:30.226 [code] 043975 ttl=60s
+2026-12-18 14:41:30.232 [qr] airmirror://pair?id=pc-fcfae4c8b9bc04d7&t=043975&n=DESKTOP-N204S3J&h=10.88.165.3&p=41523
+2026-12-18 14:41:30.502 [stats] recv=457 decoded=406 rendered=406 fps=7.2 winFps=6.0 gapMax=229ms gapWin=216ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:41:30.508 [p2a] cpu=16.3% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=229ms state=denied peer=SM-G9980
+2026-12-18 14:41:32.514 [stats] recv=469 decoded=418 rendered=418 fps=7.2 winFps=6.0 gapMax=229ms gapWin=216ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:41:32.522 [p2a] cpu=13.9% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=229ms state=denied peer=SM-G9980
+2026-12-18 14:41:34.607 [stats] recv=482 decoded=431 rendered=431 fps=7.2 winFps=6.2 gapMax=229ms gapWin=217ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:41:34.612 [p2a] cpu=14.9% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=229ms state=denied peer=SM-G9980
+2026-12-18 14:41:36.632 [stats] recv=494 decoded=443 rendered=443 fps=7.1 winFps=5.9 gapMax=229ms gapWin=226ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:41:36.639 [p2a] cpu=6.1% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=229ms state=denied peer=SM-G9980
+2026-12-18 14:41:38.651 [stats] recv=507 decoded=456 rendered=456 fps=7.1 winFps=6.4 gapMax=229ms gapWin=219ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:41:38.658 [p2a] cpu=13.9% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=229ms state=denied peer=SM-G9980
+2026-12-18 14:41:40.679 [stats] recv=521 decoded=470 rendered=470 fps=7.1 winFps=6.9 gapMax=229ms gapWin=213ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:41:40.685 [p2a] cpu=9.2% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=229ms state=denied peer=SM-G9980
+2026-12-18 14:41:42.692 [stats] recv=534 decoded=483 rendered=483 fps=7.1 winFps=6.5 gapMax=229ms gapWin=223ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:41:42.698 [p2a] cpu=13.2% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=229ms state=denied peer=SM-G9980
+2026-12-18 14:41:44.720 [stats] recv=546 decoded=495 rendered=495 fps=7.0 winFps=5.9 gapMax=229ms gapWin=221ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:41:44.730 [p2a] cpu=8.4% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=229ms state=denied peer=SM-G9980
+2026-12-18 14:41:46.752 [stats] recv=559 decoded=508 rendered=508 fps=7.0 winFps=6.4 gapMax=229ms gapWin=217ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:41:46.757 [p2a] cpu=13.8% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=229ms state=denied peer=SM-G9980
+2026-12-18 14:41:48.767 [stats] recv=571 decoded=520 rendered=520 fps=7.0 winFps=6.0 gapMax=229ms gapWin=220ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:41:48.774 [p2a] cpu=7.7% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=229ms state=denied peer=SM-G9980
+2026-12-18 14:41:50.786 [stats] recv=585 decoded=534 rendered=534 fps=7.0 winFps=6.9 gapMax=229ms gapWin=221ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:41:50.792 [p2a] cpu=15.4% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=229ms state=denied peer=SM-G9980
+2026-12-18 14:41:52.800 [stats] recv=597 decoded=546 rendered=546 fps=7.0 winFps=6.0 gapMax=229ms gapWin=217ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:41:52.805 [p2a] cpu=10.0% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=229ms state=denied peer=SM-G9980
+2026-12-18 14:41:54.815 [stats] recv=610 decoded=559 rendered=559 fps=7.0 winFps=6.5 gapMax=229ms gapWin=216ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:41:54.821 [p2a] cpu=10.0% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=229ms state=denied peer=SM-G9980
+2026-12-18 14:41:56.835 [stats] recv=622 decoded=571 rendered=571 fps=6.9 winFps=5.9 gapMax=229ms gapWin=224ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:41:56.841 [p2a] cpu=10.0% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=229ms state=denied peer=SM-G9980
+2026-12-18 14:41:58.856 [stats] recv=633 decoded=582 rendered=582 fps=6.9 winFps=5.4 gapMax=229ms gapWin=221ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:41:58.864 [p2a] cpu=6.9% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=229ms state=denied peer=SM-G9980
+2026-12-18 14:42:00.869 [stats] recv=643 decoded=592 rendered=592 fps=6.8 winFps=5.0 gapMax=229ms gapWin=223ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:42:00.876 [p2a] cpu=10.8% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=229ms state=denied peer=SM-G9980
+2026-12-18 14:42:02.893 [stats] recv=655 decoded=604 rendered=604 fps=6.8 winFps=5.9 gapMax=229ms gapWin=221ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:42:02.899 [p2a] cpu=10.0% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=229ms state=denied peer=SM-G9980
+2026-12-18 14:42:04.914 [stats] recv=669 decoded=618 rendered=618 fps=6.8 winFps=6.9 gapMax=229ms gapWin=223ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:42:04.920 [p2a] cpu=13.9% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=229ms state=denied peer=SM-G9980
+2026-12-18 14:42:06.930 [stats] recv=681 decoded=630 rendered=630 fps=6.8 winFps=6.0 gapMax=229ms gapWin=218ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:42:06.936 [p2a] cpu=9.2% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=229ms state=denied peer=SM-G9980
+2026-12-18 14:42:08.952 [stats] recv=693 decoded=642 rendered=642 fps=6.8 winFps=5.9 gapMax=229ms gapWin=218ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:42:08.958 [p2a] cpu=6.1% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=229ms state=denied peer=SM-G9980
+2026-12-18 14:42:10.967 [stats] recv=706 decoded=655 rendered=655 fps=6.8 winFps=6.5 gapMax=229ms gapWin=216ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:42:10.973 [p2a] cpu=13.1% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=229ms state=denied peer=SM-G9980
+2026-12-18 14:42:12.991 [stats] recv=718 decoded=667 rendered=667 fps=6.8 winFps=5.9 gapMax=229ms gapWin=228ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:42:12.998 [p2a] cpu=14.6% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=229ms state=denied peer=SM-G9980
+2026-12-18 14:42:15.007 [stats] recv=731 decoded=680 rendered=680 fps=6.8 winFps=6.4 gapMax=229ms gapWin=224ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:42:15.014 [p2a] cpu=13.9% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=229ms state=denied peer=SM-G9980
+2026-12-18 14:42:17.028 [stats] recv=743 decoded=692 rendered=692 fps=6.7 winFps=5.9 gapMax=229ms gapWin=217ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:42:17.034 [p2a] cpu=10.0% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=229ms state=denied peer=SM-G9980
+2026-12-18 14:42:19.049 [stats] recv=756 decoded=705 rendered=705 fps=6.7 winFps=6.4 gapMax=231ms gapWin=231ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:42:19.055 [p2a] cpu=15.4% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=231ms state=denied peer=SM-G9980
+2026-12-18 14:42:21.090 [stats] recv=769 decoded=718 rendered=718 fps=6.7 winFps=6.4 gapMax=231ms gapWin=221ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:42:21.096 [p2a] cpu=11.4% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=231ms state=denied peer=SM-G9980
+2026-12-18 14:42:23.129 [stats] recv=782 decoded=731 rendered=731 fps=6.7 winFps=6.4 gapMax=231ms gapWin=217ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:42:23.135 [p2a] cpu=9.1% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=231ms state=denied peer=SM-G9980
+2026-12-18 14:42:25.148 [stats] recv=794 decoded=743 rendered=743 fps=6.7 winFps=5.9 gapMax=231ms gapWin=220ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:42:25.154 [p2a] cpu=8.5% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=231ms state=denied peer=SM-G9980
+2026-12-18 14:42:27.171 [stats] recv=807 decoded=756 rendered=756 fps=6.7 winFps=6.4 gapMax=231ms gapWin=221ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:42:27.177 [p2a] cpu=12.3% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=231ms state=denied peer=SM-G9980
+2026-12-18 14:42:29.193 [stats] recv=819 decoded=768 rendered=768 fps=6.7 winFps=5.9 gapMax=231ms gapWin=220ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:42:29.199 [p2a] cpu=12.3% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=231ms state=denied peer=SM-G9980
+2026-12-18 14:42:30.547 [code] 179900 ttl=60s
+2026-12-18 14:42:30.552 [qr] airmirror://pair?id=pc-fcfae4c8b9bc04d7&t=179900&n=DESKTOP-N204S3J&h=10.88.165.3&p=41523
+2026-12-18 14:42:31.214 [stats] recv=833 decoded=782 rendered=782 fps=6.7 winFps=6.9 gapMax=231ms gapWin=223ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:42:31.219 [p2a] cpu=20.1% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=231ms state=denied peer=SM-G9980
+2026-12-18 14:42:33.242 [stats] recv=843 decoded=792 rendered=792 fps=6.7 winFps=4.9 gapMax=231ms gapWin=221ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:42:33.248 [p2a] cpu=2.3% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=231ms state=denied peer=SM-G9980
+2026-12-18 14:42:35.256 [stats] recv=853 decoded=802 rendered=802 fps=6.6 winFps=5.0 gapMax=231ms gapWin=222ms audio=0(0B) ctrl=1 hevcSkip=0 decodeFail=0 warmup=50 size=854x480 open=true
+2026-12-18 14:42:35.264 [p2a] cpu=9.3% p95=0ms n=0 max=0ms videoDrop=1 decodeFail=0 gapMax=231ms state=denied peer=SM-G9980
