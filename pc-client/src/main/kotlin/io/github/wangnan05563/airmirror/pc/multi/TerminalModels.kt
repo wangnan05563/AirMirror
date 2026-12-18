@@ -215,6 +215,8 @@ object SyncPauseMessages {
     const val LAST_BROADCASTABLE = "至少保留 1 台可广播成员，最后一台不可暂停"
     const val RESUME_REQUIRES_CONTROL = "终端当前不可控制，请重新授权后再恢复同步"
     const val NOT_PAUSED = "该终端未处于暂停同步状态"
+    /** FR-27：卡顿自动暂停提示必须体现可恢复，瓦片徽标统一为「已暂停 · 滞后」。 */
+    const val AUTO_PAUSED_SUFFIX = " 已暂停 · 滞后（可恢复）"
 }
 
 /** 设备池事件：供瓦片 / Tab / 同步组列表 / 事件日志实时刷新。 */

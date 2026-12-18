@@ -294,9 +294,11 @@ class TerminalPoolModel(
             events += TerminalPoolEvent.Updated(updated, reason ?: "state:${next.name}")
             if (current.sessionState == TerminalSessionState.ACTIVE && next != TerminalSessionState.ACTIVE) {
                 val notice = when (next) {
-                    TerminalSessionState.AUTH_INVALID -> "控制权限已失效，已移出同步组"
-                    TerminalSessionState.OFFLINE -> "终端已断开，已移出同步组"
-                    else -> "已退出可控制状态，已移出同步组"
+                    TerminalSessionState.AUTH_INVALID ->
+                        "${current.displayName} 控制权限已失效，请重新授权后加入同步"
+                    TerminalSessionState.OFFLINE ->
+                        "${current.displayName} 已离线，已移出同步"
+                    else -> "${current.displayName} 已退出可控制状态，已移出同步组"
                 }
                 events += TerminalPoolEvent.Notice(deviceId, "sync_removed:${next.name}", notice)
             }
@@ -398,6 +400,71 @@ class TerminalPoolModel(
             val updated = current.copy(syncRole = SyncRole.PAUSED)
             entries[deviceId] = updated
             events += TerminalPoolEvent.Updated(updated, "sync_paused")
+            SyncPauseResult.Ok(updated)
+        }
+        publish(events)
+        return result
+    }
+
+    /**
+     * FR-27：卡顿自动暂停该台（保留连接、画面、授权与组内位置，可恢复）。
+     * - 自动暂停同样不得破坏 FR-25 的主控约束：若滞后终端恰为主控，先从其余可广播成员中自动改选主控，
+     *   再暂停原主控，避免暂停主控导致同步中断；
+     * - 成功时发出 [TerminalPoolEvent.Notice]（sync_auto_paused）并在消息中给出恢复提示。
+     */
+    fun autoPauseLagging(deviceId: String): SyncPauseResult {
+        val events = ArrayList<TerminalPoolEvent>()
+        val result = synchronized(lock) {
+            if (!syncOn) return@synchronized SyncPauseResult.Rejected(SyncPauseMessages.SYNC_OFF)
+            val current = entries[deviceId]
+                ?: return@synchronized SyncPauseResult.Rejected(SyncPauseMessages.NOT_IN_GROUP)
+            if (current.syncRole == SyncRole.NOT_IN_GROUP) {
+                return@synchronized SyncPauseResult.Rejected(SyncPauseMessages.NOT_IN_GROUP)
+            }
+            if (current.syncRole == SyncRole.PAUSED) {
+                return@synchronized SyncPauseResult.Rejected(SyncPauseMessages.ALREADY_PAUSED)
+            }
+            if (current.sessionState != TerminalSessionState.ACTIVE || current.security.restricted) {
+                return@synchronized SyncPauseResult.Rejected(SyncPauseMessages.NOT_CONTROLLABLE)
+            }
+            val promotedMaster = if (mode == SyncBroadcastMode.MASTER_SLAVE && current.syncRole == SyncRole.MASTER) {
+                sortedLocked().firstOrNull {
+                    it.deviceId != deviceId && it.syncRole != SyncRole.NOT_IN_GROUP &&
+                        it.syncRole != SyncRole.PAUSED && it.canBroadcastLocked()
+                } ?: return@synchronized SyncPauseResult.Rejected(SyncPauseMessages.MASTER_CANNOT_PAUSE)
+            } else {
+                null
+            }
+            val remainingBroadcastable = sortedLocked().count {
+                it.deviceId != deviceId && it.syncRole != SyncRole.NOT_IN_GROUP &&
+                    it.syncRole != SyncRole.PAUSED && it.canBroadcastLocked()
+            }
+            if (remainingBroadcastable < 1) {
+                return@synchronized SyncPauseResult.Rejected(SyncPauseMessages.LAST_BROADCASTABLE)
+            }
+            var paused = current
+            if (promotedMaster != null) {
+                val demoted = current.copy(syncRole = SyncRole.SLAVE)
+                entries[deviceId] = demoted
+                events += TerminalPoolEvent.Updated(demoted, "sync_master_demoted")
+                val promoted = promotedMaster.copy(syncRole = SyncRole.MASTER)
+                entries[promoted.deviceId] = promoted
+                events += TerminalPoolEvent.Updated(promoted, "sync_master_promoted")
+                events += TerminalPoolEvent.Notice(
+                    promoted.deviceId,
+                    "sync_master_auto",
+                    "${SyncModeMessages.MASTER_AUTO_PREFIX}${promoted.displayName}",
+                )
+                paused = demoted
+            }
+            val updated = paused.copy(syncRole = SyncRole.PAUSED)
+            entries[deviceId] = updated
+            events += TerminalPoolEvent.Updated(updated, "sync_paused")
+            events += TerminalPoolEvent.Notice(
+                deviceId,
+                "sync_auto_paused",
+                "${updated.displayName}${SyncPauseMessages.AUTO_PAUSED_SUFFIX}",
+            )
             SyncPauseResult.Ok(updated)
         }
         publish(events)

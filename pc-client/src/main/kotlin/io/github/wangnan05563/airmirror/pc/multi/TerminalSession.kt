@@ -139,6 +139,7 @@ class P2ATerminalSession(
                 onState = { state, message -> onControllerState(state, message) },
                 onInputStat = { stat ->
                     onInputStat(stat)
+                    handleInputStatFailure(stat)
                     handleHealth(nowMs())
                 },
             )
@@ -173,6 +174,20 @@ class P2ATerminalSession(
     }
 
     override fun checkHealth(nowMs: Long): P2AMetrics.InputHealth = handleHealth(nowMs)
+
+    /**
+     * FR-27：`input_stats(injected=0)` 表示确定性注入失败，立即停止该台控制并映射权限失效（≤1s 移出同步组）。
+     * 协议 control_stop 的 reason 枚举不含 injection_failed，线上仍发合法 reason=error，本地保留精确原因码。
+     */
+    private fun handleInputStatFailure(stat: P2AMetrics.InputStat) {
+        if (stat.injected > 0L) return
+        val active = synchronized(lock) {
+            if (sessionState != TerminalSessionState.ACTIVE) return
+            lastStopReason = STOP_REASON_INJECTION_FAILED
+            controller
+        } ?: return
+        runCatching { active.stop("error") }
+    }
 
     private fun handleHealth(nowMs: Long): P2AMetrics.InputHealth {
         val health = metrics.evaluateHealth(nowMs)
@@ -294,14 +309,18 @@ class P2ATerminalSession(
         val changed = sessionState != state
         sessionState = state
         if (changed) {
+            if (state != TerminalSessionState.ACTIVE) metrics.resetHealth()
             lastHealth = if (state == TerminalSessionState.ACTIVE) lastHealth else P2AMetrics.InputHealth()
             onState(state, message)
         }
     }
 
     private companion object {
+        const val STOP_REASON_INJECTION_FAILED = "injection_failed"
+
         /** 确定性失效类停止原因（FR-27）：映射 AUTH_INVALID 并立刻移出同步组。 */
-        val AUTH_INVALIDATING_STOP_REASONS = setOf("lock", "projection_revoked", "accessibility_revoked", "error")
+        val AUTH_INVALIDATING_STOP_REASONS =
+            setOf("lock", "projection_revoked", "accessibility_revoked", "error", STOP_REASON_INJECTION_FAILED)
     }
 }
 
@@ -426,17 +445,26 @@ class TerminalSessionManager(
         for ((deviceId, session) in synchronized(lock) { sessions.toMap() }) {
             val health = runCatching { session.checkHealth(nowMs) }.getOrNull() ?: continue
             result[deviceId] = health
+            val entry = pool.get(deviceId) ?: continue
+            if (entry.sessionState != TerminalSessionState.ACTIVE) {
+                pool.setLagging(deviceId, false)
+                continue
+            }
             pool.setLagging(deviceId, health.lagging)
-            val entry = pool.get(deviceId)
-            if (health.autoPauseSuggested && entry != null && entry.sessionState == TerminalSessionState.ACTIVE &&
-                entry.syncRole != SyncRole.NOT_IN_GROUP && entry.syncRole != SyncRole.PAUSED
-            ) {
-                if (pool.pauseSync(deviceId)) {
+            if (health.autoPauseSuggested && entry.syncRole != SyncRole.NOT_IN_GROUP && entry.syncRole != SyncRole.PAUSED) {
+                val paused = pool.autoPauseLagging(deviceId)
+                if (paused is SyncPauseResult.Ok) {
                     eventLog.record("sync_auto_paused", "lagging", 1)
                 }
             }
         }
         return result
+    }
+
+    /** 显式恢复同步该台时重置卡顿计时并清滞后，避免下一个健康检查周期立刻再次自动暂停。 */
+    fun resetHealth(deviceId: String) {
+        pool.setLagging(deviceId, false)
+        (session(deviceId) as? P2ATerminalSession)?.metrics?.resetHealth()
     }
 
     fun onPeerDisconnected(deviceId: String, reason: String = "disconnected"): Boolean {

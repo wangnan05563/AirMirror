@@ -253,7 +253,8 @@ class MultiTerminalWorkflowTest {
         assertEquals(listOf("dev-1", "dev-3"), pool.syncMembers().map { it.deviceId })
         assertTrue(
             noticeEvents.filterIsInstance<TerminalPoolEvent.Notice>().any {
-                it.deviceId == "dev-2" && it.eventType.contains("OFFLINE") && it.message.contains("已移出同步组")
+                it.deviceId == "dev-2" && it.eventType.contains("OFFLINE") &&
+                    it.message == "终端2 已离线，已移出同步"
             },
         )
         assertTrue(manager.eventLog.snapshot().any { it.eventType == "terminal_disconnected" && it.resultCode == "socket_lost" })

@@ -20,6 +20,7 @@ import javax.swing.JPopupMenu
 import javax.swing.JToggleButton
 import javax.swing.SwingConstants
 import javax.swing.SwingUtilities
+import javax.swing.Timer
 
 /**
  * 多终端工作区视图（FR-06 / FR-14 / AC-02）：
@@ -42,6 +43,8 @@ class MultiTerminalWorkspaceView(
     /** FR-24：网格瓦片手势广播控制器；为空时瓦片仅展示不接入鼠标手势。 */
     private val gestureController: BroadcastGestureController? = null,
     private val onSyncNotice: (String) -> Unit = {},
+    /** FR-27：会话管理器用于周期驱动会话健康检查（>1.5s 滞后 / 3 次超时或 >5s 自动暂停）。 */
+    private val sessionManager: TerminalSessionManager? = null,
 ) : JPanel(BorderLayout(0, 8)) {
 
     val layoutButtons: Map<LayoutMode, JToggleButton>
@@ -118,10 +121,14 @@ class MultiTerminalWorkspaceView(
 
     private val contentPanel = JPanel(BorderLayout())
 
+    private val healthCheckTimer: Timer? = sessionManager?.let {
+        Timer(HEALTH_CHECK_INTERVAL_MS) { runHealthCheck() }.apply { isRepeats = true }
+    }
+
     private val poolListener: (TerminalPoolEvent) -> Unit = { event ->
         val update = Runnable {
-            if (event is TerminalPoolEvent.Notice && event.eventType == "sync_master_auto") {
-                lastMasterAutoNotice = event.message
+            if (event is TerminalPoolEvent.Notice && event.isUserVisibleNotice()) {
+                if (event.eventType == "sync_master_auto") lastMasterAutoNotice = event.message
                 lastSyncNotice = event.message
                 syncGroupPanel.noticeLabel.text = event.message
                 onSyncNotice(event.message)
@@ -130,6 +137,24 @@ class MultiTerminalWorkspaceView(
             refresh()
         }
         if (SwingUtilities.isEventDispatchThread()) update.run() else SwingUtilities.invokeLater(update)
+    }
+
+    private fun TerminalPoolEvent.Notice.isUserVisibleNotice(): Boolean =
+        eventType == "sync_master_auto" || eventType == "sync_auto_paused" || eventType.startsWith("sync_removed")
+
+    /** FR-27：健康检查定时入口；测试可直接传时钟调用，无需等待 Swing Timer。 */
+    fun runHealthCheck(nowMs: Long = System.currentTimeMillis()) {
+        sessionManager?.checkHealthAll(nowMs)
+    }
+
+    override fun addNotify() {
+        super.addNotify()
+        healthCheckTimer?.let { if (!it.isRunning) it.start() }
+    }
+
+    override fun removeNotify() {
+        healthCheckTimer?.stop()
+        super.removeNotify()
     }
 
     init {
@@ -344,7 +369,11 @@ class MultiTerminalWorkspaceView(
 
     fun pauseSyncFromUi(deviceId: String): SyncPauseResult = applySyncActionResult(pool.pauseSyncDetailed(deviceId))
 
-    fun resumeSyncFromUi(deviceId: String): SyncPauseResult = applySyncActionResult(pool.resumeSyncDetailed(deviceId))
+    fun resumeSyncFromUi(deviceId: String): SyncPauseResult {
+        val result = pool.resumeSyncDetailed(deviceId)
+        if (result is SyncPauseResult.Ok && result.resumed) sessionManager?.resetHealth(deviceId)
+        return applySyncActionResult(result)
+    }
 
     /** FR-26：从瓦片菜单直接切换主控；即时生效、无需确认，成功/拒绝均给出提示。 */
     fun setMasterFromUi(deviceId: String): SyncMasterSwitchResult =
@@ -544,5 +573,10 @@ class MultiTerminalWorkspaceView(
             add(hint, BorderLayout.SOUTH)
             emptySlotTiles += this
         }
+    }
+
+    companion object {
+        /** FR-27：200ms 周期足以让 1.5s 滞后与 5s 自动暂停在 1s 内呈现与收口。 */
+        const val HEALTH_CHECK_INTERVAL_MS = 200
     }
 }

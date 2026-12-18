@@ -92,6 +92,28 @@ class BroadcastGestureController(
     private var mirror: PointerMirrorState? = null
     private val queues = HashMap<String, DeviceQueue>()
 
+    /**
+     * FR-27：确定性失效/暂停即时生效于进行中的手势：
+     * - 源离开可广播状态（断线/权限失效/暂停/移除）→ 取消当前手势并向其余健康目标补 CANCEL；
+     * - 目标失效 → 仅从当前手势目标快照剔除该台，其余终端继续完成当前手势；
+     * - 主控手动切换只改角色，不取消手势，保持 FR-26 的原目标快照语义。
+     */
+    private val poolListener: (TerminalPoolEvent) -> Unit = { event ->
+        when (event) {
+            is TerminalPoolEvent.Updated -> handlePoolEntryChange()
+            is TerminalPoolEvent.Removed -> handlePoolEntryChange()
+            else -> Unit
+        }
+    }
+
+    init {
+        pool.addListener(poolListener)
+    }
+
+    fun dispose() {
+        pool.removeListener(poolListener)
+    }
+
     val isGestureActive: Boolean get() = synchronized(lock) { active != null }
     val activeSourceId: String? get() = synchronized(lock) { active?.sourceId }
     val activeMirror: PointerMirrorState? get() = synchronized(lock) { mirror }
@@ -141,7 +163,7 @@ class BroadcastGestureController(
             localOnly = localOnly,
             singleMachine = singleMachine,
             notice = localNotice,
-            targets = targets,
+            targets = targets.toMutableList(),
             start = sample,
             last = sample,
             atNs = sample.atMs * 1_000_000L,
@@ -297,6 +319,33 @@ class BroadcastGestureController(
         true
     }
 
+    private fun handlePoolEntryChange() {
+        var cancelSource = false
+        synchronized(lock) {
+            val gesture = active ?: return
+            val source = pool.get(gesture.sourceId)
+            if (source == null || !source.canBroadcastForGesture()) {
+                cancelSource = true
+                return@synchronized
+            }
+            if (gesture.targets.isNotEmpty()) {
+                gesture.targets.removeAll { id -> pool.get(id)?.canBroadcastForGesture() != true }
+                mirror = mirror?.let { current ->
+                    val participants = current.participants.filter { it == gesture.sourceId || it in gesture.targets }
+                    current.copy(participants = participants)
+                }
+            }
+        }
+        if (cancelSource) cancelActive()
+    }
+
+    private fun TerminalEntry.canBroadcastForGesture(): Boolean {
+        if (sessionState != TerminalSessionState.ACTIVE || security.restricted) return false
+        if (syncRole == SyncRole.PAUSED) return false
+        if (pool.syncEnabled && syncRole == SyncRole.NOT_IN_GROUP) return false
+        return true
+    }
+
     private fun dispatchDiscrete(
         deviceId: String,
         phase: BroadcastGesturePhase,
@@ -345,7 +394,7 @@ class BroadcastGestureController(
             localOnly = localOnly,
             singleMachine = singleMachine,
             notice = notice,
-            targets = targets,
+            targets = targets.toMutableList(),
             start = PointerSample(0.5, 0.5, 0.0, 0.0, atMs),
             last = PointerSample(0.5, 0.5, 0.0, 0.0, atMs),
             atNs = atNs,
@@ -566,7 +615,7 @@ class BroadcastGestureController(
         val localOnly: Boolean,
         val singleMachine: Boolean,
         val notice: String?,
-        val targets: List<String>,
+        val targets: MutableList<String>,
         val start: PointerSample,
         var last: PointerSample,
         val atNs: Long,
