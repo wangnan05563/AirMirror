@@ -57,7 +57,7 @@ class TabSyncController(
     private val pool: TerminalPoolModel,
     private val sessions: TerminalSessionManager,
     private val layoutController: WorkspaceLayoutController = WorkspaceLayoutController(pool),
-    private val modeProvider: () -> SyncBroadcastMode = { SyncBroadcastMode.MASTER_SLAVE },
+    private val modeProvider: () -> SyncBroadcastMode = { pool.syncMode },
     private val onNotice: (String) -> Unit = {},
 ) {
     val mode: SyncBroadcastMode get() = modeProvider()

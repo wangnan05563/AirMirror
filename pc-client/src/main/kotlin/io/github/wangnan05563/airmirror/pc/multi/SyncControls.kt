@@ -20,6 +20,14 @@ data class SyncToggleUiState(
     val tooltip: String?,
 )
 
+/** FR-23：同步模式分段选择器展示状态。 */
+data class SyncModeSelectorState(
+    val enabled: Boolean,
+    val mode: SyncBroadcastMode,
+    val options: List<SyncBroadcastMode>,
+    val tooltip: String?,
+)
+
 /** 同步组列表的一行纯模型（FR-22 / §4.7.3）。 */
 data class SyncGroupRowModel(
     val entry: TerminalEntry,
@@ -60,6 +68,35 @@ object SyncUiFormatter {
         return SyncToggleUiState(canToggle = canEnable, enabled = false, stateLabel = SYNC_OFF_SUFFIX, tooltip = tip)
     }
 
+    /** FR-23：模式选择器仅在同步开启且组内 ≥2 台可用成员时启用；禁用时返回原因。 */
+    fun modeSelector(pool: TerminalPoolModel): SyncModeSelectorState {
+        val members = pool.syncMembers()
+        val available = members.count {
+            it.sessionState == TerminalSessionState.ACTIVE && !it.security.restricted && it.syncRole != SyncRole.PAUSED
+        }
+        val enabled = pool.syncEnabled && members.size >= 2 && available >= 2
+        val tooltip = when {
+            enabled -> null
+            !pool.syncEnabled -> SyncModeMessages.MODE_DISABLED_SYNC_OFF
+            else -> SyncModeMessages.MODE_DISABLED_NEED_TWO
+        }
+        return SyncModeSelectorState(
+            enabled = enabled,
+            mode = pool.syncMode,
+            options = SyncBroadcastMode.values().toList(),
+            tooltip = tooltip,
+        )
+    }
+
+    /** FR-23 / FR-26：「设为主控」仅在主从模式且该台为组内可广播成员（非主控）时可用。 */
+    fun canSetMaster(pool: TerminalPoolModel, deviceId: String): Boolean {
+        if (pool.syncMode != SyncBroadcastMode.MASTER_SLAVE) return false
+        val entry = pool.get(deviceId) ?: return false
+        return entry.syncRole == SyncRole.SLAVE &&
+            entry.sessionState == TerminalSessionState.ACTIVE &&
+            !entry.security.restricted
+    }
+
     /** 同步状态条文案：主从模式含主控，全广播不显示主控；含暂停计数与仅剩 1 台可广播提示。 */
     fun statusText(pool: TerminalPoolModel, mode: SyncBroadcastMode): String {
         val members = pool.syncMembers()
@@ -84,6 +121,7 @@ object SyncUiFormatter {
         val members = entries.filter { it.syncRole != SyncRole.NOT_IN_GROUP }
         val memberCount = members.size
         val syncOn = pool.syncEnabled
+        val mode = pool.syncMode
         return entries.map { entry ->
             val checked = entry.syncRole != SyncRole.NOT_IN_GROUP
             val denial = entry.security.denialReason()
@@ -95,11 +133,19 @@ object SyncUiFormatter {
                 memberCount >= TerminalPoolModel.MAX_SYNC_TERMINALS -> TerminalPoolModel.SYNC_FULL_MESSAGE
                 else -> null
             }
-            val roleText = when (entry.syncRole) {
-                SyncRole.MASTER -> "主控"
-                SyncRole.SLAVE -> "从控"
-                SyncRole.PAUSED -> "已暂停同步"
-                SyncRole.NOT_IN_GROUP -> ""
+            val roleText = if (mode == SyncBroadcastMode.ALL_BROADCAST) {
+                when (entry.syncRole) {
+                    SyncRole.MASTER, SyncRole.SLAVE -> "成员"
+                    SyncRole.PAUSED -> "已暂停同步"
+                    SyncRole.NOT_IN_GROUP -> ""
+                }
+            } else {
+                when (entry.syncRole) {
+                    SyncRole.MASTER -> "主控"
+                    SyncRole.SLAVE -> "从控"
+                    SyncRole.PAUSED -> "已暂停同步"
+                    SyncRole.NOT_IN_GROUP -> ""
+                }
             }
             SyncGroupRowModel(
                 entry = entry,

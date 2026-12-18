@@ -25,10 +25,12 @@ class TerminalPoolModel(
     private var layoutMode: LayoutMode = prefs.layout
     private var selected: String? = null
     private var syncOn: Boolean = false
+    private var mode: SyncBroadcastMode = SyncBroadcastMode.MASTER_SLAVE
 
     val layout: LayoutMode get() = synchronized(lock) { layoutMode }
     val selectedDeviceId: String? get() = synchronized(lock) { selected }
     val syncEnabled: Boolean get() = synchronized(lock) { syncOn }
+    val syncMode: SyncBroadcastMode get() = synchronized(lock) { mode }
     val qualityPriority: QualityPriority get() = synchronized(lock) { prefs.qualityPriority }
 
     fun addListener(listener: (TerminalPoolEvent) -> Unit) {
@@ -342,7 +344,8 @@ class TerminalPoolModel(
             if (members.size >= MAX_SYNC_TERMINALS) {
                 return@synchronized SyncMembershipResult.Rejected(SYNC_FULL_MESSAGE)
             }
-            val needMaster = asMaster || members.isEmpty() || members.none { it.syncRole == SyncRole.MASTER }
+            val needMaster = mode == SyncBroadcastMode.MASTER_SLAVE &&
+                (asMaster || members.isEmpty() || members.none { it.syncRole == SyncRole.MASTER })
             if (needMaster) {
                 members.filter { it.syncRole == SyncRole.MASTER }.forEach { old ->
                     val demoted = old.copy(syncRole = SyncRole.SLAVE)
@@ -382,10 +385,13 @@ class TerminalPoolModel(
             if (current.syncRole != SyncRole.PAUSED || current.sessionState != TerminalSessionState.ACTIVE) {
                 return@synchronized false
             }
-            val hasMaster = entries.values.any { it.syncRole == SyncRole.MASTER }
-            val updated = current.copy(syncRole = if (hasMaster) SyncRole.SLAVE else SyncRole.MASTER)
-            entries[deviceId] = updated
-            events += TerminalPoolEvent.Updated(updated, "sync_resumed")
+            // 全广播模式没有主控概念：恢复后统一为可广播成员（SLAVE 角色仅在主从模式展示为从控）
+            val hasMaster = mode == SyncBroadcastMode.MASTER_SLAVE &&
+                entries.values.any { it.syncRole == SyncRole.MASTER }
+            val resumedRole = if (mode == SyncBroadcastMode.MASTER_SLAVE && !hasMaster) SyncRole.MASTER else SyncRole.SLAVE
+            val resumed = current.copy(syncRole = resumedRole)
+            entries[deviceId] = resumed
+            events += TerminalPoolEvent.Updated(resumed, "sync_resumed")
             true
         }
         publish(events)
@@ -407,10 +413,12 @@ class TerminalPoolModel(
         return ok
     }
 
-    /** 指定主控（仅组内 ACTIVE 且未暂停成员）；原主控降为从控。 */
+    /** 指定主控（仅主从模式、组内 ACTIVE 且未暂停成员）；原主控降为从控。 */
     fun setMaster(deviceId: String): Boolean {
+        if (mode != SyncBroadcastMode.MASTER_SLAVE) return false
         val events = ArrayList<TerminalPoolEvent>()
         val ok = synchronized(lock) {
+            if (mode != SyncBroadcastMode.MASTER_SLAVE) return@synchronized false
             val current = entries[deviceId] ?: return@synchronized false
             if (current.syncRole == SyncRole.NOT_IN_GROUP || current.syncRole == SyncRole.PAUSED) return@synchronized false
             if (current.sessionState != TerminalSessionState.ACTIVE) return@synchronized false
@@ -457,12 +465,75 @@ class TerminalPoolModel(
                     entries[member.deviceId] = cleared
                     events += TerminalPoolEvent.Updated(cleared, "sync_cleared")
                 }
+                resetModeLocked(events)
                 if (wasOn) events += TerminalPoolEvent.SyncEnabledChanged(false)
                 SyncToggleResult.Ok(false)
             }
         }
         publish(events)
         return result
+    }
+
+    /**
+     * FR-23：切换同步模式（仅同步开启且组内 ≥2 台可用时）。
+     * - 切到全广播：取消主控角色（全广播无主控概念），进行中的手势由调用方保持不迁移；
+     * - 切回主从：若当前无可用主控，自动改选排序下首个可用成员并返回提示。
+     */
+    fun setSyncMode(next: SyncBroadcastMode): SyncModeSwitchResult {
+        val events = ArrayList<TerminalPoolEvent>()
+        val result = synchronized(lock) {
+            if (!syncOn) {
+                return@synchronized SyncModeSwitchResult.Rejected(SyncModeMessages.MODE_DISABLED_SYNC_OFF)
+            }
+            val members = sortedLocked().filter { it.syncRole != SyncRole.NOT_IN_GROUP }
+            val available = members.filter { it.canBroadcastLocked() }
+            if (members.size < 2 || available.size < 2) {
+                return@synchronized SyncModeSwitchResult.Rejected(SyncModeMessages.MODE_DISABLED_NEED_TWO)
+            }
+            if (next == mode) return@synchronized SyncModeSwitchResult.Ok(next)
+            var notice: String? = null
+            when (next) {
+                SyncBroadcastMode.ALL_BROADCAST -> {
+                    // 全广播模式没有主控概念：原主控降为普通可广播成员
+                    members.filter { it.syncRole == SyncRole.MASTER }.forEach { master ->
+                        val demoted = master.copy(syncRole = SyncRole.SLAVE)
+                        entries[master.deviceId] = demoted
+                        events += TerminalPoolEvent.Updated(demoted, "sync_mode_slave")
+                    }
+                    mode = next
+                    events += TerminalPoolEvent.SyncModeChanged(next)
+                }
+                SyncBroadcastMode.MASTER_SLAVE -> {
+                    val currentMaster = members.firstOrNull {
+                        it.syncRole == SyncRole.MASTER && it.canBroadcastLocked()
+                    }
+                    mode = next
+                    if (currentMaster == null) {
+                        val candidate = available.first()
+                        val promoted = candidate.copy(syncRole = SyncRole.MASTER)
+                        entries[candidate.deviceId] = promoted
+                        events += TerminalPoolEvent.Updated(promoted, "sync_master_auto")
+                        notice = "${SyncModeMessages.MASTER_AUTO_PREFIX}${candidate.displayName}"
+                        events += TerminalPoolEvent.Notice(candidate.deviceId, "sync_master_auto", notice)
+                    }
+                    events += TerminalPoolEvent.SyncModeChanged(next, notice)
+                }
+            }
+            SyncModeSwitchResult.Ok(next, notice)
+        }
+        publish(events)
+        return result
+    }
+
+    private fun TerminalEntry.canBroadcastLocked(): Boolean =
+        sessionState == TerminalSessionState.ACTIVE && !security.restricted && syncRole != SyncRole.PAUSED
+
+    /** 同步关闭后模式回到默认主从模式（全广播无主控，关闭时不允许残留全广播状态）。 */
+    private fun resetModeLocked(events: MutableList<TerminalPoolEvent>) {
+        if (mode != SyncBroadcastMode.MASTER_SLAVE) {
+            mode = SyncBroadcastMode.MASTER_SLAVE
+            events += TerminalPoolEvent.SyncModeChanged(SyncBroadcastMode.MASTER_SLAVE)
+        }
     }
 
     /** 同步组成员（含已暂停成员），按展示顺序。 */
@@ -486,12 +557,24 @@ class TerminalPoolModel(
             }
         }
         var members = sortedLocked().filter { it.syncRole != SyncRole.NOT_IN_GROUP }
-        if (members.isNotEmpty() && members.none { it.syncRole == SyncRole.MASTER }) {
-            val candidate = members.firstOrNull { it.syncRole != SyncRole.PAUSED } ?: members.first()
-            val promoted = candidate.copy(syncRole = SyncRole.MASTER)
-            entries[candidate.deviceId] = promoted
-            out += TerminalPoolEvent.Updated(promoted, "sync_master_promoted")
-            members = sortedLocked().filter { it.syncRole != SyncRole.NOT_IN_GROUP }
+        if (mode == SyncBroadcastMode.MASTER_SLAVE) {
+            if (members.isNotEmpty() && members.none { it.syncRole == SyncRole.MASTER }) {
+                val candidate = members.firstOrNull { it.canBroadcastLocked() } ?: members.first()
+                val promoted = candidate.copy(syncRole = SyncRole.MASTER)
+                entries[candidate.deviceId] = promoted
+                out += TerminalPoolEvent.Updated(promoted, "sync_master_promoted")
+                members = sortedLocked().filter { it.syncRole != SyncRole.NOT_IN_GROUP }
+            }
+        } else {
+            // 全广播模式无主控概念：任何残留主控角色统一降为普通可广播成员
+            members.filter { it.syncRole == SyncRole.MASTER }.forEach { master ->
+                val demoted = master.copy(syncRole = SyncRole.SLAVE)
+                entries[master.deviceId] = demoted
+                out += TerminalPoolEvent.Updated(demoted, "sync_mode_slave")
+            }
+            if (members.any { it.syncRole == SyncRole.MASTER }) {
+                members = sortedLocked().filter { it.syncRole != SyncRole.NOT_IN_GROUP }
+            }
         }
         if (syncOn && members.size < 2) {
             for (m in members) {
@@ -500,6 +583,7 @@ class TerminalPoolModel(
                 out += TerminalPoolEvent.Updated(left, "sync_disabled")
             }
             syncOn = false
+            resetModeLocked(out)
             out += TerminalPoolEvent.SyncDisabled(SYNC_NEED_TWO_MESSAGE)
             out += TerminalPoolEvent.SyncEnabledChanged(false)
         }

@@ -35,13 +35,16 @@ class MultiTerminalWorkspaceView(
     /** FR-16：提供设备池/发现候选时，点击空白格打开选择列表对话框。 */
     private val deviceCandidateSource: (() -> List<TerminalCandidate>)? = null,
     private val onRefreshDiscovery: () -> Unit = {},
-    private val syncModeProvider: () -> SyncBroadcastMode = { SyncBroadcastMode.MASTER_SLAVE },
+    private val syncModeProvider: () -> SyncBroadcastMode = { pool.syncMode },
 ) : JPanel(BorderLayout(0, 8)) {
 
     val layoutButtons: Map<LayoutMode, JToggleButton>
     val autoArrangeButton: JButton
     val syncToggleButton: JToggleButton
     val syncStateLabel: JLabel
+    /** FR-23：主从模式 / 全广播模式分段选择器。 */
+    val syncModeButtons: Map<SyncBroadcastMode, JToggleButton>
+    val syncModeGroup: ButtonGroup = ButtonGroup()
     val syncStatusBar: JPanel
     val syncStatusLabel: JLabel
     val syncGroupPanel: SyncGroupPanel = SyncGroupPanel(pool)
@@ -146,6 +149,25 @@ class MultiTerminalWorkspaceView(
         }
         toolbar.add(syncToggleButton)
         toolbar.add(syncStateLabel)
+        toolbar.add(JLabel("同步模式"))
+        val modeButtons = LinkedHashMap<SyncBroadcastMode, JToggleButton>()
+        for (broadcastMode in SyncBroadcastMode.values()) {
+            val modeButton = JToggleButton(broadcastMode.label).apply {
+                name = "sync-mode-${broadcastMode.name}"
+                isFocusPainted = false
+                addActionListener {
+                    if (SyncUiFormatter.modeSelector(pool).enabled) {
+                        val result = pool.setSyncMode(broadcastMode)
+                        if (result is SyncModeSwitchResult.Rejected) toolTipText = result.reason
+                    }
+                    refresh()
+                }
+            }
+            syncModeGroup.add(modeButton)
+            toolbar.add(modeButton)
+            modeButtons[broadcastMode] = modeButton
+        }
+        syncModeButtons = modeButtons
 
         syncStatusLabel = JLabel("").apply {
             name = "sync-status-label"
@@ -254,7 +276,14 @@ class MultiTerminalWorkspaceView(
         syncToggleButton.toolTipText = toggle.tooltip
         syncStateLabel.text = toggle.stateLabel
         syncStatusBar.isVisible = pool.syncEnabled
-        syncStatusLabel.text = if (pool.syncEnabled) SyncUiFormatter.statusText(pool, syncModeProvider()) else ""
+        val effectiveMode = syncModeProvider()
+        syncStatusLabel.text = if (pool.syncEnabled) SyncUiFormatter.statusText(pool, effectiveMode) else ""
+        val selector = SyncUiFormatter.modeSelector(pool)
+        for ((mode, button) in syncModeButtons) {
+            button.isSelected = mode == effectiveMode
+            button.isEnabled = selector.enabled
+            button.toolTipText = selector.tooltip
+        }
         syncGroupPanel.refresh()
     }
 
@@ -294,6 +323,14 @@ class MultiTerminalWorkspaceView(
                 name = "tile-menu-auto-arrange-$deviceId"
                 addActionListener { controller.autoArrange() }
             })
+            // FR-23 / FR-26：设为主控仅在主从模式且该台为可用从控成员时提供；全广播模式不提供
+            if (SyncUiFormatter.canSetMaster(pool, deviceId)) {
+                addSeparator()
+                add(JMenuItem("设为主控").apply {
+                    name = "tile-menu-set-master-$deviceId"
+                    addActionListener { pool.setMaster(deviceId) }
+                })
+            }
         }
     }
 

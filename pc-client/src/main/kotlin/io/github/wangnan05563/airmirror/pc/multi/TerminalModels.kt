@@ -161,6 +161,21 @@ sealed class SyncToggleResult {
     data class Rejected(val reason: String) : SyncToggleResult()
 }
 
+/** FR-23：同步模式切换结果；成功时可携带自动改选主控提示。 */
+sealed class SyncModeSwitchResult {
+    data class Ok(
+        val mode: SyncBroadcastMode,
+        val autoMasterNotice: String? = null,
+    ) : SyncModeSwitchResult()
+    data class Rejected(val reason: String) : SyncModeSwitchResult()
+}
+
+object SyncModeMessages {
+    const val MODE_DISABLED_SYNC_OFF = "同步未开启，模式选择器不可用"
+    const val MODE_DISABLED_NEED_TWO = "同步组可用成员不足 2 台，模式选择器不可用"
+    const val MASTER_AUTO_PREFIX = "主控不可用，已自动切换为 "
+}
+
 /** 设备池事件：供瓦片 / Tab / 同步组列表 / 事件日志实时刷新。 */
 sealed class TerminalPoolEvent {
     data class Added(val entry: TerminalEntry) : TerminalPoolEvent()
@@ -172,6 +187,8 @@ sealed class TerminalPoolEvent {
     /** FR-08：设置中切换「画质优先 / 流畅优先」。 */
     data class QualityPriorityChanged(val priority: QualityPriority) : TerminalPoolEvent()
     data class SyncDisabled(val reason: String) : TerminalPoolEvent()
+    /** FR-23：主从/全广播模式切换；[notice] 用于自动改选主控提示。 */
+    data class SyncModeChanged(val mode: SyncBroadcastMode, val notice: String? = null) : TerminalPoolEvent()
     /** 状态变化提示（FR-27 日志/提示）：只带设备与原因码，不携带坐标或输入文本。 */
     data class Notice(val deviceId: String, val eventType: String, val message: String) : TerminalPoolEvent()
 }
