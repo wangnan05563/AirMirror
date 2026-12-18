@@ -118,4 +118,64 @@ object MultiTerminalPerfMetrics {
 
         fun meetsNfr01(): Boolean = gate().passed
     }
+
+    /**
+     * NFR-02 单事件组跨设备触达偏差上界：`ack_i = t1_i - t0`，
+     * 取组内 `max(ack_i) - min(ack_i)`；传入注入耗时列表时可改算 `(ack_i - latencyMs_i)` 极差。
+     */
+    fun crossDeviceRangeMs(acksMs: List<Long>, injectedLatenciesMs: List<Long>? = null): Long {
+        if (acksMs.size < 2) return 0L
+        val values = if (injectedLatenciesMs != null && injectedLatenciesMs.size == acksMs.size) {
+            acksMs.indices.map { (acksMs[it] - injectedLatenciesMs[it]).coerceAtLeast(0L) }
+        } else {
+            acksMs
+        }
+        return values.max() - values.min()
+    }
+
+    fun crossDeviceDeviationP95(groupAcksMs: List<List<Long>>): Double =
+        p95Long(groupAcksMs.filter { it.size >= 2 }.map { crossDeviceRangeMs(it) })
+
+    fun crossDeviceDeviationGate(groupAcksMs: List<List<Long>>): GateResult {
+        val validGroups = groupAcksMs.count { it.size >= 2 }
+        val measured = crossDeviceDeviationP95(groupAcksMs)
+        return GateResult(
+            id = "NFR-02",
+            measured = measured,
+            threshold = NFR02_DEVIATION_P95_MS,
+            passed = validGroups > 0 && measured <= NFR02_DEVIATION_P95_MS,
+            detail = "groups=$validGroups",
+        )
+    }
+
+    /** 按事件组采集各从控 ack（或扣注入耗时后的值）极差并输出 P95 门禁。 */
+    class CrossDeviceDeviationSampler(private val capacity: Int = 8192) {
+        private val ranges = ArrayDeque<Long>()
+
+        fun recordGroup(acksMs: List<Long>, injectedLatenciesMs: List<Long>? = null): Long {
+            if (acksMs.size < 2) return 0L
+            val range = crossDeviceRangeMs(acksMs, injectedLatenciesMs)
+            synchronized(ranges) {
+                if (ranges.size >= capacity.coerceAtLeast(1)) ranges.removeFirst()
+                ranges.addLast(range)
+            }
+            return range
+        }
+
+        fun count(): Int = synchronized(ranges) { ranges.size }
+
+        fun snapshot(): List<Long> = synchronized(ranges) { ranges.toList() }
+
+        fun deviationP95Ms(): Double = p95Long(snapshot())
+
+        fun gate(): GateResult = GateResult(
+            id = "NFR-02",
+            measured = deviationP95Ms(),
+            threshold = NFR02_DEVIATION_P95_MS,
+            passed = count() > 0 && deviationP95Ms() <= NFR02_DEVIATION_P95_MS,
+            detail = "groups=${count()}",
+        )
+
+        fun meetsNfr02(): Boolean = gate().passed
+    }
 }

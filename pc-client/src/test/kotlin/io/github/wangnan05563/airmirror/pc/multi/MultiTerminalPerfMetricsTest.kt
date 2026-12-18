@@ -229,4 +229,33 @@ class MultiTerminalPerfMetricsTest {
             h.manager.closeAll()
         }
     }
+
+    @Test
+    fun `NFR 02 cross-device deviation uses ack range P95 and optional injection adjustment`() {
+        assertEquals(100L, MultiTerminalPerfMetrics.crossDeviceRangeMs(listOf(100L, 200L, 150L)))
+        assertEquals(
+            40L,
+            MultiTerminalPerfMetrics.crossDeviceRangeMs(listOf(100L, 200L), listOf(20L, 80L)),
+        )
+        assertEquals(0L, MultiTerminalPerfMetrics.crossDeviceRangeMs(listOf(100L)))
+        assertFalse(MultiTerminalPerfMetrics.crossDeviceDeviationGate(emptyList()).passed)
+        assertFalse(MultiTerminalPerfMetrics.crossDeviceDeviationGate(listOf(listOf(10L))).passed)
+
+        val passSampler = MultiTerminalPerfMetrics.CrossDeviceDeviationSampler()
+        repeat(285) { passSampler.recordGroup(listOf(100L, 130L, 150L)) }
+        repeat(15) { passSampler.recordGroup(listOf(100L, 300L, 150L)) }
+        assertEquals(300, passSampler.count())
+        assertEquals(50.0, passSampler.deviationP95Ms(), 0.0)
+        assertTrue(passSampler.meetsNfr02())
+
+        val failSampler = MultiTerminalPerfMetrics.CrossDeviceDeviationSampler()
+        repeat(284) { failSampler.recordGroup(listOf(100L, 130L, 150L)) }
+        repeat(16) { failSampler.recordGroup(listOf(100L, 300L, 150L)) }
+        assertEquals(200.0, failSampler.deviationP95Ms(), 0.0)
+        assertFalse(failSampler.meetsNfr02())
+
+        // 剔除以注入耗时差异后的极端值应回落至阈值内。
+        failSampler.recordGroup(listOf(100L, 300L), listOf(10L, 10L))
+        assertEquals(190L, MultiTerminalPerfMetrics.crossDeviceRangeMs(listOf(100L, 300L), listOf(10L, 20L)))
+    }
 }
