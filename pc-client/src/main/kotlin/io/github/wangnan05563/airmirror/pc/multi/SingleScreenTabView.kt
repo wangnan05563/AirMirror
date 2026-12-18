@@ -1,5 +1,6 @@
 package io.github.wangnan05563.airmirror.pc.multi
 
+import io.github.wangnan05563.airmirror.protocol.ControlPacketCodec
 import java.awt.BorderLayout
 import java.awt.Color
 import java.awt.Dimension
@@ -169,10 +170,21 @@ class SingleScreenTabView(
     private val onAddTerminal: (slotIndex: Int) -> Unit = {},
     private val onPrimaryAction: (deviceId: String, action: TerminalPrimaryAction) -> Unit = { _, _ -> },
     private val syncController: TabSyncController? = null,
+    private val onQuickAction: (ControlPacketCodec.InputAction) -> Unit = {},
 ) : JPanel(BorderLayout(0, 8)) {
 
     val tabBar: JPanel = JPanel(FlowLayout(FlowLayout.LEFT, 6, 2))
     val contentHost: JPanel = JPanel(BorderLayout())
+    val quickActionBar: JPanel = JPanel(FlowLayout(FlowLayout.CENTER, 8, 2))
+    val backButton: JButton = quickNavButton("single-tab-back", "返回 Back", ControlPacketCodec.InputAction.BACK)
+    val homeButton: JButton = quickNavButton("single-tab-home", "主页 Home", ControlPacketCodec.InputAction.HOME)
+    val recentsButton: JButton = quickNavButton("single-tab-recents", "最近任务 Recents", ControlPacketCodec.InputAction.RECENTS)
+    val qualityButton: JButton = JButton("画质：自动").apply {
+        name = "single-tab-quality"
+        isFocusPainted = false
+        addActionListener { cycleQuality() }
+    }
+    private val bottomPanel: JPanel = JPanel(BorderLayout())
     /** 单屏大画面同步联动提示（FR-11：从控被阻止 / 暂停或未入组仅本机执行）。 */
     val syncNoticeLabel: JLabel = JLabel().apply {
         name = "single-tab-sync-notice"
@@ -195,13 +207,63 @@ class SingleScreenTabView(
     var currentTileView: TerminalTileView? = null
         private set
 
+    /** 当前单屏画质档位（FR-12，自动 / 高清 / 流畅）。 */
+    val currentQuality: SingleScreenQuality get() = controller.singleScreenQuality
+
     init {
         tabBar.name = "single-tab-bar"
         contentHost.name = "single-tab-content"
+        quickActionBar.name = "single-tab-quick-actions"
+        quickActionBar.add(backButton)
+        quickActionBar.add(homeButton)
+        quickActionBar.add(recentsButton)
+        quickActionBar.add(qualityButton)
+        bottomPanel.add(quickActionBar, BorderLayout.NORTH)
+        bottomPanel.add(syncNoticeLabel, BorderLayout.SOUTH)
+        updateQualityButton()
         add(tabBar, BorderLayout.NORTH)
         add(contentHost, BorderLayout.CENTER)
-        add(syncNoticeLabel, BorderLayout.SOUTH)
+        add(bottomPanel, BorderLayout.SOUTH)
         installKeyBindings()
+    }
+
+    private fun quickNavButton(
+        componentName: String,
+        text: String,
+        action: ControlPacketCodec.InputAction,
+    ): JButton = JButton(text).apply {
+        name = componentName
+        isFocusPainted = false
+        toolTipText = "向当前终端发送 $text（同步开启时按同步规则广播）"
+        addActionListener { performQuickNav(action) }
+        getAccessibleContext().setAccessibleName(text)
+    }
+
+    /** 快捷操作条导航键：复用单屏手势的同步路由（FR-12）。 */
+    fun performQuickNav(action: ControlPacketCodec.InputAction): SyncDispatchResult? {
+        if (action != ControlPacketCodec.InputAction.BACK &&
+            action != ControlPacketCodec.InputAction.HOME &&
+            action != ControlPacketCodec.InputAction.RECENTS
+        ) {
+            return null
+        }
+        val result = performGesture(SyncGesture.Global(action, System.nanoTime()))
+        if (result == null) onQuickAction(action)
+        return result
+    }
+
+    /** 画质按钮：按 自动 → 高清 → 流畅 → 自动 循环并更新按钮文案。 */
+    fun cycleQuality(): SingleScreenQuality {
+        val quality = controller.cycleSingleScreenQuality()
+        updateQualityButton()
+        return quality
+    }
+
+    private fun updateQualityButton() {
+        // 与 Demo 的 QUALITY_LABELS 保持一致：自动 / 高清 1080p / 流畅 480p。
+        qualityButton.text = "画质：${controller.singleScreenQuality.detail}"
+        qualityButton.toolTipText = "切换单屏画质档位（当前：${controller.singleScreenQuality.detail}）"
+        qualityButton.getAccessibleContext().setAccessibleName(qualityButton.text)
     }
 
     /** 处理一次大画面手势：交给同步路由器分发，并把从控阻止/单机提示显示在视图底部（FR-11 / AC-05）。 */
@@ -224,6 +286,11 @@ class SingleScreenTabView(
         currentTileView = null
 
         val entries = controller.entries
+        val hasTerminal = entries.isNotEmpty()
+        backButton.isEnabled = hasTerminal
+        homeButton.isEnabled = hasTerminal
+        recentsButton.isEnabled = hasTerminal
+        updateQualityButton()
         if (entries.isEmpty()) {
             renderedItems = emptyList()
             renderedTabTitles = listOf(WorkspaceLayoutController.EMPTY_SLOT_LABEL)

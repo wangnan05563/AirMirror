@@ -6,6 +6,15 @@ enum class QualityPriority(val label: String) {
     FLOW("流畅优先"),
 }
 
+/** FR-12 单屏快捷操作条的画质档位：自动 / 高清 / 流畅，点击按钮按此顺序循环。 */
+enum class SingleScreenQuality(val label: String, val detail: String) {
+    AUTO("自动", "自动"),
+    HD("高清", "高清 1080p"),
+    FLOW("流畅", "流畅 480p");
+
+    fun next(): SingleScreenQuality = entries[(ordinal + 1) % entries.size]
+}
+
 /** FR-08 瓦片在画质策略中的角色（由布局可见性与同步/聚焦身份决定）。 */
 enum class TileQualityRole(val label: String) {
     FOCUSED("聚焦瓦片"),
@@ -72,6 +81,27 @@ object QualityPolicy {
                 QualityPriority.QUALITY -> StreamQuality(854, 480, minOf(15, maxFps), decodeEnabled = true)
                 QualityPriority.FLOW -> StreamQuality(640, 360, minOf(10, maxFps), decodeEnabled = true)
             }
+        }
+    }
+
+    /**
+     * FR-12 单屏画质档位：自动沿用 FR-08 聚焦档位；高清优先 1080p30（能力不足回落 720p30）；
+     * 流畅固定 480p30，确保单屏快速切换有明确且可复核的码率/分辨率语义。
+     */
+    fun resolveSingleScreen(
+        quality: SingleScreenQuality,
+        config: QualityProfileConfig = QualityProfileConfig(),
+        capability: TerminalCapability = TerminalCapability(),
+    ): StreamQuality {
+        val maxFps = capability.maxFps.coerceAtLeast(1)
+        return when (quality) {
+            SingleScreenQuality.AUTO -> resolve(TileQualityRole.FOCUSED, config, capability)
+            SingleScreenQuality.HD -> if (capability.supports1080p) {
+                StreamQuality(1920, 1080, minOf(30, maxFps), decodeEnabled = true)
+            } else {
+                StreamQuality(1280, 720, minOf(30, maxFps), decodeEnabled = true)
+            }
+            SingleScreenQuality.FLOW -> StreamQuality(854, 480, minOf(30, maxFps), decodeEnabled = true)
         }
     }
 

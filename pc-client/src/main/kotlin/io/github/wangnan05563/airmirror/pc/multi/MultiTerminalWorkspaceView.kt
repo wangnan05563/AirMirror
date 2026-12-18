@@ -1,5 +1,6 @@
 package io.github.wangnan05563.airmirror.pc.multi
 
+import io.github.wangnan05563.airmirror.protocol.ControlPacketCodec
 import java.awt.BorderLayout
 import java.awt.Dimension
 import java.awt.FlowLayout
@@ -26,6 +27,8 @@ class MultiTerminalWorkspaceView(
     private val controller: WorkspaceLayoutController = WorkspaceLayoutController(pool),
     private val onAddTerminal: (slotIndex: Int) -> Unit = {},
     private val onPrimaryAction: (deviceId: String, action: TerminalPrimaryAction) -> Unit = { _, _ -> },
+    private val syncController: TabSyncController? = null,
+    private val onQuickAction: (ControlPacketCodec.InputAction) -> Unit = {},
 ) : JPanel(BorderLayout(0, 8)) {
 
     val layoutButtons: Map<LayoutMode, JToggleButton>
@@ -57,6 +60,8 @@ class MultiTerminalWorkspaceView(
         controller = controller,
         onAddTerminal = onAddTerminal,
         onPrimaryAction = onPrimaryAction,
+        syncController = syncController,
+        onQuickAction = onQuickAction,
     )
 
     /** 最近一次渲染的完整 Tab 标签文本（状态点 + 名称 + 角色徽标）。 */

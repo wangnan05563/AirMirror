@@ -14,6 +14,10 @@ class WorkspaceLayoutController(
     var pageIndex: Int = 0
         private set
 
+    /** FR-12 单屏快捷操作条画质档位；仅单屏布局生效，不改全局画质偏好。 */
+    var singleScreenQuality: SingleScreenQuality = SingleScreenQuality.AUTO
+        private set
+
     val layout: LayoutMode get() = pool.layout
 
     /** 实际生效布局：窄窗口下 3×3 临时按 2×2 计算（PRD §4.8）。 */
@@ -115,20 +119,40 @@ class WorkspaceLayoutController(
         return true
     }
 
+    /** 设置单屏画质档位；同一档位返回 false（不触发重复刷新）。 */
+    fun setSingleScreenQuality(quality: SingleScreenQuality): Boolean {
+        if (singleScreenQuality == quality) return false
+        singleScreenQuality = quality
+        return true
+    }
+
+    /** 单屏画质按钮：按 自动 → 高清 → 流畅 → 自动 循环。 */
+    fun cycleSingleScreenQuality(): SingleScreenQuality {
+        singleScreenQuality = singleScreenQuality.next()
+        return singleScreenQuality
+    }
+
     /** 当前布局下各终端的画质/帧率解码档位（FR-08 / AC-14）。 */
     fun qualityPlan(
         focusedId: String? = pool.selectedDeviceId,
         config: QualityProfileConfig = QualityProfileConfig(priority = pool.qualityPriority),
         capabilityFor: (TerminalEntry) -> TerminalCapability = { TerminalCapability() },
-    ): Map<String, StreamQuality> = QualityPolicy.assign(
-        entries = entries,
-        layout = effectiveLayout,
-        visibleIds = visibleTerminalIds(),
-        focusedId = focusedId,
-        syncEnabled = pool.syncEnabled,
-        config = config,
-        capabilityFor = capabilityFor,
-    )
+    ): Map<String, StreamQuality> {
+        val base = QualityPolicy.assign(
+            entries = entries,
+            layout = effectiveLayout,
+            visibleIds = visibleTerminalIds(),
+            focusedId = focusedId,
+            syncEnabled = pool.syncEnabled,
+            config = config,
+            capabilityFor = capabilityFor,
+        )
+        if (effectiveLayout != LayoutMode.SINGLE_TAB) return base
+        val focused = focusedId ?: focusedDeviceId() ?: return base
+        val entry = entries.firstOrNull { it.deviceId == focused } ?: return base
+        val focusedQuality = QualityPolicy.resolveSingleScreen(singleScreenQuality, config, capabilityFor(entry))
+        return base + (focused to focusedQuality)
+    }
 
     /** 终端增删、重排或窗口宽度变化后调用：保持当前页，越界时收敛。 */
     fun sync(): Boolean {
