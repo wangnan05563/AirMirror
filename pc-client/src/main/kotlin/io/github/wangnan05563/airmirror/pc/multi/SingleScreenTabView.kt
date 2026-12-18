@@ -1,0 +1,297 @@
+package io.github.wangnan05563.airmirror.pc.multi
+
+import java.awt.BorderLayout
+import java.awt.Color
+import java.awt.Dimension
+import java.awt.FlowLayout
+import java.awt.Font
+import java.awt.event.KeyEvent
+import java.awt.event.MouseAdapter
+import java.awt.event.MouseEvent
+import javax.swing.AbstractAction
+import javax.swing.BorderFactory
+import javax.swing.JButton
+import javax.swing.JComponent
+import javax.swing.JLabel
+import javax.swing.JPanel
+import javax.swing.JToggleButton
+import javax.swing.KeyStroke
+
+/** 单屏 Tab 栏的一项（FR-10）：状态点 + 名称 + 角色徽标（仅同步开启时显示）。 */
+data class SingleScreenTabItem(
+    val deviceId: String,
+    val index: Int,
+    val title: String,
+    val statusDot: String,
+    val tone: TerminalVisualTone,
+    val statusLabel: String,
+    val roleBadge: String?,
+    val selected: Boolean,
+) {
+    /** 可访问性/可复核的完整标签文本。 */
+    val label: String
+        get() = buildString {
+            append(statusDot)
+            append(' ')
+            append(title)
+            if (roleBadge != null) {
+                append(" · ")
+                append(roleBadge)
+            }
+        }
+}
+
+object SingleScreenTabMapper {
+    const val STATUS_DOT = "●"
+
+    /**
+     * 映射 Tab 栏：
+     * - 状态点颜色/图标语义来自 [TerminalVisualMapper]，并附带 statusLabel 避免只靠颜色；
+     * - 角色徽标仅同步开启时显示：主控「主控」、已暂停「已暂停同步」；
+     * - 未显式选中（selectedId 为空或失效）时首台视为当前大画面。
+     */
+    fun resolve(entries: List<TerminalEntry>, syncEnabled: Boolean, selectedId: String?): List<SingleScreenTabItem> {
+        if (entries.isEmpty()) return emptyList()
+        val effectiveSelected = selectedId?.takeIf { id -> entries.any { it.deviceId == id } } ?: entries.first().deviceId
+        return entries.mapIndexed { index, entry ->
+            val visual = TerminalVisualMapper.resolve(entry, syncEnabled)
+            val roleBadge = if (syncEnabled) {
+                when (entry.syncRole) {
+                    SyncRole.MASTER -> "主控"
+                    SyncRole.PAUSED -> "已暂停同步"
+                    else -> null
+                }
+            } else {
+                null
+            }
+            SingleScreenTabItem(
+                deviceId = entry.deviceId,
+                index = index,
+                title = entry.displayName,
+                statusDot = STATUS_DOT,
+                tone = visual.tone,
+                statusLabel = visual.statusLabel,
+                roleBadge = roleBadge,
+                selected = entry.deviceId == effectiveSelected,
+            )
+        }
+    }
+
+    fun dotColor(tone: TerminalVisualTone): Color = when (tone) {
+        TerminalVisualTone.NEUTRAL -> Color(0x808080)
+        TerminalVisualTone.INFO -> Color(0x2F80ED)
+        TerminalVisualTone.SUCCESS -> Color(0x27AE60)
+        TerminalVisualTone.WARNING -> Color(0xF2994A)
+        TerminalVisualTone.DANGER -> Color(0xEB5757)
+    }
+}
+
+/** 单屏 Tab 键位解析（FR-10）：Ctrl+Tab 下一台、Ctrl+Shift+Tab 上一台、Ctrl+1…9 直达。 */
+sealed class SingleScreenTabShortcut {
+    data object Next : SingleScreenTabShortcut()
+    data object Previous : SingleScreenTabShortcut()
+    data class Direct(val number: Int) : SingleScreenTabShortcut()
+}
+
+object SingleScreenTabShortcuts {
+    fun resolve(keyCode: Int, modifiers: Int): SingleScreenTabShortcut? {
+        val ctrl = (modifiers and java.awt.event.InputEvent.CTRL_DOWN_MASK) != 0
+        if (!ctrl) return null
+        val alt = (modifiers and java.awt.event.InputEvent.ALT_DOWN_MASK) != 0
+        if (alt) return null
+        val shift = (modifiers and java.awt.event.InputEvent.SHIFT_DOWN_MASK) != 0
+        if (keyCode == KeyEvent.VK_TAB) return if (shift) SingleScreenTabShortcut.Previous else SingleScreenTabShortcut.Next
+        if (shift) return null
+        val digit = when (keyCode) {
+            in KeyEvent.VK_1..KeyEvent.VK_9 -> keyCode - KeyEvent.VK_0
+            in KeyEvent.VK_NUMPAD1..KeyEvent.VK_NUMPAD9 -> keyCode - KeyEvent.VK_NUMPAD0
+            else -> null
+        } ?: return null
+        return SingleScreenTabShortcut.Direct(digit)
+    }
+}
+
+/** 单个 Tab 按钮：状态点 + 名称 + 可选角色徽标。 */
+class SingleScreenTabButton(val item: SingleScreenTabItem) : JToggleButton() {
+    val dotLabel: JLabel
+    val nameLabel: JLabel
+    val badgeLabel: JLabel
+
+    init {
+        name = "tab-${item.deviceId}"
+        layout = FlowLayout(FlowLayout.LEFT, 4, 4)
+        isFocusPainted = false
+        isSelected = item.selected
+        toolTipText = "${item.title} · ${item.statusLabel}" + (item.roleBadge?.let { " · $it" } ?: "")
+        getAccessibleContext().setAccessibleName(item.label)
+        dotLabel = JLabel(item.statusDot).apply {
+            name = "tab-dot-${item.deviceId}"
+            foreground = SingleScreenTabMapper.dotColor(item.tone)
+            font = font.deriveFont(Font.PLAIN, 13f)
+        }
+        nameLabel = JLabel(item.title).apply {
+            name = "tab-name-${item.deviceId}"
+            font = font.deriveFont(if (item.selected) Font.BOLD else Font.PLAIN, 13f)
+        }
+        badgeLabel = JLabel(item.roleBadge ?: "").apply {
+            name = "tab-badge-${item.deviceId}"
+            isVisible = item.roleBadge != null
+            font = font.deriveFont(Font.BOLD, 11f)
+            foreground = Color(0x1F6FEB)
+            border = BorderFactory.createEmptyBorder(1, 5, 1, 5)
+            isOpaque = false
+        }
+        add(dotLabel)
+        add(nameLabel)
+        if (item.roleBadge != null) add(badgeLabel)
+        val forwardClick = object : MouseAdapter() {
+            override fun mouseClicked(e: MouseEvent) {
+                doClick()
+            }
+        }
+        dotLabel.addMouseListener(forwardClick)
+        nameLabel.addMouseListener(forwardClick)
+        badgeLabel.addMouseListener(forwardClick)
+        preferredSize = Dimension(preferredSize.width.coerceAtLeast(96), 34)
+    }
+}
+
+/**
+ * 单屏 Tab 视图（FR-10 / AC-03）：
+ * - 顶部横向 Tab 栏，每台终端一个 Tab（状态点 + 名称 + 角色徽标[仅同步开启时显示]）；
+ * - 点击 Tab 或快捷键切换主显示区大画面，只改变选中设备，不触碰会话/授权/同步组；
+ * - Ctrl+Tab / Ctrl+Shift+Tab 顺序切换并循环，Ctrl+1…9 直达第 N 台；
+ * - 状态点/角色徽标随设备池状态与同步开关刷新。
+ */
+class SingleScreenTabView(
+    private val pool: TerminalPoolModel,
+    private val controller: WorkspaceLayoutController,
+    private val onAddTerminal: (slotIndex: Int) -> Unit = {},
+    private val onPrimaryAction: (deviceId: String, action: TerminalPrimaryAction) -> Unit = { _, _ -> },
+) : JPanel(BorderLayout(0, 8)) {
+
+    val tabBar: JPanel = JPanel(FlowLayout(FlowLayout.LEFT, 6, 2))
+    val contentHost: JPanel = JPanel(BorderLayout())
+
+    var renderedItems: List<SingleScreenTabItem> = emptyList()
+        private set
+
+    var renderedTabTitles: List<String> = emptyList()
+        private set
+
+    val tabButtons: MutableList<SingleScreenTabButton> = ArrayList()
+
+    /** 最近一次渲染产生的「＋ 添加终端」按钮（空池时）。 */
+    val emptySlotButtons: MutableList<JButton> = ArrayList()
+
+    var currentTileView: TerminalTileView? = null
+        private set
+
+    init {
+        tabBar.name = "single-tab-bar"
+        contentHost.name = "single-tab-content"
+        add(tabBar, BorderLayout.NORTH)
+        add(contentHost, BorderLayout.CENTER)
+        installKeyBindings()
+    }
+
+    /** 按当前设备池状态重建 Tab 栏与大画面；返回本次渲染的 Tab 标题。 */
+    fun refresh(): List<String> {
+        tabBar.removeAll()
+        contentHost.removeAll()
+        tabButtons.clear()
+        emptySlotButtons.clear()
+        currentTileView = null
+
+        val entries = controller.entries
+        if (entries.isEmpty()) {
+            renderedItems = emptyList()
+            renderedTabTitles = listOf(WorkspaceLayoutController.EMPTY_SLOT_LABEL)
+            val emptyTab = JLabel(WorkspaceLayoutController.EMPTY_SLOT_LABEL).apply {
+                name = "tab-empty-label"
+                foreground = Color(0x808080)
+            }
+            tabBar.add(emptyTab)
+            val add = JButton(WorkspaceLayoutController.EMPTY_SLOT_LABEL).apply {
+                name = "empty-slot-0"
+                isFocusPainted = false
+                preferredSize = Dimension(160, 120)
+                addActionListener { onAddTerminal(0) }
+            }
+            emptySlotButtons += add
+            contentHost.add(add, BorderLayout.CENTER)
+        } else {
+            val syncEnabled = pool.syncEnabled
+            val items = SingleScreenTabMapper.resolve(entries, syncEnabled, controller.focusedDeviceId())
+            renderedItems = items
+            renderedTabTitles = items.map { it.title }
+            items.forEach { item ->
+                val button = SingleScreenTabButton(item).apply {
+                    addActionListener { controller.selectTab(item.deviceId) }
+                }
+                tabButtons += button
+                tabBar.add(button)
+            }
+            val focusedId = items.firstOrNull { it.selected }?.deviceId
+            val entry = entries.firstOrNull { it.deviceId == focusedId } ?: entries.first()
+            val tile = TerminalTileView(
+                onPrimaryAction = { deviceId, action -> onPrimaryAction(deviceId, action) },
+            )
+            tile.render(entry, syncEnabled)
+            currentTileView = tile
+            contentHost.add(tile, BorderLayout.CENTER)
+        }
+        tabBar.revalidate()
+        tabBar.repaint()
+        contentHost.revalidate()
+        contentHost.repaint()
+        return renderedTabTitles
+    }
+
+    /** 直接处理一次键位（供测试与宿主快捷键分发），返回是否消费。 */
+    fun handleShortcut(keyCode: Int, modifiers: Int): Boolean {
+        if (pool.layout != LayoutMode.SINGLE_TAB) return false
+        return when (val shortcut = SingleScreenTabShortcuts.resolve(keyCode, modifiers)) {
+            SingleScreenTabShortcut.Next -> controller.selectNextTab()
+            SingleScreenTabShortcut.Previous -> controller.selectPreviousTab()
+            is SingleScreenTabShortcut.Direct -> controller.selectTabNumber(shortcut.number)
+            null -> false
+        }
+    }
+
+    private fun installKeyBindings() {
+        val inputMap = getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
+        val actionMap = actionMap
+        fun bind(keyStroke: KeyStroke, actionKey: String, block: () -> Unit) {
+            inputMap.put(keyStroke, actionKey)
+            actionMap.put(actionKey, object : AbstractAction() {
+                override fun actionPerformed(e: java.awt.event.ActionEvent?) {
+                    block()
+                }
+            })
+        }
+        bind(
+            KeyStroke.getKeyStroke(KeyEvent.VK_TAB, java.awt.event.InputEvent.CTRL_DOWN_MASK),
+            "single-tab-next",
+        ) { handleShortcut(KeyEvent.VK_TAB, java.awt.event.InputEvent.CTRL_DOWN_MASK) }
+        bind(
+            KeyStroke.getKeyStroke(
+                KeyEvent.VK_TAB,
+                java.awt.event.InputEvent.CTRL_DOWN_MASK or java.awt.event.InputEvent.SHIFT_DOWN_MASK,
+            ),
+            "single-tab-prev",
+        ) {
+            handleShortcut(
+                KeyEvent.VK_TAB,
+                java.awt.event.InputEvent.CTRL_DOWN_MASK or java.awt.event.InputEvent.SHIFT_DOWN_MASK,
+            )
+        }
+        for (digit in 1..9) {
+            val keyCode = KeyEvent.VK_0 + digit
+            bind(
+                KeyStroke.getKeyStroke(keyCode, java.awt.event.InputEvent.CTRL_DOWN_MASK),
+                "single-tab-direct-$digit",
+            ) { handleShortcut(keyCode, java.awt.event.InputEvent.CTRL_DOWN_MASK) }
+        }
+    }
+}

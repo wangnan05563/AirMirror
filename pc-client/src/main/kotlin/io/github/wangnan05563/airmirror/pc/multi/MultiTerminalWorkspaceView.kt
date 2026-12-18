@@ -10,7 +10,6 @@ import javax.swing.ButtonGroup
 import javax.swing.JButton
 import javax.swing.JLabel
 import javax.swing.JPanel
-import javax.swing.JTabbedPane
 import javax.swing.JToggleButton
 import javax.swing.SwingConstants
 import javax.swing.SwingUtilities
@@ -51,6 +50,18 @@ class MultiTerminalWorkspaceView(
 
     /** 最近一次渲染的完整瓦片视图（标题栏/画面区/底部指标/覆盖层），按 deviceId 索引。 */
     val tileViews: MutableMap<String, TerminalTileView> = LinkedHashMap()
+
+    /** 单屏 Tab 视图（FR-10 / AC-03），仅在单屏 Tab 布局时挂载并刷新。 */
+    val singleTabView: SingleScreenTabView = SingleScreenTabView(
+        pool = pool,
+        controller = controller,
+        onAddTerminal = onAddTerminal,
+        onPrimaryAction = onPrimaryAction,
+    )
+
+    /** 最近一次渲染的完整 Tab 标签文本（状态点 + 名称 + 角色徽标）。 */
+    var renderedTabLabels: List<String> = emptyList()
+        private set
 
     private val contentPanel = JPanel(BorderLayout())
 
@@ -124,19 +135,20 @@ class MultiTerminalWorkspaceView(
         val page = controller.currentPage()
         if (page == null) {
             renderedSlots = emptyList()
-            val entries = controller.entries
-            val tabs = JTabbedPane()
-            val titles = entries.map { it.displayName }
-            if (entries.isEmpty()) {
-                renderedTabTitles = listOf(WorkspaceLayoutController.EMPTY_SLOT_LABEL)
-                tabs.addTab(WorkspaceLayoutController.EMPTY_SLOT_LABEL, emptySlotButton(0))
-            } else {
-                renderedTabTitles = titles
-                entries.forEach { entry -> tabs.addTab(entry.displayName, terminalTile(entry)) }
+            renderedTabTitles = singleTabView.refresh()
+            renderedTabLabels = singleTabView.renderedItems.map { it.label }
+            singleTabView.emptySlotButtons.forEach { emptySlotButtons += it }
+            singleTabView.currentTileView?.let { tile ->
+                val focused = singleTabView.renderedItems.firstOrNull { it.selected }
+                if (focused != null) {
+                    tileViews[focused.deviceId] = tile
+                    tileOverlays[focused.deviceId] = tile.overlay
+                }
             }
-            contentPanel.add(tabs, BorderLayout.CENTER)
+            contentPanel.add(singleTabView, BorderLayout.CENTER)
         } else {
             renderedTabTitles = emptyList()
+            renderedTabLabels = emptyList()
             renderedSlots = page.slots
             val grid = JPanel(GridLayout(page.layout.rows, page.layout.columns, 8, 8))
             page.slots.forEach { slot ->

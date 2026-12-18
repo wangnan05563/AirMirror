@@ -53,6 +53,46 @@ class WorkspaceLayoutController(
         return changed
     }
 
+    /** 单屏 Tab 当前聚焦设备；未选中时回退到首台，空池返回 null（FR-10）。 */
+    fun focusedDeviceId(): String? {
+        val list = entries
+        val selected = pool.selectedDeviceId
+        if (selected != null && list.any { it.deviceId == selected }) return selected
+        return list.firstOrNull()?.deviceId
+    }
+
+    /** 点击 Tab：只改选中设备，不改变会话/授权/同步状态（FR-10）。 */
+    fun selectTab(deviceId: String): Boolean = pool.select(deviceId)
+
+    /** Ctrl+1…9 直达：按 1 起始序号选择对应终端，越界返回 false。 */
+    fun selectTabNumber(number: Int): Boolean {
+        if (number !in 1..9) return false
+        return selectTabIndex(number - 1)
+    }
+
+    fun selectTabIndex(index: Int): Boolean {
+        val entry = entries.getOrNull(index) ?: return false
+        return pool.select(entry.deviceId)
+    }
+
+    /** Ctrl+Tab：按当前顺序切换到下一台，末尾循环回第一台；不足两台不消费。 */
+    fun selectNextTab(): Boolean {
+        val list = entries
+        if (list.size < 2) return false
+        val current = list.indexOfFirst { it.deviceId == focusedDeviceId() }.coerceAtLeast(0)
+        val target = list[(current + 1) % list.size]
+        return pool.select(target.deviceId)
+    }
+
+    /** Ctrl+Shift+Tab：按当前顺序切换到上一台，首台循环回末尾；不足两台不消费。 */
+    fun selectPreviousTab(): Boolean {
+        val list = entries
+        if (list.size < 2) return false
+        val current = list.indexOfFirst { it.deviceId == focusedDeviceId() }.coerceAtLeast(0)
+        val target = list[(current - 1 + list.size) % list.size]
+        return pool.select(target.deviceId)
+    }
+
     fun nextPage(): Boolean {
         if (!canGoNext) return false
         pageIndex += 1
