@@ -382,6 +382,67 @@ class TerminalSessionManager(
 ) {
     private val lock = Any()
     private val sessions = LinkedHashMap<String, TerminalSession>()
+    private var pendingSyncDisabledReason: String? = null
+
+    init {
+        pool.addListener { event -> recordPoolAuditEvent(event) }
+    }
+
+    /** FR-29 / AC-12：将同步状态变化映射为脱敏审计事件，只落事件/结果码/台数/耗时。 */
+    private fun recordPoolAuditEvent(event: TerminalPoolEvent) {
+        when (event) {
+            is TerminalPoolEvent.SyncDisabled -> {
+                pendingSyncDisabledReason = event.reason
+            }
+            is TerminalPoolEvent.SyncEnabledChanged -> {
+                if (event.enabled) {
+                    pendingSyncDisabledReason = null
+                    eventLog.record(EVENT_SYNC_ENABLED, "ok", pool.syncMembers().size)
+                } else {
+                    val reason = pendingSyncDisabledReason
+                    pendingSyncDisabledReason = null
+                    eventLog.record(EVENT_SYNC_DISABLED, syncDisabledResult(reason), pool.syncMembers().size)
+                }
+            }
+            is TerminalPoolEvent.SyncModeChanged -> {
+                eventLog.record(EVENT_SYNC_MODE, event.mode.name.lowercase(), pool.syncMembers().size)
+            }
+            is TerminalPoolEvent.Updated -> {
+                val count = pool.syncMembers().size
+                when {
+                    event.reason == "sync_joined" ->
+                        eventLog.record(EVENT_SYNC_JOIN, "ok", count)
+                    event.reason == "sync_left" ->
+                        eventLog.record(EVENT_SYNC_LEAVE, "ok", count)
+                    event.reason == "sync_paused" ->
+                        eventLog.record(EVENT_SYNC_PAUSE, "ok", count)
+                    event.reason == "sync_resumed" ->
+                        eventLog.record(EVENT_SYNC_RESUME, "ok", count)
+                    event.reason == "sync_master_set" ->
+                        eventLog.record(EVENT_SYNC_MASTER, "set", count)
+                    event.reason.startsWith("sync_removed:") ->
+                        eventLog.record(
+                            EVENT_SYNC_REMOVED,
+                            event.reason.substringAfter(":").lowercase(),
+                            maxOf(1, count),
+                        )
+                }
+            }
+            is TerminalPoolEvent.Notice -> {
+                if (event.eventType == "sync_master_auto") {
+                    eventLog.record(EVENT_SYNC_MASTER, "auto", pool.syncMembers().size)
+                }
+            }
+            else -> Unit
+        }
+    }
+
+    private fun syncDisabledResult(reason: String?): String = when (reason) {
+        null -> "off"
+        TerminalPoolModel.SYNC_NEED_TWO_MESSAGE -> "need_two"
+        TerminalPoolModel.NO_BROADCASTABLE_MESSAGE -> "no_broadcastable"
+        else -> EventLogModel.sanitizeToken(reason, "auto")
+    }
 
     fun session(deviceId: String): TerminalSession? = synchronized(lock) { sessions[deviceId] }
 
@@ -606,6 +667,16 @@ class TerminalSessionManager(
     }
 
     companion object {
+        const val EVENT_SYNC_ENABLED = "sync_enabled"
+        const val EVENT_SYNC_DISABLED = "sync_disabled"
+        const val EVENT_SYNC_MODE = "sync_mode"
+        const val EVENT_SYNC_MASTER = "sync_master"
+        const val EVENT_SYNC_JOIN = "sync_join"
+        const val EVENT_SYNC_LEAVE = "sync_leave"
+        const val EVENT_SYNC_PAUSE = "sync_pause"
+        const val EVENT_SYNC_RESUME = "sync_resume"
+        const val EVENT_SYNC_REMOVED = "sync_removed"
+
         private val LIVE_STATES = setOf(
             TerminalSessionState.READ_ONLY,
             TerminalSessionState.REQUESTING,
