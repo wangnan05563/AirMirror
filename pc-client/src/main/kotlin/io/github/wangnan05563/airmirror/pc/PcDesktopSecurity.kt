@@ -49,9 +49,9 @@ class PcDesktopLockWatch(
     private val onLocked: () -> Unit = {},
     val periodMs: Long = 500L,
 ) {
-    private var lastAvailable = true
-    private var interrupted = false
-    private var running = false
+    @Volatile private var lastAvailable = true
+    @Volatile private var interrupted = false
+    @Volatile private var running = false
     private val executor: ScheduledExecutorService =
         Executors.newSingleThreadScheduledExecutor { runnable ->
             Thread(runnable, "airmirror-desktop-lock").apply { isDaemon = true }

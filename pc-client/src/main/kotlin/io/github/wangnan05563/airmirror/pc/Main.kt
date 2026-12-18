@@ -95,10 +95,10 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         addActionListener { openFileWindow() }
     }
     /** 双端常驻条（PC 侧）：被控时 always-on-top，停止/断线/关闭窗口都同步释放按键。 */
-    private val controlIndicator = PcControlIndicatorController(PcControlIndicator())
-    /** UAC/锁屏轮询：500ms 内发现安全桌面即 releaseAll 并停止控制指示。 */
-    private val desktopLockWatch = PcDesktopLockWatch(
-        onLocked = { controlIndicator.stop("lock") },
+    private val controlIndicator = PcControlIndicatorController(
+        PcControlIndicator(),
+        stopSession = { engine?.stopActiveControl("user") ?: false },
+        releaseAll = { engine?.releaseControlInputs() },
     )
     private val volumeSlider = JSlider(0, 100, 100).apply {
         toolTipText = "发送增益 0–100；不改变本机与电视的系统音量"
@@ -262,7 +262,6 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         }
         addWindowListener(object : java.awt.event.WindowAdapter() {
             override fun windowClosing(e: java.awt.event.WindowEvent) {
-                desktopLockWatch.stop()
                 controlIndicator.stop("app_close")
                 stop()
                 discovery.close()
@@ -297,7 +296,6 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         ui.applyResponsive(width)
         setLocationRelativeTo(null)
         discovery.start()
-        desktopLockWatch.start()
         // 界面先站起来再查：检查走后台线程，但结果要落到已经存在的组件上。
         // 静默模式下只有「发现新版本」才会显示更新条，断网/已最新都不打扰。
         SwingUtilities.invokeLater { updateMenu.autoCheck() }
@@ -555,7 +553,11 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
             }
         }
         sender.controlActiveHandler = { requestId, name -> showControlIndicator(requestId, name) }
-        sender.controlStoppedHandler = { reason -> stopControlIndicator(reason) }
+        // 本端 stopActiveControl 已先置空 activeRequestId，回流时不能递归再停一次；
+        // 手机端 OP_STOP/断线由引擎回调到这里，才需要收起 PC 常驻条。
+        sender.controlStoppedHandler = { reason ->
+            if (controlIndicator.isActive()) stopControlIndicator(reason)
+        }
         sender.start()
     }
 

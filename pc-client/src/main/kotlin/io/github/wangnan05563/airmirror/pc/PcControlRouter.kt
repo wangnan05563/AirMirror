@@ -33,12 +33,23 @@ class PcControlRouter(
         val activated: Boolean,
     )
 
-    /** 只接受 A2P；P2A 属另一侧链路。 */
+    /** 只接受 A2P；只有已有 A2P 会话时才把 P2A 请求判为方向冲突，其余 P2A 仍按非法载荷回绝。 */
     fun onRequest(packet: ControlPacketCodec.Packet, secure: Boolean): Decision {
-        if (packet.op != ControlPacketCodec.OP_REQUEST ||
-            packet.direction != ControlPacketCodec.Direction.A2P
-        ) {
+        if (packet.op != ControlPacketCodec.OP_REQUEST) {
             return Decision.Rejected(result(packet.requestId, packet.nonce, false, "bad_payload"))
+        }
+        if (packet.direction != ControlPacketCodec.Direction.A2P) {
+            val snapshot = session.snapshot()
+            val occupied = snapshot.state == ControlSessionStateMachine.State.REQUESTED ||
+                snapshot.state == ControlSessionStateMachine.State.GRANTED ||
+                snapshot.state == ControlSessionStateMachine.State.ACTIVE
+            val conflict = occupied &&
+                snapshot.direction != null &&
+                packet.direction != null &&
+                snapshot.direction != packet.direction
+            val reason = if (conflict) "control_direction_conflict" else "bad_payload"
+            val direction = if (conflict) packet.direction ?: ControlPacketCodec.Direction.A2P else ControlPacketCodec.Direction.A2P
+            return Decision.Rejected(result(packet.requestId, packet.nonce, false, reason, direction))
         }
         if (!secure) {
             return Decision.Rejected(result(packet.requestId, packet.nonce, false, "insecure_session"))
@@ -95,9 +106,10 @@ class PcControlRouter(
     /** 当前拒绝冷却剩余秒数；0 表示可以再次弹窗。 */
     fun cooldownRemainingSeconds(): Int = cooldown.remainingSeconds()
 
-    /** 只有 ACTIVE 且 requestId 匹配才放行；其余帧由调用方丢弃，不注入。 */
+    /** 只有 ACTIVE 且 direction/requestId 都匹配才放行；其余帧由调用方丢弃，不注入。 */
     fun acceptInput(packet: ControlPacketCodec.Packet): Boolean =
         packet.op == ControlPacketCodec.OP_INPUT &&
+            packet.direction == ControlPacketCodec.Direction.A2P &&
             session.canInject(ControlPacketCodec.Direction.A2P, packet.requestId)
 
     /** 返回被停止的 requestId；已经停止或不属于本方向时返回空串。 */
@@ -136,9 +148,10 @@ class PcControlRouter(
         nonce: String,
         allow: Boolean,
         reason: String,
+        direction: ControlPacketCodec.Direction = ControlPacketCodec.Direction.A2P,
     ): ControlPacketCodec.Packet = ControlPacketCodec.Packet(
         op = ControlPacketCodec.OP_RESULT,
-        direction = ControlPacketCodec.Direction.A2P,
+        direction = direction,
         requestId = requestId,
         nonce = nonce,
         allow = allow,

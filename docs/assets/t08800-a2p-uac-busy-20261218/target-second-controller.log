@@ -1,0 +1,18 @@
+# target window log excerpt (elapsed_ms, event, x, y, client x, y); baseline tap at ~109.6s, post-busy tap at ~186.8s.
+109620	move_None	615	400	615	400
+109632	down_Left	615	400	615	400
+109638	up_Left	615	400	615	400
+109649	move_None	615	400	615	400
+109668	move_None	615	400	615	400
+109682	move_None	615	400	615	400
+129165	move_None	615	400	615	400
+159165	move_None	615	400	615	400
+160117	move_None	615	400	615	400
+160133	move_None	615	400	615	400
+160149	move_None	615	400	615	400
+166048	move_None	615	400	615	400
+166315	move_None	615	400	615	400
+186761	down_Left	615	400	615	400
+186763	up_Left	615	400	615	400
+186782	move_None	615	400	615	400
+189199	move_None	615	400	615	400

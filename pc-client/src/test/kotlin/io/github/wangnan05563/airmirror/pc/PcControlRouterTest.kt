@@ -41,6 +41,32 @@ class PcControlRouterTest {
         btn = "left",
     )
 
+    private fun p2aRequest(
+        requestId: String = "req-9999999999999999",
+        nonce: String = "nonce-999999999999",
+    ) = ControlPacketCodec.Packet(
+        op = ControlPacketCodec.OP_REQUEST,
+        direction = ControlPacketCodec.Direction.P2A,
+        role = ControlPacketCodec.Role.CONTROLLER,
+        from = "PC",
+        sid = "sid-9999999999999999",
+        requestId = requestId,
+        nonce = nonce,
+        controllerType = ControlPacketCodec.ControllerType.DESKTOP,
+    )
+
+    private fun p2aInput(requestId: String) = ControlPacketCodec.Packet(
+        op = ControlPacketCodec.OP_INPUT,
+        direction = ControlPacketCodec.Direction.P2A,
+        requestId = requestId,
+        seq = 1,
+        kind = ControlPacketCodec.InputKind.TAP,
+        action = ControlPacketCodec.InputAction.DOWN,
+        x = 0.5,
+        y = 0.5,
+        btn = "left",
+    )
+
     private fun stop(requestId: String) = ControlPacketCodec.Packet(
         op = ControlPacketCodec.OP_STOP,
         direction = ControlPacketCodec.Direction.A2P,
@@ -91,6 +117,31 @@ class PcControlRouterTest {
         assertEquals("control_busy", (second as PcControlRouter.Decision.Rejected).reply.reason)
         // 第一个请求仍可继续授权
         assertTrue(router.complete(first.requestId, first.nonce, allow = true).activated)
+    }
+
+    @Test
+    fun `p2a request during active a2p reports direction conflict without disturbing first`() {
+        val router = PcControlRouter()
+        val first = router.onRequest(request(), secure = true) as PcControlRouter.Decision.Prompt
+        router.complete(first.requestId, first.nonce, allow = true)
+
+        val conflict = router.onRequest(p2aRequest(), secure = true)
+        assertTrue(conflict is PcControlRouter.Decision.Rejected)
+        assertEquals("control_direction_conflict", (conflict as PcControlRouter.Decision.Rejected).reply.reason)
+        assertEquals(ControlPacketCodec.Direction.P2A, conflict.reply.direction)
+        // 原 A2P 控制器仍可注入，P2A 输入不能借道注入。
+        assertTrue(router.acceptInput(input(first.requestId)))
+        assertFalse(router.acceptInput(p2aInput(first.requestId)))
+        assertTrue(router.hasActiveControl())
+    }
+
+    @Test
+    fun `p2a request when idle stays unsupported bad payload`() {
+        val router = PcControlRouter()
+        val decision = router.onRequest(p2aRequest(), secure = true)
+        assertTrue(decision is PcControlRouter.Decision.Rejected)
+        assertEquals("bad_payload", (decision as PcControlRouter.Decision.Rejected).reply.reason)
+        assertFalse(router.hasActiveControl())
     }
 
     @Test

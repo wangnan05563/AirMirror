@@ -1,0 +1,1 @@
+﻿restored 2026-12-18T09:22:24.7459511+08:00 who=desktop-n204s3j\hspcadmin isAdmin=True EnableLUA=1 ConsentPromptBehaviorAdmin=0 PromptOnSecureDesktop=0
