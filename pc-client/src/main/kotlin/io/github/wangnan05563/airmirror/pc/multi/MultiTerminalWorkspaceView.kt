@@ -7,6 +7,9 @@ import java.awt.Dimension
 import java.awt.FlowLayout
 import java.awt.Font
 import java.awt.GridLayout
+import java.awt.event.MouseAdapter
+import java.awt.event.MouseEvent
+import java.awt.event.MouseMotionAdapter
 import javax.swing.BorderFactory
 import javax.swing.ButtonGroup
 import javax.swing.JButton
@@ -36,6 +39,9 @@ class MultiTerminalWorkspaceView(
     private val deviceCandidateSource: (() -> List<TerminalCandidate>)? = null,
     private val onRefreshDiscovery: () -> Unit = {},
     private val syncModeProvider: () -> SyncBroadcastMode = { pool.syncMode },
+    /** FR-24：网格瓦片手势广播控制器；为空时瓦片仅展示不接入鼠标手势。 */
+    private val gestureController: BroadcastGestureController? = null,
+    private val onSyncNotice: (String) -> Unit = {},
 ) : JPanel(BorderLayout(0, 8)) {
 
     val layoutButtons: Map<LayoutMode, JToggleButton>
@@ -80,6 +86,10 @@ class MultiTerminalWorkspaceView(
     /** 最近一次渲染的完整瓦片视图（标题栏/画面区/底部指标/覆盖层），按 deviceId 索引。 */
     val tileViews: MutableMap<String, TerminalTileView> = LinkedHashMap()
 
+    /** FR-24：最近一次瓦片手势广播结果，供状态提示与测试断言。 */
+    var lastGestureResult: BroadcastDispatchResult? = null
+        private set
+
     /** 单屏 Tab 视图（FR-10 / AC-03），仅在单屏 Tab 布局时挂载并刷新。 */
     val singleTabView: SingleScreenTabView = SingleScreenTabView(
         pool = pool,
@@ -116,6 +126,8 @@ class MultiTerminalWorkspaceView(
                 name = "layout-${mode.name}"
                 isFocusPainted = false
                 addActionListener {
+                    gestureController?.cancelActive()
+                    applyPointerMirror(null)
                     if (controller.setLayout(mode)) refresh()
                 }
             }
@@ -293,9 +305,65 @@ class MultiTerminalWorkspaceView(
             onPrimaryAction = { deviceId, action -> onPrimaryAction(deviceId, action) },
         )
         tile.render(entry, pool.syncEnabled)
+        attachGestureListeners(entry, tile)
         tileViews[entry.deviceId] = tile
         tileOverlays[entry.deviceId] = tile.overlay
         return tile
+    }
+
+    private fun attachGestureListeners(entry: TerminalEntry, tile: TerminalTileView) {
+        val gestures = gestureController ?: return
+        val surface = tile.videoSurface
+        fun sample(e: MouseEvent): PointerSample {
+            val fit = surface.fitRect()
+            val rx = if (fit.isEmpty) 0.0 else fit.x.toDouble()
+            val ry = if (fit.isEmpty) 0.0 else fit.y.toDouble()
+            val rw = if (fit.isEmpty) surface.width.coerceAtLeast(1).toDouble() else fit.width.toDouble()
+            val rh = if (fit.isEmpty) surface.height.coerceAtLeast(1).toDouble() else fit.height.toDouble()
+            return PointerSample.fromContentRect(e.x.toDouble(), e.y.toDouble(), rx, ry, rw, rh, System.currentTimeMillis())
+        }
+        fun consume(result: BroadcastDispatchResult) {
+            lastGestureResult = result
+            applyPointerMirror(result.pointerMirror)
+            when (result.outcome) {
+                BroadcastOutcome.BLOCKED_SLAVE -> {
+                    tileViews[entry.deviceId]?.flashBlocked(result.notice ?: BroadcastGestureController.MASTER_SLAVE_BLOCKED_MESSAGE)
+                    result.notice?.let(onSyncNotice)
+                }
+                BroadcastOutcome.IGNORED_BUSY -> result.notice?.let(onSyncNotice)
+                else -> Unit
+            }
+        }
+        surface.addMouseListener(object : MouseAdapter() {
+            override fun mousePressed(e: MouseEvent) {
+                consume(gestures.pointerDown(entry.deviceId, sample(e)))
+            }
+
+            override fun mouseReleased(e: MouseEvent) {
+                // 被拦截/源锁定的按下没有开启手势：抬起不产生 NO_SOURCE 覆盖提示
+                if (gestures.isGestureActive && gestures.activeSourceId == entry.deviceId) {
+                    consume(gestures.pointerUp(entry.deviceId, sample(e)))
+                }
+            }
+        })
+        surface.addMouseMotionListener(object : MouseMotionAdapter() {
+            override fun mouseDragged(e: MouseEvent) {
+                if (gestures.isGestureActive && gestures.activeSourceId == entry.deviceId) {
+                    consume(gestures.pointerMove(entry.deviceId, sample(e)))
+                }
+            }
+        })
+    }
+
+    /** 更新全部瓦片的实时指针镜像：参与者显示同一点，其余隐藏；null 清空。 */
+    fun applyPointerMirror(state: PointerMirrorState?) {
+        for ((id, tile) in tileViews) {
+            if (state != null && state.active && id in state.participants) {
+                tile.showPointerMirror(state.x, state.y)
+            } else {
+                tile.clearPointerMirror()
+            }
+        }
     }
 
     /**

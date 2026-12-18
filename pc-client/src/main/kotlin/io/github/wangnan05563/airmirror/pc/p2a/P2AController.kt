@@ -127,6 +127,27 @@ class P2AController(
         return emitInput(ControlPacketCodec.InputKind.LONG, ControlPacketCodec.InputAction.UP, x, y, null, atNs) && okDown
     }
 
+    /** FR-24 流式拖动：越过阈值后立即下发 DOWN，后续 MOVE 与抬手 UP 实时续发。 */
+    fun dragBegin(x: Double, y: Double, atNs: Long = nowNs()): Boolean {
+        if (!isActive) return false
+        return emitInput(ControlPacketCodec.InputKind.DRAG, ControlPacketCodec.InputAction.DOWN, x, y, null, atNs)
+    }
+
+    fun dragMove(x: Double, y: Double, atNs: Long = nowNs()): Boolean {
+        if (!isActive) return false
+        return emitInput(ControlPacketCodec.InputKind.DRAG, ControlPacketCodec.InputAction.MOVE, x, y, null, atNs)
+    }
+
+    fun dragEnd(x: Double, y: Double, atNs: Long = nowNs()): Boolean {
+        if (!isActive) return false
+        return emitInput(ControlPacketCodec.InputKind.DRAG, ControlPacketCodec.InputAction.UP, x, y, null, atNs)
+    }
+
+    fun dragCancel(x: Double, y: Double, atNs: Long = nowNs()): Boolean {
+        if (!isActive) return false
+        return emitInput(ControlPacketCodec.InputKind.DRAG, ControlPacketCodec.InputAction.CANCEL, x, y, null, atNs)
+    }
+
     fun scroll(dy: Int, atNs: Long = nowNs()): Boolean {
         if (!isActive || dy == 0) return false
         return emitInput(ControlPacketCodec.InputKind.SCROLL, ControlPacketCodec.InputAction.UP, null, null, dy, atNs)

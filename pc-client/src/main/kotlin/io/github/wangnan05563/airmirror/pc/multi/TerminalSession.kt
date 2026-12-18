@@ -41,6 +41,12 @@ interface TerminalSession {
     fun scroll(dy: Int, atNs: Long = System.nanoTime()): Boolean
     fun global(action: ControlPacketCodec.InputAction, atNs: Long = System.nanoTime()): Boolean
 
+    /** FR-24：流式拖动（越过 8px 阈值后下发 DOWN → MOVE… → UP/CANCEL），供多瓦片同步控制器逐事件广播。 */
+    fun dragBegin(x: Double, y: Double, atNs: Long = System.nanoTime()): Boolean = false
+    fun dragMove(x: Double, y: Double, atNs: Long = System.nanoTime()): Boolean = false
+    fun dragEnd(x: Double, y: Double, atNs: Long = System.nanoTime()): Boolean = false
+    fun dragCancel(x: Double, y: Double, atNs: Long = System.nanoTime()): Boolean = false
+
     /** 释放进行中的手势；当前 P2A 手势接口每次调用都发送完整 DOWN/UP，无悬挂指针时返回 false。 */
     fun releaseAll(): Boolean
     fun stop(reason: String = "user"): Boolean
@@ -200,6 +206,26 @@ class P2ATerminalSession(
     override fun global(action: ControlPacketCodec.InputAction, atNs: Long): Boolean {
         val active = activeControllerForInput() ?: return false
         return active.global(action, atNs)
+    }
+
+    override fun dragBegin(x: Double, y: Double, atNs: Long): Boolean {
+        val active = activeControllerForInput() ?: return false
+        return active.dragBegin(x, y, atNs)
+    }
+
+    override fun dragMove(x: Double, y: Double, atNs: Long): Boolean {
+        val active = activeControllerForInput() ?: return false
+        return active.dragMove(x, y, atNs)
+    }
+
+    override fun dragEnd(x: Double, y: Double, atNs: Long): Boolean {
+        val active = activeControllerForInput() ?: return false
+        return active.dragEnd(x, y, atNs)
+    }
+
+    override fun dragCancel(x: Double, y: Double, atNs: Long): Boolean {
+        val active = activeControllerForInput() ?: return false
+        return active.dragCancel(x, y, atNs)
     }
 
     override fun releaseAll(): Boolean = false

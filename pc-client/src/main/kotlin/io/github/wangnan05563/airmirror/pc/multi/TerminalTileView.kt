@@ -131,6 +131,51 @@ object TerminalTileMapper {
     }
 }
 
+/** FR-24：拖动中多屏实时指针镜像层（按归一化坐标在瓦片内容区上绘制指针点）。 */
+class TilePointerMirrorLayer : JPanel() {
+    var pointerX: Double = 0.0
+        private set
+    var pointerY: Double = 0.0
+        private set
+    var pointerVisible: Boolean = false
+        private set
+
+    init {
+        isOpaque = false
+        isVisible = true
+    }
+
+    fun showPointer(x: Double, y: Double) {
+        pointerX = x.coerceIn(0.0, 1.0)
+        pointerY = y.coerceIn(0.0, 1.0)
+        pointerVisible = true
+        repaint()
+    }
+
+    fun hidePointer() {
+        if (pointerVisible) {
+            pointerVisible = false
+            repaint()
+        }
+    }
+
+    override fun contains(x: Int, y: Int): Boolean = false
+
+    override fun paintComponent(g: Graphics) {
+        super.paintComponent(g)
+        if (!pointerVisible) return
+        val cx = (pointerX * width).toInt()
+        val cy = (pointerY * height).toInt()
+        val g2 = g.create() as Graphics2D
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+        g2.color = Color(0x2563EB)
+        g2.fillOval(cx - 7, cy - 7, 14, 14)
+        g2.color = Color.WHITE
+        g2.fillOval(cx - 3, cy - 3, 6, 6)
+        g2.dispose()
+    }
+}
+
 /** 瓦片画面区：黑底 + 按 [TileAspectFit] 等比绘制内容，允许黑边，不拉伸（FR-07）。 */
 class TileVideoSurface : JPanel() {
     private var frame: BufferedImage? = null
@@ -191,6 +236,8 @@ class TerminalTileView(
     val menuButton = JButton(TerminalTileMapper.MENU_LABEL)
     val titleBar = JPanel(BorderLayout())
     val videoSurface = TileVideoSurface()
+    /** FR-24：拖动中的多屏实时指针镜像点（源与目标瓦片同步显示）。 */
+    val pointerMirrorLayer = TilePointerMirrorLayer()
     val overlay = TerminalStatusOverlay { action -> deviceId?.let { onPrimaryAction(it, action) } }
     val footerHintLabel = JLabel()
     val metricsLabel = JLabel()
@@ -209,6 +256,12 @@ class TerminalTileView(
 
     /** FR-22/FR-25：同步开启且该台已暂停时显示灰色暂停描边。 */
     var syncPaused: Boolean = false
+        private set
+
+    /** FR-24：主从模式下从控尝试操作时的轻抖/提示计数，供界面反馈与测试断言。 */
+    var blockedFlashCount: Int = 0
+        private set
+    var lastBlockedMessage: String? = null
         private set
 
     init {
@@ -247,8 +300,10 @@ class TerminalTileView(
         val videoArea = JPanel().apply {
             layout = OverlayLayout(this)
             add(videoSurface)
+            add(pointerMirrorLayer)
             add(overlay)
             setComponentZOrder(overlay, 0)
+            setComponentZOrder(pointerMirrorLayer, 1)
         }
         overlay.isVisible = false
 
@@ -277,6 +332,22 @@ class TerminalTileView(
         add(titleBar, BorderLayout.NORTH)
         add(videoArea, BorderLayout.CENTER)
         add(footerBar, BorderLayout.SOUTH)
+    }
+
+    fun showPointerMirror(x: Double, y: Double) {
+        pointerMirrorLayer.showPointer(x, y)
+    }
+
+    fun clearPointerMirror() {
+        pointerMirrorLayer.hidePointer()
+    }
+
+    /** 从控在同步开启的主从模式下操作被拦截：瓦片轻抖（计数）+ 记录提示文案。 */
+    fun flashBlocked(message: String) {
+        blockedFlashCount += 1
+        lastBlockedMessage = message
+        revalidate()
+        repaint()
     }
 
     /** 按终端当前状态与同步开关刷新瓦片结构与覆盖层。 */
