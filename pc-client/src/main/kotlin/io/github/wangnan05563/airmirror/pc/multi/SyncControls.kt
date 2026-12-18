@@ -93,13 +93,21 @@ object SyncUiFormatter {
     }
 
     /** FR-23 / FR-26：「设为主控」仅在主从模式且该台为组内可广播成员（非主控）时可用。 */
-    fun canSetMaster(pool: TerminalPoolModel, deviceId: String): Boolean {
-        if (pool.syncMode != SyncBroadcastMode.MASTER_SLAVE) return false
-        val entry = pool.get(deviceId) ?: return false
-        return entry.syncRole == SyncRole.SLAVE &&
-            entry.sessionState == TerminalSessionState.ACTIVE &&
-            !entry.security.restricted
+    fun setMasterBlockReason(pool: TerminalPoolModel, deviceId: String): String? {
+        if (!pool.syncEnabled) return SyncMasterMessages.SYNC_OFF
+        if (pool.syncMode != SyncBroadcastMode.MASTER_SLAVE) return SyncMasterMessages.ALL_BROADCAST
+        val entry = pool.get(deviceId) ?: return SyncMasterMessages.NOT_IN_GROUP
+        if (entry.syncRole == SyncRole.NOT_IN_GROUP) return SyncMasterMessages.NOT_IN_GROUP
+        if (entry.syncRole == SyncRole.PAUSED) return SyncMasterMessages.PAUSED
+        if (entry.sessionState != TerminalSessionState.ACTIVE || entry.security.restricted) {
+            return SyncMasterMessages.NOT_CONTROLLABLE
+        }
+        if (entry.syncRole == SyncRole.MASTER) return SyncMasterMessages.ALREADY_MASTER
+        return null
     }
+
+    fun canSetMaster(pool: TerminalPoolModel, deviceId: String): Boolean =
+        setMasterBlockReason(pool, deviceId) == null
 
     /** FR-25：当前不可暂停的原因；null 表示可暂停（同步开启、非主控、仍保留至少 1 台可广播成员）。 */
     fun pauseBlockReason(pool: TerminalPoolModel, deviceId: String): String? {

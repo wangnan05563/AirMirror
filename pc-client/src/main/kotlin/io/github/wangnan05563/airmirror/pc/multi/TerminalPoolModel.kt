@@ -452,17 +452,39 @@ class TerminalPoolModel(
         return ok
     }
 
-    /** 指定主控（仅主从模式、组内 ACTIVE 且未暂停成员）；原主控降为从控。 */
-    fun setMaster(deviceId: String): Boolean {
-        if (mode != SyncBroadcastMode.MASTER_SLAVE) return false
+    /** 指定主控（兼容入口）：返回是否切换成功。 */
+    fun setMaster(deviceId: String): Boolean = setMasterDetailed(deviceId) is SyncMasterSwitchResult.Ok
+
+    /**
+     * FR-26：主从模式下把从控设为主控。
+     * - 全广播模式不提供主控，同步未开启或该台不可广播时拒绝并给出原因；
+     * - 切换即时生效、无需确认、不中断同步；进行中的手势由控制器按原目标快照完成，不迁移；
+     * - 原主控降为从控，并返回切换后的新主控与提示文案。
+     */
+    fun setMasterDetailed(deviceId: String): SyncMasterSwitchResult {
         val events = ArrayList<TerminalPoolEvent>()
-        val ok = synchronized(lock) {
-            if (mode != SyncBroadcastMode.MASTER_SLAVE) return@synchronized false
-            val current = entries[deviceId] ?: return@synchronized false
-            if (current.syncRole == SyncRole.NOT_IN_GROUP || current.syncRole == SyncRole.PAUSED) return@synchronized false
-            if (current.sessionState != TerminalSessionState.ACTIVE) return@synchronized false
-            if (current.syncRole == SyncRole.MASTER) return@synchronized false
+        val result = synchronized(lock) {
+            if (!syncOn) return@synchronized SyncMasterSwitchResult.Rejected(SyncMasterMessages.SYNC_OFF)
+            if (mode != SyncBroadcastMode.MASTER_SLAVE) {
+                return@synchronized SyncMasterSwitchResult.Rejected(SyncMasterMessages.ALL_BROADCAST)
+            }
+            val current = entries[deviceId]
+                ?: return@synchronized SyncMasterSwitchResult.Rejected(SyncMasterMessages.NOT_IN_GROUP)
+            if (current.syncRole == SyncRole.NOT_IN_GROUP) {
+                return@synchronized SyncMasterSwitchResult.Rejected(SyncMasterMessages.NOT_IN_GROUP)
+            }
+            if (current.syncRole == SyncRole.PAUSED) {
+                return@synchronized SyncMasterSwitchResult.Rejected(SyncMasterMessages.PAUSED)
+            }
+            if (current.sessionState != TerminalSessionState.ACTIVE || current.security.restricted) {
+                return@synchronized SyncMasterSwitchResult.Rejected(SyncMasterMessages.NOT_CONTROLLABLE)
+            }
+            if (current.syncRole == SyncRole.MASTER) {
+                return@synchronized SyncMasterSwitchResult.Rejected(SyncMasterMessages.ALREADY_MASTER)
+            }
+            var previousMasterId: String? = null
             entries.values.filter { it.syncRole == SyncRole.MASTER }.forEach { old ->
+                previousMasterId = old.deviceId
                 val demoted = old.copy(syncRole = SyncRole.SLAVE)
                 entries[old.deviceId] = demoted
                 events += TerminalPoolEvent.Updated(demoted, "sync_master_demoted")
@@ -470,10 +492,12 @@ class TerminalPoolModel(
             val promoted = current.copy(syncRole = SyncRole.MASTER)
             entries[deviceId] = promoted
             events += TerminalPoolEvent.Updated(promoted, "sync_master_set")
-            true
+            val notice = "${SyncMasterMessages.MANUAL_PREFIX}${promoted.displayName}${SyncMasterMessages.MANUAL_SUFFIX}"
+            events += TerminalPoolEvent.Notice(deviceId, "sync_master_set", notice)
+            SyncMasterSwitchResult.Ok(promoted, previousMasterId, notice)
         }
         publish(events)
-        return ok
+        return result
     }
 
     /** 同步开关（AC-04）：至少 2 台已授权成员才可开启；关闭时清空所有同步角色。 */
@@ -596,6 +620,7 @@ class TerminalPoolModel(
             }
         }
         var members = sortedLocked().filter { it.syncRole != SyncRole.NOT_IN_GROUP }
+        var autoMasterNotice: Pair<String, String>? = null
         if (mode == SyncBroadcastMode.MASTER_SLAVE) {
             if (members.isNotEmpty() && members.none { it.syncRole == SyncRole.MASTER }) {
                 // FR-25/FR-26：只从可广播成员中改选主控，不能把已暂停成员提升为主控
@@ -604,6 +629,10 @@ class TerminalPoolModel(
                     val promoted = candidate.copy(syncRole = SyncRole.MASTER)
                     entries[candidate.deviceId] = promoted
                     out += TerminalPoolEvent.Updated(promoted, "sync_master_promoted")
+                    if (syncOn) {
+                        autoMasterNotice = candidate.deviceId to
+                            "${SyncModeMessages.MASTER_AUTO_PREFIX}${candidate.displayName}"
+                    }
                     members = sortedLocked().filter { it.syncRole != SyncRole.NOT_IN_GROUP }
                 }
             }
@@ -630,6 +659,13 @@ class TerminalPoolModel(
             resetModeLocked(out)
             out += TerminalPoolEvent.SyncDisabled(reason)
             out += TerminalPoolEvent.SyncEnabledChanged(false)
+        } else if (autoMasterNotice != null) {
+            // FR-26：主控离线/权限失效/移出分组后自动改选，必须给出用户可见提示
+            out += TerminalPoolEvent.Notice(
+                autoMasterNotice.first,
+                "sync_master_auto",
+                autoMasterNotice.second,
+            )
         }
         return out
     }

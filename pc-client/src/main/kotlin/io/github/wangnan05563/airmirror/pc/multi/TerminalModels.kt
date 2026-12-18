@@ -176,6 +176,30 @@ object SyncModeMessages {
     const val MASTER_AUTO_PREFIX = "主控不可用，已自动切换为 "
 }
 
+/** FR-26：主控切换结果；拒绝时带用户可见原因，成功时带新主控与原主控。 */
+sealed class SyncMasterSwitchResult {
+    abstract val master: TerminalEntry?
+    data class Ok(
+        override val master: TerminalEntry,
+        val previousMasterId: String?,
+        val notice: String,
+    ) : SyncMasterSwitchResult()
+    data class Rejected(val reason: String) : SyncMasterSwitchResult() {
+        override val master: TerminalEntry? = null
+    }
+}
+
+object SyncMasterMessages {
+    const val SYNC_OFF = "同步未开启，无法切换主控"
+    const val ALL_BROADCAST = "全广播模式不提供主控"
+    const val NOT_IN_GROUP = "该终端未加入同步组"
+    const val PAUSED = "已暂停同步的终端不能设为主控"
+    const val NOT_CONTROLLABLE = "该终端当前不可控制，无法设为主控"
+    const val ALREADY_MASTER = "该终端已是主控"
+    const val MANUAL_PREFIX = "已设 "
+    const val MANUAL_SUFFIX = " 为主控"
+}
+
 /** FR-25：单台暂停/恢复同步的结果，拒绝时带用户可见原因。 */
 sealed class SyncPauseResult {
     data class Ok(val entry: TerminalEntry, val resumed: Boolean = false) : SyncPauseResult()

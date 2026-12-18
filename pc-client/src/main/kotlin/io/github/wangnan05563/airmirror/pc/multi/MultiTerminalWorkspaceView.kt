@@ -93,7 +93,13 @@ class MultiTerminalWorkspaceView(
     /** FR-25：最近一次暂停/恢复结果与用户可见提示（拒绝原因）。 */
     var lastPauseResult: SyncPauseResult? = null
         private set
+    /** FR-26：最近一次主控切换结果（含拒绝原因与成功提示），供状态提示与测试断言。 */
+    var lastMasterSwitchResult: SyncMasterSwitchResult? = null
+        private set
     var lastSyncNotice: String? = null
+        private set
+    /** FR-26：自动改选主控时的最新提示，便于跨事件保留在主控切换语义下。 */
+    var lastMasterAutoNotice: String? = null
         private set
 
     /** 单屏 Tab 视图（FR-10 / AC-03），仅在单屏 Tab 布局时挂载并刷新。 */
@@ -112,8 +118,14 @@ class MultiTerminalWorkspaceView(
 
     private val contentPanel = JPanel(BorderLayout())
 
-    private val poolListener: (TerminalPoolEvent) -> Unit = {
+    private val poolListener: (TerminalPoolEvent) -> Unit = { event ->
         val update = Runnable {
+            if (event is TerminalPoolEvent.Notice && event.eventType == "sync_master_auto") {
+                lastMasterAutoNotice = event.message
+                lastSyncNotice = event.message
+                syncGroupPanel.noticeLabel.text = event.message
+                onSyncNotice(event.message)
+            }
             controller.sync()
             refresh()
         }
@@ -334,6 +346,28 @@ class MultiTerminalWorkspaceView(
 
     fun resumeSyncFromUi(deviceId: String): SyncPauseResult = applySyncActionResult(pool.resumeSyncDetailed(deviceId))
 
+    /** FR-26：从瓦片菜单直接切换主控；即时生效、无需确认，成功/拒绝均给出提示。 */
+    fun setMasterFromUi(deviceId: String): SyncMasterSwitchResult =
+        applyMasterSwitchResult(pool.setMasterDetailed(deviceId))
+
+    private fun applyMasterSwitchResult(result: SyncMasterSwitchResult): SyncMasterSwitchResult {
+        lastMasterSwitchResult = result
+        when (result) {
+            is SyncMasterSwitchResult.Ok -> {
+                lastSyncNotice = result.notice
+                syncGroupPanel.noticeLabel.text = result.notice
+                onSyncNotice(result.notice)
+            }
+            is SyncMasterSwitchResult.Rejected -> {
+                lastSyncNotice = result.reason
+                syncGroupPanel.noticeLabel.text = result.reason
+                onSyncNotice(result.reason)
+            }
+        }
+        refresh()
+        return result
+    }
+
     private fun applySyncActionResult(result: SyncPauseResult): SyncPauseResult {
         lastPauseResult = result
         when (result) {
@@ -436,7 +470,7 @@ class MultiTerminalWorkspaceView(
                 addSeparator()
                 add(JMenuItem("设为主控").apply {
                     name = "tile-menu-set-master-$deviceId"
-                    addActionListener { pool.setMaster(deviceId) }
+                    addActionListener { setMasterFromUi(deviceId) }
                 })
             }
             // FR-25：暂停/恢复该台同步（暂停后保留会话、画面、授权与组内位置）
