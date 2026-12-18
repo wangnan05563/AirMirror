@@ -17,7 +17,7 @@
       --primary-soft: #eff6ff;
       --text: #172033;
       --muted: #64748b;
-      --subtle: #94a3b8;
+      --subtle: #5f6f86;  /* 原 #94a3b8 对白底对比度不足，改为可访问弱化色（对白底 ≥5:1） */
       --border: #e2e8f0;
       --success: #15803d;
       --success-soft: #f0fdf4;
@@ -106,25 +106,26 @@
     .btn-danger:hover:not(:disabled) { background: var(--danger-soft); border-color: #fca5a5; }
     .btn-ghost { border-color: transparent; background: transparent; color: var(--muted); }
     .btn-ghost:hover:not(:disabled) { color: var(--text); background: #f1f5f9; border-color: transparent; }
-    .btn-sm { min-height: 30px; padding: 4px 10px; font-size: 12px; border-radius: 8px; }
+    .btn-sm { min-height: 36px; padding: 5px 11px; font-size: 12.5px; border-radius: 8px; }
+    .btn.btn-primary, .btn.btn-danger { min-height: 38px; }
     .icon-btn {
-      width: 28px; height: 28px; padding: 0; flex: none;
+      width: 36px; height: 36px; padding: 0; flex: none;
       display: grid; place-items: center;
-      border: 0; border-radius: 7px; background: transparent; color: var(--muted);
+      border: 0; border-radius: 8px; background: transparent; color: var(--muted);
     }
     .icon-btn:hover { color: var(--text); background: #f1f5f9; }
-    .link-btn { border: 0; background: transparent; color: var(--muted); font-size: 11px; padding: 2px 5px; border-radius: 5px; }
+    .link-btn { display: inline-flex; align-items: center; min-height: 36px; border: 0; background: transparent; color: var(--muted); font-size: 12px; padding: 6px 8px; border-radius: 6px; }
     .link-btn:hover { color: var(--text); background: #f1f5f9; }
 
     .seg { display: inline-flex; padding: 3px; gap: 2px; background: #f1f5f9; border-radius: 10px; }
     .seg button {
       display: inline-flex; align-items: center; gap: 5px;
-      border: 0; background: transparent; padding: 6px 10px; min-height: 30px;
+      border: 0; background: transparent; padding: 7px 11px; min-height: 36px;
       border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap;
     }
-    .seg button:hover { color: var(--text); }
+    .seg button:hover:not(:disabled) { color: var(--text); }
     .seg button[aria-pressed="true"] { background: var(--card); color: var(--primary); box-shadow: 0 1px 3px rgba(15, 23, 42, .12); }
-    .seg button:disabled { opacity: .45; }
+    .seg button:disabled { opacity: .45; cursor: not-allowed; }
 
     .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--subtle); }
     .dot.ok { background: var(--success); }
@@ -133,8 +134,8 @@
 
     .badge {
       display: inline-flex; align-items: center; flex: none;
-      font-size: 10px; font-weight: 700; line-height: 1; padding: 3px 5px;
-      border-radius: 5px; white-space: nowrap; border: 1px solid transparent;
+      font-size: 12px; font-weight: 700; line-height: 1.1; padding: 2px 6px;
+      border-radius: 999px; white-space: nowrap; border: 1px solid transparent;
     }
     .badge-master { color: #92400e; background: #fef3c7; border-color: #fde68a; }
     .badge-sync { color: var(--primary); background: var(--primary-soft); border-color: #bfdbfe; }
@@ -158,16 +159,17 @@
     .tb-label { font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; }
     .tb-spacer { flex: 1 1 auto; }
     .pager { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-    .pager button { width: 26px; height: 26px; padding: 0; border-radius: 8px; border: 1px solid var(--border); background: #fff; display: grid; place-items: center; }
+    .pager button { width: 36px; height: 36px; padding: 0; border-radius: 8px; border: 1px solid var(--border); background: #fff; display: grid; place-items: center; }
     .pager button:hover:not(:disabled) { background: #f8fafc; }
 
     .sync-toggle {
-      display: inline-flex; align-items: center; gap: 8px; min-height: 36px;
+      display: inline-flex; align-items: center; gap: 8px; min-height: 38px;
       padding: 5px 11px 5px 6px; border: 1px solid var(--border); border-radius: 999px;
       background: #fff; font-size: 13px; font-weight: 600; white-space: nowrap;
       transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
     }
-    .sync-toggle:hover { border-color: #cbd5e1; }
+    .sync-toggle:hover:not(:disabled) { border-color: #cbd5e1; }
+    .sync-toggle:disabled:hover { border-color: var(--border); }
     .sync-toggle .switch { position: relative; width: 38px; height: 22px; border-radius: 11px; background: #cbd5e1; flex: none; transition: background 200ms ease; }
     .sync-toggle .switch::after {
       content: ""; position: absolute; left: 2px; top: 2px; width: 18px; height: 18px; border-radius: 50%;
@@ -188,8 +190,12 @@
     }
     .sync-bar b { color: #1e3a8a; }
     .sync-bar .pulse-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 4px rgba(37, 99, 235, .15); animation: pulse 1.6s ease-in-out infinite; flex: none; }
-    .sync-bar .hint { color: #3b82f6; font-size: 12px; }
+    .sync-bar .hint { color: #1d4ed8; font-size: 12px; }
     .sync-bar .grow { flex: 1 1 auto; }
+    .sync-bar.is-paused { color: #92400e; background: linear-gradient(90deg, #fffbeb, #fffdf7); border-color: #fde68a; }
+    .sync-bar.is-paused b { color: #78350f; }
+    .sync-bar.is-paused .pulse-dot { background: var(--warning); box-shadow: 0 0 0 4px rgba(180, 83, 9, .14); animation: none; }
+    .sync-bar.is-paused .hint { color: #92400e; }
     @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 3px rgba(37, 99, 235, .12); } 50% { box-shadow: 0 0 0 6px rgba(37, 99, 235, .05); } }
 
     /* ---------- 主区域 ---------- */
@@ -201,8 +207,8 @@
     .sidebar { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 150px; }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow); padding: 14px; }
     .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; font-size: 14px; font-weight: 700; }
-    .card-head .pill { font-size: 11px; font-weight: 600; color: var(--primary); background: var(--primary-soft); border: 1px solid #dbeafe; border-radius: 999px; padding: 1px 8px; font-variant-numeric: tabular-nums; }
-    .hint { margin: 0 0 8px; color: var(--muted); font-size: 11.5px; line-height: 1.55; }
+    .card-head .pill { font-size: 12px; font-weight: 600; color: var(--primary); background: var(--primary-soft); border: 1px solid #dbeafe; border-radius: 999px; padding: 2px 9px; font-variant-numeric: tabular-nums; }
+    .hint { margin: 0 0 8px; color: var(--muted); font-size: 12px; line-height: 1.55; }
 
     /* ---------- 网格与瓦片 ---------- */
     .grid { display: grid; gap: 14px; width: 100%; margin: 0 auto; justify-content: center; }
@@ -213,7 +219,7 @@
     .tile {
       position: relative; min-width: 0;
       display: flex; flex-direction: column; gap: 6px;
-      padding: 8px; border: 2px solid transparent; border-radius: 14px;
+      padding: 8px; border: 2px solid transparent; border-radius: 12px;
       background: var(--card); box-shadow: var(--shadow);
       transition: border-color 160ms ease, box-shadow 160ms ease, opacity 160ms ease;
     }
@@ -221,13 +227,14 @@
     .tile.focused { box-shadow: 0 0 0 3px rgba(37, 99, 235, .2), var(--shadow); }
     .tile.offline { opacity: .82; }
     .tile.flash { border-color: var(--primary); box-shadow: 0 0 0 4px rgba(37, 99, 235, .24), var(--shadow); }
+    .tile.paused .screen-inner, .phone.paused .screen-inner { filter: saturate(.55) brightness(.95); }
     .tile.shake, .single-stage.shake { animation: shake .32s ease; }
     @keyframes shake { 10%, 90% { transform: translateX(-1px); } 20%, 80% { transform: translateX(2px); } 30%, 50%, 70% { transform: translateX(-3px); } 40%, 60% { transform: translateX(3px); } }
 
-    .tile-head { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 28px; padding: 0 2px; }
+    .tile-head { display: flex; align-items: center; gap: 4px; min-width: 0; min-height: 36px; padding: 0 0 0 2px; }
     .tile-name { min-width: 0; font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .badges { display: flex; align-items: center; gap: 4px; margin-left: auto; flex: none; }
-    .tile-head .icon-btn { width: 26px; height: 26px; }
+    .badges { display: flex; align-items: center; gap: 3px; margin-left: auto; flex: none; }
+    .tile-head .icon-btn { width: 36px; height: 36px; }
 
     .phone { position: relative; padding: 5px; border-radius: 18px; background: #0b1220; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06), 0 4px 14px rgba(15, 23, 42, .18); }
     .screen {
@@ -235,28 +242,29 @@
       touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair;
       container-type: inline-size;
     }
-    .screen-inner { position: absolute; inset: 0; }
+    .screen-inner { position: absolute; inset: 0; transition: filter 160ms ease; }
     .fx-layer { position: absolute; inset: 0; z-index: 5; pointer-events: none; overflow: hidden; }
+    .screen:focus-visible { box-shadow: 0 0 0 3px rgba(37, 99, 235, .55); z-index: 2; }
 
-    .tile-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 16px; padding: 0 3px; font-size: 10.5px; color: var(--subtle); white-space: nowrap; }
+    .tile-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 18px; padding: 0 3px; font-size: 12px; color: var(--subtle); white-space: nowrap; }
     .tile-foot .role-hint { color: var(--muted); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 
     .tile-empty {
-      min-height: 200px; border: 1.5px dashed #cbd5e1; border-radius: 14px; background: rgba(255, 255, 255, .55);
+      min-height: 200px; align-self: stretch; border: 1.5px dashed #cbd5e1; border-radius: 12px; background: rgba(255, 255, 255, .55);
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
       color: var(--muted); font-size: 13px; font-weight: 600;
       transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
     }
     .tile-empty:hover { border-color: #93c5fd; color: var(--primary); background: var(--primary-soft); }
-    .tile-empty span { font-size: 11px; font-weight: 400; color: var(--subtle); }
+    .tile-empty span { font-size: 12px; font-weight: 400; color: var(--subtle); }
 
     /* 瓦片「⋯」菜单 */
     .tile-menu {
-      position: absolute; top: 40px; right: 8px; z-index: 25; min-width: 158px; padding: 4px;
+      position: absolute; top: 46px; right: 8px; z-index: 25; min-width: 168px; padding: 4px;
       background: #fff; border: 1px solid var(--border); border-radius: 10px;
       box-shadow: 0 12px 30px rgba(15, 23, 42, .16);
     }
-    .tile-menu button { display: flex; align-items: center; width: 100%; padding: 7px 9px; border: 0; border-radius: 7px; background: transparent; font-size: 12px; font-weight: 600; text-align: left; }
+    .tile-menu button { display: flex; align-items: center; justify-content: flex-start; width: 100%; min-height: 36px; padding: 8px 10px; border: 0; border-radius: 7px; background: transparent; font-size: 12.5px; font-weight: 600; text-align: left; }
     .tile-menu button:hover:not(:disabled) { background: #f1f5f9; }
     .tile-menu button.danger { color: var(--danger); }
     .tile-menu hr { border: 0; border-top: 1px solid var(--border); margin: 4px 2px; }
@@ -267,7 +275,7 @@
     .tab { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 7px 10px; border: 1px solid transparent; border-radius: 9px; background: transparent; font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; }
     .tab:hover { color: var(--text); background: #f8fafc; }
     .tab.active { color: var(--primary); background: var(--primary-soft); border-color: #bfdbfe; }
-    .tab-badge { font-size: 10px; font-weight: 700; line-height: 1; padding: 2px 4px; border-radius: 5px; color: #92400e; background: #fef3c7; border: 1px solid #fde68a; }
+    .tab-badge { font-size: 12px; font-weight: 700; line-height: 1.1; padding: 2px 6px; border-radius: 999px; color: #92400e; background: #fef3c7; border: 1px solid #fde68a; }
     .tab-badge.paused { color: var(--muted); background: #f1f5f9; border-color: var(--border); }
     .single-stage { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 18px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow); }
     .single-stage .phone { width: min(100%, 330px); }
@@ -309,6 +317,7 @@
       animation: ripple .62s ease-out forwards;
     }
     .ripple.long { border-color: #fde68a; background: rgba(245, 158, 11, .42); box-shadow: 0 0 0 5px rgba(245, 158, 11, .22); }
+    .ripple.scroll { border-color: #93c5fd; background: rgba(37, 99, 235, .22); box-shadow: 0 0 0 5px rgba(37, 99, 235, .14); }
     @keyframes ripple { 0% { transform: scale(.35); opacity: 1; } 70% { opacity: .85; } 100% { transform: scale(1.75); opacity: 0; } }
     .swipe-line {
       position: absolute; height: 3px; border-radius: 2px; transform-origin: 0 50%;
@@ -320,6 +329,11 @@
     @keyframes swipe { 0% { opacity: .25; clip-path: inset(0 100% 0 0); } 35% { opacity: 1; clip-path: inset(0 0 0 0); } 100% { opacity: 0; clip-path: inset(0 0 0 0); } }
     .swipe-head { position: absolute; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 10px rgba(96, 165, 250, 1); animation: swipeHead .5s ease-out forwards; }
     @keyframes swipeHead { 0% { opacity: .4; transform: scale(.6); } 60% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.2); } }
+    .live-dot {
+      position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%;
+      background: #fff; box-shadow: 0 0 0 4px rgba(37, 99, 235, .55), 0 0 12px rgba(96, 165, 250, 1);
+      pointer-events: none;
+    }
 
     /* 签到成功覆盖层 */
     .checkin-layer {
@@ -336,36 +350,38 @@
     .checkin-layer.show .checkin-card { transform: scale(1); }
     .checkin-badge { width: 13cqw; height: 13cqw; margin: 0 auto 2cqw; display: grid; place-items: center; border-radius: 50%; color: #fff; background: var(--success); }
     .checkin-badge .ic { width: 7cqw; height: 7cqw; stroke-width: 2.6; }
-    .checkin-card strong { display: block; font-size: 4.7cqw; }
-    .checkin-card span { display: block; margin-top: .8cqw; font-size: 3cqw; color: var(--muted); }
+    .checkin-card strong { display: block; font-size: clamp(14px, 4.7cqw, 20px); }
+    .checkin-card span { display: block; margin-top: .8cqw; font-size: clamp(12px, 3cqw, 14px); color: var(--muted); }
 
     /* 离线 / 只读状态覆盖层 */
     .state-overlay {
       position: absolute; inset: 0; z-index: 7; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.8cqw;
       padding: 5cqw; text-align: center; color: #fff; background: rgba(15, 23, 42, .8); backdrop-filter: blur(2px);
     }
-    .state-overlay strong { font-size: 4.7cqw; }
-    .state-overlay span { font-size: 3.3cqw; line-height: 1.45; color: #cbd5e1; }
-    .state-overlay .btn { margin-top: 1.6cqw; min-height: 28px; padding: 4px 10px; font-size: 11px; color: var(--text); background: #fff; }
+    .state-overlay strong { font-size: clamp(14px, 4.7cqw, 18px); }
+    .state-overlay span { font-size: clamp(12px, 3.3cqw, 14px); line-height: 1.45; color: #cbd5e1; }
+    .state-overlay .btn { margin-top: 1.6cqw; min-height: 36px; padding: 6px 12px; font-size: 12px; color: var(--text); background: #fff; }
     .state-overlay .btn-primary { color: #fff; background: var(--primary); border-color: var(--primary); }
     .state-overlay .btn-primary:hover:not(:disabled) { color: #fff; background: var(--primary-hover); border-color: var(--primary-hover); }
 
     /* ---------- 侧栏 ---------- */
     .sync-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-    .sync-item { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 5px 6px; border-radius: 8px; font-size: 12.5px; }
+    .sync-item { display: flex; align-items: center; gap: 4px; min-width: 0; padding: 2px 2px; border-radius: 8px; font-size: 13px; }
     .sync-item:hover { background: #f8fafc; }
-    .sync-item input[type="checkbox"] { width: 15px; height: 15px; flex: none; accent-color: var(--primary); cursor: pointer; }
+    .check-wrap { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; flex: none; cursor: pointer; border-radius: 8px; }
+    .check-wrap:hover { background: #f1f5f9; }
+    .sync-item input[type="checkbox"] { width: 18px; height: 18px; flex: none; accent-color: var(--primary); cursor: pointer; margin: 0; }
     .sync-item input[type="checkbox"]:disabled { cursor: not-allowed; opacity: .4; }
-    .sync-name { flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; font-size: 12.5px; font-weight: 600; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sync-name { flex: 1; min-width: 0; min-height: 36px; padding: 6px 2px; border: 0; background: transparent; font-size: 13px; font-weight: 600; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 6px; }
     .sync-name:hover { color: var(--primary); }
-    .mini-state { font-size: 10.5px; color: var(--subtle); white-space: nowrap; }
-    .mini-btn { width: 24px; height: 24px; padding: 0; flex: none; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 6px; background: #fff; color: var(--muted); font-size: 10px; line-height: 1; }
+    .mini-state { font-size: 12px; color: var(--subtle); white-space: nowrap; }
+    .mini-btn { width: 36px; height: 36px; padding: 0; flex: none; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 8px; background: #fff; color: var(--muted); font-size: 12px; line-height: 1; }
     .mini-btn:hover:not(:disabled) { background: #f1f5f9; color: var(--text); }
 
     .log-list { list-style: none; margin: 0; padding: 0; max-height: 236px; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
-    .log-item { display: flex; align-items: flex-start; gap: 5px; font-size: 11.5px; line-height: 1.45; color: #334155; }
+    .log-item { display: flex; align-items: flex-start; gap: 5px; font-size: 12px; line-height: 1.5; color: #334155; }
     .log-item time { flex: none; color: var(--subtle); font-variant-numeric: tabular-nums; }
-    .log-tag { flex: none; font-weight: 700; line-height: 1.45; }
+    .log-tag { flex: none; font-weight: 700; line-height: 1.5; }
     .log-item.ok .log-tag { color: var(--success); }
     .log-item.warn .log-tag { color: var(--warning); }
     .log-item.info .log-tag { color: var(--primary); }
@@ -373,7 +389,7 @@
 
     /* ---------- Toast ---------- */
     .toast-host { position: fixed; right: 20px; bottom: 20px; z-index: 80; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
-    .toast { max-width: 380px; padding: 10px 14px; border-radius: 10px; background: #0f172a; color: #fff; font-size: 12.5px; font-weight: 500; line-height: 1.45; box-shadow: 0 10px 28px rgba(15, 23, 42, .25); animation: toastIn .2s ease-out; }
+    .toast { max-width: 380px; padding: 10px 14px; border-radius: 10px; background: #0f172a; color: #fff; font-size: 13px; font-weight: 500; line-height: 1.45; box-shadow: 0 10px 28px rgba(15, 23, 42, .25); animation: toastIn .2s ease-out; }
     .toast.success { background: #14532d; }
     .toast.warn { background: #78350f; }
     @keyframes toastIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
@@ -384,23 +400,27 @@
     .modal-card { position: relative; width: min(100%, 468px); max-height: 88vh; overflow: auto; padding: 18px; background: #fff; border-radius: 16px; box-shadow: 0 24px 70px rgba(15, 23, 42, .3); }
     .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
     .modal-head h2 { margin: 0; font-size: 17px; }
-    .modal-desc { margin: 0 0 10px; color: var(--muted); font-size: 12.5px; line-height: 1.6; }
+    .modal-desc { margin: 0 0 10px; color: var(--muted); font-size: 13px; line-height: 1.6; }
     .modal-targets { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-    .modal-targets label { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border: 1px solid var(--border); border-radius: 9px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+    .modal-targets label { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 9px; font-size: 13px; font-weight: 600; cursor: pointer; }
     .modal-targets label:hover { background: #f8fafc; }
     .modal-targets label.disabled { opacity: .55; cursor: not-allowed; background: #f8fafc; }
-    .modal-targets input { width: 15px; height: 15px; accent-color: var(--primary); flex: none; }
+    .modal-targets input { width: 18px; height: 18px; accent-color: var(--primary); flex: none; }
     .modal-targets .mini-state { margin-left: auto; font-weight: 400; }
-    .modal-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 6px; }
-    .modal-count { margin-right: auto; color: var(--muted); font-size: 12px; }
+    .modal-option { display: flex; align-items: center; gap: 8px; min-height: 38px; margin: 0 0 8px; padding: 7px 10px; border: 1px dashed #cbd5e1; border-radius: 9px; font-size: 12.5px; color: var(--muted); cursor: pointer; }
+    .modal-option input { width: 18px; height: 18px; accent-color: var(--primary); flex: none; }
+    .modal-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+    .modal-count { margin-right: auto; color: var(--muted); font-size: 12.5px; }
     .progress { height: 7px; margin: 8px 0 12px; border-radius: 4px; background: #e2e8f0; overflow: hidden; }
     .progress i { display: block; height: 100%; border-radius: 4px; background: var(--primary); transition: width 200ms ease; }
     .batch-rows { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 300px; overflow: auto; }
-    .batch-row { display: flex; align-items: center; gap: 8px; padding: 6px 9px; border-radius: 8px; background: #f8fafc; font-size: 12.5px; font-weight: 600; }
-    .batch-row .b-reason { font-weight: 400; color: var(--muted); font-size: 11.5px; }
-    .batch-row .bstate { margin-left: auto; font-size: 11.5px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+    .batch-row { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 9px; border-radius: 8px; background: #f8fafc; font-size: 13px; font-weight: 600; }
+    .batch-row .b-reason { font-weight: 400; color: var(--muted); font-size: 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .batch-row .bstate { margin-left: auto; font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; }
     .batch-row.success .bstate { color: var(--success); }
     .batch-row.failed .bstate { color: var(--danger); }
+    .batch-row.unauthorized .bstate { color: var(--warning); }
+    .batch-row.cancelled .bstate { color: var(--muted); }
     .batch-row.running .bstate { color: var(--primary); }
 
     /* ---------- 响应式 ---------- */
@@ -482,8 +502,8 @@
         <span class="tb-label">布局</span>
         <div class="seg" id="layoutSeg" role="group" aria-label="布局切换">
           <button type="button" data-action="set-layout" data-layout="tab" aria-pressed="false" title="单屏 Tab（Alt+L 切换布局）">单屏 Tab</button>
-          <button type="button" data-action="set-layout" data-layout="grid4" aria-pressed="false" title="2×2 网格（每页 4 台）">2×2</button>
-          <button type="button" data-action="set-layout" data-layout="grid9" aria-pressed="false" title="3×3 网格（每页 9 台）">3×3</button>
+          <button type="button" data-action="set-layout" data-layout="grid4" aria-pressed="false" title="2×2 网格（每页 4 台，超过 4 台显示分页器）">2×2</button>
+          <button type="button" data-action="set-layout" data-layout="grid9" aria-pressed="false" title="3×3 网格（每页 9 台，超过 9 台显示分页器）">3×3</button>
         </div>
         <div class="pager" id="pager" hidden>
           <button type="button" data-action="page-prev" id="pagerPrev" aria-label="上一页">◀</button>
@@ -495,8 +515,8 @@
       <div class="tb-group">
         <span class="tb-label">同步模式</span>
         <div class="seg" id="modeSeg" role="group" aria-label="同步模式">
-          <button type="button" data-action="set-mode" data-mode="master" aria-pressed="true">主从模式</button>
-          <button type="button" data-action="set-mode" data-mode="broadcast" aria-pressed="false">全广播模式</button>
+          <button type="button" data-action="set-mode" data-mode="master" aria-pressed="true" title="开启同步操作后可切换模式">主从模式</button>
+          <button type="button" data-action="set-mode" data-mode="broadcast" aria-pressed="false" title="开启同步操作后可切换模式">全广播模式</button>
         </div>
       </div>
 
@@ -518,20 +538,20 @@
       <button type="button" class="btn btn-soft" id="btnBatchCheckin" data-action="open-batch">
         <svg class="ic ic-sm"><use href="#i-calendar"></use></svg>批量签到
       </button>
-      <button type="button" class="btn btn-danger" data-action="stop-all" title="停止同步并释放全部终端手势">
+      <button type="button" class="btn btn-danger" data-action="stop-all" title="停止广播、释放全部手势并结束全部控制会话（被控端回到只读）">
         <svg class="ic ic-sm"><use href="#i-stop"></use></svg>全部停止
       </button>
     </div>
 
     <div class="sync-bar" id="syncBar" hidden role="status" aria-live="polite">
       <span class="pulse-dot" aria-hidden="true"></span>
-      <strong>同步中</strong>
+      <strong id="syncBarTitle">同步中</strong>
       <span>· 共 <b id="syncBarCount">0</b> 台</span>
       <span>· <span id="syncBarMode">主从模式</span></span>
       <span id="syncBarMasterWrap">· 主控：<b id="syncBarMaster">—</b></span>
       <span class="hint" id="syncBarHint"></span>
       <span class="grow"></span>
-      <button type="button" class="btn btn-sm btn-danger" data-action="stop-all">
+      <button type="button" class="btn btn-sm btn-danger" data-action="stop-sync" title="仅关闭同步广播，保留控制授权与同步组勾选">
         <svg class="ic ic-sm"><use href="#i-stop"></use></svg>停止同步
       </button>
     </div>
@@ -544,12 +564,13 @@
       <div class="tab-view" id="tabView" hidden>
         <div class="tab-list" id="tabList" role="tablist" aria-label="终端切换"></div>
         <div class="single-stage">
-          <div id="singleHost"></div>
-          <p class="single-note">在画面上单击 / 拖动 / 长按即可操作；同步开启时按当前模式广播给同步组成员。</p>
+          <div id="singleHost" role="tabpanel"></div>
+          <p class="single-note">在画面上单击 / 拖动 / 长按 / 滚轮即可操作；同步开启时按当前模式广播给同步组成员，暂停/未入组终端仅本机执行不广播。</p>
           <div class="single-actions">
             <button type="button" class="btn btn-sm" data-action="global-nav" data-nav="back">返回 Back</button>
             <button type="button" class="btn btn-sm" data-action="global-nav" data-nav="home">主页 Home</button>
             <button type="button" class="btn btn-sm" data-action="global-nav" data-nav="recents">最近任务 Recents</button>
+            <button type="button" class="btn btn-sm" data-action="cycle-quality" id="btnQuality" title="切换单屏画质档位（演示占位）">画质：自动</button>
           </div>
         </div>
       </div>
@@ -590,6 +611,9 @@
      * ============================================================ */
     const VIDEO_COUNT = 6;
     const MAX_SYNC = 9;
+    const QUALITY_ORDER = ['auto', 'hd', 'smooth'];
+    const QUALITY_LABELS = { auto: '自动', hd: '高清 1080p', smooth: '流畅 480p' };
+    const NAV_LABELS = { back: 'BACK', home: 'HOME', recents: 'RECENTS' };
     const VIDEO_TITLES = [
       '3 分钟看懂多屏协同',
       '今日热点 · 演示内容 A',
@@ -632,20 +656,21 @@
         };
       });
       return {
-        layout: 'grid9',                 // tab（单屏 Tab） | grid4（2×2） | grid9（3×3）
-        page: 0,                         // 2×2 分页
+        layout: 'grid9',                 // tab（单屏 Tab） | grid4（2×2） | grid9（3×3）；Demo 为同屏展示 6 台默认 3×3（见 PRD §4.7.6）
+        page: 0,                         // 网格分页（每页 4 台 / 9 台）
         activeTab: 'd1',                 // 单屏 Tab 当前设备
         focusedId: 'd1',                 // 网格聚焦设备
+        singleQuality: 'auto',           // 单屏画质：auto / hd / smooth
         devices,
         order: DEVICE_SEED.map(s => s.id),
         sync: {
           enabled: false,
           mode: 'master',                // master（主从） | broadcast（全广播）
           masterId: 'd1',
-          members: DEVICE_SEED.map(s => s.id),
+          members: DEVICE_SEED.map(s => s.id), // Demo 演示便利：初始预勾选 6 台
           paused: []
         },
-        batch: { running: false, items: [] },
+        batch: { running: false, items: [], cancelRequested: false, simulateFailId: null },
         modal: null
       };
     }
@@ -655,6 +680,9 @@
     let activeGesture = null;   // 当前进行中的指针手势（一次只允许一个手势源）
     let openMenuId = null;      // 当前展开的瓦片菜单
     let modalSelection = [];    // 批量签到确认面板中勾选的终端
+    let lastWheelAt = 0;        // 滚轮事件节流时间戳
+    let modalWasOpen = false;   // 弹窗打开状态（用于关闭后归还焦点）
+    let prevFocusBeforeModal = null;
 
     /* ============================================================
      * 3. 工具函数
@@ -671,6 +699,23 @@
     function isMember(id) { return state.sync.members.includes(id); }
     function isPaused(id) { return state.sync.paused.includes(id); }
     function currentMaster() { return state.devices[state.sync.masterId] || null; }
+    function activeMemberIds() {
+      return state.sync.members.filter(id => deviceState(state.devices[id]) === 'active');
+    }
+    function availableBroadcastIds() {
+      return state.sync.members.filter(id => deviceState(state.devices[id]) === 'active' && !isPaused(id));
+    }
+    /** 选取主控：优先排序首个未暂停的可用成员；若全部暂停则恢复首个可用成员 */
+    function pickAvailableMaster() {
+      const unpaused = availableBroadcastIds();
+      if (unpaused.length) return unpaused[0];
+      const active = activeMemberIds();
+      if (active.length) {
+        state.sync.paused = state.sync.paused.filter(x => x !== active[0]);
+        return active[0];
+      }
+      return null;
+    }
     function escapeHtml(str) {
       return String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
@@ -750,7 +795,7 @@
           <button type="button" class="btn btn-primary" data-action="request-control" data-id="${d.id}">请求控制（演示）</button>
         </div>`;
       }
-      return `<div class="screen" data-screen="${d.id}" aria-label="${d.name} 模拟屏幕">
+      return `<div class="screen" data-screen="${d.id}" tabindex="0" role="group" aria-label="${d.name} 模拟屏幕，按 Enter 点击；手势可使用工具栏模拟按钮">
         <div class="screen-inner">${screenInnerHTML(d)}</div>
         <div class="fx-layer" aria-hidden="true"></div>
         <div class="checkin-layer${d.checkedIn ? ' show' : ''}" aria-hidden="${d.checkedIn ? 'false' : 'true'}">
@@ -783,12 +828,31 @@
     /* ============================================================
      * 5. 视图渲染：工具栏 / 同步状态条 / 网格 / 单屏 Tab / 侧栏
      * ============================================================ */
+    function captureFocusSpec() {
+      const el = document.activeElement;
+      if (!el || el === document.body) return null;
+      if (el.id) return { id: el.id };
+      if (el.dataset && el.dataset.syncCheck !== undefined && el.dataset.id) return { syncCheck: true, id: el.dataset.id };
+      if (el.dataset && el.dataset.action && el.dataset.action !== 'switch-tab' && el.dataset.id) return { action: el.dataset.action, id: el.dataset.id };
+      return null;
+    }
+    function restoreFocusSpec(spec) {
+      if (!spec) return;
+      let el = null;
+      if (spec.syncCheck) el = document.querySelector(`[data-sync-check][data-id="${spec.id}"]`);
+      else if (spec.action) el = document.querySelector(`[data-action="${spec.action}"][data-id="${spec.id}"]`);
+      else if (spec.id) el = document.getElementById(spec.id);
+      if (el && !el.disabled) el.focus({ preventScroll: true });
+    }
+
     function render() {
+      const focusSpec = captureFocusSpec();
       updateTopbar();
       updateToolbar();
       updateSyncBar();
       renderWorkspace();
       renderSidebar();
+      restoreFocusSpec(focusSpec);
     }
 
     function updateTopbar() {
@@ -800,12 +864,24 @@
 
     function updateToolbar() {
       $$('#layoutSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.layout === state.layout)));
-      $$('#modeSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === state.sync.mode)));
+      const modeLocked = !state.sync.enabled || state.batch.running;
+      $$('#modeSeg button').forEach(b => {
+        b.setAttribute('aria-pressed', String(b.dataset.mode === state.sync.mode));
+        b.disabled = modeLocked;
+        b.title = !state.sync.enabled ? '开启同步操作后可切换模式' : state.batch.running ? '批量任务执行中不可切换模式' : '';
+      });
       const toggle = $('#btnSyncToggle');
       toggle.setAttribute('aria-checked', String(state.sync.enabled));
       $('#syncToggleState').textContent = state.sync.enabled ? '已开启' : '已关闭';
-      const pages = Math.ceil(state.order.length / 4);
-      $('#pager').hidden = !(state.layout === 'grid4' && pages > 1);
+      const validCount = activeMemberIds().length;
+      const toggleDisabled = !state.sync.enabled && (state.batch.running || validCount < 2);
+      toggle.disabled = toggleDisabled;
+      toggle.title = toggleDisabled
+        ? (state.batch.running ? '批量任务执行中，请稍候（Alt+S）' : `至少选择 2 台已授权终端才能开启同步（当前 ${validCount} 台）`)
+        : '开启/关闭同步操作（Alt+S）';
+      const perPage = state.layout === 'grid4' ? 4 : 9;
+      const pages = Math.max(1, Math.ceil(state.order.length / perPage));
+      $('#pager').hidden = state.layout === 'tab' || pages <= 1;
       $('#pagerInfo').textContent = `${Math.min(state.page + 1, pages)} / ${pages}`;
       $('#pagerPrev').disabled = state.page <= 0;
       $('#pagerNext').disabled = state.page >= pages - 1;
@@ -814,8 +890,11 @@
 
     function updateSyncBar() {
       const bar = $('#syncBar');
-      if (!state.sync.enabled) { bar.hidden = true; return; }
+      if (!state.sync.enabled) { bar.hidden = true; bar.classList.remove('is-paused'); return; }
       bar.hidden = false;
+      const batchPaused = state.batch.running;
+      bar.classList.toggle('is-paused', batchPaused);
+      $('#syncBarTitle').textContent = batchPaused ? '已暂停（批量签到中）' : '同步中';
       const memberCount = state.sync.members.length;
       const master = currentMaster();
       const isMasterMode = state.sync.mode === 'master';
@@ -824,10 +903,15 @@
       $('#syncBarMode').textContent = isMasterMode ? '主从模式' : '全广播模式';
       $('#syncBarMasterWrap').hidden = !isMasterMode;
       $('#syncBarMaster').textContent = master ? master.name : '—';
-      let hint = isMasterMode
-        ? `在主控「${master ? master.name : '—'}」画面上点击、拖动或滚动，组内 ${memberCount} 台会同步执行`
-        : `在任意成员终端上操作，其他组成员同步执行`;
-      if (pausedCount > 0) hint += ` · 已暂停 ${pausedCount} 台`;
+      let hint;
+      if (batchPaused) {
+        hint = '批量签到进行中，手势广播已暂停，任务结束后自动恢复';
+      } else {
+        hint = isMasterMode
+          ? `在主控「${master ? master.name : '—'}」画面上点击、拖动或滚动，组内可用成员同步执行`
+          : '在任意可用成员终端上操作，其他可用成员同步执行';
+        if (pausedCount > 0) hint += ` · 已暂停 ${pausedCount} 台（仅本机可操作）`;
+      }
       $('#syncBarHint').textContent = `· ${hint}`;
     }
 
@@ -850,18 +934,19 @@
     }
 
     function renderTabs() {
-      $('#tabList').innerHTML = state.order.map(id => {
+      const syncOn = state.sync.enabled;
+      $('#tabList').innerHTML = state.order.map((id, idx) => {
         const d = state.devices[id];
         const st = deviceState(d);
         const active = id === state.activeTab;
-        const master = isMember(id) && id === state.sync.masterId && state.sync.mode === 'master';
-        const paused = isMember(id) && isPaused(id);
+        const master = syncOn && isMember(id) && id === state.sync.masterId && state.sync.mode === 'master';
+        const paused = syncOn && isMember(id) && isPaused(id);
         let badge = '';
         if (master) badge = '<span class="tab-badge">主控</span>';
         else if (paused) badge = '<span class="tab-badge paused">已暂停</span>';
         else if (st === 'offline') badge = '<span class="tab-badge paused">离线</span>';
         else if (st === 'readonly') badge = '<span class="tab-badge paused">只读</span>';
-        return `<button type="button" class="tab${active ? ' active' : ''}" role="tab" aria-selected="${active}" data-action="switch-tab" data-id="${id}">
+        return `<button type="button" class="tab${active ? ' active' : ''}" role="tab" id="tab-${id}" aria-selected="${active}" aria-controls="singleHost" tabindex="${active ? '0' : '-1'}" data-action="switch-tab" data-id="${id}" title="${d.name}（Alt+${idx + 1}）">
           <span class="dot ${st === 'active' ? 'ok' : st === 'readonly' ? 'warn' : 'err'}"></span>
           <span>${d.name}</span>${badge}
         </button>`;
@@ -873,42 +958,56 @@
       if (!d) return;
       const st = deviceState(d);
       const stTxt = st === 'active' ? '可控制' : st === 'readonly' ? '只读 · 未授权控制' : '已离线';
-      let roleTxt = '未加入同步组';
-      if (isMember(d.id)) {
-        if (isPaused(d.id)) roleTxt = '已暂停同步';
-        else if (state.sync.mode === 'master') roleTxt = d.id === state.sync.masterId ? '主控' : '从控';
+      const syncOn = state.sync.enabled;
+      const paused = syncOn && isMember(d.id) && isPaused(d.id);
+      let roleTxt = '';
+      if (syncOn) {
+        if (!isMember(d.id)) roleTxt = '未加入同步组 · 仅本机可操作';
+        else if (paused) roleTxt = '已暂停同步 · 仅本机可操作';
+        else if (state.sync.mode === 'master') roleTxt = d.id === state.sync.masterId ? '主控' : '从控 · 由主控操作';
         else roleTxt = '同步成员（全广播）';
       }
-      $('#singleHost').innerHTML = `<div class="phone">${screenHTML(d)}</div>
+      $('#singleHost').innerHTML = `<div class="phone${paused ? ' paused' : ''}">${screenHTML(d)}</div>
         <div class="single-meta">
           <span class="dot ${st === 'active' ? 'ok' : st === 'readonly' ? 'warn' : 'err'}"></span>
-          <span>${d.name} · ${d.model}</span><span>·</span><span>${stTxt}</span><span>·</span><span>${roleTxt}</span>
+          <span>${d.name} · ${d.model}</span><span>·</span><span>${stTxt}</span>${syncOn ? `<span>·</span><span>${roleTxt}</span>` : ''}<span>·</span><span>画质 ${QUALITY_LABELS[state.singleQuality]}</span>
         </div>`;
+      const qb = $('#btnQuality');
+      if (qb) qb.textContent = `画质：${state.singleQuality === 'auto' ? '自动' : state.singleQuality === 'hd' ? '高清' : '流畅'}`;
     }
 
     function tileHTML(d) {
       const st = deviceState(d);
+      const syncOn = state.sync.enabled;
       const member = isMember(d.id);
-      const paused = isPaused(d.id);
-      const master = member && d.id === state.sync.masterId && state.sync.mode === 'master';
-      const syncing = state.sync.enabled && member && !paused && st === 'active';
+      const paused = syncOn && member && isPaused(d.id);
+      const master = syncOn && member && d.id === state.sync.masterId && state.sync.mode === 'master';
+      const syncing = syncOn && member && !paused && st === 'active';
       const badges = [];
-      if (master) badges.push('<span class="badge badge-master">主控</span>');
-      if (syncing) badges.push('<span class="badge badge-sync">同步中</span>');
-      if (paused) badges.push('<span class="badge badge-paused">已暂停</span>');
+      if (syncOn) {
+        if (master) badges.push('<span class="badge badge-master">主控</span>');
+        if (syncing) badges.push('<span class="badge badge-sync">同步中</span>');
+        if (paused) badges.push('<span class="badge badge-paused">已暂停</span>');
+      }
       if (st === 'readonly') badges.push('<span class="badge badge-paused">只读</span>');
       if (st === 'offline') badges.push('<span class="badge badge-paused">离线</span>');
-      let roleHint = '未入同步组';
-      if (member) {
-        if (paused) roleHint = '已暂停同步';
-        else if (state.sync.mode === 'master') roleHint = master ? '主控' : '从控';
-        else roleHint = '同步成员';
+      let roleHint;
+      if (!syncOn) {
+        roleHint = st === 'active' ? '已授权' : st === 'readonly' ? '只读' : '已离线';
+      } else if (!member) {
+        roleHint = '未加入同步组';
+      } else if (paused) {
+        roleHint = '已暂停同步';
+      } else if (state.sync.mode === 'master') {
+        roleHint = master ? '主控' : '从控';
+      } else {
+        roleHint = '同步成员';
       }
-      const hiRes = master || !state.sync.enabled || st !== 'active';
+      const hiRes = !syncOn || master || paused || !member || st !== 'active';
       const res = hiRes ? '720p' : '480p';
       const fps = hiRes ? 30 : 12;
-      const cls = `tile${syncing ? ' sync-on' : ''}${state.focusedId === d.id ? ' focused' : ''}${st === 'offline' ? ' offline' : ''}`;
-      return `<article class="${cls}" data-id="${d.id}" tabindex="0" aria-label="终端 ${d.name}">
+      const cls = `tile${syncing ? ' sync-on' : ''}${state.focusedId === d.id ? ' focused' : ''}${st === 'offline' ? ' offline' : ''}${paused ? ' paused' : ''}`;
+      return `<article class="${cls}" data-id="${d.id}" role="group" aria-label="终端 ${d.name} · ${roleHint}">
         <header class="tile-head">
           <span class="dot ${st === 'active' ? 'ok' : st === 'readonly' ? 'warn' : 'err'}"></span>
           <span class="tile-name">${d.name}</span>
@@ -929,12 +1028,17 @@
 
     function tileMenuHTML(d) {
       const member = isMember(d.id);
-      const master = d.id === state.sync.masterId && state.sync.mode === 'master';
+      const master = state.sync.mode === 'master' && d.id === state.sync.masterId;
+      const masterLocked = state.sync.enabled && state.sync.mode === 'master' && master;
       const paused = isPaused(d.id);
       const active = deviceState(d) === 'active';
+      const showSetMaster = state.sync.enabled && state.sync.mode === 'master' && member;
+      const setMasterBtn = showSetMaster
+        ? `<button type="button" role="menuitem" data-action="menu-act" data-act="set-master" data-id="${d.id}" ${active && !paused && !master ? '' : 'disabled'}>${master ? '已是主控' : '设为主控'}</button>`
+        : '';
       return `<div class="tile-menu" role="menu" data-menu-for="${d.id}">
-        <button type="button" role="menuitem" data-action="menu-act" data-act="set-master" data-id="${d.id}" ${member && active && !master ? '' : 'disabled'}>${master ? '已是主控' : '设为主控'}</button>
-        <button type="button" role="menuitem" data-action="menu-act" data-act="toggle-pause" data-id="${d.id}" ${member && state.sync.enabled && !master ? '' : 'disabled'}>${paused ? '恢复同步' : '暂停同步'}</button>
+        ${setMasterBtn}
+        <button type="button" role="menuitem" data-action="menu-act" data-act="toggle-pause" data-id="${d.id}" ${member && state.sync.enabled && !masterLocked ? '' : 'disabled'}>${paused ? '恢复同步' : '暂停同步'}</button>
         <button type="button" role="menuitem" data-action="menu-act" data-act="toggle-member" data-id="${d.id}" ${member || active ? '' : 'disabled'}>${member ? '移出同步组' : '加入同步组'}</button>
         <hr>
         <button type="button" role="menuitem" data-action="menu-act" data-act="open-single" data-id="${d.id}">单独打开（单屏 Tab）</button>
@@ -942,10 +1046,20 @@
       </div>`;
     }
 
-    function emptyTileHTML() {
+    function emptyTileHTML(layout) {
+      const size = layout === 'grid4' ? '2×2' : '3×3';
       return `<button type="button" class="tile tile-empty" data-action="add-terminal">
-        <span aria-hidden="true">＋</span>添加终端<span>3×3 网格剩余格位</span>
+        <span aria-hidden="true">＋</span>添加终端<span>${size} 网格剩余格位</span>
       </button>`;
+    }
+
+    function syncEmptyTileHeights() {
+      const grid = $('#gridView');
+      if (!grid || grid.hidden) return;
+      const ref = grid.querySelector('.tile:not(.tile-empty)');
+      if (!ref) return;
+      const h = Math.round(ref.getBoundingClientRect().height);
+      if (h > 0) grid.querySelectorAll('.tile-empty').forEach(el => { el.style.height = h + 'px'; });
     }
 
     function renderGrid() {
@@ -953,37 +1067,45 @@
       const layout = state.layout;
       const perPage = layout === 'grid4' ? 4 : 9;
       const pages = Math.max(1, Math.ceil(state.order.length / perPage));
-      state.page = Math.min(state.page, pages - 1);
-      const ids = layout === 'grid4'
-        ? state.order.slice(state.page * 4, state.page * 4 + 4)
-        : state.order.slice(0, 9);
+      state.page = Math.min(Math.max(0, state.page), pages - 1);
+      const start = state.page * perPage;
+      const ids = state.order.slice(start, start + perPage);
       grid.dataset.layout = layout;
       grid.innerHTML = ids.map(id => tileHTML(state.devices[id])).join('') +
-        Array.from({ length: Math.max(0, perPage - ids.length) }, emptyTileHTML).join('');
+        Array.from({ length: Math.max(0, perPage - ids.length) }, () => emptyTileHTML(layout)).join('');
+      syncEmptyTileHeights();
+      requestAnimationFrame(syncEmptyTileHeights);
     }
 
     function renderSidebar() {
+      const syncOn = state.sync.enabled;
       $('#syncList').innerHTML = state.order.map(id => {
         const d = state.devices[id];
         const st = deviceState(d);
         const member = isMember(id);
-        const master = member && id === state.sync.masterId && state.sync.mode === 'master';
-        const paused = member && isPaused(id);
+        const master = syncOn && member && id === state.sync.masterId && state.sync.mode === 'master';
+        const paused = syncOn && member && isPaused(id);
         const disabled = !member && st !== 'active';
         let tail = '';
-        if (member) {
+        if (syncOn && member) {
           if (master) tail = '<span class="badge badge-master">主控</span>';
           else if (paused) tail = '<span class="badge badge-paused">已暂停</span>';
           else tail = `<span class="badge badge-role">${state.sync.mode === 'broadcast' ? '成员' : '从控'}</span>`;
-        } else if (st === 'offline') tail = '<span class="mini-state">离线</span>';
-        else if (st === 'readonly') tail = '<span class="mini-state">只读 · 未授权</span>';
+        } else if (st === 'offline') {
+          tail = '<span class="mini-state">离线</span>';
+        } else if (st === 'readonly') {
+          tail = '<span class="mini-state">只读 · 未授权</span>';
+        } else if (st === 'active') {
+          tail = '<span class="mini-state">已授权</span>';
+        }
         let pauseBtn = '';
-        if (member && state.sync.enabled) {
-          pauseBtn = `<button type="button" class="mini-btn" data-action="toggle-pause" data-id="${id}" title="${paused ? '恢复同步' : '暂停同步'}" aria-label="${paused ? '恢复同步' : '暂停同步'}" ${master ? 'disabled' : ''}>${paused ? '▶' : '⏸'}</button>`;
+        if (syncOn && member) {
+          pauseBtn = `<button type="button" class="mini-btn" data-action="toggle-pause" data-id="${id}" title="${paused ? '恢复同步' : master ? '主控不可暂停' : '暂停同步'}" aria-label="${paused ? '恢复同步' : '暂停同步'}" ${master ? 'disabled' : ''}>${paused ? '▶' : '⏸'}</button>`;
         }
         const tip = disabled ? (st === 'offline' ? '终端离线，无法加入同步组' : '终端未授权控制，无法加入同步组') : `点击聚焦 ${d.name}`;
+        const checkTitle = disabled ? (st === 'offline' ? '终端离线，无法加入同步组' : '终端未授权控制，无法加入同步组') : '加入 / 移出同步组';
         return `<li class="sync-item">
-          <input type="checkbox" data-sync-check data-id="${id}" ${member ? 'checked' : ''} ${disabled ? 'disabled' : ''} title="${disabled ? (st === 'offline' ? '终端离线，无法加入同步组' : '终端未授权控制，无法加入同步组') : '加入 / 移出同步组'}" aria-label="${d.name} 加入同步组">
+          <label class="check-wrap" title="${checkTitle}"><input type="checkbox" data-sync-check data-id="${id}" ${member ? 'checked' : ''} ${disabled ? 'disabled' : ''} aria-label="${d.name} 加入同步组"></label>
           <span class="dot ${st === 'active' ? 'ok' : st === 'readonly' ? 'warn' : 'err'}"></span>
           <button type="button" class="sync-name" data-action="focus-device" data-id="${id}" title="${tip}">${d.name}</button>
           ${tail}${pauseBtn}
@@ -992,9 +1114,9 @@
       $('#syncGroupCount').textContent = `${state.sync.members.length} / ${state.order.length}`;
       $('#syncHint').textContent = state.sync.enabled
         ? (state.sync.mode === 'master'
-          ? `主从模式：仅主控「${currentMaster() ? currentMaster().name : '—'}」的画面输入会广播给其他成员；可暂停单台或随时停止。`
-          : '全广播模式：任意成员终端上的输入都会广播给其他成员。')
-        : '勾选 2～9 台已授权终端组成同步组；开启「同步操作」后，在终端画面上点击或拖动即可广播。';
+          ? `主从模式：仅主控「${currentMaster() ? currentMaster().name : '—'}」的画面输入会广播给其他成员；暂停或未入组终端仅本机操作；可随时停止同步。`
+          : '全广播模式：任意可用成员终端上的输入都会广播给其他成员；暂停或未入组终端仅本机操作。')
+        : '勾选 2～9 台已授权终端组成同步组；开启「同步操作」后，在终端画面上点击、拖动或滚轮即可广播；暂停或未入组终端仅本机操作。';
     }
 
     /* ============================================================
@@ -1003,11 +1125,11 @@
     function playFx(screenEl, evt) {
       const fx = screenEl.querySelector('.fx-layer');
       if (!fx) return;
-      if (evt.type === 'tap' || evt.type === 'long' || evt.type === 'nav') {
+      if (evt.type === 'tap' || evt.type === 'long' || evt.type === 'nav' || evt.type === 'scroll') {
         const ripple = document.createElement('span');
-        ripple.className = 'ripple' + (evt.type === 'long' ? ' long' : '');
-        ripple.style.left = (evt.x * 100) + '%';
-        ripple.style.top = (evt.y * 100) + '%';
+        ripple.className = 'ripple' + (evt.type === 'long' ? ' long' : '') + (evt.type === 'scroll' ? ' scroll' : '');
+        ripple.style.left = ((evt.x !== undefined ? evt.x : 0.5) * 100) + '%';
+        ripple.style.top = ((evt.y !== undefined ? evt.y : 0.5) * 100) + '%';
         fx.appendChild(ripple);
         setTimeout(() => ripple.remove(), 680);
         return;
@@ -1052,8 +1174,46 @@
       g.liveEl.style.transform = `rotate(${Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI}deg)`;
       g.liveEl.style.opacity = len < 10 ? '0' : '1';
     }
-    function clearLiveTrail(g) {
-      if (g && g.liveEl) { g.liveEl.remove(); g.liveEl = null; }
+    function clearLiveFeedback(g) {
+      if (!g) return;
+      if (g.liveEl) { g.liveEl.remove(); g.liveEl = null; }
+      if (g.dots && g.dots.length) {
+        g.dots.forEach(item => item.el.remove());
+        g.dots = [];
+      }
+    }
+    function clearAllGestureFeedback() {
+      if (activeGesture) { clearLiveFeedback(activeGesture); activeGesture = null; }
+      $$('.live-dot').forEach(el => el.remove());
+      $$('.swipe-line.live').forEach(el => el.remove());
+    }
+    function updateLiveFeedback(g, nx, ny, moved) {
+      if (!moved) return;
+      updateLiveTrail(g, nx, ny);
+      if (!g.dots) g.dots = [];
+      const ids = g.targetIds && g.targetIds.length ? g.targetIds : [g.sourceId];
+      const seen = new Set();
+      ids.forEach(id => {
+        getScreenEls(id).forEach(el => {
+          seen.add(el);
+          let item = g.dots.find(d => d.screenEl === el);
+          if (!item) {
+            const fx = el.querySelector('.fx-layer');
+            if (!fx) return;
+            const dot = document.createElement('span');
+            dot.className = 'live-dot';
+            fx.appendChild(dot);
+            item = { screenEl: el, el: dot };
+            g.dots.push(item);
+          }
+          item.el.style.left = (nx * 100) + '%';
+          item.el.style.top = (ny * 100) + '%';
+        });
+      });
+      g.dots = g.dots.filter(item => {
+        if (!seen.has(item.screenEl)) { item.el.remove(); return false; }
+        return true;
+      });
     }
 
     /* ============================================================
@@ -1065,14 +1225,27 @@
       if (state.batch.running) return { ok: false, reason: '批量任务执行中，请稍候再操作' };
       if (!d.online) return { ok: false, reason: `${d.name} 已离线，无法操作` };
       if (!d.authorized) return { ok: false, reason: `${d.name} 尚未授权控制，请先请求控制` };
-      if (!state.sync.enabled) return { ok: true };
-      if (!isMember(id)) return { ok: false, reason: '该终端未加入同步组，操作不会广播' };
-      if (isPaused(id)) return { ok: false, reason: `${d.name} 已暂停同步，请先恢复` };
+      if (!state.sync.enabled) return { ok: true, localOnly: true, localReason: '同步未开启' };
+      if (!isMember(id)) return { ok: true, localOnly: true, localReason: '未加入同步组' };
+      if (isPaused(id)) return { ok: true, localOnly: true, localReason: '已暂停同步' };
       if (state.sync.mode === 'master' && id !== state.sync.masterId) {
         const m = currentMaster();
         return { ok: false, reason: `主从模式请在主控终端（${m ? m.name : '—'}）上操作，或切换为全广播模式` };
       }
       return { ok: true };
+    }
+
+    /** 解析一次手势的目标集合与范围：single（同步关）/ local（暂停或未入组）/ sync（主从广播）/ broadcast（全广播） */
+    function resolveGestureScope(sourceId) {
+      if (!state.sync.enabled) return { targetIds: [sourceId], scope: 'single' };
+      if (!isMember(sourceId)) return { targetIds: [sourceId], scope: 'local', localReason: '未加入同步组' };
+      if (isPaused(sourceId)) return { targetIds: [sourceId], scope: 'local', localReason: '已暂停同步' };
+      if (state.sync.mode === 'master' && sourceId !== state.sync.masterId) {
+        return { targetIds: [sourceId], scope: 'local', localReason: '非主控' };
+      }
+      const ids = availableBroadcastIds();
+      if (!ids.includes(sourceId)) ids.unshift(sourceId);
+      return { targetIds: ids, scope: state.sync.mode === 'broadcast' ? 'broadcast' : 'sync' };
     }
 
     function normalizedPos(screenEl, clientX, clientY) {
@@ -1083,21 +1256,11 @@
       };
     }
 
-    /** 广播一次手势事件：源 + 组内可用成员（或仅本台）同时播放反馈 */
+    /** 广播一次手势事件：按范围分发到源 + 可用同步成员（或仅本台）并播放反馈 */
     function dispatchGesture(evt, sourceId) {
       const src = state.devices[sourceId];
       if (!src) return null;
-      const syncOn = state.sync.enabled;
-      let targetIds;
-      if (syncOn) {
-        targetIds = state.sync.members.filter(id => {
-          const d = state.devices[id];
-          return deviceState(d) === 'active' && !isPaused(id);
-        });
-        if (!targetIds.includes(sourceId)) targetIds.unshift(sourceId);
-      } else {
-        targetIds = [sourceId];
-      }
+      const { targetIds, scope, localReason } = resolveGestureScope(sourceId);
 
       // 1) 反馈动画 + 瓦片高亮（只作用于当前可见屏幕）
       targetIds.forEach(id => {
@@ -1132,14 +1295,19 @@
       let label = '操作';
       if (evt.type === 'tap') label = '点击';
       else if (evt.type === 'long') label = '长按';
-      else if (evt.type === 'nav') label = '导航键';
+      else if (evt.type === 'nav') label = `导航键 ${NAV_LABELS[evt.nav] || evt.nav || ''}`.trim();
       else if (evt.type === 'swipe') label = Math.abs(dy) > Math.abs(dx) ? '滑动' : '拖动';
-      if (syncOn) {
-        addLog(`同步${label} → ${targetIds.length} 台（源：${src.name} · ${targetIds.length - 1} 台从控${state.sync.mode === 'broadcast' ? ' · 全广播' : ''}）${videoNote}`, 'ok');
+      else if (evt.type === 'scroll') label = `滚动${evt.dy < 0 ? ' ↓' : ' ↑'}`;
+      if (scope === 'sync') {
+        addLog(`同步${label} → ${targetIds.length} 台（源：${src.name} · ${targetIds.length - 1} 台从控）${videoNote}`, 'ok');
+      } else if (scope === 'broadcast') {
+        addLog(`同步${label} → ${targetIds.length} 台（源：${src.name} · 全广播 · ${targetIds.length - 1} 台其他成员）${videoNote}`, 'ok');
+      } else if (scope === 'local') {
+        addLog(`单机${label} · ${src.name}（${localReason || '仅本机'}，不广播）${videoNote}`, 'info');
       } else {
         addLog(`单机${label} · ${src.name}（同步未开启，仅本台反馈）${videoNote}`, 'info');
       }
-      return { targets: targetIds, evt };
+      return { targets: targetIds, evt, scope };
     }
 
     function onPointerDown(e) {
@@ -1164,16 +1332,20 @@
       }
       if (activeGesture) return; // 一次只允许一个手势源（手势独占）
       const p = normalizedPos(screenEl, e.clientX, e.clientY);
+      const scopeInfo = resolveGestureScope(id);
       activeGesture = {
         pointerId: e.pointerId,
         sourceId: id,
         screenEl,
+        targetIds: scopeInfo.targetIds,
+        scope: scopeInfo.scope,
         startX: e.clientX,
         startY: e.clientY,
         startNx: p.nx,
         startNy: p.ny,
         startedAt: performance.now(),
-        liveEl: null
+        liveEl: null,
+        dots: []
       };
       try { screenEl.setPointerCapture(e.pointerId); } catch (_) { /* 某些环境不支持捕获，窗口监听兜底 */ }
       e.preventDefault();
@@ -1181,15 +1353,17 @@
 
     function onPointerMove(e) {
       if (!activeGesture || e.pointerId !== activeGesture.pointerId) return;
-      const p = normalizedPos(activeGesture.screenEl, e.clientX, e.clientY);
-      updateLiveTrail(activeGesture, p.nx, p.ny);
+      const g = activeGesture;
+      const p = normalizedPos(g.screenEl, e.clientX, e.clientY);
+      const moved = Math.hypot(e.clientX - g.startX, e.clientY - g.startY) >= 8;
+      updateLiveFeedback(g, p.nx, p.ny, moved);
     }
 
     function onPointerUp(e) {
       if (!activeGesture || e.pointerId !== activeGesture.pointerId) return;
       const g = activeGesture;
       activeGesture = null;
-      clearLiveTrail(g);
+      clearLiveFeedback(g);
       const p = normalizedPos(g.screenEl, e.clientX, e.clientY);
       const distPx = Math.hypot(e.clientX - g.startX, e.clientY - g.startY);
       const dt = performance.now() - g.startedAt;
@@ -1206,8 +1380,42 @@
 
     function onPointerCancel(e) {
       if (!activeGesture || e.pointerId !== activeGesture.pointerId) return;
-      clearLiveTrail(activeGesture);
+      clearLiveFeedback(activeGesture);
       activeGesture = null;
+    }
+
+    /** 鼠标滚轮 → 纵向滚动事件（节流 140ms），不切视频 */
+    function onWheel(e) {
+      const target = e.target instanceof Element ? e.target : null;
+      if (!target) return;
+      const screenEl = target.closest('.screen');
+      if (!screenEl) return;
+      if (state.batch.running) return;
+      e.preventDefault();
+      const id = screenEl.dataset.screen;
+      const perm = canSourceFrom(id);
+      if (!perm.ok) {
+        const now = performance.now();
+        if (now - lastWheelAt > 400) { lastWheelAt = now; toast(perm.reason, 'warn'); }
+        return;
+      }
+      const now = performance.now();
+      if (now - lastWheelAt < 140) return;
+      lastWheelAt = now;
+      dispatchGesture({ type: 'scroll', dy: e.deltaY > 0 ? -1 : 1, x: 0.5, y: 0.5 }, id);
+    }
+
+    /** 屏幕聚焦后按 Enter 等效点击（键盘可达性兜底） */
+    function onScreenKeydown(e) {
+      if (e.key !== 'Enter') return;
+      const target = e.target instanceof Element ? e.target : null;
+      const screenEl = target && target.closest ? target.closest('.screen') : null;
+      if (!screenEl) return;
+      e.preventDefault();
+      const id = screenEl.dataset.screen;
+      const perm = canSourceFrom(id);
+      if (!perm.ok) { toast(perm.reason, 'warn'); return; }
+      dispatchGesture({ type: 'tap', x: 0.5, y: 0.5 }, id);
     }
 
     /* ============================================================
@@ -1215,59 +1423,97 @@
      * ============================================================ */
     function setLayout(layout) {
       if (state.layout === layout) return;
-      if (activeGesture) { clearLiveTrail(activeGesture); activeGesture = null; }
+      closeMenuDom();
+      clearAllGestureFeedback();
       state.layout = layout;
-      if (layout === 'grid4') state.page = Math.floor(Math.max(0, state.order.indexOf(state.activeTab)) / 4);
+      if (layout !== 'tab') {
+        const perPage = layout === 'grid4' ? 4 : 9;
+        state.page = Math.floor(Math.max(0, state.order.indexOf(state.activeTab)) / perPage);
+      }
       render();
       addLog(`布局切换：${layout === 'tab' ? '单屏 Tab' : layout === 'grid4' ? '2×2 网格' : '3×3 网格'}`, 'info');
     }
 
     function toggleSync() {
       if (state.batch.running) { toast('批量任务执行中，请稍候', 'warn'); return; }
-      if (state.sync.enabled) {
-        state.sync.enabled = false;
-        state.sync.paused = [];
-        if (activeGesture) { clearLiveTrail(activeGesture); activeGesture = null; }
-        addLog('同步操作已关闭，已释放全部广播状态', 'info');
-        toast('同步操作已关闭', 'info');
-        render();
-        return;
-      }
-      // 清理不在线的成员，保证同步组内全部可执行
-      const valid = state.sync.members.filter(id => deviceState(state.devices[id]) === 'active');
-      if (valid.length !== state.sync.members.length) {
-        state.sync.members = valid;
-        if (!valid.includes(state.sync.masterId)) state.sync.masterId = valid[0] || null;
-      }
+      if (state.sync.enabled) { stopSync(); return; }
+      const valid = activeMemberIds();
+      if (valid.length !== state.sync.members.length) state.sync.members = valid;
       if (valid.length < 2) {
         toast('至少选择 2 台已授权终端才能开启同步', 'warn');
         render();
         return;
       }
-      state.sync.enabled = true;
       state.sync.paused = [];
-      const master = currentMaster() || state.devices[valid[0]];
-      state.sync.masterId = master.id;
+      const masterId = valid.includes(state.sync.masterId) ? state.sync.masterId : valid[0];
+      state.sync.masterId = masterId;
+      state.sync.enabled = true;
+      const master = state.devices[masterId];
       addLog(`同步操作已开启：${state.sync.mode === 'master' ? '主从模式 · 主控 ' + master.name : '全广播模式'} · 共 ${valid.length} 台`, 'ok');
       toast(state.sync.mode === 'master' ? `同步已开启：在主控「${master.name}」上操作` : `同步已开启：全广播 · 共 ${valid.length} 台`, 'success');
       render();
     }
 
+    /** 停止同步：仅关闭广播，保留控制授权与同步组勾选 */
+    function stopSync() {
+      if (!state.sync.enabled) { toast('当前未开启同步操作', 'info'); return; }
+      clearAllGestureFeedback();
+      state.sync.enabled = false;
+      state.sync.paused = [];
+      const authed = state.order.filter(id => state.devices[id].online && state.devices[id].authorized).length;
+      addLog(`停止同步：已关闭广播，保留 ${authed} 台控制授权（单机控制不受影响）`, 'info');
+      toast('已停止同步：控制授权与同步组保留', 'info');
+      render();
+    }
+
     function setMode(mode) {
+      if (!state.sync.enabled) { toast('请先开启同步操作后再切换模式', 'warn'); return; }
+      if (state.batch.running) { toast('批量任务执行中不可切换模式', 'warn'); return; }
       if (state.sync.mode === mode) return;
       state.sync.mode = mode;
-      addLog(mode === 'master' ? '同步模式切换为主从模式' : '同步模式切换为全广播模式', 'info');
-      toast(mode === 'master' ? '已切换为主从模式：仅主控可发起输入' : '已切换为全广播模式：任意成员可发起输入', 'info');
+      if (mode === 'master') {
+        const current = currentMaster();
+        const currentUsable = current && isMember(current.id) && deviceState(current) === 'active' && !isPaused(current.id);
+        if (!currentUsable) {
+          const nextId = pickAvailableMaster();
+          if (!nextId) {
+            state.sync.enabled = false;
+            state.sync.paused = [];
+            addLog('切回主从模式失败：同步组内没有可用成员，同步已自动关闭', 'warn');
+            toast('同步组内没有可用成员，已关闭同步', 'warn');
+            render();
+            return;
+          }
+          state.sync.masterId = nextId;
+          const nd = state.devices[nextId];
+          addLog(`同步模式切换为主从模式；原主控不可用，已自动切换主控为 ${nd.name}`, 'warn');
+          toast(`已切换为主从模式：原主控不可用，自动改选「${nd.name}」`, 'info');
+        } else {
+          addLog(`同步模式切换为主从模式（主控：${current.name}）`, 'info');
+          toast('已切换为主从模式：仅主控可发起输入', 'info');
+        }
+      } else {
+        addLog('同步模式切换为全广播模式（无主控，任一可用成员可发起输入）', 'info');
+        toast('已切换为全广播模式：任意可用成员可发起输入', 'info');
+      }
       render();
     }
 
     function stopAll() {
-      if (activeGesture) { clearLiveTrail(activeGesture); activeGesture = null; }
+      clearAllGestureFeedback();
       const wasOn = state.sync.enabled;
+      const sessions = state.order.filter(id => { const d = state.devices[id]; return d.online && d.authorized; });
+      if (!wasOn && !sessions.length) {
+        addLog('全部停止：当前没有活跃的控制会话', 'info');
+        toast('当前没有活跃的控制会话', 'info');
+        render();
+        return;
+      }
       state.sync.enabled = false;
       state.sync.paused = [];
-      addLog(wasOn ? '全部停止：已停止同步并释放全部终端手势' : '当前没有正在执行的同步操作', wasOn ? 'warn' : 'info');
-      toast(wasOn ? '已全部停止：释放所有终端手势' : '当前没有正在执行的同步操作', wasOn ? 'success' : 'info');
+      sessions.forEach(id => { state.devices[id].authorized = false; });
+      addLog(`全部停止：已释放全部手势并向 ${sessions.length} 台发送 control_stop，控制会话结束（被控端回到只读）`, 'warn');
+      toast(`已全部停止：${sessions.length} 台控制会话结束，被控端回到只读`, 'success');
       render();
     }
 
@@ -1275,11 +1521,37 @@
       if (!state.devices[id]) return;
       state.focusedId = id;
       state.activeTab = id;
-      if (state.layout === 'grid4') state.page = Math.floor(state.order.indexOf(id) / 4);
+      if (state.layout !== 'tab') {
+        const perPage = state.layout === 'grid4' ? 4 : 9;
+        state.page = Math.floor(Math.max(0, state.order.indexOf(id)) / perPage);
+      }
       render();
       if (state.layout !== 'tab') {
         const el = document.querySelector(`.tile[data-id="${id}"]`);
         if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+    }
+
+    function openSingle(id) {
+      const d = state.devices[id];
+      if (!d) return;
+      closeMenuDom();
+      clearAllGestureFeedback();
+      state.layout = 'tab';
+      state.activeTab = id;
+      state.focusedId = id;
+      render();
+      addLog(`已打开单屏视图：${d.name}`, 'info');
+    }
+
+    function switchTab(id, focus) {
+      if (!state.devices[id]) return;
+      state.activeTab = id;
+      state.focusedId = id;
+      renderWorkspace();
+      if (focus) {
+        const btn = document.getElementById(`tab-${id}`);
+        if (btn) btn.focus({ preventScroll: true });
       }
     }
 
@@ -1299,20 +1571,28 @@
         }
         if (!isMember(id)) state.sync.members.push(id);
         state.sync.paused = state.sync.paused.filter(x => x !== id);
+        if (state.sync.enabled && state.sync.mode === 'master' && !currentMaster()) {
+          const m = pickAvailableMaster();
+          if (m) state.sync.masterId = m;
+        }
         addLog(`已加入同步组：${d.name}（共 ${state.sync.members.length} 台）`, 'info');
       } else {
         state.sync.members = state.sync.members.filter(x => x !== id);
         state.sync.paused = state.sync.paused.filter(x => x !== id);
         if (state.sync.masterId === id) {
-          state.sync.masterId = state.sync.members[0] || null;
-          if (state.sync.masterId) addLog(`主控已自动切换为 ${state.devices[state.sync.masterId].name}`, 'info');
+          const nextId = pickAvailableMaster();
+          state.sync.masterId = nextId;
+          if (state.sync.enabled && nextId) addLog(`主控已自动切换为 ${state.devices[nextId].name}`, 'info');
         }
         addLog(`已移出同步组：${d.name}（共 ${state.sync.members.length} 台）`, 'info');
-        if (state.sync.enabled && state.sync.members.length < 2) {
-          state.sync.enabled = false;
-          state.sync.paused = [];
-          addLog('同步组不足 2 台，同步已自动关闭', 'warn');
-          toast('同步组不足 2 台，已自动关闭同步', 'warn');
+        if (state.sync.enabled) {
+          const usable = activeMemberIds();
+          if (usable.length < 2 || (state.sync.mode === 'master' && !currentMaster())) {
+            state.sync.enabled = false;
+            state.sync.paused = [];
+            addLog('同步组可用成员不足 2 台，同步已自动关闭', 'warn');
+            toast('同步组可用成员不足 2 台，已自动关闭同步', 'warn');
+          }
         }
       }
       render();
@@ -1328,13 +1608,19 @@
         return;
       }
       if (isPaused(id)) {
+        if (deviceState(d) !== 'active') { toast(`${d.name} 当前离线或未授权，无法恢复同步`, 'warn'); render(); return; }
         state.sync.paused = state.sync.paused.filter(x => x !== id);
-        addLog(`恢复同步：${d.name}`, 'info');
+        addLog(`恢复同步：${d.name}（重新参与广播）`, 'info');
         toast(`${d.name} 已恢复同步`, 'success');
       } else {
+        if (deviceState(d) !== 'active') { toast(`${d.name} 当前离线或未授权，无法暂停同步`, 'warn'); render(); return; }
+        if (availableBroadcastIds().length <= 1) {
+          toast('至少保留 1 台可广播成员，无法暂停最后一台', 'warn');
+          return;
+        }
         state.sync.paused.push(id);
-        addLog(`暂停同步：${d.name}（保持连接与画面，不参与广播）`, 'warn');
-        toast(`${d.name} 已暂停同步`, 'info');
+        addLog(`暂停同步：${d.name}（已退出广播，保留连接与画面；仍可在该台单机操作，不广播）`, 'warn');
+        toast(`${d.name} 已暂停同步（仍可单机操作）`, 'info');
       }
       render();
     }
@@ -1343,20 +1629,23 @@
       const d = state.devices[id];
       if (!d || !d.online) return;
       d.online = false;
+      clearAllGestureFeedback();
       const wasMember = isMember(id);
-      const wasMaster = state.sync.masterId === id;
       state.sync.members = state.sync.members.filter(x => x !== id);
       state.sync.paused = state.sync.paused.filter(x => x !== id);
-      if (wasMaster) {
-        state.sync.masterId = state.sync.members[0] || null;
-        if (state.sync.masterId) addLog(`主控已自动切换为 ${state.devices[state.sync.masterId].name}`, 'info');
+      if (state.sync.masterId === id) {
+        const nextId = pickAvailableMaster();
+        state.sync.masterId = nextId;
+        if (state.sync.enabled && nextId) addLog(`主控已自动切换为 ${state.devices[nextId].name}`, 'info');
       }
-      if (state.sync.enabled && state.sync.members.length < 2) {
-        state.sync.enabled = false;
-        state.sync.paused = [];
-        addLog('同步组不足 2 台，同步已自动关闭', 'warn');
+      if (state.sync.enabled) {
+        if (activeMemberIds().length < 2 || (state.sync.mode === 'master' && !currentMaster())) {
+          state.sync.enabled = false;
+          state.sync.paused = [];
+          addLog('同步组可用成员不足 2 台，同步已自动关闭', 'warn');
+        }
       }
-      if (wasMember) addLog(`终端离线：${d.name}，已自动移出同步组（其余终端不受影响）`, 'warn');
+      if (wasMember) addLog(`终端确定性失效（离线）：${d.name}，已移出同步组并停止发送（其余终端不受影响）`, 'warn');
       else addLog(`终端离线：${d.name}`, 'warn');
       toast(`${d.name} 已离线${wasMember ? '并移出同步组' : ''}`, 'warn');
       render();
@@ -1387,42 +1676,51 @@
       }, 650);
     }
 
+    function refocusTileMenu(id) {
+      if (state.layout === 'tab') return;
+      const btn = document.querySelector(`.tile[data-id="${id}"] [data-action="tile-menu"]`);
+      if (btn && !btn.disabled) btn.focus({ preventScroll: true });
+    }
+
     function handleMenuAction(act, id) {
       const d = state.devices[id];
       openMenuId = null;
       if (!d) { render(); return; }
       if (act === 'set-master') {
+        if (!state.sync.enabled || state.sync.mode !== 'master') { toast('仅主从模式可设为主控', 'warn'); render(); return; }
         if (!isMember(id)) { toast('请先将该终端加入同步组', 'warn'); render(); return; }
         if (deviceState(d) !== 'active') { toast('仅在线且已授权终端可设为主控', 'warn'); render(); return; }
+        if (isPaused(id)) { toast('已暂停同步的终端不可设为主控，请先恢复同步', 'warn'); render(); return; }
         state.sync.masterId = id;
         addLog(`主控已切换：${d.name}（无需确认，不中断同步）`, 'info');
         toast(`已将 ${d.name} 设为主控`, 'success');
         render();
+        refocusTileMenu(id);
       } else if (act === 'toggle-pause') {
         togglePause(id);
+        refocusTileMenu(id);
       } else if (act === 'toggle-member') {
         onSyncCheck(id, !isMember(id));
+        refocusTileMenu(id);
       } else if (act === 'open-single') {
-        state.layout = 'tab';
-        state.activeTab = id;
-        state.focusedId = id;
-        render();
-        addLog(`已单独打开：${d.name}（单屏 Tab）`, 'info');
+        openSingle(id);
       } else if (act === 'toggle-online') {
         if (d.online) goOffline(id); else reconnectDevice(id);
+        refocusTileMenu(id);
       }
+    }
+
+    function currentToolbarSourceId() {
+      if (!state.sync.enabled) return state.activeTab || state.focusedId;
+      if (state.sync.mode === 'master') return state.sync.masterId;
+      const tabId = state.activeTab;
+      if (tabId && state.devices[tabId] && canSourceFrom(tabId).ok) return tabId;
+      return state.sync.masterId;
     }
 
     function simulateGesture(kind) {
       if (state.batch.running) { toast('批量任务执行中，请稍候', 'warn'); return; }
-      let sourceId;
-      if (state.sync.enabled) {
-        const tabId = state.activeTab;
-        const tabUsable = isMember(tabId) && !isPaused(tabId) && deviceState(state.devices[tabId]) === 'active';
-        sourceId = state.sync.mode === 'master' ? state.sync.masterId : (tabUsable ? tabId : state.sync.masterId);
-      } else {
-        sourceId = state.activeTab || state.focusedId;
-      }
+      const sourceId = currentToolbarSourceId();
       if (!sourceId) { toast('没有可用的终端', 'warn'); return; }
       const perm = canSourceFrom(sourceId);
       if (!perm.ok) { toast(perm.reason, 'warn'); return; }
@@ -1431,18 +1729,19 @@
     }
 
     function sendGlobalNav(nav) {
-      let sourceId;
-      if (state.sync.enabled) {
-        const tabId = state.activeTab;
-        const tabUsable = isMember(tabId) && !isPaused(tabId) && deviceState(state.devices[tabId]) === 'active';
-        sourceId = state.sync.mode === 'master' ? state.sync.masterId : (tabUsable ? tabId : state.sync.masterId);
-      } else {
-        sourceId = state.activeTab;
-      }
+      const sourceId = state.activeTab || state.focusedId;
       if (!sourceId) { toast('没有可用的终端', 'warn'); return; }
       const perm = canSourceFrom(sourceId);
       if (!perm.ok) { toast(perm.reason, 'warn'); return; }
-      dispatchGesture({ type: 'nav', nav, x: 0.5, y: 0.82 }, sourceId);
+      dispatchGesture({ type: 'nav', nav, x: 0.5, y: 0.9 }, sourceId);
+    }
+
+    function cycleQuality() {
+      state.singleQuality = QUALITY_ORDER[(QUALITY_ORDER.indexOf(state.singleQuality) + 1) % QUALITY_ORDER.length];
+      renderSingle();
+      const label = QUALITY_LABELS[state.singleQuality];
+      addLog(`画质切换：${label}（单屏视图，演示占位）`, 'info');
+      toast(`画质已切换为：${label}`, 'info');
     }
 
     /* ============================================================
@@ -1450,13 +1749,33 @@
      * ============================================================ */
     function renderModal() {
       const host = $('#modalHost');
-      if (!state.modal) { host.hidden = true; host.innerHTML = ''; return; }
+      if (!state.modal) {
+        host.hidden = true;
+        host.innerHTML = '';
+        if (modalWasOpen) {
+          modalWasOpen = false;
+          const restore = prevFocusBeforeModal;
+          prevFocusBeforeModal = null;
+          if (restore && document.contains(restore) && !restore.disabled) restore.focus({ preventScroll: true });
+          else {
+            const b = $('#btnBatchCheckin');
+            if (b && !b.disabled) b.focus({ preventScroll: true });
+          }
+        }
+        return;
+      }
+      modalWasOpen = true;
       host.hidden = false;
       let card = '';
       if (state.modal.mode === 'confirm') card = confirmModalHTML();
       else if (state.modal.mode === 'progress') card = progressModalHTML();
       else if (state.modal.mode === 'done') card = doneModalHTML();
       host.innerHTML = `<div class="modal-backdrop" data-action="close-modal"></div>${card}`;
+    }
+
+    function updateBatchEta() {
+      const el = document.getElementById('batchEtaVal');
+      if (el) el.textContent = String(Math.max(1, Math.round(modalSelection.length * 0.65)));
     }
 
     function confirmModalHTML() {
@@ -1474,10 +1793,14 @@
         </label></li>`;
       }).join('');
       const n = modalSelection.length;
+      const eta = Math.max(1, Math.round(n * 0.65));
+      const simFail = !!(state.modal && state.modal.simulateFail);
       return `<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
         <div class="modal-head"><h2 id="modalTitle">批量签到</h2><button type="button" class="icon-btn" data-action="close-modal" aria-label="关闭">✕</button></div>
-        <p class="modal-desc">对选中的终端依次执行签到动作序列（演示：打开签到页 → 点击签到，共 2 步）。执行期间会暂停同步广播，完成后逐台回报结果。</p>
+        <p class="modal-desc">对选中的终端依次执行内置默认签到序列（演示：打开签到页 → 点击签到，共 2 步）。执行期间自动暂停同步广播，结束后恢复；MVP「成功」= 协议层注入成功，不代表业务页面已完成签到。</p>
         <ul class="modal-targets">${rows}</ul>
+        <label class="modal-option"><input type="checkbox" data-batch-simulate-fail ${simFail ? 'checked' : ''}><span>演示：模拟 1 台注入失败（用于演示失败汇总与重试）</span></label>
+        <p class="modal-desc" id="batchEta">预计耗时约 <strong id="batchEtaVal">${eta}</strong> 秒（演示加速：2 步 × 约 0.6 秒/台）。</p>
         <div class="modal-foot">
           <span class="modal-count">已选 <b id="batchSelectedCount">${n}</b> 台</span>
           <button type="button" class="btn" data-action="close-modal">取消</button>
@@ -1488,13 +1811,18 @@
       </div>`;
     }
 
-    function batchRowsHTML(final) {
+    function batchRowsHTML() {
       const items = state.batch.items || [];
       return items.map(it => {
         const d = state.devices[it.id];
-        const statusText = it.status === 'waiting' ? '等待中' : it.status === 'running' ? '执行中…' : it.status === 'success' ? '成功' : '失败';
-        const reason = it.reason ? `<span class="b-reason">· ${it.reason}</span>` : '';
-        const dotCls = it.status === 'success' ? 'ok' : it.status === 'failed' ? 'err' : it.status === 'running' ? 'warn' : '';
+        let statusText = '等待中';
+        if (it.status === 'running') statusText = `执行中 ${it.step || 1}/${it.totalSteps || 2} 步`;
+        else if (it.status === 'success') statusText = '成功';
+        else if (it.status === 'failed') statusText = '失败';
+        else if (it.status === 'unauthorized') statusText = '未授权';
+        else if (it.status === 'cancelled') statusText = '已取消';
+        const reason = it.reason ? `<span class="b-reason">· ${escapeHtml(it.reason)}</span>` : '';
+        const dotCls = it.status === 'success' ? 'ok' : (it.status === 'failed' || it.status === 'unauthorized') ? 'err' : it.status === 'running' ? 'warn' : '';
         return `<li class="batch-row ${it.status}">
           <span class="dot ${dotCls}"></span>
           <span class="batch-name">${d.name}</span>${reason}
@@ -1505,94 +1833,200 @@
 
     function progressModalHTML() {
       const items = state.batch.items || [];
-      const done = items.filter(x => x.status === 'success' || x.status === 'failed').length;
+      const done = items.filter(x => x.status !== 'waiting' && x.status !== 'running').length;
       const pct = items.length ? Math.round(done / items.length * 100) : 0;
       return `<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
         <div class="modal-head"><h2 id="modalTitle">正在批量签到</h2><span class="modal-count">${done} / ${items.length}</span></div>
-        <p class="modal-desc">同步广播已暂停，正在逐台执行签到序列（演示占位操作）。</p>
+        <p class="modal-desc">同步广播已暂停（状态条显示「已暂停（批量签到中）」），任务结束后自动恢复；正在按 2 步序列逐台执行。</p>
         <div class="progress"><i style="width:${pct}%"></i></div>
-        <ul class="batch-rows">${batchRowsHTML(false)}</ul>
+        <ul class="batch-rows" aria-live="polite">${batchRowsHTML()}</ul>
+        <div class="modal-foot">
+          <span class="modal-count">已完成 ${done} / ${items.length} 台</span>
+          <button type="button" class="btn" data-action="cancel-batch">取消剩余</button>
+        </div>
       </div>`;
     }
 
     function doneModalHTML() {
       const items = state.batch.items || [];
       const ok = items.filter(x => x.status === 'success').length;
-      const fail = items.length - ok;
+      const fail = items.filter(x => x.status === 'failed').length;
+      const unauth = items.filter(x => x.status === 'unauthorized').length;
+      const cancelled = items.filter(x => x.status === 'cancelled').length;
+      const parts = [`成功 ${ok} 台`];
+      if (fail) parts.push(`失败 ${fail} 台`);
+      if (unauth) parts.push(`未授权 ${unauth} 台`);
+      if (cancelled) parts.push(`已取消 ${cancelled} 台`);
+      const retryCount = fail + unauth;
       return `<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
         <div class="modal-head"><h2 id="modalTitle">签到完成</h2><button type="button" class="icon-btn" data-action="close-modal" aria-label="关闭">✕</button></div>
-        <p class="modal-desc"><strong style="color:var(--text)">成功 ${ok} 台${fail ? `，失败 ${fail} 台` : ''}。</strong>成功终端已显示「签到成功」；失败终端可关闭后重新点击「批量签到」重试。</p>
-        <ul class="batch-rows">${batchRowsHTML(true)}</ul>
-        <div class="modal-foot"><button type="button" class="btn btn-primary" data-action="close-modal">完成</button></div>
+        <p class="modal-desc"><strong style="color:var(--text)">${parts.join('，')}。</strong>MVP「成功」表示协议层两步注入均成功，不代表业务页面已完成签到；成功终端显示「签到成功」为 Demo 演示文案${retryCount ? '；失败/未授权项可重试' : ''}。</p>
+        <ul class="batch-rows">${batchRowsHTML()}</ul>
+        <div class="modal-foot">
+          ${retryCount ? `<button type="button" class="btn" data-action="retry-failed">重试失败项（${retryCount}）</button>` : ''}
+          <button type="button" class="btn btn-primary" data-action="close-modal">完成</button>
+        </div>
       </div>`;
     }
 
     function openBatchModal() {
       if (state.batch.running) return;
+      prevFocusBeforeModal = document.activeElement;
       let def = state.sync.members.filter(id => deviceState(state.devices[id]) === 'active');
       if (!def.length) def = state.order.filter(id => deviceState(state.devices[id]) === 'active');
       modalSelection = def.slice(0, MAX_SYNC);
-      state.modal = { mode: 'confirm' };
+      state.modal = { mode: 'confirm', simulateFail: false };
       renderModal();
       const first = document.querySelector('#modalHost input[data-batch-target]:not(:disabled)');
       if (first) first.focus();
     }
 
+    function markCheckedInFlash(id) {
+      const d = state.devices[id];
+      d.checkedIn = true;
+      refreshDeviceScreens(id);
+      getScreenEls(id).forEach(el => {
+        const tile = el.closest('.tile');
+        if (tile) {
+          tile.classList.remove('flash');
+          void tile.offsetWidth;
+          tile.classList.add('flash');
+          setTimeout(() => tile.classList.remove('flash'), 350);
+        }
+      });
+    }
+
     function startBatch() {
       const targets = state.order.filter(id => modalSelection.includes(id) && deviceState(state.devices[id]) === 'active');
       if (!targets.length) { toast('请至少选择 1 台可用终端', 'warn'); return; }
-      state.batch = { running: true, items: targets.map(id => ({ id, status: 'waiting', reason: '' })) };
+      const simFail = !!(state.modal && state.modal.simulateFail);
+      const simulateFailId = simFail ? targets[Math.min(1, targets.length - 1)] : null;
+      const batch = {
+        running: true,
+        items: targets.map(id => ({ id, status: 'waiting', step: 0, totalSteps: 2, reason: '' })),
+        cancelRequested: false,
+        simulateFailId
+      };
+      state.batch = batch;
       state.modal = { mode: 'progress' };
+      render();
       renderModal();
-      addLog(`批量签到开始：共 ${targets.length} 台（同步广播已自动暂停）`, 'info');
-      updateToolbar();
-      let i = 0;
+      const cancelBtn = document.querySelector('#modalHost [data-action="cancel-batch"]');
+      if (cancelBtn) cancelBtn.focus({ preventScroll: true });
+      addLog(`批量签到开始：共 ${targets.length} 台（内置默认序列 2 步；同步广播已自动暂停）`, 'info');
+      runBatch(batch);
+    }
+
+    function runBatch(batch) {
+      const STEP_MS = 230;
+      const GAP_MS = 120;
+      const buildParts = () => {
+        const ok = batch.items.filter(x => x.status === 'success').length;
+        const fail = batch.items.filter(x => x.status === 'failed').length;
+        const unauth = batch.items.filter(x => x.status === 'unauthorized').length;
+        const cancelled = batch.items.filter(x => x.status === 'cancelled').length;
+        const parts = [`成功 ${ok} 台`];
+        if (fail) parts.push(`失败 ${fail} 台`);
+        if (unauth) parts.push(`未授权 ${unauth} 台`);
+        if (cancelled) parts.push(`已取消 ${cancelled} 台`);
+        return { summary: parts.join('，'), hasIssue: !!(fail || unauth || cancelled) };
+      };
+      const finish = () => {
+        if (state.batch !== batch || !batch.running) return;
+        batch.running = false;
+        const { summary, hasIssue } = buildParts();
+        state.modal = { mode: 'done' };
+        renderModal();
+        updateToolbar();
+        updateSyncBar();
+        addLog(`批量签到完成：${summary}（同步广播已恢复）`, hasIssue ? 'warn' : 'ok');
+        toast(`批量签到完成：${summary}`, hasIssue ? 'warn' : 'success');
+      };
       const next = () => {
-        if (!state.batch.running) return;           // 重置演示时中断
-        if (i >= targets.length) {
-          state.batch.running = false;
-          state.modal = { mode: 'done' };
-          renderModal();
-          const ok = state.batch.items.filter(x => x.status === 'success').length;
-          const fail = state.batch.items.length - ok;
-          addLog(`批量签到完成：成功 ${ok} 台${fail ? `，失败 ${fail} 台` : ''}`, fail ? 'warn' : 'ok');
-          toast(`批量签到完成：成功 ${ok} 台${fail ? `，失败 ${fail} 台` : ''}`, fail ? 'warn' : 'success');
-          updateToolbar();
-          return;
-        }
-        const it = state.batch.items[i];
+        if (state.batch !== batch || !batch.running) return;
+        if (batch.cancelRequested) { markRemainingCancelled(batch); finish(); return; }
+        const it = batch.items.find(x => x.status === 'waiting');
+        if (!it) { finish(); return; }
         const d = state.devices[it.id];
         it.status = 'running';
+        it.step = 1;
+        it.reason = '';
         renderModal();
         setTimeout(() => {
-          if (!state.batch.running) return;
-          if (deviceState(d) !== 'active') {
-            it.status = 'failed';
-            it.reason = d.online ? '未授权' : '离线';
-          } else {
-            d.checkedIn = true;
-            it.status = 'success';
-            refreshDeviceScreens(it.id);
-            getScreenEls(it.id).forEach(el => {
-              const tile = el.closest('.tile');
-              if (tile) {
-                tile.classList.remove('flash');
-                void tile.offsetWidth;
-                tile.classList.add('flash');
-                setTimeout(() => tile.classList.remove('flash'), 350);
-              }
-            });
-          }
-          i++;
+          if (state.batch !== batch || !batch.running) return;
+          if (batch.cancelRequested) { markRemainingCancelled(batch); finish(); return; }
+          it.step = 2;
           renderModal();
-          setTimeout(next, 140);
-        }, 460);
+          setTimeout(() => {
+            if (state.batch !== batch || !batch.running) return;
+            if (batch.cancelRequested) { markRemainingCancelled(batch); finish(); return; }
+            if (deviceState(d) !== 'active') {
+              it.status = d.online ? 'unauthorized' : 'failed';
+              it.reason = d.online ? '未授权 · accessibility_revoked' : '离线 · offline';
+            } else if (it.id === batch.simulateFailId) {
+              it.status = 'failed';
+              it.reason = '注入失败 · injection_failed（模拟）';
+            } else {
+              it.status = 'success';
+              it.step = it.totalSteps;
+              markCheckedInFlash(it.id);
+            }
+            renderModal();
+            setTimeout(next, GAP_MS);
+          }, STEP_MS);
+        }, STEP_MS);
       };
       next();
     }
 
-    function closeModal() {
+    function markRemainingCancelled(batch) {
+      batch.items.forEach(it => {
+        if (it.status === 'waiting' || it.status === 'running') {
+          it.status = 'cancelled';
+          it.reason = '用户取消剩余';
+        }
+      });
+    }
+
+    function cancelBatch() {
+      const batch = state.batch;
+      if (!batch || !batch.running) return;
+      batch.cancelRequested = true;
+      markRemainingCancelled(batch);
+      batch.running = false;
+      const ok = batch.items.filter(x => x.status === 'success').length;
+      const cancelled = batch.items.filter(x => x.status === 'cancelled').length;
+      state.modal = { mode: 'done' };
+      renderModal();
+      updateToolbar();
+      updateSyncBar();
+      addLog(`批量签到已取消剩余：成功 ${ok} 台，已取消 ${cancelled} 台（同步广播已恢复）`, 'warn');
+      toast(`已取消剩余：成功 ${ok} 台，已取消 ${cancelled} 台`, 'warn');
+    }
+
+    function retryFailedBatch() {
       if (state.batch.running) return;
+      const prev = state.batch.items || [];
+      const retryIds = prev.filter(x => x.status === 'failed' || x.status === 'unauthorized').map(x => x.id);
+      if (!retryIds.length) { toast('没有需要重试的终端', 'info'); return; }
+      const batch = {
+        running: true,
+        items: retryIds.map(id => ({ id, status: 'waiting', step: 0, totalSteps: 2, reason: '' })),
+        cancelRequested: false,
+        simulateFailId: null
+      };
+      state.batch = batch;
+      state.modal = { mode: 'progress' };
+      render();
+      renderModal();
+      const cancelBtn = document.querySelector('#modalHost [data-action="cancel-batch"]');
+      if (cancelBtn) cancelBtn.focus({ preventScroll: true });
+      addLog(`重试失败项：共 ${retryIds.length} 台（重新执行完整 2 步序列）`, 'info');
+      runBatch(batch);
+    }
+
+    function closeModal() {
+      if (state.batch.running) { toast('批量任务执行中，可点击「取消剩余」终止', 'info'); return; }
       state.modal = null;
       renderModal();
       updateToolbar();
@@ -1617,15 +2051,18 @@
     }
 
     function resetDemo() {
+      clearAllGestureFeedback();
       state = createInitialState();
       logs = [];
-      activeGesture = null;
       openMenuId = null;
       modalSelection = [];
+      lastWheelAt = 0;
+      prevFocusBeforeModal = null;
+      modalWasOpen = false;
       renderModal();
       render();
-      addLog('演示已重置：6 台模拟终端在线且已授权', 'info');
-      addLog('提示：开启「同步操作」后，在主控终端画面上点击或拖动即可广播', 'info');
+      addLog('演示已重置：6 台模拟终端在线且已授权（Demo 初始 3×3、预勾选同步组、同步关闭）', 'info');
+      addLog('提示：开启「同步操作」后，在主控终端画面上点击、拖动、长按或滚轮即可广播；暂停/未入组终端仅本机操作', 'info');
       toast('演示已重置', 'info');
     }
 
@@ -1636,25 +2073,26 @@
         case 'set-layout': setLayout(el.dataset.layout); break;
         case 'page-prev': state.page = Math.max(0, state.page - 1); render(); break;
         case 'page-next': {
-          const pages = Math.ceil(state.order.length / 4);
+          const perPage = state.layout === 'grid4' ? 4 : 9;
+          const pages = Math.max(1, Math.ceil(state.order.length / perPage));
           state.page = Math.min(pages - 1, state.page + 1);
           render();
           break;
         }
         case 'toggle-sync': toggleSync(); break;
         case 'set-mode': setMode(el.dataset.mode); break;
+        case 'stop-sync': stopSync(); break;
         case 'stop-all': stopAll(); break;
         case 'open-batch': openBatchModal(); break;
         case 'close-modal': closeModal(); break;
         case 'start-batch': startBatch(); break;
-        case 'switch-tab':
-          state.activeTab = id;
-          state.focusedId = id;
-          renderWorkspace();
-          break;
+        case 'cancel-batch': cancelBatch(); break;
+        case 'retry-failed': retryFailedBatch(); break;
+        case 'switch-tab': switchTab(id, true); break;
         case 'focus-device': focusDevice(id); break;
         case 'toggle-pause': togglePause(id); break;
         case 'global-nav': sendGlobalNav(el.dataset.nav); break;
+        case 'cycle-quality': cycleQuality(); break;
         case 'sim-tap': simulateGesture('tap'); break;
         case 'sim-swipe': simulateGesture('swipe'); break;
         case 'reset': resetDemo(); break;
@@ -1677,6 +2115,14 @@
         const id = menuBtn.dataset.id;
         openMenuId = (openMenuId === id) ? null : id;
         renderGrid();
+        const nb = document.querySelector(`.tile[data-id="${id}"] [data-action="tile-menu"]`);
+        if (openMenuId) {
+          const firstItem = document.querySelector(`.tile-menu[data-menu-for="${id}"] button:not(:disabled)`);
+          if (firstItem) firstItem.focus({ preventScroll: true });
+          else if (nb) nb.focus({ preventScroll: true });
+        } else if (nb) {
+          nb.focus({ preventScroll: true });
+        }
         return;
       }
       const menuItem = target.closest('[data-action="menu-act"]');
@@ -1699,6 +2145,10 @@
       const t = e.target;
       if (!(t instanceof HTMLInputElement)) return;
       if (t.matches('[data-sync-check]')) { onSyncCheck(t.dataset.id, t.checked); return; }
+      if (t.matches('[data-batch-simulate-fail]')) {
+        if (state.modal) state.modal.simulateFail = t.checked;
+        return;
+      }
       if (t.matches('[data-batch-target]')) {
         const id = t.dataset.id;
         if (t.checked) { if (!modalSelection.includes(id)) modalSelection.push(id); }
@@ -1707,13 +2157,69 @@
         if (cnt) cnt.textContent = modalSelection.length;
         const btn = document.querySelector('[data-action="start-batch"]');
         if (btn) btn.disabled = modalSelection.length === 0;
+        updateBatchEta();
       }
     });
 
     document.addEventListener('keydown', (e) => {
+      const active = document.activeElement;
+      // 弹窗打开时：Escape 关闭（执行中不可关），Tab 焦点陷阱限制在弹窗内
+      if (state.modal) {
+        const card = document.querySelector('#modalHost .modal-card');
+        if (e.key === 'Escape') {
+          if (state.batch.running) toast('批量任务执行中，可点击「取消剩余」终止', 'info');
+          else closeModal();
+          return;
+        }
+        if (e.key === 'Tab' && card) {
+          const focusables = $$('button:not(:disabled), input:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])', card)
+            .filter(el => el instanceof HTMLElement && el.offsetParent !== null);
+          if (!focusables.length) { e.preventDefault(); return; }
+          const first = focusables[0], last = focusables[focusables.length - 1];
+          if (e.shiftKey && (active === first || !card.contains(active))) { e.preventDefault(); last.focus(); }
+          else if (!e.shiftKey && (active === last || !card.contains(active))) { e.preventDefault(); first.focus(); }
+        }
+        return;
+      }
+      // 瓦片菜单键盘操作
+      const menuEl = active && active.closest ? active.closest('.tile-menu') : null;
+      if (menuEl) {
+        if (e.key === 'Escape') {
+          const id = openMenuId;
+          openMenuId = null;
+          renderGrid();
+          if (id) refocusTileMenu(id);
+          return;
+        }
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          const items = $$('button:not(:disabled)', menuEl);
+          if (!items.length) return;
+          const idx = items.indexOf(active);
+          const nextIdx = (idx + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+          items[nextIdx].focus();
+          return;
+        }
+      }
+      // Tab 栏方向键（roving tabindex）
+      if (active && active.closest && active.closest('#tabList') && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
+        e.preventDefault();
+        const idx = Math.max(0, state.order.indexOf(state.activeTab));
+        let next = idx;
+        if (e.key === 'ArrowLeft') next = (idx - 1 + state.order.length) % state.order.length;
+        else if (e.key === 'ArrowRight') next = (idx + 1) % state.order.length;
+        else if (e.key === 'Home') next = 0;
+        else if (e.key === 'End') next = state.order.length - 1;
+        switchTab(state.order[next], true);
+        return;
+      }
       if (e.key === 'Escape') {
-        if (state.modal) { closeModal(); return; }
-        if (openMenuId !== null) closeMenuDom();
+        if (openMenuId !== null) {
+          const id = openMenuId;
+          openMenuId = null;
+          renderGrid();
+          refocusTileMenu(id);
+        }
         return;
       }
       if (e.altKey && !e.ctrlKey && !e.metaKey) {
@@ -1721,7 +2227,7 @@
         if (num >= 1 && num <= state.order.length) {
           e.preventDefault();
           const id = state.order[num - 1];
-          if (state.layout === 'tab') { state.activeTab = id; state.focusedId = id; renderWorkspace(); }
+          if (state.layout === 'tab') switchTab(id, false);
           else focusDevice(id);
           return;
         }
@@ -1741,9 +2247,23 @@
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
     window.addEventListener('pointercancel', onPointerCancel);
+    workspaceEl.addEventListener('wheel', onWheel, { passive: false });
+    workspaceEl.addEventListener('keydown', onScreenKeydown);
+    window.addEventListener('resize', () => { if (state.layout !== 'tab') syncEmptyTileHeights(); });
+
+    /* 双击瓦片标题栏/边距进入该终端单屏视图（画面区保留手势语义） */
+    $('#gridView').addEventListener('dblclick', (e) => {
+      const target = e.target instanceof Element ? e.target : null;
+      if (!target) return;
+      if (target.closest('button, input, .tile-menu, .screen, .state-overlay')) return;
+      const tile = target.closest('.tile[data-id]');
+      if (!tile) return;
+      openSingle(tile.dataset.id);
+    });
 
     /* ============================================================
      * 11. 启动与调试接口（供验证脚本调用）
+     * URL 调试参数：?layout=tab|grid4|grid9&sync=1&mode=broadcast|master&page=N（page 从 1 开始）
      * ============================================================ */
     (function applyUrlParams() {
       const params = new URLSearchParams(location.search);
@@ -1753,24 +2273,35 @@
         state.sync.enabled = true;
         state.sync.mode = params.get('mode') === 'broadcast' ? 'broadcast' : 'master';
       }
-      if (params.get('page') === '2' && state.layout === 'grid4') state.page = 1;
+      const pageNum = parseInt(params.get('page') || '', 10);
+      if (pageNum >= 1 && state.layout !== 'tab') {
+        const perPage = state.layout === 'grid4' ? 4 : 9;
+        const pages = Math.max(1, Math.ceil(state.order.length / perPage));
+        state.page = Math.min(pageNum - 1, pages - 1);
+      }
     })();
 
     render();
-    addLog('工作区已就绪：6 台模拟终端在线且已授权', 'ok');
-    addLog('提示：开启「同步操作」后，在主控终端画面上点击或拖动即可广播', 'info');
+    addLog('工作区已就绪：6 台模拟终端在线且已授权（Demo 初始 3×3、预勾选同步组、同步关闭）', 'ok');
+    addLog('提示：开启「同步操作」后，在主控终端画面上点击、拖动、长按或滚轮即可广播；暂停/未入组终端仅本机操作', 'info');
 
-    // 调试 / 自动化测试入口（不影响正常交互）
+    // 调试 / 自动化测试入口（不影响正常交互）；dispatchGesture 绕过 canSourceFrom 门禁，仅用于自动化测试/演示调试
     window.AirMirrorDemo = {
       getState: () => state,
       getLogs: () => logs.slice(),
       setLayout,
       toggleSync,
+      stopSync,
+      stopAll,
       setMode,
+      switchTab,
       simulateGesture,
       dispatchGesture,
+      cycleQuality,
       openBatchModal,
       startBatch,
+      cancelBatch,
+      retryFailedBatch,
       resetDemo,
       refresh: render
     };

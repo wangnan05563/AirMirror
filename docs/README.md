@@ -13,7 +13,7 @@
 | [体验 UI 优化 PRD v1.0](product/AirMirror-PRD-体验UI优化-v1.0-20261109.md) | UX/UI 增量专项基线；与主 PRD 并行，重叠范围以主 PRD 为准 |
 | [体验优化 PRD v2.0](product/AirMirror-PRD-体验优化-v2.0-20261121.md) | 39 项体验优化需求与优先级 |
 | [跨终端远程控制 PRD v1.2](product/AirMirror-PRD-跨终端远程控制-v1.2-20261126.md) | 现行双向控制、协议、安全与 UI 2.0 规范 |
-| [PC 端多安卓控制 PRD v1.0](product/AirMirror-PRD-多安卓控制-v1.0-20261218.md) | 四期多终端同屏、Tab/2×2/3×3 布局、同步操作、批量签到与竞品调研 |
+| [PC 端多安卓控制 PRD v1.1](product/AirMirror-PRD-多安卓控制-v1.1-20261218.md) | 四期多终端同屏、Tab/2×2/3×3 布局、同步操作规则、批量签到与竞品调研（v1.1 评审修订） |
 | [v2.1 交付计划](product/AirMirror-交付计划-v2.1-20261127.md) | P1 画质 HUD 与 PC WGC 单窗口扩展 |
 | [v2.0 发布说明](product/AirMirror-发布说明-v2.0-20261126.md) | 候选版交付物、已知问题与发布建议 |
 | [v2.0 帮助指南](product/AirMirror-帮助指南-v2.0-20261126.md) | 安装、首次投屏、信任与排障 |
