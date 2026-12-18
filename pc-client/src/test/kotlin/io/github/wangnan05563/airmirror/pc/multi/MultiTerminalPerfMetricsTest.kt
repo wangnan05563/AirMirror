@@ -303,4 +303,28 @@ class MultiTerminalPerfMetricsTest {
             h.manager.closeAll()
         }
     }
+
+    @Test
+    fun `NFR 05 resource usage gate enforces 35 percent cpu and 150 MB memory delta`() {
+        assertTrue(MultiTerminalPerfMetrics.resourceUsageGate(35.0, 150.0).passed)
+        assertTrue(MultiTerminalPerfMetrics.resourceUsageGate(12.5, 40.0).passed)
+        assertFalse(MultiTerminalPerfMetrics.resourceUsageGate(35.1, 40.0).passed)
+        assertFalse(MultiTerminalPerfMetrics.resourceUsageGate(12.5, 150.1).passed)
+        assertFalse(MultiTerminalPerfMetrics.resourceUsageGate(-1.0, 20.0).passed)
+        assertFalse(MultiTerminalPerfMetrics.resourceUsageGate(10.0, -1.0).passed)
+        assertEquals(150.0, MultiTerminalPerfMetrics.memoryDeltaMb(256L * 1024 * 1024, 406L * 1024 * 1024), 0.001)
+        assertEquals(0.0, MultiTerminalPerfMetrics.memoryDeltaMb(300L * 1024 * 1024, 200L * 1024 * 1024), 0.0)
+
+        val sampler = MultiTerminalPerfMetrics.ResourceUsageSampler()
+        assertFalse("无采样不得判定通过", sampler.meetsNfr05())
+        repeat(10) { sampler.record(20.0 + it, 50.0 + it) }
+        sampler.record(34.9, 149.0)
+        assertEquals(11, sampler.count())
+        assertTrue(sampler.meetsNfr05())
+        sampler.record(36.0, 80.0)
+        assertFalse("CPU 峰值越线应失败", sampler.meetsNfr05())
+        val memFail = MultiTerminalPerfMetrics.ResourceUsageSampler()
+        memFail.record(10.0, 151.0)
+        assertFalse("内存增量峰值越线应失败", memFail.meetsNfr05())
+    }
 }

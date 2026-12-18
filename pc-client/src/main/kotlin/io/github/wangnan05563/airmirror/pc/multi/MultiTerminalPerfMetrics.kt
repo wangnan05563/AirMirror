@@ -226,4 +226,57 @@ object MultiTerminalPerfMetrics {
 
         fun meetsNfr04(role: TileQualityRole): Boolean = gate(role).passed
     }
+
+    /** NFR-05：9 路预览下 PC CPU ≤35%、内存增量 ≤150MB（5 分钟 LAN 参考机）。 */
+    fun resourceUsageGate(cpuPercent: Double, memoryDeltaMb: Double): GateResult {
+        val cpuOk = cpuPercent >= 0.0 && cpuPercent <= NFR05_MAX_CPU_PERCENT
+        val memOk = memoryDeltaMb >= 0.0 && memoryDeltaMb <= NFR05_MAX_MEMORY_DELTA_MB
+        return GateResult(
+            id = "NFR-05",
+            measured = cpuPercent,
+            threshold = NFR05_MAX_CPU_PERCENT,
+            passed = cpuOk && memOk,
+            detail = "memoryDeltaMb=%.1f/%.1f".format(memoryDeltaMb, NFR05_MAX_MEMORY_DELTA_MB),
+        )
+    }
+
+    fun memoryDeltaMb(baselineUsedBytes: Long, currentUsedBytes: Long): Double =
+        (currentUsedBytes - baselineUsedBytes).coerceAtLeast(0L).toDouble() / (1024.0 * 1024.0)
+
+    /** 记录每轮资源采样，最终以峰值 CPU/内存增量对 NFR-05 门禁判定。 */
+    class ResourceUsageSampler(private val capacity: Int = 4096) {
+        data class Snapshot(val cpuPercent: Double, val memoryDeltaMb: Double)
+
+        private val samples = ArrayDeque<Snapshot>()
+
+        fun record(cpuPercent: Double, memoryDeltaMb: Double) {
+            synchronized(samples) {
+                if (samples.size >= capacity.coerceAtLeast(1)) samples.removeFirst()
+                samples.addLast(Snapshot(cpuPercent, memoryDeltaMb))
+            }
+        }
+
+        fun count(): Int = synchronized(samples) { samples.size }
+
+        fun snapshot(): List<Snapshot> = synchronized(samples) { samples.toList() }
+
+        fun peakCpuPercent(): Double = snapshot().maxOfOrNull { it.cpuPercent } ?: 0.0
+
+        fun peakMemoryDeltaMb(): Double = snapshot().maxOfOrNull { it.memoryDeltaMb } ?: 0.0
+
+        fun gate(): GateResult {
+            val list = snapshot()
+            if (list.isEmpty()) {
+                return GateResult("NFR-05", 0.0, NFR05_MAX_CPU_PERCENT, false, "no samples")
+            }
+            return resourceUsageGate(peakCpuPercent(), peakMemoryDeltaMb()).copy(
+                detail = "samples=${list.size} peakMemoryDeltaMb=%.1f/%.1f".format(
+                    peakMemoryDeltaMb(),
+                    NFR05_MAX_MEMORY_DELTA_MB,
+                ),
+            )
+        }
+
+        fun meetsNfr05(): Boolean = gate().passed
+    }
 }
