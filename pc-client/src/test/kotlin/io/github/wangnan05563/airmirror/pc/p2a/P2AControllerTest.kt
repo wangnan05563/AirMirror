@@ -91,6 +91,45 @@ class P2AControllerTest {
     }
 
     @Test
+    fun `peer disconnect closes active request without sending a packet`() {
+        val c = controller()
+        c.start()
+        c.onControlPayload(result(allow = true))
+        assertTrue(c.isActive)
+        val before = sent.size
+        assertTrue(c.onPeerDisconnected())
+        assertEquals(P2AController.State.STOPPED, c.state)
+        assertEquals(before, sent.size)
+        assertFalse(c.tap(0.5, 0.5))
+        assertFalse(c.onPeerDisconnected())
+    }
+
+    @Test
+    fun `peer disconnect closes pending request but ignores idle and denied`() {
+        val pending = controller()
+        pending.start()
+        val before = sent.size
+        assertTrue(pending.onPeerDisconnected("socket_lost"))
+        assertEquals(P2AController.State.STOPPED, pending.state)
+        assertEquals(before, sent.size)
+
+        assertFalse(controller().onPeerDisconnected())
+
+        val denied = controller()
+        denied.start()
+        denied.onControlPayload(result(allow = false, reason = "denied"))
+        assertFalse(denied.onPeerDisconnected())
+        assertEquals(P2AController.State.DENIED, denied.state)
+
+        val stopped = controller()
+        stopped.start()
+        stopped.onControlPayload(result(allow = true))
+        stopped.stop("user")
+        assertFalse(stopped.onPeerDisconnected())
+        assertEquals(P2AController.State.STOPPED, stopped.state)
+    }
+
+    @Test
     fun `foreign direction or request id is not consumed`() {
         val c = controller()
         c.start()

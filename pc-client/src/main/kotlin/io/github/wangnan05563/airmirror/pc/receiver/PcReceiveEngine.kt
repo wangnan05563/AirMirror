@@ -211,6 +211,7 @@ class PcReceiveEngine(
         var decoder: P2AVideoDecoder? = null
         var videoQueue: VideoFrameQueue? = null
         var videoWorker: Thread? = null
+        var sessionController: P2AController? = null
         try {
             val session = conn.acceptSession(
                 deviceName = deviceName,
@@ -231,7 +232,7 @@ class PcReceiveEngine(
             // 上限必须在发端 1.5 秒等待窗内到达，否则它按本机分级直推（可能是 4K）
             conn.send(Protocol.Frame(Protocol.Type.CONTROL, payload = encode(ceiling)))
             openWindow(session.peerName)
-            if (p2a) startP2A(conn, session)
+            if (p2a) sessionController = startP2A(conn, session)
             val dec = P2ADecoderFactory.create(preferFfmpeg = true)
             decoder = dec
             onLine("[decode] backend=${dec::class.java.simpleName}")
@@ -264,7 +265,7 @@ class PcReceiveEngine(
                     }
                     Protocol.Type.CONTROL -> {
                         stats.controlFrames.incrementAndGet()
-                        val ctrl = controller
+                        val ctrl = sessionController
                         if (ctrl == null || !ctrl.onControlPayload(frame.payload)) {
                             // 投屏控制（接管/同步/画质上限）走原有分支；这里只记录未消费的 CONTROL
                             stats.controlIgnored.incrementAndGet()
@@ -282,6 +283,10 @@ class PcReceiveEngine(
             onLine("[error] ${e.javaClass.simpleName}: ${e.message}")
         } finally {
             if (activeConn === conn) activeConn = null
+            // 进程被杀/系统回收时对端来不及发 control_stop：本端按断链立即收口，窗口不能停在“已授权”。
+            if (sessionController != null && controller === sessionController) {
+                runCatching { sessionController.onPeerDisconnected("disconnected") }
+            }
             stats.open = false
             videoQueue?.close()
             runCatching { videoWorker?.join(1_500L) }
@@ -296,10 +301,10 @@ class PcReceiveEngine(
      * P2A 生产入口：PC 作控制器，在视频这条已授权的连接上发 control_request，
      * 授权后把窗口手势与工具条接到同一控制器。被控端未声明能力时只打一行原因，不影响看画面。
      */
-    private fun startP2A(conn: PcReceiverConnection, session: PcReceiverConnection.Session) {
+    private fun startP2A(conn: PcReceiverConnection, session: PcReceiverConnection.Session): P2AController? {
         if (session.capabilities and Handshake.Capability.CONTROL_P2A == 0) {
             onLine("[p2a] peer=${session.peerName} 未声明 CONTROL_P2A；检查手机「允许被控制」与无障碍服务")
-            return
+            return null
         }
         lateinit var ctrl: P2AController
         ctrl = P2AController(
@@ -329,6 +334,7 @@ class PcReceiveEngine(
         )
         controller = ctrl
         ctrl.start()
+        return ctrl
     }
 
     /**

@@ -1,0 +1,23 @@
+12-18 13:40:41.300 I/ActivityManager( 1536): Force stopping io.github.wangnan05563.airmirror appid=10470 user=0: from pid 32222
+12-18 13:40:41.304 I/ActivityManager( 1536): Killing 32050:io.github.wangnan05563.airmirror/u0a470 (adj 0): stop io.github.wangnan05563.airmirror due to from pid 32222
+12-18 13:40:41.306 W/ForegroundServiceTypeLoggerModule( 1536): Logger should be tracking FGS types correctly for UID 10470 in package io.github.wangnan05563.airmirror
+12-18 13:40:41.306 W/ForegroundServiceTypeLoggerModule( 1536): Logger should be tracking FGS types correctly for UID 10470 in package io.github.wangnan05563.airmirror
+12-18 13:40:41.307 W/ForegroundServiceTypeLoggerModule( 1536): Logger should be tracking FGS types correctly for UID 10470 in package io.github.wangnan05563.airmirror
+12-18 13:40:41.338 D/MediaProjectionManagerService( 1536): Content Recording: Stopped MediaProjection due to foreground service change
+12-18 13:40:41.338 D/MediaProjectionManagerService( 1536): Content Recording: handling stopping this projection token createTime= 634508337 countStarts= 1
+12-18 13:40:41.338 D/MediaProjectionManagerService( 1536): Content Recording: Stopped active MediaProjection and dispatching stop to callbacks
+12-18 13:40:41.357 I/VirtualDisplayAdapter( 1536): Virtual display device released because application token died: io.github.wangnan05563.airmirror
+12-18 13:40:41.422 W/MediaProjectionManagerService( 1536): Failed to notify media projection has stopped
+12-18 13:40:41.422 W/MediaProjectionManagerService( 1536): android.os.DeadObjectException
+12-18 13:40:41.422 W/MediaProjectionManagerService( 1536): 	at android.os.BinderProxy.transactNative(Native Method)
+12-18 13:40:41.422 W/MediaProjectionManagerService( 1536): 	at android.os.BinderProxy.transact(BinderProxy.java:655)
+12-18 13:40:41.422 W/MediaProjectionManagerService( 1536): 	at android.media.projection.IMediaProjectionCallback$Stub$Proxy.onStop(IMediaProjectionCallback.java:144)
+12-18 13:40:41.422 W/MediaProjectionManagerService( 1536): 	at com.android.server.media.projection.MediaProjectionManagerService$3.run(qb/109709636 fc5b0b946b7cef31610824a02a1d51acb91a8b060ada54845e08cab3a596e0bd:10)
+12-18 13:40:41.422 W/MediaProjectionManagerService( 1536): 	at android.os.Handler.handleCallback(Handler.java:959)
+12-18 13:40:41.422 W/MediaProjectionManagerService( 1536): 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-18 13:40:41.422 W/MediaProjectionManagerService( 1536): 	at android.os.Looper.loopOnce(Looper.java:257)
+12-18 13:40:41.422 W/MediaProjectionManagerService( 1536): 	at android.os.Looper.loop(Looper.java:342)
+12-18 13:40:41.422 W/MediaProjectionManagerService( 1536): 	at com.android.server.SystemServer.main(qb/109709636 fc5b0b946b7cef31610824a02a1d51acb91a8b060ada54845e08cab3a596e0bd:795)
+12-18 13:40:41.422 W/MediaProjectionManagerService( 1536): 	at java.lang.reflect.Method.invoke(Native Method)
+12-18 13:40:41.422 W/MediaProjectionManagerService( 1536): 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:619)
+12-18 13:40:41.422 W/MediaProjectionManagerService( 1536): 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:907)

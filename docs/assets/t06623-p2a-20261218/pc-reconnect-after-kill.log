@@ -1,0 +1,3 @@
+2026-12-18 13:40:37.619 [auth] peer=SM-G9980 device=am-dfe81453fff84fa7 ver=1 caps=0x13 secure=true
+2026-12-18 13:40:37.694 [p2a] state=requesting 已发送控制请求
+2026-12-18 13:40:38.709 [p2a] state=active 已授权 · ok

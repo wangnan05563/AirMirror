@@ -1,0 +1,6 @@
+2026-12-18 13:38:22.113 [auth] peer=SM-G9980 device=am-dfe81453fff84fa7 ver=1 caps=0x13 secure=true
+2026-12-18 13:38:22.163 [p2a] state=requesting 已发送控制请求
+2026-12-18 13:38:22.660 [p2a] state=active 已授权 · ok
+2026-12-18 13:39:15.256 [p2a] state=stopped 被控端已停止 · projection_revoked
+2026-12-18 13:39:15.754 [bye] peer=SM-G9980
+2026-12-18 13:39:15.763 [session] closed peer=SM-G9980 decoded=430 rendered=430

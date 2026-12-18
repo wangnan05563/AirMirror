@@ -126,6 +126,18 @@ class P2AController(
         return sent
     }
 
+    /**
+     * 对端连接已断开（进程被杀、MediaProjection 系统回收等来不及发 control_stop 的情况）：
+     * 不再发包，只把进行中的请求/授权状态收口为 STOPPED，保证 PC 窗口与指标不残留 active。
+     */
+    fun onPeerDisconnected(reason: String = "disconnected"): Boolean {
+        synchronized(this) {
+            if (state != State.REQUESTING && state != State.ACTIVE) return false
+            transition(State.STOPPED, "被控端已停止 · ${reason.ifEmpty { "disconnected" }}")
+            return true
+        }
+    }
+
     private fun emitInput(
         kind: ControlPacketCodec.InputKind,
         action: ControlPacketCodec.InputAction,

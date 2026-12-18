@@ -1,0 +1,12 @@
+12-18 13:39:35.548 I/AirMirrorCapture(31304): sent 480 frames, last=352B key=false config=false encode+14ms
+12-18 13:39:35.883 I/AirMirrorCapture(31304): debug revoke projection requested
+12-18 13:39:35.884 D/MediaProjection(31304): Content Recording: stopping projection
+12-18 13:39:35.888 D/MediaProjectionManagerService( 1536): Content Recording: handling stopping this projection token createTime= 634398267 countStarts= 1
+12-18 13:39:35.889 D/MediaProjectionManagerService( 1536): Content Recording: Stopped active MediaProjection and dispatching stop to callbacks
+12-18 13:39:35.889 D/MediaProjectionMetricsLogger( 1536): logStopped: wasCaptureInProgress=true
+12-18 13:39:35.889 I/VirtualDisplayAdapter( 1536): Virtual display device released because media projection stopped: AirMirror
+12-18 13:39:35.890 D/VirtualDisplayAdapter( 1536): Virtual Display: stopping device AirMirror
+12-18 13:39:35.890 V/MediaProjection(31304): Dispatch stop to 1 callbacks.
+12-18 13:39:36.400 V/VirtualDisplayAdapter( 1536): Release VirtualDisplay AirMirror
+12-18 13:39:36.434 D/MediaProjection(31304): Content Recording: stopping projection
+12-18 13:39:36.434 W/MediaProjectionManagerService( 1536): Attempted to stop inactive MediaProjection (uid=10470, pid=31304)

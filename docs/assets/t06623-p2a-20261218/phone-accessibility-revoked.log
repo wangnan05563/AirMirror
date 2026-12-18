@@ -1,0 +1,7 @@
+12-18 13:40:16.966 I/AirMirrorP2AInput(31708): accessibility unbound; revoke active=455be70bed784c66a8ab8dd03b670d4f
+12-18 13:40:17.474 V/VirtualDisplayAdapter( 1536): Release VirtualDisplay AirMirror
+12-18 13:40:17.498 D/MediaProjection(31708): Content Recording: stopping projection
+12-18 13:40:17.498 D/MediaProjectionManagerService( 1536): Content Recording: handling stopping this projection token createTime= 634476494 countStarts= 1
+12-18 13:40:17.498 D/MediaProjectionManagerService( 1536): Content Recording: Stopped active MediaProjection and dispatching stop to callbacks
+12-18 13:40:17.498 D/MediaProjectionMetricsLogger( 1536): logStopped: wasCaptureInProgress=true
+12-18 13:40:17.499 V/MediaProjection(31708): Dispatch stop to 1 callbacks.

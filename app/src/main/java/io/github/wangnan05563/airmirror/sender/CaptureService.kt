@@ -292,6 +292,15 @@ class CaptureService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // 仅 debuggable 构建生效的验收注入：系统 UI 不提供录屏停止 chip 的设备上，
+        // 由 adb 触发 MediaProjection.stop() 走真实的 MediaProjection.Callback.onStop 回调链路。
+        if (intent?.action == ACTION_DEBUG_REVOKE_PROJECTION) {
+            if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+                Log.i(TAG, "debug revoke projection requested")
+                projection?.stop()
+            }
+            return START_NOT_STICKY
+        }
         if (intent == null || intent.action == ACTION_STOP) {
             // 主动停止必须在这里把 BYE 写出去：走到 onDestroy 时工作线程可能已经把连接关了，
             // 大屏就会把「用户主动停止」误判成断线并进入 30 秒恢复窗口
@@ -1481,6 +1490,7 @@ class CaptureService : Service() {
         /** 同进程内已打通的跨网隧道 token；与 host/port 互斥。 */
         const val EXTRA_CROSS_NET_TOKEN = "crossNetToken"
         const val ACTION_STOP = "io.github.wangnan05563.airmirror.STOP_CAPTURE"
+        const val ACTION_DEBUG_REVOKE_PROJECTION = "io.github.wangnan05563.airmirror.DEBUG_REVOKE_PROJECTION"
         private const val TAG = "AirMirrorCapture"
         private const val NOTIFICATION_ID = P2AForegroundNotification.NOTIFICATION_ID
         private const val CONNECT_TIMEOUT_MS = 5_000
