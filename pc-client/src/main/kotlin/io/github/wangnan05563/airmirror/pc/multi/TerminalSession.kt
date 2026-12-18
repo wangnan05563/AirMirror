@@ -205,6 +205,8 @@ class P2ATerminalSession(
             lastStopReason = STOP_REASON_INJECTION_FAILED
             controller
         } ?: return
+        // NFR-07：权限撤销停止前先闭合流式拖动，保证已经 DOWN 的手势在 1s 内收到 CANCEL。
+        runCatching { active.releaseAll() }
         runCatching { active.stop("error") }
     }
 
@@ -285,6 +287,8 @@ class P2ATerminalSession(
 
     override fun stop(reason: String): Boolean {
         val active = synchronized(lock) { controller } ?: return false
+        // 主动停止/移除/关窗路径统一先释放未闭合流式拖动，再发送 control_stop。
+        runCatching { active.releaseAll() }
         return active.stop(reason)
     }
 
@@ -299,6 +303,7 @@ class P2ATerminalSession(
     override fun close() {
         val active = synchronized(lock) { controller.also { controller = null } }
         // 协议 control_stop 的 reason 枚举不含 close，关闭会话统一按 user 发送，避免对端 bad_payload。
+        runCatching { active?.releaseAll() }
         runCatching { active?.stop("user") }
         runCatching { transport.close() }
         peerDisconnected = true

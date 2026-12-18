@@ -4,6 +4,7 @@ import io.github.wangnan05563.airmirror.pc.p2a.P2AMetrics
 import io.github.wangnan05563.airmirror.protocol.ControlPacketCodec
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -326,6 +327,222 @@ class MultiTerminalPerfMetricsTest {
         val memFail = MultiTerminalPerfMetrics.ResourceUsageSampler()
         memFail.record(10.0, 151.0)
         assertFalse("内存增量峰值越线应失败", memFail.meetsNfr05())
+    }
+
+    private fun beginStreamingDrag(gestures: BroadcastGestureController, atMs: Long) {
+        gestures.pointerDown("dev-1", sample(20.0, 40.0, atMs))
+        gestures.pointerMove("dev-1", sample(25.0, 45.0, atMs + 10L))
+        val result = gestures.pointerMove("dev-1", sample(60.0, 80.0, atMs + 20L))
+        assertEquals(BroadcastOutcome.ACCEPTED_BROADCAST, result.outcome)
+        assertTrue(gestures.isGestureActive)
+        assertTrue(gestures.activeMirror!!.participants.contains("dev-1"))
+    }
+
+    private fun authorize(h: Harness, deviceId: String) {
+        assertTrue(h.manager.requestControl(deviceId))
+        val request = h.packets(deviceId).last()
+        val allow = ControlPacketCodec.Packet(
+            op = ControlPacketCodec.OP_RESULT,
+            direction = ControlPacketCodec.Direction.P2A,
+            requestId = request.requestId,
+            nonce = request.nonce,
+            allow = true,
+            reason = "ok",
+        ).encode()
+        assertTrue(h.manager.handleControlPayload(deviceId, allow))
+        assertEquals(TerminalSessionState.ACTIVE, h.manager.session(deviceId)?.state)
+    }
+
+    private fun lastInputAction(h: Harness, deviceId: String): ControlPacketCodec.InputAction? =
+        h.inputs(deviceId).lastOrNull()?.action
+
+    @Test
+    fun `NFR 07 stop sync releases active drag and sends cancel within one second`() {
+        val h = harness(3)
+        val gestures = BroadcastGestureController(h.pool, h.manager)
+        try {
+            h.masterSlaveGroup(3)
+            h.clearSent()
+            beginStreamingDrag(gestures, 1_000L)
+            assertTrue(h.inputs("dev-1").any { it.action == ControlPacketCodec.InputAction.DOWN })
+
+            val startNs = System.nanoTime()
+            assertTrue(h.pool.setSyncEnabled(false) is SyncToggleResult.Ok)
+            val elapsedMs = (System.nanoTime() - startNs) / 1_000_000L
+            assertTrue("停止同步释放必须在 1s 内，实际 ${elapsedMs}ms", elapsedMs < 1_000L)
+            assertFalse(gestures.isGestureActive)
+            assertNull(gestures.activeMirror)
+            for (i in 1..3) {
+                val id = "dev-$i"
+                assertEquals("$id 停止同步后末帧应为 CANCEL", ControlPacketCodec.InputAction.CANCEL, lastInputAction(h, id))
+                assertEquals(TerminalSessionState.ACTIVE, h.manager.session(id)?.state)
+                assertTrue(h.pool.get(id)!!.controllable)
+            }
+        } finally {
+            gestures.dispose()
+            h.manager.closeAll()
+        }
+    }
+
+    @Test
+    fun `NFR 07 stop all releases drag before stop packet within one second`() {
+        val h = harness(3)
+        val gestures = BroadcastGestureController(h.pool, h.manager)
+        try {
+            h.masterSlaveGroup(3)
+            h.clearSent()
+            beginStreamingDrag(gestures, 2_000L)
+
+            val startNs = System.nanoTime()
+            assertEquals(3, h.manager.stopAll("user"))
+            val elapsedMs = (System.nanoTime() - startNs) / 1_000_000L
+            assertTrue("全部停止释放必须在 1s 内，实际 ${elapsedMs}ms", elapsedMs < 1_000L)
+            assertFalse(gestures.isGestureActive)
+            assertNull(gestures.activeMirror)
+            for (i in 1..3) {
+                val id = "dev-$i"
+                assertEquals("$id 末帧输入应为 CANCEL", ControlPacketCodec.InputAction.CANCEL, lastInputAction(h, id))
+                val packets = h.packets(id)
+                val cancelIndex = packets.indexOfLast {
+                    it.op == ControlPacketCodec.OP_INPUT && it.action == ControlPacketCodec.InputAction.CANCEL
+                }
+                val stopIndex = packets.indexOfLast { it.op == ControlPacketCodec.OP_STOP }
+                assertTrue("$id CANCEL 必须先于 control_stop", cancelIndex in 0 until stopIndex)
+                assertEquals(TerminalSessionState.READ_ONLY, h.manager.session(id)?.state)
+            }
+            assertFalse(h.pool.syncEnabled)
+        } finally {
+            gestures.dispose()
+            h.manager.closeAll()
+        }
+    }
+
+    @Test
+    fun `NFR 07 permission revoke injection failure peer disconnect and remove release drag within one second`() {
+        // 1) 对端下发 control_stop(projection_revoked)：源会话 AUTH_INVALID、移出同步组、手势本地收口。
+        val h1 = harness(3)
+        val g1 = BroadcastGestureController(h1.pool, h1.manager)
+        try {
+            h1.masterSlaveGroup(3)
+            h1.clearSent()
+            beginStreamingDrag(g1, 3_000L)
+            val startNs = System.nanoTime()
+            val revoke = ControlPacketCodec.Packet(
+                op = ControlPacketCodec.OP_STOP,
+                direction = ControlPacketCodec.Direction.P2A,
+                requestId = h1.requestIds.getValue("dev-1"),
+                reason = "projection_revoked",
+            ).encode()
+            assertTrue(h1.manager.handleControlPayload("dev-1", revoke))
+            val elapsedMs = (System.nanoTime() - startNs) / 1_000_000L
+            assertTrue("权限撤销释放必须在 1s 内，实际 ${elapsedMs}ms", elapsedMs < 1_000L)
+            assertFalse(g1.isGestureActive)
+            assertNull(g1.activeMirror)
+            assertEquals(TerminalSessionState.AUTH_INVALID, h1.manager.session("dev-1")?.state)
+            assertFalse(h1.pool.syncMembers().any { it.deviceId == "dev-1" })
+            assertEquals(ControlPacketCodec.InputAction.CANCEL, lastInputAction(h1, "dev-2"))
+            assertEquals(ControlPacketCodec.InputAction.CANCEL, lastInputAction(h1, "dev-3"))
+            assertFalse("源失效后不得再发送输入", h1.manager.session("dev-1")!!.dragMove(0.7, 0.8, 4_000_000_000L))
+        } finally {
+            g1.dispose()
+            h1.manager.closeAll()
+        }
+
+        // 2) input_stats(injected=0) 确定性注入失败：先补 CANCEL 再 control_stop，会话进入 AUTH_INVALID。
+        val h2 = harness(2)
+        val g2 = BroadcastGestureController(h2.pool, h2.manager)
+        try {
+            h2.masterSlaveGroup(2)
+            h2.clearSent()
+            beginStreamingDrag(g2, 5_000L)
+            val seq = h2.manager.session("dev-1")!!.currentInputSeq()
+            val startNs = System.nanoTime()
+            assertTrue(
+                h2.manager.handleControlPayload(
+                    "dev-1",
+                    statsPayload(h2.requestIds.getValue("dev-1"), seq, injected = 0L, latencyMs = 15L),
+                ),
+            )
+            val elapsedMs = (System.nanoTime() - startNs) / 1_000_000L
+            assertTrue("注入失败撤销必须在 1s 内，实际 ${elapsedMs}ms", elapsedMs < 1_000L)
+            assertFalse(g2.isGestureActive)
+            assertEquals(TerminalSessionState.AUTH_INVALID, h2.manager.session("dev-1")?.state)
+            assertTrue(
+                "权限撤销前应向源端补 CANCEL",
+                h2.inputs("dev-1").any { it.action == ControlPacketCodec.InputAction.CANCEL },
+            )
+            assertTrue(h2.packets("dev-1").any { it.op == ControlPacketCodec.OP_STOP })
+        } finally {
+            g2.dispose()
+            h2.manager.closeAll()
+        }
+
+        // 3) 对端断线：不再发包但本地手势/镜像立即清理，其余目标收到 CANCEL。
+        val h3 = harness(3)
+        val g3 = BroadcastGestureController(h3.pool, h3.manager)
+        try {
+            h3.masterSlaveGroup(3)
+            h3.clearSent()
+            beginStreamingDrag(g3, 6_000L)
+            val startNs = System.nanoTime()
+            assertTrue(h3.manager.onPeerDisconnected("dev-1", "socket_lost"))
+            val elapsedMs = (System.nanoTime() - startNs) / 1_000_000L
+            assertTrue("断线释放必须在 1s 内，实际 ${elapsedMs}ms", elapsedMs < 1_000L)
+            assertFalse(g3.isGestureActive)
+            assertNull(g3.activeMirror)
+            assertEquals(TerminalSessionState.OFFLINE, h3.manager.session("dev-1")?.state)
+            assertEquals(ControlPacketCodec.InputAction.CANCEL, lastInputAction(h3, "dev-2"))
+            assertEquals(ControlPacketCodec.InputAction.CANCEL, lastInputAction(h3, "dev-3"))
+            assertFalse("对端断线不得再发新输入", h3.manager.session("dev-1")!!.dragMove(0.7, 0.8, 7_000_000_000L))
+        } finally {
+            g3.dispose()
+            h3.manager.closeAll()
+        }
+
+        // 4) 移除终端/关窗 closeAll：会话关闭前补 CANCEL 并 control_stop，手势在 1s 内释放。
+        val h4 = harness(3)
+        val g4 = BroadcastGestureController(h4.pool, h4.manager)
+        try {
+            h4.masterSlaveGroup(3)
+            h4.clearSent()
+            beginStreamingDrag(g4, 7_000L)
+            val startNs = System.nanoTime()
+            val removed = h4.manager.remove("dev-1")
+            val elapsedMs = (System.nanoTime() - startNs) / 1_000_000L
+            assertTrue("移除释放必须在 1s 内，实际 ${elapsedMs}ms", elapsedMs < 1_000L)
+            assertEquals("dev-1", removed?.deviceId)
+            assertFalse(g4.isGestureActive)
+            assertNull(g4.activeMirror)
+            val packets = h4.packets("dev-1")
+            val cancelIndex = packets.indexOfLast {
+                it.op == ControlPacketCodec.OP_INPUT && it.action == ControlPacketCodec.InputAction.CANCEL
+            }
+            val stopIndex = packets.indexOfLast { it.op == ControlPacketCodec.OP_STOP }
+            assertTrue("移除前应先 CANCEL 再 control_stop", cancelIndex in 0 until stopIndex)
+            assertNull(h4.manager.session("dev-1"))
+        } finally {
+            g4.dispose()
+            h4.manager.closeAll()
+        }
+
+        val h5 = harness(2)
+        val g5 = BroadcastGestureController(h5.pool, h5.manager)
+        try {
+            h5.masterSlaveGroup(2)
+            h5.clearSent()
+            beginStreamingDrag(g5, 8_000L)
+            val startNs = System.nanoTime()
+            h5.manager.closeAll()
+            val elapsedMs = (System.nanoTime() - startNs) / 1_000_000L
+            assertTrue("关窗关闭全部会话必须在 1s 内，实际 ${elapsedMs}ms", elapsedMs < 1_000L)
+            assertFalse(g5.isGestureActive)
+            assertNull(g5.activeMirror)
+            for (id in listOf("dev-1", "dev-2")) {
+                assertEquals(ControlPacketCodec.InputAction.CANCEL, lastInputAction(h5, id))
+            }
+        } finally {
+            g5.dispose()
+        }
     }
 
     @Test
