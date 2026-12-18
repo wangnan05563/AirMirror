@@ -17,6 +17,7 @@ class P2AController(
     private val nowNs: () -> Long = System::nanoTime,
     private val nowMs: () -> Long = System::currentTimeMillis,
     private val onState: (State, String) -> Unit = { _, _ -> },
+    private val onInputStat: (P2AMetrics.InputStat) -> Unit = {},
 ) {
     enum class State(val label: String) {
         IDLE("idle"),
@@ -57,6 +58,8 @@ class P2AController(
         if (packet.requestId != requestId) return false
         return when (packet.op) {
             ControlPacketCodec.OP_RESULT -> {
+                // control_result 必须同时匹配 requestId 与 nonce，缺一不可激活；错误 nonce 静默忽略（仍算本请求帧）。
+                if (packet.nonce != nonce) return true
                 // 请求超时/已停止后迟到的 allow 不得把状态机重新拉回 ACTIVE。
                 if (state != State.REQUESTING) return true
                 if (packet.allow == true) {
@@ -72,7 +75,20 @@ class P2AController(
                 }
                 true
             }
-            ControlPacketCodec.OP_STATS -> true
+            ControlPacketCodec.OP_STATS -> {
+                val statSeq = packet.seq ?: return true
+                val stat = metrics.recordInputStat(
+                    seq = statSeq,
+                    injected = packet.injected ?: 0L,
+                    latencyMs = packet.latencyMs ?: 0L,
+                    dropped = packet.dropped ?: 0L,
+                    badPayload = packet.badPayload ?: 0L,
+                    badEvent = packet.badEvent ?: 0L,
+                    receivedAtMs = nowMs(),
+                )
+                onInputStat(stat)
+                true
+            }
             else -> false
         }
     }
@@ -162,6 +178,7 @@ class P2AController(
             }.getOrNull() ?: return false
             val sent = emit(bytes)
             metrics.recordInputLatency(((nowNs() - atNs) / 1_000_000L).coerceAtLeast(0L))
+            if (sent) metrics.recordInputSent(seq, nowMs())
             return sent
         }
     }

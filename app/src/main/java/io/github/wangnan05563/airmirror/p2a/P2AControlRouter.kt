@@ -34,7 +34,15 @@ sealed class P2ARouteEvent {
 
     data class Stop(val requestId: String, val reason: String) : P2ARouteEvent()
 
-    data class Stats(val requestId: String, val seq: Long) : P2ARouteEvent()
+    data class Stats(
+        val requestId: String,
+        val seq: Long,
+        val injected: Long? = null,
+        val latencyMs: Long? = null,
+        val dropped: Long? = null,
+        val badPayload: Long? = null,
+        val badEvent: Long? = null,
+    ) : P2ARouteEvent()
 }
 
 data class P2ARouteResult(
@@ -62,15 +70,34 @@ class P2AControlRouter(
     private val sink: P2AInputSink,
     private val requestAllowed: () -> Boolean = { true },
 ) {
+    private var badPayloadErrors = 0L
+    private var badEventErrors = 0L
+
+    fun badPayloadErrors(): Long = badPayloadErrors
+
+    fun badEventErrors(): Long = badEventErrors
+
     @Synchronized
     fun route(payload: ByteArray): P2ARouteResult {
         val packet = try {
             ControlPacketCodec.decode(payload)
+        } catch (error: ControlPacketCodec.ControlPayloadException) {
+            countError(error.code)
+            val wire = if (error.code.startsWith("bad_event")) {
+                ControlErrorCode.BAD_EVENT.wire
+            } else {
+                ControlErrorCode.BAD_PAYLOAD.wire
+            }
+            return P2ARouteResult(error = wire)
         } catch (_: Throwable) {
+            badPayloadErrors++
             return P2ARouteResult(error = ControlErrorCode.BAD_PAYLOAD.wire)
         } ?: return P2ARouteResult(error = ControlErrorCode.BAD_PAYLOAD.wire)
 
-        val direction = packet.direction ?: return P2ARouteResult(error = ControlErrorCode.BAD_PAYLOAD.wire)
+        val direction = packet.direction ?: run {
+            badPayloadErrors++
+            return P2ARouteResult(error = ControlErrorCode.BAD_PAYLOAD.wire)
+        }
         if (direction != ControlPacketCodec.Direction.P2A) {
             return P2ARouteResult(error = ControlErrorCode.CONTROL_DIRECTION_CONFLICT.wire)
         }
@@ -80,12 +107,27 @@ class P2AControlRouter(
             ControlPacketCodec.OP_INPUT -> onInput(packet)
             ControlPacketCodec.OP_STOP -> onStop(packet)
             ControlPacketCodec.OP_STATS -> {
-                val event = P2ARouteEvent.Stats(packet.requestId, packet.seq ?: 0)
+                val event = P2ARouteEvent.Stats(
+                    requestId = packet.requestId,
+                    seq = packet.seq ?: 0,
+                    injected = packet.injected,
+                    latencyMs = packet.latencyMs,
+                    dropped = packet.dropped,
+                    badPayload = packet.badPayload,
+                    badEvent = packet.badEvent,
+                )
                 sink.onStats(event)
                 P2ARouteResult(event)
             }
-            else -> P2ARouteResult(error = ControlErrorCode.BAD_EVENT.wire)
+            else -> {
+                badEventErrors++
+                P2ARouteResult(error = ControlErrorCode.BAD_EVENT.wire)
+            }
         }
+    }
+
+    private fun countError(code: String) {
+        if (code.startsWith("bad_event")) badEventErrors++ else badPayloadErrors++
     }
 
     /** Android 授权弹窗点“允许”后调用；只有 REQUESTED 的同 requestId 才能 grant+activate。 */
@@ -161,8 +203,14 @@ class P2AControlRouter(
                 },
             )
         }
-        val kind = packet.kind ?: return P2ARouteResult(error = ControlErrorCode.BAD_EVENT.wire)
-        val action = packet.action ?: return P2ARouteResult(error = ControlErrorCode.BAD_EVENT.wire)
+        val kind = packet.kind ?: run {
+            badEventErrors++
+            return P2ARouteResult(error = ControlErrorCode.BAD_EVENT.wire)
+        }
+        val action = packet.action ?: run {
+            badEventErrors++
+            return P2ARouteResult(error = ControlErrorCode.BAD_EVENT.wire)
+        }
         val event = P2ARouteEvent.Input(
             requestId = requestId,
             kind = kind,

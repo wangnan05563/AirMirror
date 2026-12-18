@@ -79,6 +79,7 @@ class P2AAccessibilityService : AccessibilityService(), P2AInputSink {
         requestAllowed = { P2AInjectionPolicy.isControlEnabled(this) },
     )
     private var translator: P2AGestureTranslator? = null
+    private var statsReporter: P2AInputStatsReporter? = null
     private var gestureRetried = false
     private var lastFailure = ""
     private var overlay: P2AControlOverlayController? = null
@@ -96,6 +97,16 @@ class P2AAccessibilityService : AccessibilityService(), P2AInputSink {
         connected = true
         val metrics = resources.displayMetrics
         translator = P2AGestureTranslator(metrics.widthPixels, metrics.heightPixels)
+        statsReporter = P2AInputStatsReporter(
+            send = { payload ->
+                if (P2AControlInbox.sender != null) {
+                    P2AControlInbox.send(payload)
+                    true
+                } else {
+                    false
+                }
+            },
+        )
         P2AControlInbox.controller = { payload -> onControlPayload(payload) }
         P2AControlInbox.stopper = { localStop() }
         overlay = P2AControlOverlayController(this).apply {
@@ -127,6 +138,7 @@ class P2AAccessibilityService : AccessibilityService(), P2AInputSink {
         P2AControlInbox.listener?.onRevoked("accessibility_revoked")
         teardown()
         translator?.reset()
+        statsReporter = null
         return super.onUnbind(intent)
     }
 
@@ -139,7 +151,14 @@ class P2AAccessibilityService : AccessibilityService(), P2AInputSink {
     }
 
     /** 由传输层拿到 CONTROL payload 后调用；返回错误码供 PC 回写。 */
-    fun onControlPayload(payload: ByteArray): String = router.route(payload).error
+    fun onControlPayload(payload: ByteArray): String {
+        val error = router.route(payload).error
+        when {
+            error.startsWith(ControlErrorCode.BAD_PAYLOAD.wire) -> statsReporter?.recordBadPayload()
+            error.startsWith(ControlErrorCode.BAD_EVENT.wire) -> statsReporter?.recordBadEvent()
+        }
+        return error
+    }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
@@ -339,11 +358,14 @@ class P2AAccessibilityService : AccessibilityService(), P2AInputSink {
         P2AControlInbox.activeRequestId = ""
         pendingRequest = null
         activeRequest = null
+        statsReporter = null
         overlay?.destroy()
         overlay = null
     }
 
     override fun onInput(event: P2ARouteEvent.Input) {
+        val receivedAtNs = System.nanoTime()
+        val reporter = statsReporter
         val denial = P2AInjectionPolicy.denial(
             this,
             getSystemService(android.os.PowerManager::class.java).isInteractive,
@@ -352,20 +374,39 @@ class P2AAccessibilityService : AccessibilityService(), P2AInputSink {
         if (denial != null) {
             lastFailure = denial
             Log.w(TAG, "input blocked: $denial")
+            reporter?.reportRejected(event.requestId, event.seq)
             return
         }
-        val command = translator?.translate(event) ?: return
+        val command = translator?.translate(event)
+        if (command == null) {
+            // 中间事件（down/move/cancel）已被翻译器受理；不手机构建的非法动作按失败上报。
+            val acceptedIntermediate = event.action == ControlPacketCodec.InputAction.DOWN ||
+                event.action == ControlPacketCodec.InputAction.MOVE ||
+                event.action == ControlPacketCodec.InputAction.CANCEL ||
+                (event.kind == ControlPacketCodec.InputKind.SCROLL && event.action != ControlPacketCodec.InputAction.UP)
+            if (acceptedIntermediate) {
+                reporter?.reportAccepted(event.requestId, event.seq)
+            } else {
+                reporter?.reportRejected(event.requestId, event.seq)
+            }
+            return
+        }
         when (command) {
             is P2AGestureCommand.Global -> {
                 val action = when (command.action) {
                     ControlPacketCodec.InputAction.BACK -> AccessibilityService.GLOBAL_ACTION_BACK
                     ControlPacketCodec.InputAction.HOME -> AccessibilityService.GLOBAL_ACTION_HOME
                     ControlPacketCodec.InputAction.RECENTS -> AccessibilityService.GLOBAL_ACTION_RECENTS
-                    else -> return
+                    else -> {
+                        reporter?.reportRejected(event.requestId, event.seq)
+                        return
+                    }
                 }
-                if (!performGlobalAction(action)) lastFailure = "injection_failed"
+                val ok = performGlobalAction(action)
+                if (!ok) lastFailure = "injection_failed"
+                reporter?.reportGlobal(event.requestId, event.seq, receivedAtNs, ok)
             }
-            is P2AGestureCommand.Path -> dispatch(command)
+            is P2AGestureCommand.Path -> dispatch(event.requestId, event.seq, receivedAtNs, command)
         }
     }
 
@@ -384,12 +425,18 @@ class P2AAccessibilityService : AccessibilityService(), P2AInputSink {
 
     override fun onStats(event: P2ARouteEvent.Stats) = Unit
 
-    private fun dispatch(command: P2AGestureCommand.Path) {
+    private fun dispatch(requestId: String, seq: Long, receivedAtNs: Long, command: P2AGestureCommand.Path) {
         gestureRetried = false
-        dispatchOnce(command)
+        dispatchOnce(requestId, seq, receivedAtNs, command, java.util.concurrent.atomic.AtomicBoolean(false))
     }
 
-    private fun dispatchOnce(command: P2AGestureCommand.Path) {
+    private fun dispatchOnce(
+        requestId: String,
+        seq: Long,
+        receivedAtNs: Long,
+        command: P2AGestureCommand.Path,
+        reported: java.util.concurrent.atomic.AtomicBoolean,
+    ) {
         val path = Path().apply {
             val first = command.points.first()
             moveTo(first.x, first.y)
@@ -402,24 +449,34 @@ class P2AAccessibilityService : AccessibilityService(), P2AInputSink {
             override fun onCompleted(gestureDescription: GestureDescription?) {
                 gestureRetried = false
                 lastFailure = ""
+                if (reported.compareAndSet(false, true)) {
+                    statsReporter?.reportPath(requestId, seq, receivedAtNs, true)
+                }
             }
 
             override fun onCancelled(gestureDescription: GestureDescription?) {
+                if (reported.get()) return
                 if (gestureRetried) {
                     lastFailure = "injection_failed"
                     Log.w(TAG, "gesture cancelled after retry")
+                    if (reported.compareAndSet(false, true)) {
+                        statsReporter?.reportPath(requestId, seq, receivedAtNs, false)
+                    }
                     return
                 }
                 gestureRetried = true
-                dispatchOnce(command)
+                dispatchOnce(requestId, seq, receivedAtNs, command, reported)
             }
         }
         val accepted = dispatchGesture(gesture, callback, null)
         if (!accepted && !gestureRetried) {
             gestureRetried = true
-            dispatchOnce(command)
+            dispatchOnce(requestId, seq, receivedAtNs, command, reported)
         } else if (!accepted) {
             lastFailure = "injection_failed"
+            if (reported.compareAndSet(false, true)) {
+                statsReporter?.reportPath(requestId, seq, receivedAtNs, false)
+            }
         }
     }
 
