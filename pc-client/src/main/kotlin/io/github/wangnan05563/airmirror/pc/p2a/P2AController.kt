@@ -243,10 +243,13 @@ class P2AController(
         synchronized(this) {
             if (state != State.ACTIVE) return false
             seq = (seq + 1).coerceAtMost(0xFFFFFFFFL)
+            // 协议 t 字段为 uint32 毫秒；真实纪元毫秒超过 0xFFFFFFFF 时按低 32 位截断，
+            // 否则编出的包会在对端 decodeInput(uint32) 时被判非法丢弃。
+            val eventTimeMs = (atNs / 1_000_000L) and 0xFFFF_FFFFL
             val bytes = runCatching {
                 P2AControlPackets.input(
                     requestId,
-                    P2AControlPackets.InputEvent(seq, kind, action, x, y, dy, atNs / 1_000_000L),
+                    P2AControlPackets.InputEvent(seq, kind, action, x, y, dy, eventTimeMs),
                 )
             }.getOrNull() ?: return false
             val sent = emit(bytes)

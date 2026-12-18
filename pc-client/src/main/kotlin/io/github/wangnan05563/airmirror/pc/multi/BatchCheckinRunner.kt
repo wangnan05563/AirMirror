@@ -25,14 +25,16 @@ data class BatchCheckinItem(
     val progressText: String
         get() = when (status) {
             BatchItemStatus.WAITING -> "等待中"
-            BatchItemStatus.RUNNING -> "执行中 $currentStep/$totalSteps"
+            BatchItemStatus.RUNNING -> "执行中 $currentStep/$totalSteps 步"
             BatchItemStatus.SUCCESS -> "已执行（注入成功）"
             BatchItemStatus.FAILED ->
                 if (message.isNullOrBlank()) "失败：${errorCode ?: "unknown"}" else "失败：$message"
             BatchItemStatus.TIMEOUT ->
                 if (message.isNullOrBlank()) "超时：${errorCode ?: "timeout"}" else "超时：$message"
-            BatchItemStatus.UNAUTHORIZED -> "未授权"
-            BatchItemStatus.CANCELLED -> "已取消"
+            BatchItemStatus.UNAUTHORIZED ->
+                if (message.isNullOrBlank()) "未授权" else "未授权：$message"
+            BatchItemStatus.CANCELLED ->
+                if (message.isNullOrBlank()) "已取消" else "已取消：$message"
         }
 }
 
@@ -41,6 +43,7 @@ data class BatchCheckinSnapshot(
     val items: List<BatchCheckinItem>,
     val startedAtMs: Long,
     val finishedAtMs: Long?,
+    val cancelRequested: Boolean = false,
 )
 
 /**
@@ -82,6 +85,7 @@ class BatchCheckinRunner(
     private var nextStepAtMs: Long? = null
     private var startedAtMs: Long = 0L
     private var finishedAtMs: Long? = null
+    private var cancelRequested: Boolean = false
 
     val isRunning: Boolean get() = synchronized(lock) { running }
 
@@ -112,6 +116,7 @@ class BatchCheckinRunner(
             nextStepAtMs = null
             startedAtMs = atMs
             finishedAtMs = null
+            cancelRequested = false
             for (item in initial) pool.setBatchState(item.deviceId, BatchTaskState.Waiting)
             emitLocked()
         }
@@ -123,6 +128,48 @@ class BatchCheckinRunner(
     fun tick(atMs: Long = nowMs()) {
         if (!synchronized(lock) { running }) return
         drive(atMs)
+    }
+
+    /**
+     * FR-19「取消剩余」：未开始终端立即标已取消；等待步骤间隔的当前终端立即标已取消；
+     * 当前步骤已下发且等待 input_stats 时，等该步骤收口（成功/失败/超时）后标已取消，不重发后续步骤。
+     * 任务未运行或已请求过取消时返回 false。
+     */
+    fun cancelRemaining(atMs: Long = nowMs()): Boolean {
+        synchronized(lock) {
+            if (!running || cancelRequested) return false
+            cancelRequested = true
+            val waitingIds = items.filter { it.status == BatchItemStatus.WAITING }.map { it.deviceId }
+            if (waitingIds.isNotEmpty()) {
+                items = items.map { item ->
+                    if (item.status == BatchItemStatus.WAITING) {
+                        item.copy(
+                            status = BatchItemStatus.CANCELLED,
+                            errorCode = ERROR_CANCELLED,
+                            message = CANCEL_REASON,
+                        )
+                    } else {
+                        item
+                    }
+                }
+                for (waitingId in waitingIds) pool.setBatchState(waitingId, BatchTaskState.Cancelled)
+            }
+            val id = currentDeviceId
+            if (id != null && !awaitingStats) {
+                // 当前没有在途步骤（尚未发第一步或已在步骤间隔内）：立即收口为已取消。
+                val current = items.firstOrNull { it.deviceId == id }
+                finishItem(
+                    id,
+                    BatchItemStatus.CANCELLED,
+                    currentStep = current?.currentStep ?: 0,
+                    errorCode = ERROR_CANCELLED,
+                    message = CANCEL_REASON,
+                )
+            }
+            emitLocked()
+        }
+        drive(atMs)
+        return true
     }
 
     private fun drive(atMs: Long) {
@@ -163,17 +210,37 @@ class BatchCheckinRunner(
                     val rejected = stats.firstOrNull { it != null && it.injected <= 0L }
                     if (rejected != null) {
                         val stepNo = stepIndex + 1
-                        finishItem(
-                            id,
-                            BatchItemStatus.FAILED,
-                            currentStep = stepNo,
-                            failedStep = stepNo,
-                            errorCode = ERROR_INJECTION_FAILED,
-                            message = "步骤 $stepNo 注入失败（seq=${rejected.seq} injected=${rejected.injected}）",
-                        )
+                        if (cancelRequested) {
+                            finishItem(
+                                id,
+                                BatchItemStatus.CANCELLED,
+                                currentStep = stepNo,
+                                errorCode = ERROR_CANCELLED,
+                                message = "$CANCEL_REASON（当前步骤已结束）",
+                            )
+                        } else {
+                            finishItem(
+                                id,
+                                BatchItemStatus.FAILED,
+                                currentStep = stepNo,
+                                failedStep = stepNo,
+                                errorCode = ERROR_INJECTION_FAILED,
+                                message = "步骤 $stepNo 注入失败（$ERROR_INJECTION_FAILED，seq=${rejected.seq} injected=${rejected.injected}）",
+                            )
+                        }
                         continue
                     }
                     if (stats.all { it != null && it.injected > 0L }) {
+                        if (cancelRequested) {
+                            finishItem(
+                                id,
+                                BatchItemStatus.CANCELLED,
+                                currentStep = stepIndex + 1,
+                                errorCode = ERROR_CANCELLED,
+                                message = "$CANCEL_REASON（已完成当前步骤）",
+                            )
+                            continue
+                        }
                         if (stepIndex >= sequence.lastIndex) {
                             finishItem(
                                 id,
@@ -193,29 +260,61 @@ class BatchCheckinRunner(
                     val lost = eligibilityFailure(id)
                     if (lost != null) {
                         val stepNo = stepIndex + 1
-                        finishItem(
-                            id,
-                            lost.status,
-                            currentStep = stepNo,
-                            failedStep = stepNo,
-                            errorCode = lost.code,
-                            message = lost.message,
-                        )
+                        if (cancelRequested) {
+                            finishItem(
+                                id,
+                                BatchItemStatus.CANCELLED,
+                                currentStep = stepNo,
+                                errorCode = ERROR_CANCELLED,
+                                message = "$CANCEL_REASON（当前步骤已中止）",
+                            )
+                        } else {
+                            finishItem(
+                                id,
+                                lost.status,
+                                currentStep = stepNo,
+                                failedStep = stepNo,
+                                errorCode = lost.code,
+                                message = lost.message,
+                            )
+                        }
                         continue
                     }
                     if (atMs - stepSentAtMs >= stepTimeoutMs) {
                         val stepNo = stepIndex + 1
-                        finishItem(
-                            id,
-                            BatchItemStatus.TIMEOUT,
-                            currentStep = stepNo,
-                            failedStep = stepNo,
-                            errorCode = ERROR_TIMEOUT,
-                            message = "步骤 $stepNo 超时（未收到有效 input_stats）",
-                        )
+                        if (cancelRequested) {
+                            finishItem(
+                                id,
+                                BatchItemStatus.CANCELLED,
+                                currentStep = stepNo,
+                                errorCode = ERROR_CANCELLED,
+                                message = "$CANCEL_REASON（当前步骤超时结束）",
+                            )
+                        } else {
+                            finishItem(
+                                id,
+                                BatchItemStatus.TIMEOUT,
+                                currentStep = stepNo,
+                                failedStep = stepNo,
+                                errorCode = ERROR_TIMEOUT,
+                                message = "步骤 $stepNo 超时（$ERROR_TIMEOUT，未收到有效 input_stats）",
+                            )
+                        }
                         continue
                     }
                     return
+                }
+
+                if (cancelRequested) {
+                    val current = items.firstOrNull { it.deviceId == id }
+                    finishItem(
+                        id,
+                        BatchItemStatus.CANCELLED,
+                        currentStep = current?.currentStep ?: 0,
+                        errorCode = ERROR_CANCELLED,
+                        message = CANCEL_REASON,
+                    )
+                    continue
                 }
 
                 val scheduledAt = nextStepAtMs
@@ -386,6 +485,7 @@ class BatchCheckinRunner(
             items = items,
             startedAtMs = startedAtMs,
             finishedAtMs = finishedAtMs,
+            cancelRequested = cancelRequested,
         )
 
     private fun emitLocked() {
@@ -400,5 +500,7 @@ class BatchCheckinRunner(
         const val ERROR_OFFLINE: String = "offline"
         const val ERROR_SEND_FAILED: String = "send_failed"
         const val ERROR_UNSUPPORTED_GESTURE: String = "unsupported_gesture"
+        const val ERROR_CANCELLED: String = "user_cancelled"
+        const val CANCEL_REASON: String = "用户取消剩余"
     }
 }

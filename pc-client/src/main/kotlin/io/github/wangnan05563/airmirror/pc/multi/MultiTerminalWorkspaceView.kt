@@ -144,8 +144,14 @@ class MultiTerminalWorkspaceView(
         Timer(HEALTH_CHECK_INTERVAL_MS) { runHealthCheck() }.apply { isRepeats = true }
     }
 
+    /** FR-19：最近一次打开的批量签到逐台进度面板。 */
+    var lastBatchProgressDialog: BatchCheckinProgressDialog? = null
+        private set
+
     /** FR-18：内置签到序列执行器；由 [runBatchTick]/Swing Timer 周期驱动。 */
-    val batchRunner: BatchCheckinRunner? = sessionManager?.let { BatchCheckinRunner(pool, it) }
+    val batchRunner: BatchCheckinRunner? = sessionManager?.let { manager ->
+        BatchCheckinRunner(pool, manager, onUpdate = { snapshot -> dispatchBatchSnapshot(snapshot) })
+    }
     private val batchTickTimer: Timer? = batchRunner?.let {
         Timer(BATCH_TICK_INTERVAL_MS) { runBatchTick() }.apply { isRepeats = true }
     }
@@ -175,6 +181,15 @@ class MultiTerminalWorkspaceView(
     /** FR-18：批量签到状态机推进入口；测试可直接传时钟调用，无需等待 Swing Timer。 */
     fun runBatchTick(nowMs: Long = System.currentTimeMillis()) {
         batchRunner?.tick(nowMs)
+    }
+
+    /** FR-19：取消剩余目标（未开始立即取消，执行中完成当前步骤后停止）。 */
+    fun cancelBatchRemaining(nowMs: Long = System.currentTimeMillis()): Boolean =
+        batchRunner?.cancelRemaining(nowMs) ?: false
+
+    private fun dispatchBatchSnapshot(snapshot: BatchCheckinSnapshot) {
+        val update = Runnable { lastBatchProgressDialog?.render(snapshot) }
+        if (SwingUtilities.isEventDispatchThread()) update.run() else SwingUtilities.invokeLater(update)
     }
 
     override fun addNotify() {
@@ -663,9 +678,32 @@ class MultiTerminalWorkspaceView(
         BatchCheckinConfirmDialog(SwingUtilities.getWindowAncestor(this), pool) { targets ->
             lastBatchStartTargets = targets
             onBatchStart(targets)
-            // FR-18：确认后立即启动内置签到序列（逐台/逐步骤状态由 batchRunner 推进）。
-            batchRunner?.start(targets)
+            // FR-18/FR-19：确认后立即启动内置签到序列，并打开逐台进度面板（可取消剩余）。
+            val runner = batchRunner
+            if (runner != null) {
+                val progress = buildBatchCheckinProgressDialog()
+                val previous = lastBatchProgressDialog
+                lastBatchProgressDialog = progress
+                if (previous != null && previous !== progress) previous.dispose()
+                if (runner.start(targets)) {
+                    progress.setLocationRelativeTo(this)
+                    progress.isVisible = true
+                } else {
+                    progress.dispose()
+                    if (lastBatchProgressDialog === progress) lastBatchProgressDialog = null
+                }
+            } else {
+                batchRunner?.start(targets)
+            }
         }
+
+    /** FR-19：构建逐台进度面板；「取消剩余」直接驱动 [BatchCheckinRunner.cancelRemaining]。 */
+    fun buildBatchCheckinProgressDialog(): BatchCheckinProgressDialog =
+        BatchCheckinProgressDialog(
+            SwingUtilities.getWindowAncestor(this),
+            pool,
+            onCancelRemaining = { batchRunner?.cancelRemaining() },
+        )
 
     /** FR-17：点击工具栏「批量签到」弹出确认面板。 */
     fun openBatchCheckinDialog(): BatchCheckinConfirmDialog {

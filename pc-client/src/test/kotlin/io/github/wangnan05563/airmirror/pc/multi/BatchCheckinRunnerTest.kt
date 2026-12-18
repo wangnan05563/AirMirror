@@ -317,6 +317,127 @@ class BatchCheckinRunnerTest {
     }
 
     @Test
+    fun `cancel remaining marks waiting targets cancelled immediately and stops current after in-flight step - FR19`() {
+        val f = fixture(3)
+        var now = 1_000L
+        val runner = BatchCheckinRunner(pool = f.pool, sessionManager = f.manager, nowMs = { now })
+        assertTrue(runner.start(listOf("dev-1", "dev-2", "dev-3"), now))
+        assertEquals(2, f.inputPackets("dev-1").size)
+        assertEquals(BatchItemStatus.RUNNING, runner.snapshot().items[0].status)
+        assertEquals("执行中 1/2 步", runner.snapshot().items[0].progressText)
+        assertEquals(BatchItemStatus.WAITING, runner.snapshot().items[1].status)
+
+        assertTrue(runner.cancelRemaining(1_050L))
+        val cancelling = runner.snapshot()
+        assertTrue(cancelling.running)
+        assertTrue(cancelling.cancelRequested)
+        assertEquals(BatchItemStatus.RUNNING, cancelling.items[0].status)
+        assertEquals("执行中 1/2 步", cancelling.items[0].progressText)
+        assertEquals(BatchItemStatus.CANCELLED, cancelling.items[1].status)
+        assertEquals(BatchItemStatus.CANCELLED, cancelling.items[2].status)
+        assertEquals(BatchCheckinRunner.CANCEL_REASON, cancelling.items[1].message)
+        assertEquals("已取消：用户取消剩余", cancelling.items[1].progressText)
+        assertEquals(BatchTaskState.Cancelled, f.pool.get("dev-2")?.batchState)
+        assertEquals(BatchTaskState.Cancelled, f.pool.get("dev-3")?.batchState)
+        assertEquals("重复取消应幂等返回 false", false, runner.cancelRemaining(1_060L))
+
+        // 当前步骤未收到 input_stats 前不得强行推进或重发步骤
+        now = 1_100L
+        runner.tick(now)
+        assertTrue(runner.isRunning)
+        assertEquals(BatchItemStatus.RUNNING, runner.snapshot().items[0].status)
+        assertEquals(2, f.inputPackets("dev-1").size)
+
+        // 当前步骤（步骤 1）完成后停止并标已取消，不得发送后续步骤 2；等待中的终端零注入
+        f.ackLastTap("dev-1")
+        now = 1_150L
+        runner.tick(now)
+        val done = runner.snapshot()
+        assertFalse(done.running)
+        assertEquals(1_150L, done.finishedAtMs)
+        assertEquals(BatchItemStatus.CANCELLED, done.items[0].status)
+        assertEquals(1, done.items[0].currentStep)
+        assertTrue(done.items[0].progressText.contains("已完成当前步骤"))
+        assertEquals(2, f.inputPackets("dev-1").size)
+        assertTrue(f.inputPackets("dev-2").isEmpty())
+        assertTrue(f.inputPackets("dev-3").isEmpty())
+        assertEquals(BatchTaskState.Cancelled, f.pool.get("dev-1")?.batchState)
+        assertEquals(listOf(BatchTaskState.Cancelled, BatchTaskState.Cancelled, BatchTaskState.Cancelled),
+            listOf("dev-1", "dev-2", "dev-3").map { f.pool.get(it)?.batchState })
+    }
+
+    @Test
+    fun `cancel remaining between steps cancels current immediately without resending next step - FR19`() {
+        val f = fixture(2)
+        var now = 1_000L
+        val runner = BatchCheckinRunner(pool = f.pool, sessionManager = f.manager, nowMs = { now })
+        assertTrue(runner.start(listOf("dev-1", "dev-2"), now))
+        f.ackLastTap("dev-1")
+        now = 1_100L
+        runner.tick(now)
+        assertEquals(2, f.inputPackets("dev-1").size)
+        assertTrue(runner.isRunning)
+
+        assertTrue(runner.cancelRemaining(1_200L))
+        val done = runner.snapshot()
+        assertFalse(done.running)
+        assertTrue(done.cancelRequested)
+        assertEquals(1_200L, done.finishedAtMs)
+        assertEquals(listOf(BatchItemStatus.CANCELLED, BatchItemStatus.CANCELLED), done.items.map { it.status })
+        assertEquals(1, done.items[0].currentStep)
+        assertEquals(2, f.inputPackets("dev-1").size)
+        assertTrue(f.inputPackets("dev-2").isEmpty())
+        assertEquals(BatchTaskState.Cancelled, f.pool.get("dev-1")?.batchState)
+        assertEquals(BatchTaskState.Cancelled, f.pool.get("dev-2")?.batchState)
+
+        // 即使时钟推进到原步骤间隔之后，也不得补发步骤 2
+        runner.tick(2_000L)
+        assertEquals(2, f.inputPackets("dev-1").size)
+        assertTrue(f.inputPackets("dev-2").isEmpty())
+
+        // 新一轮启动重置 cancelRequested
+        assertTrue(runner.start(listOf("dev-1"), 3_000L))
+        assertFalse(runner.snapshot().cancelRequested)
+        assertTrue(runner.isRunning)
+    }
+
+    @Test
+    fun `cancel remaining while in-flight step fails or times out still resolves cancelled - FR19`() {
+        val f = fixture(2)
+        var now = 1_000L
+        val runner = BatchCheckinRunner(pool = f.pool, sessionManager = f.manager, nowMs = { now })
+        assertTrue(runner.start(listOf("dev-1", "dev-2"), now))
+        val step1 = f.inputPackets("dev-1").takeLast(2)
+        assertTrue(runner.cancelRemaining(1_050L))
+        // 取消请求后当前步骤返回 injected=0：仍按取消收口，不标失败、不阻塞下一台/批次收口
+        f.sendStat("dev-1", step1[0].seq!!, injected = 0L)
+        now = 1_100L
+        runner.tick(now)
+        val afterRejected = runner.snapshot()
+        assertFalse(afterRejected.running)
+        assertEquals(BatchItemStatus.CANCELLED, afterRejected.items[0].status)
+        assertEquals(BatchCheckinRunner.ERROR_CANCELLED, afterRejected.items[0].errorCode)
+        assertEquals(BatchItemStatus.CANCELLED, afterRejected.items[1].status)
+        assertTrue(f.inputPackets("dev-2").isEmpty())
+        assertEquals(BatchTaskState.Cancelled, f.pool.get("dev-1")?.batchState)
+
+        // 执行中取消且当前步骤超时：同样按取消收口
+        val f2 = fixture(1)
+        var t = 5_000L
+        val runner2 = BatchCheckinRunner(pool = f2.pool, sessionManager = f2.manager, nowMs = { t })
+        assertTrue(runner2.start(listOf("dev-1"), t))
+        assertTrue(runner2.cancelRemaining(5_100L))
+        t = 8_200L
+        runner2.tick(t)
+        val timedOutCancel = runner2.snapshot()
+        assertFalse(timedOutCancel.running)
+        assertEquals(BatchItemStatus.CANCELLED, timedOutCancel.items.single().status)
+        assertEquals(BatchCheckinRunner.ERROR_CANCELLED, timedOutCancel.items.single().errorCode)
+        assertTrue(timedOutCancel.items.single().progressText.contains("超时结束"))
+        assertEquals(BatchTaskState.Cancelled, f2.pool.get("dev-1")?.batchState)
+    }
+
+    @Test
     fun `workspace exposes runner and drives it via runBatchTick - FR18`() {
         val f = fixture(1)
         var now = 1_000L
