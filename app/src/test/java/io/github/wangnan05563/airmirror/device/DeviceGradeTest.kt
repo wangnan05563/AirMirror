@@ -57,7 +57,22 @@ class DeviceGradeTest {
 
     @Test
     fun `low memory drops to C`() {
-        assertEquals(Grade.C, DeviceGrading.gradeOf(facts(ram = 1_900)))
+        assertEquals(Grade.C, DeviceGrading.gradeOf(facts(ram = 1_600)))
+    }
+
+    @Test
+    fun `2gb tv box with usable memory below 2000 stays grade B`() {
+        // 标称 2GB 的安卓盒子 totalMem 常只有 1.8GB 左右；不能因此被按 C 级封到 720p30
+        val policy = DeviceGrading.policyFor(
+            facts(api = 28, ram = 1_850, decodeW = 1920, decodeH = 1080, output4k = false),
+        )
+        assertEquals(Grade.B, policy.grade)
+        assertEquals(QualityTier.FHD60, policy.maxTier)
+    }
+
+    @Test
+    fun `3gb class phone with usable memory below 3000 stays grade A`() {
+        assertEquals(Grade.A, DeviceGrading.gradeOf(facts(ram = 2_800)))
     }
 
     @Test

@@ -1778,9 +1778,10 @@ class ReceiverSession(
             return
         }
         closeAudio()
-        val out = runCatching { AudioOut(spec) }.getOrNull()
+        val opened = runCatching { AudioOut(spec) }
+        val out = opened.getOrNull()
         if (out == null) {
-            Log.w(TAG, "audio pipeline unavailable")
+            Log.w(TAG, "audio pipeline unavailable: ${Redactor.throwable(opened.exceptionOrNull())}")
             onNotice(ErrorNotice.textFor(ErrorNotice.Cause.DECODE_UNSUPPORTED))
             return
         }

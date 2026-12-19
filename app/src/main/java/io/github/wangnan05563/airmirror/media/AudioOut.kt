@@ -86,20 +86,34 @@ class AudioOut(
 
     private var anchoredLogged = false
 
-    private val codec: MediaCodec = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_AUDIO_AAC).apply {
-        val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, spec.sampleRate, spec.channels)
-        format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16 * 1024)
-        // 裸访问单元必须靠 csd-0 才知道自己是 AAC-LC/几声道，缺了它解码器只会一路拿静音顶替
-        spec.csd()?.let { format.setByteBuffer("csd-0", ByteBuffer.wrap(it)) }
-        configure(format, null, null, 0)
-        start()
-    }
-
     private val track: AudioTrack = newTrack()
 
+    private val codec: MediaCodec = try {
+        MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_AUDIO_AAC).apply {
+            val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, spec.sampleRate, spec.channels)
+            format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16 * 1024)
+            // 裸访问单元必须靠 csd-0 才知道自己是 AAC-LC/几声道，缺了它解码器只会一路拿静音顶替
+            spec.csd()?.let { format.setByteBuffer("csd-0", ByteBuffer.wrap(it)) }
+            configure(format, null, null, 0)
+            start()
+        }
+    } catch (e: Exception) {
+        // 解码器建不起来时 track 已经先建好，别把硬件音频资源漏在后台
+        runCatching { track.release() }
+        throw e
+    }
+
     init {
-        runCatching { track.play() }
-            .onFailure { Log.w(TAG, "audio track start failed: ${Redactor.throwable(it)}") }
+        try {
+            track.play()
+        } catch (e: Exception) {
+            // 起播失败（电视盒子 HDMI 路由未就绪/被占用等）不能假装有声音：
+            // 释放已建资源并抛给 openAudio，由上层给出明确的音频不可用结论与日志
+            Log.w(TAG, "audio track start failed: ${Redactor.throwable(e)}")
+            runCatching { track.release() }
+            runCatching { codec.release() }
+            throw IllegalStateException("audio track start failed", e)
+        }
         thread(name = "airmirror-audio-out", isDaemon = true) { pump() }
     }
 
@@ -311,27 +325,36 @@ class AudioOut(
         val mask = if (spec.channels == 1) AndroidAudioFormat.CHANNEL_OUT_MONO else AndroidAudioFormat.CHANNEL_OUT_STEREO
         val minBuffer = AudioTrack.getMinBufferSize(spec.sampleRate, mask, AndroidAudioFormat.ENCODING_PCM_16BIT)
             .coerceAtLeast(4 * 1024)
-        return if (Build.VERSION.SDK_INT >= 23) {
-            try {
-                buildTrack(mask, minBuffer, requestLowLatency = lowLatency)
-            } catch (e: Exception) {
-                if (!lowLatency) throw e
-                // 某些 OEM 在 build() 阶段才拒绝低延迟模式；不能让整条音频因此消失。
-                Log.w(TAG, "low-latency track build failed, fallback normal: ${Redactor.throwable(e)}")
-                buildTrack(mask, minBuffer, requestLowLatency = false)
+        if (Build.VERSION.SDK_INT >= 23) {
+            // 低延迟被 OEM 拒绝时先退回普通 Builder；Builder 整体不可用（部分电视盒子音频 HAL）
+            // 再退回 STREAM_MUSIC 旧构造，不能让整条音频因为属性路由失败而消失
+            val attempts = if (lowLatency) listOf(true, false) else listOf(false)
+            for (request in attempts) {
+                val built = runCatching { buildTrack(mask, minBuffer, requestLowLatency = request) }
+                    .onFailure { Log.w(TAG, "audio track build failed (lowLatency=$request): ${Redactor.throwable(it)}") }
+                    .getOrNull()
+                if (built != null && built.state == AudioTrack.STATE_INITIALIZED) return built
+                built?.let { runCatching { it.release() } }
             }
-        } else {
-            @Suppress("DEPRECATION")
-            AudioTrack(
-                AudioManager.STREAM_MUSIC,
-                spec.sampleRate,
-                mask,
-                AndroidAudioFormat.ENCODING_PCM_16BIT,
-                minBuffer * 2,
-                AudioTrack.MODE_STREAM,
-            )
+            Log.w(TAG, "audio track builder unavailable, fallback legacy STREAM_MUSIC")
         }
+        val legacy = legacyTrack(mask, minBuffer)
+        if (legacy.state != AudioTrack.STATE_INITIALIZED) {
+            runCatching { legacy.release() }
+            throw IllegalStateException("audio track not initialized")
+        }
+        return legacy
     }
+
+    @Suppress("DEPRECATION")
+    private fun legacyTrack(mask: Int, minBuffer: Int): AudioTrack = AudioTrack(
+        AudioManager.STREAM_MUSIC,
+        spec.sampleRate,
+        mask,
+        AndroidAudioFormat.ENCODING_PCM_16BIT,
+        minBuffer * 2,
+        AudioTrack.MODE_STREAM,
+    )
 
     private fun buildTrack(mask: Int, minBuffer: Int, requestLowLatency: Boolean): AudioTrack {
         val builder = AudioTrack.Builder()

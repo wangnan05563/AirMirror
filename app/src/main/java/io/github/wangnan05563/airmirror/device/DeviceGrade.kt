@@ -45,6 +45,15 @@ object DeviceGrading {
 
     /** 不支持：无 Wi-Fi、系统裁剪无法创建本地服务、可用存储 < 100MB（PRD 7.2） */
     private const val MIN_FREE_STORAGE_MB = 100L
+
+    /**
+     * PRD 7.2 写的是标称内存（3GB / 2GB），但 [android.app.ActivityManager.MemoryInfo.totalMem]
+     * 是内核与 GPU 预留之后系统可见的内存：2GB 盒子通常只有约 1.8GB，3GB 手机约 2.7–2.9GB。
+     * 直接拿标称门槛比会把 2GB 极光盒子这类 B 级设备误降到 C 级（最高只给 720p30），
+     * 所以门槛按「扣除预留后的可见内存」下移，同时仍与 1GB 机（约 1GB）保持明显间隔。
+     */
+    private const val A_MIN_RAM_MB = 2_700L
+    private const val B_MIN_RAM_MB = 1_700L
     private const val UHD_WIDTH = 3840
     private const val UHD_HEIGHT = 2160
     private const val FHD_WIDTH = 1920
@@ -59,10 +68,10 @@ object DeviceGrading {
         facts.freeStorageMb < MIN_FREE_STORAGE_MB -> Grade.UNSUPPORTED
         !facts.hardwareDecodeAvailable -> Grade.C
         else -> when {
-            facts.apiLevel >= 29 && facts.totalRamMb >= 3_000 &&
+            facts.apiLevel >= 29 && facts.totalRamMb >= A_MIN_RAM_MB &&
                 covers(facts, UHD_WIDTH, UHD_HEIGHT) && facts.outputSupports4K -> Grade.A
 
-            facts.apiLevel >= 24 && facts.totalRamMb >= 2_000 && covers(facts, FHD_WIDTH, FHD_HEIGHT) -> Grade.B
+            facts.apiLevel >= 24 && facts.totalRamMb >= B_MIN_RAM_MB && covers(facts, FHD_WIDTH, FHD_HEIGHT) -> Grade.B
 
             else -> Grade.C
         }
