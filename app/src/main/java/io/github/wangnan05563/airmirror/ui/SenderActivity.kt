@@ -18,7 +18,9 @@ import android.text.InputType
 import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
+import android.view.ViewTreeObserver
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
@@ -84,6 +86,10 @@ class SenderActivity : Activity() {
     private data class Target(val name: String, val host: String, val port: Int, val fingerprint: String)
 
     private lateinit var store: DeviceStore
+    private lateinit var rootView: View
+    /** T09197：页面参与遥控器焦点链的容器；TV 双栏时左栏/右栏/控制条分别串链。 */
+    private var focusContainers: List<View> = emptyList()
+    private var pendingFocusTag: String? = null
     private lateinit var status: TextView
     /** 当前状态条的语义态：只影响取色，不参与任何状态判定（PRD UI-04 依赖约束）。 */
     private var statusState = CastStatus.State.IDLE
@@ -189,6 +195,7 @@ class SenderActivity : Activity() {
     private val loadingTimeout = Runnable {
         if (!::loadingCard.isInitialized || loadingCard.visibility != View.VISIBLE) return@Runnable
         loadingCard.bind(loadingName, SystemClock.uptimeMillis() - loadingStartedAt)
+        if (::rootView.isInitialized) refreshFocusChain()
     }
 
     /** 发现稳定窗到点后重算一次列表：第二台电视若在窗口内出现，自动选中会降级为列表。 */
@@ -295,25 +302,30 @@ class SenderActivity : Activity() {
         autoReadyAt = SystemClock.uptimeMillis() + TwoStepCastPolicy.AUTO_SETTLE_MS
         // 同机双端时接收端的探测公告会回环到自己：本机指纹交给列表过滤掉
         devices.selfFingerprint = store.deviceId()
+        // 同上：盒子端 1080p/1440p/2160p 横屏按 5% 安全区留边，并用双栏排版避免纵向堆叠溢出
+        val metrics = resources.displayMetrics
+        val safe = TvLayoutSpec.safeInsets(metrics.widthPixels, metrics.heightPixels)
         val pad = Theme.dp(this, 20)
+        val padH = if (isTv) maxOf(Theme.dp(this, Theme.SPACE_XL_DP), safe.horizontal) else pad
+        val padV = if (isTv) maxOf(Theme.dp(this, Theme.SPACE_MD_DP), safe.vertical) else pad
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Theme.BACKGROUND)
-            setPadding(pad, Theme.dp(this@SenderActivity, Theme.SPACE_XXL_DP), pad, pad)
+            setPadding(padH, padV, padH, padV)
         }
-        root.addView(TextView(this).apply {
+        val titleView = TextView(this).apply {
             text = "投到其他设备"
             textSize = FocusPolicy.titleSp(isTv)
             setTextColor(Theme.TEXT_PRIMARY)
             setTypeface(typeface, Typeface.BOLD)
-        })
+        }
         // PRD §04 / §13.1：能做什么先说清楚，Miracast 不在承诺内
-        root.addView(TextView(this).apply {
+        val subtitleView = TextView(this).apply {
             text = "支持镜像到同网 AirMirror 设备；不支持 Miracast"
             textSize = FocusPolicy.bodySp(isTv)
             setTextColor(Theme.TEXT_SECONDARY)
             setPadding(0, Theme.dp(this@SenderActivity, Theme.SPACE_XS_DP), 0, 0)
-        })
+        }
         status = TextView(this).apply {
             text = SEARCHING
             textSize = FocusPolicy.bodySp(isTv)
@@ -321,7 +333,6 @@ class SenderActivity : Activity() {
             setPadding(0, Theme.dp(this@SenderActivity, 6), 0, Theme.dp(this@SenderActivity, 14))
             A11y.liveStatus(this)
         }
-        root.addView(status)
         // PRD 7.4「权限缺失：跳转设置」：真到了只能去设置的地步（系统不再询问），
         // 说明框里已经问不出结果，这里留一个持久入口，位置就在拒绝后的状态行下面
         permissionFix = UiKit.button(this, kind = UiKit.Kind.Ghost).apply {
@@ -329,15 +340,13 @@ class SenderActivity : Activity() {
             visibility = View.GONE
             setOnClickListener { openPermissionSettings() }
         }
-        root.addView(permissionFix, matchWidth())
-        root.addView(buildTakeoverBar(), matchWidth())
+        val takeover = buildTakeoverBar()
 
         codeInput = makeInput("投屏码或 PIN", InputType.TYPE_CLASS_NUMBER)
         codeInput.filters = arrayOf(InputFilter.LengthFilter(CODE_LENGTH))
         // T06105：默认扫码；没有相机/用户在扫码后失败时切到投屏码。两块共用同一个输入框，
         // 入口优先级由 TwoStepCastPolicy 管，页面只负责显隐与接线。
         buildEntryPanel()
-        root.addView(entryPanel, matchWidth())
         // PRD FS-04：跨网入口与局域网并列，但只在「局域网没搜到设备」时才会尝试，
         // 填了端点才启用；不填就不向任何外部服务发请求。
         crossNetRow = TextView(this).apply {
@@ -347,7 +356,6 @@ class SenderActivity : Activity() {
             setOnClickListener { editCrossNet() }
             UiKit.touchTarget(this)
         }
-        root.addView(crossNetRow, matchWidth())
         // PRD 通用需求「菜单新增在线更新」：内置仓库地址，不开放手填；只查 GitHub Release（Q-6）
         updateRow = TextView(this).apply {
             text = "检查更新"
@@ -358,7 +366,6 @@ class SenderActivity : Activity() {
             UiKit.touchTarget(this)
             A11y.describe(this, A11yCopy.checkUpdate())
         }
-        root.addView(updateRow, matchWidth())
 
         hint = TextView(this).apply {
             textSize = FocusPolicy.bodySp(isTv)
@@ -368,28 +375,28 @@ class SenderActivity : Activity() {
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         diagnosisCard = buildDiagnosisCard()
         loadingCard = buildLoadingCard()
-        val column = LinearLayout(this).apply {
+        val listColumn = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(hint, matchWidth())
             addView(loadingCard, matchWidth())
             addView(diagnosisCard, matchWidth())
             addView(list, matchWidth())
         }
-        listScroller = ScrollView(this).apply { addView(column) }
-        root.addView(
-            listScroller,
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f),
-        )
+        listScroller = ScrollView(this).apply {
+            // 方向键要能落到列表内设备卡片；滚动容器默认抢焦点会把遥控器焦点困在空滚动区
+            isFocusable = false
+            addView(listColumn)
+        }
 
         addressInput = makeInput("IP 地址或配对链接", InputType.TYPE_CLASS_TEXT)
-        root.addView(rowWith(addressInput, "直接连接") { connectByAddress() }, matchWidth())
-        root.addView(TextView(this).apply {
+        val addressRow = rowWith(addressInput, "直接连接") { connectByAddress() }
+        val tagline = TextView(this).apply {
             text = "局域网直连 · 无广告 · 不经服务器"
             textSize = FocusPolicy.bodySp(isTv)
             setTextColor(StatusColors.offlineText())
             gravity = Gravity.CENTER
             setPadding(0, Theme.dp(this@SenderActivity, 10), 0, 0)
-        }, matchWidth())
+        }
         // PRD §11.3：投屏中列表收起，底部固定一条「暂停 / 停止 / 声音」控制条
         controlBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -448,10 +455,72 @@ class SenderActivity : Activity() {
                 leftMargin = Theme.dp(this@SenderActivity, Theme.SPACE_SM_DP)
             },
         )
-        root.addView(controlBar, matchWidth())
+
+        if (isTv) {
+            // T09197：横屏盒子双栏排版——左栏可滚设备列表，右栏入口/直连地址；
+            // 标题与状态压缩到顶部，避免 1080p 高度下纵向堆叠把底部直连入口裁掉。
+            val titleBlock = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(titleView, matchWidth())
+                addView(subtitleView, matchWidth())
+            }
+            root.addView(titleBlock, matchWidth())
+            root.addView(status, matchWidth())
+            val body = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.TOP
+            }
+            body.addView(listScroller, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1.25f))
+            val rightContent = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(permissionFix, matchWidth())
+                addView(takeover, matchWidth())
+                addView(entryPanel, matchWidth())
+                addView(
+                    addressRow,
+                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                        topMargin = Theme.dp(this@SenderActivity, Theme.SPACE_SM_DP)
+                    },
+                )
+                addView(crossNetRow, matchWidth())
+                addView(updateRow, matchWidth())
+                addView(tagline, matchWidth())
+            }
+            val rightPanel = ScrollView(this).apply {
+                isFocusable = false
+                addView(rightContent)
+            }
+            body.addView(
+                rightPanel,
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                    leftMargin = Theme.dp(this@SenderActivity, Theme.SPACE_LG_DP)
+                },
+            )
+            root.addView(body, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+            root.addView(controlBar, matchWidth())
+            focusContainers = listOf(listColumn, rightContent, controlBar)
+        } else {
+            root.addView(titleView)
+            root.addView(subtitleView)
+            root.addView(status)
+            root.addView(permissionFix, matchWidth())
+            root.addView(takeover, matchWidth())
+            root.addView(entryPanel, matchWidth())
+            root.addView(crossNetRow, matchWidth())
+            root.addView(updateRow, matchWidth())
+            root.addView(
+                listScroller,
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f),
+            )
+            root.addView(addressRow, matchWidth())
+            root.addView(tagline, matchWidth())
+            root.addView(controlBar, matchWidth())
+            focusContainers = listOf(root)
+        }
         // T06839：顶部标题与底部控制条整体让位系统栏，不再靠固定 dp 猜高度
         SystemBars.inset(root)
         setContentView(root)
+        rootView = root
 
         // PRD §04「权限申请在真正用到时才弹出，并说明用途」：这里不弹任何权限框，
         // 通知权限在发起投屏时申请、录音权限在要出声时申请（见 requestCapture / enableMirrorAudio）。
@@ -465,6 +534,19 @@ class SenderActivity : Activity() {
         main.post(refresh)
         main.postDelayed(autoSettle, TwoStepCastPolicy.AUTO_SETTLE_MS)
         refreshEntryVisibility()
+        // T09197：入口显隐确定后再接入遥控器焦点（含可点 TextView / 输入框），避免初始焦点算到随后隐藏的扫码按钮
+        TvFocus.applyTree(root)
+        refreshFocusChain()
+        // 盒子冷启动首帧前 requestFocus 可能落空（随后进入 touch mode 或窗口尚未获焦），布局完成后再兜底一次
+        root.post { ensureInitialFocus() }
+        root.viewTreeObserver.addOnGlobalLayoutListener(object : ViewTreeObserver.OnGlobalLayoutListener {
+            override fun onGlobalLayout() {
+                ensureInitialFocus()
+                if (isFinishing || rootView.findFocus() != null) {
+                    root.viewTreeObserver.removeOnGlobalLayoutListener(this)
+                }
+            }
+        })
         // 冷启动静默查一次：只有发现新版本才弹框，已最新/检查失败都不打扰（手动入口仍走 checkUpdate 默认形态）
         checkUpdate(silent = true)
         // 上次已下载但没装成的包（下载完被杀、授权途中返回、用户点了「稍后」）在这里补一次入口
@@ -519,15 +601,18 @@ class SenderActivity : Activity() {
         if (!casting || from.isEmpty()) {
             takeoverBar.visibility = View.GONE
             if (!casting) SenderControl.clearTakeover()
+            refreshFocusChain()
             return
         }
         val leftMs = SenderControl.takeoverDeadline - System.currentTimeMillis()
         if (leftMs <= 0L) {
             SenderControl.clearTakeover()
             takeoverBar.visibility = View.GONE
+            refreshFocusChain()
             return
         }
         takeoverBar.visibility = View.VISIBLE
+        refreshFocusChain()
         val seconds = ((leftMs + 999) / 1000).toInt()
         takeoverText.text = "$from 请求接管投屏 · $seconds 秒后拒绝"
         A11y.describe(takeoverDeny, A11yCopy.takeover(from, seconds, yield = false))
@@ -546,6 +631,9 @@ class SenderActivity : Activity() {
         gravity = Gravity.CENTER_VERTICAL
         setPadding(Theme.dp(this@SenderActivity, Theme.SPACE_MD_DP), Theme.dp(this@SenderActivity, 6), Theme.dp(this@SenderActivity, Theme.SPACE_MD_DP), Theme.dp(this@SenderActivity, 6))
         A11y.describe(this, if (label.startsWith("投屏码")) A11yCopy.codeInputLabel() else A11yCopy.addressInputLabel())
+        setOnKeyListener { _, keyCode, event ->
+            event.action == KeyEvent.ACTION_DOWN && TvFocus.moveFocusFromInput(this, keyCode)
+        }
     }
 
     /** T06105 入口面板：扫码默认，投屏码作为扫描失败/无相机时的回退。 */
@@ -611,6 +699,7 @@ class SenderActivity : Activity() {
         applyEntryRows(busy, codeMode, scanVisible)
         entryNote.text = entryHint(codeMode)
         entryNote.setTextColor(if (entryReason.isNotEmpty()) Theme.ACCENT else Theme.TEXT_SECONDARY)
+        if (::rootView.isInitialized) refreshFocusChain()
     }
 
     private fun applyEntryRows(busy: Boolean, codeMode: Boolean, scanVisible: Boolean) {
@@ -839,6 +928,12 @@ class SenderActivity : Activity() {
     }
 
     private fun renderList() {
+        val restoreTag = pendingFocusTag ?: if (::rootView.isInitialized) {
+            rootView.findFocus()?.tag as? String
+        } else {
+            null
+        }
+        pendingFocusTag = null
         list.removeAllViews()
         val rows = devices.rows()
         for (row in rows) {
@@ -848,6 +943,52 @@ class SenderActivity : Activity() {
         renderEmptyState()
         refreshEntryVisibility()
         maybeAutoConnect(rows)
+        if (::rootView.isInitialized) rootView.post { restoreFocus(restoreTag) }
+    }
+
+    /** T09197：把动态增删的列表控件接入统一焦点态与视觉链，列表重建后把焦点送到预期控件。 */
+    private fun refreshFocusChain() {
+        if (!::rootView.isInitialized) return
+        TvFocus.applyTree(rootView, requestInitialFocus = false)
+        for (container in focusContainers) TvFocus.chainRows(container)
+        if (focusContainers.size >= 2) {
+            if (::listScroller.isInitialized && listScroller.visibility == View.VISIBLE) {
+                TvFocus.linkColumns(focusContainers[0], focusContainers[1])
+            }
+            if (::controlBar.isInitialized && controlBar.visibility == View.VISIBLE &&
+                focusContainers.size >= 3
+            ) {
+                TvFocus.linkVertical(focusContainers[1], focusContainers[2])
+            }
+        }
+        // 发现设备/进入加载等会隐藏入口行：焦点若落在刚被隐藏的控件上，移交给当前首个可见控件
+        val current = rootView.findFocus()
+        if (current == null || !TvFocus.isVisibleInTree(current, rootView)) {
+            rootView.post {
+                if (!::rootView.isInitialized || isFinishing) return@post
+                val now = rootView.findFocus()
+                if (now == null || !TvFocus.isVisibleInTree(now, rootView)) {
+                    TvFocus.initialFocusable(rootView)?.requestFocus()
+                }
+            }
+        }
+    }
+
+    private fun ensureInitialFocus() {
+        if (!::rootView.isInitialized || isFinishing) return
+        val current = rootView.findFocus()
+        if (current != null && TvFocus.isVisibleInTree(current, rootView)) return
+        TvFocus.initialFocusable(rootView)?.requestFocus()
+    }
+
+    private fun restoreFocus(tag: String?) {
+        if (!::rootView.isInitialized) return
+        val target = tag?.let { rootView.findViewWithTag<View>(it) }
+        if (target != null && TvFocus.isVisibleInTree(target, rootView)) target.requestFocus()
+        val current = rootView.findFocus()
+        if (current == null || !TvFocus.isVisibleInTree(current, rootView)) {
+            TvFocus.initialFocusable(rootView)?.requestFocus()
+        }
     }
 
     /** T06105：唯一在线且上次成功投屏的设备才自动选中；没有稳定/不是唯一/用户已动手都不抢。 */
@@ -939,6 +1080,7 @@ class SenderActivity : Activity() {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         minimumHeight = Theme.dp(this@SenderActivity, DeviceCardPolicy.TOUCH_TARGET_DP)
+        tag = focusHeaderTag(row.fingerprint)
         A11y.describe(
             this,
             A11yCopy.card(row.name, row.online, usable != null, row.fingerprint == expandedFingerprint, lastConnectedLabel(row)),
@@ -971,6 +1113,7 @@ class SenderActivity : Activity() {
             expandedFingerprint = null
             decisions.reset()
             Log.i(TAG, "device selection cancelled: decisions reset")
+            pendingFocusTag = focusHeaderTag(row.fingerprint)
             renderList()
             return
         }
@@ -985,9 +1128,15 @@ class SenderActivity : Activity() {
             return
         }
         userChoseEntry = true
-        expandedFingerprint = row.fingerprint
+        expandedFingerprint = DeviceCardPolicy.toggle(expandedFingerprint, row.fingerprint)
+        pendingFocusTag = focusActionTag(row.fingerprint, actions.first())
         renderList()
     }
+
+    private fun focusHeaderTag(fingerprint: String): String = "sender-header:$fingerprint"
+
+    private fun focusActionTag(fingerprint: String, action: DeviceCardPolicy.CardAction): String =
+        "sender-action:$fingerprint:${action.name}"
 
     /** PRD UI-05：离线说清「上次连接 + 可能原因」，在线且近期连过给「最近使用」，其余不占行。 */
     private fun addSubtitle(container: LinearLayout, card: DeviceCardPolicy.Card) {
@@ -1034,6 +1183,7 @@ class SenderActivity : Activity() {
 
     private fun actionButton(row: DeviceRegistry.Row, target: Target, action: DeviceCardPolicy.CardAction): Button =
         UiKit.button(this).apply {
+            tag = focusActionTag(row.fingerprint, action)
             text = actionLabel(action)
             setTextColor(Theme.ACCENT)
             A11y.describe(this, A11yCopy.cardAction(row.name, action == DeviceCardPolicy.CardAction.MIRROR))
@@ -1172,6 +1322,7 @@ class SenderActivity : Activity() {
         if (::entryPanel.isInitialized) entryPanel.visibility = View.GONE
         main.removeCallbacks(loadingTimeout)
         main.postDelayed(loadingTimeout, ErrorVisualSpec.CANCEL_AFTER_MS)
+        if (::rootView.isInitialized) refreshEntryVisibility()
     }
 
     private fun endLoading() {

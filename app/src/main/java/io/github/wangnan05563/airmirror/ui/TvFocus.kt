@@ -3,9 +3,12 @@ package io.github.wangnan05563.airmirror.ui
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.drawable.GradientDrawable
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewParent
+import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.graphics.drawable.DrawableCompat
 import io.github.wangnan05563.airmirror.device.DeviceProbe
@@ -55,11 +58,76 @@ object TvFocus {
      */
     fun applyTree(root: View, requestInitialFocus: Boolean = true, focusScale: Boolean = true) {
         val animationsEnabled = DeviceProbe.policy(root.context).animationsEnabled
-        val first = walk(root, animationsEnabled, focusScale)
-        // post 到下一帧：setContentView 当帧 View 树尚未完成首次布局，直接 requestFocus 可能落空
+        walk(root, animationsEnabled, focusScale)
+        // 优先落在按钮/设备行等可操作控件；整页只有输入框时才落输入框，避免电视端开局进入光标编辑态
+        val first = initialFocusable(root)
+        // post 到下一帧：布局/设备发现可能改变入口显隐，执行时重新确认目标仍可见
         if (requestInitialFocus && FocusPolicy.shouldRequestInitialFocus()) {
-            root.post { first?.requestFocus() }
+            root.post {
+                val target = first?.takeIf { isVisibleInTree(it, root) } ?: initialFocusable(root)
+                target?.requestFocus()
+            }
         }
+    }
+
+    /** 控件自身及所有祖先都处于 VISIBLE 才认为当前可聚焦/可显示。 */
+    fun isVisibleInTree(view: View, root: View? = view.rootView): Boolean {
+        var current: View? = view
+        while (current != null) {
+            if (current.visibility != View.VISIBLE) return false
+            if (current === root) return true
+            current = current.parent as? View
+        }
+        return false
+    }
+
+    /** 首个可见可交互控件；有非输入控件时跳过 EditText，避免遥控器一进页面就被光标吞掉方向键。 */
+    fun initialFocusable(root: View): View? {
+        val targets = ArrayList<View>()
+        collectVisibleCandidates(root, targets)
+        return targets.firstOrNull { it !is EditText } ?: targets.firstOrNull()
+    }
+
+    /**
+     * 输入框内的遥控器方向键：上下始终切焦点；左右在光标到边界（空输入即两端）时切焦点，
+     * 输入框内还有可移动光标时保留系统光标移动。返回 true 表示事件已消费。
+     */
+    fun moveFocusFromInput(input: EditText, keyCode: Int): Boolean {
+        val direction = when (keyCode) {
+            KeyEvent.KEYCODE_DPAD_UP -> View.FOCUS_UP
+            KeyEvent.KEYCODE_DPAD_DOWN -> View.FOCUS_DOWN
+            KeyEvent.KEYCODE_DPAD_LEFT -> {
+                if (input.selectionStart > 0 || input.selectionEnd > 0) return false
+                View.FOCUS_LEFT
+            }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                if (input.selectionStart in 0 until input.text.length) return false
+                View.FOCUS_RIGHT
+            }
+            else -> return false
+        }
+        return moveFocus(input, direction)
+    }
+
+    /** 优先按 nextFocusXId（视觉链）移动焦点；没有显式链时退回几何 focusSearch。 */
+    fun moveFocus(view: View, direction: Int): Boolean {
+        val explicitId = when (direction) {
+            View.FOCUS_UP -> view.nextFocusUpId
+            View.FOCUS_DOWN -> view.nextFocusDownId
+            View.FOCUS_LEFT -> view.nextFocusLeftId
+            View.FOCUS_RIGHT -> view.nextFocusRightId
+            else -> View.NO_ID
+        }
+        if (explicitId != View.NO_ID) {
+            val root = view.rootView ?: return true
+            val target = root.findViewById<View>(explicitId)
+            if (target != null && target.isFocusable && target.visibility == View.VISIBLE && target.requestFocus()) {
+                return true
+            }
+        }
+        val searched = view.focusSearch(direction)
+        if (searched != null && searched !== view && searched.requestFocus()) return true
+        return true
     }
 
     /**
@@ -111,20 +179,124 @@ object TvFocus {
         }
     }
 
-    /** 返回遍历到的第一个可聚焦控件（深度优先），供 TV 模式开局定位焦点。 */
-    private fun walk(view: View, animationsEnabled: Boolean, focusScale: Boolean): View? {
-        var first: View? = null
-        if (FocusPolicy.isFocusTarget(view.isClickable, view.hasOnClickListeners())) {
-            apply(view, animationsEnabled, focusScale)
-            first = view
+    /**
+     * 按“行”串接 D-pad 焦点：横向容器内的可聚焦控件左右相连，相邻两行按列号就近上下相连。
+     * 发送端页面的按钮行、输入行、设备动作行以及动态重建的设备列表都靠它得到可预测的顺序，
+     * 不依赖几何搜索在 ScrollView / 宽屏双栏里自行猜测。
+     */
+    fun chainRows(root: View) {
+        val rows = ArrayList<List<View>>()
+        collectRows(root, rows)
+        for (row in rows) {
+            if (row.size > 1) chainHorizontal(*row.toTypedArray())
         }
-        if (view is ViewGroup) {
-            for (i in 0 until view.childCount) {
-                val child = walk(view.getChildAt(i), animationsEnabled, focusScale)
-                if (first == null) first = child
+        for (i in 0 until rows.size - 1) {
+            val upper = rows[i]
+            val lower = rows[i + 1]
+            for (j in upper.indices) {
+                val down = lower[minOf(j, lower.lastIndex)]
+                ensureId(upper[j])
+                ensureId(down)
+                upper[j].nextFocusDownId = down.id
+            }
+            for (j in lower.indices) {
+                val up = upper[minOf(j, upper.lastIndex)]
+                ensureId(lower[j])
+                ensureId(up)
+                lower[j].nextFocusUpId = up.id
             }
         }
-        return first
+    }
+
+    /** 返回一片区域内按视觉顺序的第一个/最后一个可见焦点控件，供跨栏与初始焦点兜底。 */
+    fun firstFocusable(root: View): View? {
+        val rows = ArrayList<List<View>>()
+        collectRows(root, rows)
+        return rows.firstOrNull()?.firstOrNull()
+    }
+
+    fun lastFocusable(root: View): View? {
+        val rows = ArrayList<List<View>>()
+        collectRows(root, rows)
+        return rows.lastOrNull()?.lastOrNull()
+    }
+
+    /** 双栏横屏：左栏首项 → 右栏首项，反向可回，上下仍留在各自栏内。 */
+    fun linkColumns(leftRoot: View, rightRoot: View) {
+        val left = firstFocusable(leftRoot) ?: return
+        val right = firstFocusable(rightRoot) ?: return
+        ensureId(left)
+        ensureId(right)
+        left.nextFocusRightId = right.id
+        right.nextFocusLeftId = left.id
+    }
+
+    /** 纵向相邻的两块容器（如主体内容 → 底部投屏控制条）补上下回链。 */
+    fun linkVertical(upRoot: View, downRoot: View) {
+        val up = lastFocusable(upRoot) ?: return
+        val down = firstFocusable(downRoot) ?: return
+        ensureId(up)
+        ensureId(down)
+        up.nextFocusDownId = down.id
+        down.nextFocusUpId = up.id
+    }
+
+    private fun ensureId(view: View) {
+        if (view.id == View.NO_ID) view.id = View.generateViewId()
+    }
+
+    private fun collectRows(view: View, out: MutableList<List<View>>) {
+        if (view.visibility != View.VISIBLE) return
+        if (view is ViewGroup && isFocusCandidate(view)) {
+            out += listOf(view)
+            return
+        }
+        if (view is LinearLayout && view.orientation == LinearLayout.HORIZONTAL) {
+            val targets = ArrayList<View>()
+            collectVisibleCandidates(view, targets)
+            if (targets.isNotEmpty()) {
+                out += targets
+                return
+            }
+        }
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) collectRows(view.getChildAt(i), out)
+        } else if (isFocusCandidate(view)) {
+            out += listOf(view)
+        }
+    }
+
+    private fun collectVisibleCandidates(view: View, out: MutableList<View>) {
+        if (view.visibility != View.VISIBLE) return
+        if (isFocusCandidate(view)) {
+            out += view
+            return
+        }
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) collectVisibleCandidates(view.getChildAt(i), out)
+        }
+    }
+
+    /** 可点控件或可聚焦输入控件；纯展示文本、ScrollView 等容器不抢焦点。 */
+    private fun isFocusCandidate(view: View): Boolean {
+        if (FocusPolicy.isFocusTarget(view.isClickable, view.hasOnClickListeners())) return true
+        return view !is ViewGroup && view.isFocusable
+    }
+
+    /** 给整棵树上所有可交互控件挂统一焦点态；隐藏面板也要照常 [apply]，
+     *  后续显示时才能立即具备焦点描边与 touch-mode 可聚焦性（Receiver 授权/结束确认条 / Sender 扫码行）。
+     */
+    private fun walk(
+        view: View,
+        animationsEnabled: Boolean,
+        focusScale: Boolean,
+    ) {
+        if (isFocusCandidate(view)) apply(view, animationsEnabled, focusScale)
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                walk(view.getChildAt(i), animationsEnabled, focusScale)
+            }
+        }
     }
 
     private fun apply(view: View, animationsEnabled: Boolean, focusScale: Boolean) {
