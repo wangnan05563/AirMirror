@@ -34,6 +34,19 @@ object TvFocus {
         Collections.newSetFromMap(WeakHashMap<View, Boolean>()),
     )
 
+    /**
+     * T09203：只负责拦截触摸的装饰容器（BottomSheet 根节点/遮罩/白底面板）不能成为焦点控件。
+     * 否则它们被 [apply] 后，触摸会先聚焦容器并把不透明底色替换成半透明 FOCUS_FILL，
+     * 造成「点弹窗外部后弹窗/遮罩变半透明、第一下只聚焦不关闭」。
+     */
+    private val excluded: MutableSet<View> = Collections.synchronizedSet(
+        Collections.newSetFromMap(WeakHashMap<View, Boolean>()),
+    )
+
+    fun excludeFromFocusChrome(view: View) {
+        excluded.add(view)
+    }
+
     /** 聚焦时临时关闭的裁剪开关，失焦要按原值还原（每个控件一份，防止多行互相覆盖）。 */
     private val clipRestore = Collections.synchronizedMap(
         WeakHashMap<View, ArrayList<Triple<ViewGroup, Boolean, Boolean>>>(),
@@ -279,6 +292,7 @@ object TvFocus {
 
     /** 可点控件或可聚焦输入控件；纯展示文本、ScrollView 等容器不抢焦点。 */
     private fun isFocusCandidate(view: View): Boolean {
+        if (excluded.contains(view)) return false
         if (FocusPolicy.isFocusTarget(view.isClickable, view.hasOnClickListeners())) return true
         return view !is ViewGroup && view.isFocusable
     }

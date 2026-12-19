@@ -1197,7 +1197,16 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         return settingsOverlay
     }
 
-    private fun buildSettingsSheet(): BottomSheetPanel = BottomSheetPanel(this).apply {
+    private fun buildSettingsSheet(): BottomSheetPanel = BottomSheetPanel(
+        this,
+        // T09203：Sheet 与设置首页共用同一套安全区；TV/横屏大屏 5% 安全区不再被固定 20dp 吃掉。
+        horizontalInsetPx = pagePadH(Theme.SPACE_XL_DP),
+        bottomInsetPx = if (isTv) {
+            maxOf(Theme.dp(this, Theme.SPACE_SM_DP), safeInsets.vertical)
+        } else {
+            Theme.dp(this, Theme.SPACE_SM_DP)
+        },
+    ).apply {
         onClosed = {
             A11y.showSubtree(settingsScroller)
             openSheetId?.let { id -> settingsCards[id]?.requestFocus() }

@@ -222,6 +222,23 @@ class TrustSettingsUiTest {
         assertEquals("已清除全部信任设备", (field(a, "cornerHint") as TextView).text.toString())
     }
 
+    /** T09203：横屏/TV 的「连接与授权」Sheet 必须与设置首页使用同一 5% 安全区，行文本不能贴边裁切。 */
+    @Test
+    fun accessSheetUsesTvSafeInsetsAndInsetRows() {
+        DeviceStore(ApplicationProvider.getApplicationContext<Context>()).setFirstLaunch(false)
+        val a = setup()
+        openSettings(a)
+
+        val sheet = (field(a, "settingsSheet") as BottomSheetPanel).getChildAt(1) as ViewGroup
+        assertEquals("1920px 宽横屏应按 5% 安全区留 96px", 96, sheet.paddingLeft)
+        assertEquals(96, sheet.paddingRight)
+        assertEquals("1080px 高横屏底部应留 5% 安全区", 54, sheet.paddingBottom)
+        val row = (field(a, "accessModeRows") as Map<AccessMode, TextView>)[AccessMode.CONFIRM]!!
+        val minInset = Theme.dp(a, 12)
+        assertTrue("行文本内边距 ${row.paddingLeft} 应不小于 $minInset", row.paddingLeft >= minInset)
+        assertTrue("行文本右侧内边距 ${row.paddingRight} 应不小于 $minInset", row.paddingRight >= minInset)
+    }
+
     /** 电视 1920x1080 实机比例下的可复核截图：滚动到访问控制段，带上两台设备与一台正在投屏。 */
     @Test
     fun rendersTrustSectionAtTvSizeForEvidence() {
