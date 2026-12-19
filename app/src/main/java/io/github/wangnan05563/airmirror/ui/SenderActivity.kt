@@ -966,12 +966,26 @@ class SenderActivity : Activity() {
             toast(if (row.online) ProtocolBoundary.describe(row.strongest).text() else DeviceCardPolicy.offlineHint())
             return
         }
-        if (expandedFingerprint != row.fingerprint && !decisions.take()) {
+        if (expandedFingerprint == row.fingerprint) {
+            // 再次点击已展开的设备等同取消本次选择：释放步骤预算，取消后仍可重新发起投屏。
+            expandedFingerprint = null
+            decisions.reset()
+            Log.i(TAG, "device selection cancelled: decisions reset")
+            renderList()
+            return
+        }
+        if (expandedFingerprint != null) {
+            // 换选另一台设备时先取消上一次展开，不能把被取消的选择继续计入步骤预算。
+            expandedFingerprint = null
+            decisions.reset()
+            Log.i(TAG, "device selection switched: decisions reset")
+        }
+        if (!decisions.take()) {
             toast("本次投屏已用 2 步，请直接点「镜像屏幕」")
             return
         }
         userChoseEntry = true
-        expandedFingerprint = DeviceCardPolicy.toggle(expandedFingerprint, row.fingerprint)
+        expandedFingerprint = row.fingerprint
         renderList()
     }
 

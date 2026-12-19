@@ -82,6 +82,33 @@ class SenderTwoStepUiTest {
     }
 
     @Test
+    fun `取消设备选择后重置步骤计数并允许重新发起`() {
+        val a = Robolectric.buildActivity(SenderActivity::class.java).setup().get()
+        val row = io.github.wangnan05563.airmirror.net.DeviceRegistry.Row(
+            "fp-1", "客厅电视", listOf("AMRC"), true, null,
+        )
+        val actions = listOf(DeviceCardPolicy.CardAction.MIRROR)
+        val click = a.javaClass.getDeclaredMethod(
+            "handleHeaderClick",
+            io.github.wangnan05563.airmirror.net.DeviceRegistry.Row::class.java,
+            List::class.java,
+        ).apply { isAccessible = true }
+        val budget = field(a, "decisions") as TwoStepCastPolicy.Budget
+
+        click.invoke(a, row, actions)
+        assertEquals("fp-1", field(a, "expandedFingerprint"))
+        assertEquals(1, budget.used)
+
+        click.invoke(a, row, actions)
+        assertEquals(null, field(a, "expandedFingerprint"))
+        assertEquals("取消选择必须释放已消耗的步骤计数", 0, budget.used)
+
+        click.invoke(a, row, actions)
+        assertEquals("取消后再次点击必须能重新展开", "fp-1", field(a, "expandedFingerprint"))
+        assertEquals(1, budget.used)
+    }
+
+    @Test
     fun `自动选中只在首次稳定窗口执行并记录成功设备`() {
         val sender = File(uiDir(), "SenderActivity.kt").readText()
         assertTrue("自动选中必须接纯策略层", sender.contains("TwoStepCastPolicy.autoTarget("))
