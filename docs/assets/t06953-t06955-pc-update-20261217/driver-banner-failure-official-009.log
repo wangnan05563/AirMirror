@@ -1,4 +1,4 @@
-[23:59:26.777] START mode=banner java=17.0.12 user.dir=C:\Users\hspcadmin\Doubao\chats\2026-12-17\new-chat-22
+[23:59:26.777] START mode=banner java=17.0.12 user.dir=ACCT-sha256-79e8b1ee\Doubao\chats\2026-12-17\new-chat-22
 [23:59:33.277] FRAME_FOUND bounds=java.awt.Rectangle[x=90,y=30,width=1100,height=620] showing=true
 [23:59:33.534] SHOT 01-main-初始.png 1100x620
 [23:59:33.555] WAIT banner available ...

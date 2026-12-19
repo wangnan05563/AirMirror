@@ -1,31 +1,31 @@
 23:25:42.717 [error] HandshakeException: resume not supported by PC receiver
 23:25:42.717 [session] closed peer= decoded=0 rendered=0
-23:25:53.591 [auth] peer=SM-G9980 device=am-c342a9b8ae7a4d57 ver=1 caps=0x13 secure=true
+23:25:53.591 [auth] peer=A2-sha256-86941738 device=am-c342a9b8ae7a4d57 ver=1 caps=0x13 secure=true
 23:25:53.591 [p2a] state=requesting 已发送控制请求
 23:25:53.591 [decode] backend=FfmpegStreamDecoder
-23:25:54.255 [bye] peer=SM-G9980
-23:25:54.255 [session] closed peer=SM-G9980 decoded=0 rendered=0
+23:25:54.255 [bye] peer=A2-sha256-86941738
+23:25:54.255 [session] closed peer=A2-sha256-86941738 decoded=0 rendered=0
 23:26:29.015 [p2a] state=timeout 控制请求超时
 23:26:36.068 [code] 072690 ttl=60s
-23:26:36.068 [qr] airmirror://pair?id=pc-fcfae4c8b9bc04d7&t=072690&n=DESKTOP-N204S3J&h=192.168.1.209&p=41523
+23:26:36.068 [qr] airmirror://pair?id=pc-fcfae4c8b9bc04d7&t=072690&n=DESKTOP-N204S3J&h=IP-sha256-7744ffb9&p=41523
 23:27:36.170 [code] 718911 ttl=60s
-23:27:36.170 [qr] airmirror://pair?id=pc-fcfae4c8b9bc04d7&t=718911&n=DESKTOP-N204S3J&h=192.168.1.209&p=41523
+23:27:36.170 [qr] airmirror://pair?id=pc-fcfae4c8b9bc04d7&t=718911&n=DESKTOP-N204S3J&h=IP-sha256-7744ffb9&p=41523
 23:28:36.274 [code] 461658 ttl=60s
-23:28:36.274 [qr] airmirror://pair?id=pc-fcfae4c8b9bc04d7&t=461658&n=DESKTOP-N204S3J&h=192.168.1.209&p=41523
-23:29:33.348 [auth] peer=SM-G9980 device=am-c342a9b8ae7a4d57 ver=1 caps=0x13 secure=true
+23:28:36.274 [qr] airmirror://pair?id=pc-fcfae4c8b9bc04d7&t=461658&n=DESKTOP-N204S3J&h=IP-sha256-7744ffb9&p=41523
+23:29:33.348 [auth] peer=A2-sha256-86941738 device=am-c342a9b8ae7a4d57 ver=1 caps=0x13 secure=true
 23:29:33.348 [p2a] state=requesting 已发送控制请求
 23:29:33.348 [decode] backend=FfmpegStreamDecoder
 23:29:36.422 [code] 905294 ttl=60s
-23:29:36.422 [qr] airmirror://pair?id=pc-fcfae4c8b9bc04d7&t=905294&n=DESKTOP-N204S3J&h=192.168.1.209&p=41523
+23:29:36.422 [qr] airmirror://pair?id=pc-fcfae4c8b9bc04d7&t=905294&n=DESKTOP-N204S3J&h=IP-sha256-7744ffb9&p=41523
 23:30:09.253 [p2a] state=timeout 控制请求超时
 23:30:24.875 [p2a] state=active 已授权 · ok
 23:30:25.676 [p2a] selftest home sent=true
 23:30:36.522 [code] 404270 ttl=60s
-23:30:36.522 [qr] airmirror://pair?id=pc-fcfae4c8b9bc04d7&t=404270&n=DESKTOP-N204S3J&h=192.168.1.209&p=41523
+23:30:36.522 [qr] airmirror://pair?id=pc-fcfae4c8b9bc04d7&t=404270&n=DESKTOP-N204S3J&h=IP-sha256-7744ffb9&p=41523
 23:31:35.994 [p2a] state=stopped 被控端已停止 · lock
-23:31:36.560 [bye] peer=SM-G9980
-23:31:36.560 [session] closed peer=SM-G9980 decoded=638 rendered=0
+23:31:36.560 [bye] peer=A2-sha256-86941738
+23:31:36.560 [session] closed peer=A2-sha256-86941738 decoded=638 rendered=0
 23:31:36.616 [code] 889223 ttl=60s
-23:31:36.616 [qr] airmirror://pair?id=pc-fcfae4c8b9bc04d7&t=889223&n=DESKTOP-N204S3J&h=192.168.1.209&p=41523
+23:31:36.616 [qr] airmirror://pair?id=pc-fcfae4c8b9bc04d7&t=889223&n=DESKTOP-N204S3J&h=IP-sha256-7744ffb9&p=41523
 23:32:36.757 [code] 075667 ttl=60s
-23:32:36.757 [qr] airmirror://pair?id=pc-fcfae4c8b9bc04d7&t=075667&n=DESKTOP-N204S3J&h=192.168.1.209&p=41523
+23:32:36.757 [qr] airmirror://pair?id=pc-fcfae4c8b9bc04d7&t=075667&n=DESKTOP-N204S3J&h=IP-sha256-7744ffb9&p=41523

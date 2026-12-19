@@ -3,7 +3,7 @@
 ## 环境
 
 - 被控 PC：`DESKTOP-N204S3J`，Windows，`hspcadmin`（内置管理员，UAC 原值 `EnableLUA=1 / ConsentPromptBehaviorAdmin=0 / PromptOnSecureDesktop=0`）。
-- 控制端手机：Samsung `SM-G9980`（序列号 `R5CR716VVEM`），Android 15，横屏 3200×1440，AirMirror `io.github.wangnan05563.airmirror`。
+- 控制端手机：Samsung `A2-sha256-86941738`（序列号 `A1-sha256-395146c8`），Android 15，横屏 3200×1440，AirMirror `io.github.wangnan05563.airmirror`。
 - PC 发送端 CLI：`io.github.wangnan05563.airmirror.pc.Main --host 127.0.0.1 --port 41523 --code <投屏码> --allow-control 1 --auto-allow-control 1 --audit-dir D:\am-t08800\audit`，`adb forward tcp:41523 tcp:41523`。
 - 目标窗口：`T08800 Target` WinForms 全屏记录窗（记录 `down_Left/up_Left` 及坐标），用于确认是否有真实鼠标注入。
 

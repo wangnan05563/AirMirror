@@ -11,7 +11,7 @@
 
 ## 环境与安装包
 
-- 手机：Samsung SM-G9980（Galaxy S21 5G），Android 15 / API 35，序列号 `R5CR716VVEM`，屏幕 1440×3200，density override 640（1dp=4px）。
+- 手机：Samsung A2-sha256-86941738（Galaxy S21 5G），Android 15 / API 35，序列号 `A1-sha256-395146c8`，屏幕 1440×3200，density override 640（1dp=4px）。
 - APK：基于 `a28f24d` 构建的 debug 包 `AirMirror-0.1.0-m0-universal-debug.apk`，7,761,199 bytes，`versionCode=261214001`，`versionName=0.1.0-m0`，SHA-256 `782B6A04F6DFA1A564D4817E173ACE33B348A975E613D19B5EF67E0CD42387D9`；`adb install -r` 覆盖安装成功。
 - PC 接收端：`pc-client.bat --receive --port 41523 --headless 1 --p2a 1 --width 432 --height 960 --fps 6 --bitrate 1500 --seconds 1800`；手机 `adb reverse tcp:41524 tcp:41523` 转发到 PC 41523，控制请求由 PC 端发起。
 - 无障碍：真机开启 AirMirror `P2AAccessibilityService` 后桌面/控制浮层可正常挂载（`TYPE_ACCESSIBILITY_OVERLAY`）。

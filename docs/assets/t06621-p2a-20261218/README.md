@@ -2,7 +2,7 @@
 
 关联任务：T06621「[PRD] 实现 P2A 被控 overlay 标识」；验收项 AC-15、AC-19。
 代码基线：`f0a750c79e57eef1b1ecbaf84dfd157c7f2a5a13`（本轮只补验证证据，无生产代码改动）。
-环境：物理真机 Samsung SM-G9980（`R5CR716VVEM`，Android 15 / API 35）+ PC `DESKTOP-N204S3J`（Windows 11）；`adb reverse tcp:41524 tcp:41523`；debug APK 由 `f0a750c` 构建。
+环境：物理真机 Samsung A2-sha256-86941738（`R5CR716VVEM`，Android 15 / API 35）+ PC `DESKTOP-N204S3J`（Windows 11）；`adb reverse tcp:41524 tcp:41523`；debug APK 由 `f0a750c` 构建。
 
 ## 文件索引
 
@@ -39,7 +39,7 @@
 
 - **200% 字体不截断**：`font_scale=2.0` 下 `07-phone-200-authcard.png` 中标题、设备、来源、操作范围、29 秒倒计时、拒绝/允许全部完整显示（标题与长句换行，无 `…`/截断）；`08-phone-200-active.png` 中「电脑正在控制本机」与红色停止圆钮完整显示。
 - **TalkBack（部分实测，见下方缺口）**：启用 Samsung TalkBack（`com.samsung.android.accessibility.talkback/com.samsung.android.marvin.talkback.TalkBackService`），`dumpsys accessibility` 显示 `touchExplorationEnabled=true`；授权卡与控制态横幅均获得 TalkBack 蓝色焦点框（`09`、`10`）；logcat 捕获 TalkBack 播报「20 秒后自动拒绝」、`TalkBack 已开启`、`SamsungTTS` 合成记录；通过 adb 点击允许/停止可走通 `requesting → active → stopped`（`14:33:19.735 → 14:33:21.775 → 14:33:44.282`）。
-- **TV 布局可读性（模拟 1920×1080，非物理 TV）**：通过 `adb shell wm size 1920x1080` + `wm density 320` 模拟横屏 TV 布局；`TvFocus.isTvMode` 在 `width>=1024 && width>height` 时为真，`P2AControlOverlayView.bannerTextSize()` 取 24sp（density 2 时 48px）。`11` 中授权卡全字段与两个按钮完整显示；`12` 中横幅 24sp 单行可读、停止圆钮完整；PC 窗口显示 `P2A · 已授权 · ok`（`13`）。模拟会话 PC 日志 `14:39:29.944 [auth] peer=SM-G9980 ... caps=0x13`、`14:39:30.021 requesting` → `14:39:31.639 active 已授权 · ok`（约 1.6s，迟发回包问题未复现），手机 logcat `allowAt=1656,724 size=176x96`、`banner safe insets top=136 bottom=96 screen=1920x1080`。
+- **TV 布局可读性（模拟 1920×1080，非物理 TV）**：通过 `adb shell wm size 1920x1080` + `wm density 320` 模拟横屏 TV 布局；`TvFocus.isTvMode` 在 `width>=1024 && width>height` 时为真，`P2AControlOverlayView.bannerTextSize()` 取 24sp（density 2 时 48px）。`11` 中授权卡全字段与两个按钮完整显示；`12` 中横幅 24sp 单行可读、停止圆钮完整；PC 窗口显示 `P2A · 已授权 · ok`（`13`）。模拟会话 PC 日志 `14:39:29.944 [auth] peer=A2-sha256-86941738 ... caps=0x13`、`14:39:30.021 requesting` → `14:39:31.639 active 已授权 · ok`（约 1.6s，迟发回包问题未复现），手机 logcat `allowAt=1656,724 size=176x96`、`banner safe insets top=136 bottom=96 screen=1920x1080`。
 
 ## 尚未闭环 / 诚实边界（保持 `verified=false`）
 

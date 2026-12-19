@@ -10,7 +10,7 @@ if _pkg and os.path.isdir(_pkg):
     sys.path.insert(0, _pkg)
 from playwright.sync_api import sync_playwright
 
-EXE = os.environ.get("BROWSER_EXE", r"C:\Users\hspcadmin\AppData\Local\ms-playwright\chromium-1255\chrome-win64\chrome.exe")
+EXE = os.environ.get("BROWSER_EXE", r"ACCT-sha256-79e8b1ee\AppData\Local\ms-playwright\chromium-1255\chrome-win64\chrome.exe")
 BASE = os.environ.get("MTASK_BASE", "http://127.0.0.1:39877/")
 PID = "afe29f1b-d4a9-4eb5-9b4e-e1d3136df58a"
 OUT = os.path.dirname(os.path.abspath(__file__))

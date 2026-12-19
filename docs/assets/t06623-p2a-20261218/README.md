@@ -4,8 +4,8 @@
 
 ## 环境
 
-- PC：`DESKTOP-N204S3J`，Windows 11，JDK 17（`D:\Tools\Android\jdk17`）；接收端 `pc-client` 生产入口（`--receive p2a 1 ...`），窗口标题 `远程 Android · SM-G9980`。
-- 真机：Samsung `SM-G9980`，Android 15 / API 35，1440×3200，density 640；包名 `io.github.wangnan05563.airmirror`；debug APK 由本次提交的源码构建（`:app:assembleDebug` + `:pc-client:installDist`）。
+- PC：`DESKTOP-N204S3J`，Windows 11，JDK 17（`D:\Tools\Android\jdk17`）；接收端 `pc-client` 生产入口（`--receive p2a 1 ...`），窗口标题 `远程 Android · A2-sha256-86941738`。
+- 真机：Samsung `A2-sha256-86941738`，Android 15 / API 35，1440×3200，density 640；包名 `io.github.wangnan05563.airmirror`；debug APK 由本次提交的源码构建（`:app:assembleDebug` + `:pc-client:installDist`）。
 - 传输：`adb reverse tcp:41524 tcp:41523`，PC 监听 41523；手机通过 `127.0.0.1:41524` 连接；无障碍服务 `.../p2a.P2AAccessibilityService` 已绑定。
 - 手机时钟比 PC 快约 20.6 秒；下文 PC 时间来自 `pc.log`，手机时间来自 `logcat -v time`，两者按同一事件对齐。
 

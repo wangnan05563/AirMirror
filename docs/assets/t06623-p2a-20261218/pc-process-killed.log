@@ -1,5 +1,5 @@
-2026-12-18 13:40:11.382 [auth] peer=SM-G9980 device=am-dfe81453fff84fa7 ver=1 caps=0x13 secure=true
+2026-12-18 13:40:11.382 [auth] peer=A2-sha256-86941738 device=am-dfe81453fff84fa7 ver=1 caps=0x13 secure=true
 2026-12-18 13:40:11.500 [p2a] state=requesting 已发送控制请求
 2026-12-18 13:40:12.394 [p2a] state=active 已授权 · ok
 2026-12-18 13:40:20.706 [p2a] state=stopped 被控端已停止 · disconnected
-2026-12-18 13:40:20.715 [session] closed peer=SM-G9980 decoded=88 rendered=88
+2026-12-18 13:40:20.715 [session] closed peer=A2-sha256-86941738 decoded=88 rendered=88

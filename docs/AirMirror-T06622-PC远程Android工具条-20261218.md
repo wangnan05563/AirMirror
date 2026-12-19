@@ -8,7 +8,7 @@
 - `P2AVideoWindow`：默认窗口按可用屏幕收敛并居中（1280×800@150% 不越界）；停止后状态文案不被后续视频帧覆盖；`showFrame()` 不再调用 `toolbar.reveal()`，流式视频持续到达时工具条仍按 3 秒无操作自动隐藏、STOP 后不反弹；新增停止耗时文案 `已停止 · Nms`（超过 1 秒显式标记）。
 - 回归测试：`P2AControllerTest`、`P2AControlWindowPreviewTest`、`VideoFrameQueueTest`、`P2AWindowStatusTest` 等；`P2AVideoWindow` 预览窗测试移出真实桌面避免共享鼠标干扰。
 
-## 真机验证（Samsung SM-G9980 / Android 15，真实 P2A 会话）
+## 真机验证（Samsung A2-sha256-86941738 / Android 15，真实 P2A 会话）
 
 | 场景 | 结果 | 证据 |
 | --- | --- | --- |
