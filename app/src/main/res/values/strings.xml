@@ -4,5 +4,12 @@
     <string name="browser_cast_url">浏览器投屏（仅本机）：%1$s</string>
     <string name="browser_cast_notice">仅本机可访问，明文 HTTP 未加密；跨设备请走加密私有通道。</string>
     <string name="p2a_accessibility_description">允许 PC 在本机屏幕上点击、拖拽、返回/主页/最近任务；不读取屏幕内容。</string>
+    <string name="qr_scan_title">扫码连接</string>
+    <string name="qr_scan_cancel">取消</string>
+    <string name="qr_scan_hint">将电视上的投屏二维码放入框内，自动对焦识别</string>
+    <string name="qr_scan_invalid">这不是 AirMirror 投屏二维码，请对准电视待连接页上的二维码</string>
+    <string name="qr_scan_no_camera">这台设备没有可用相机，已切换到投屏码</string>
+    <string name="qr_scan_no_permission">没有相机权限，已切换到投屏码</string>
+    <string name="qr_scan_open_failed">相机启动失败，已切换到投屏码</string>
 </resources>
 

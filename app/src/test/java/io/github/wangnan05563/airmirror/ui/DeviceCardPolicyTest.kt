@@ -9,8 +9,12 @@ import java.io.File
 /** PRD §11.3 手机端卡片交互 + 7.3 错误提示规则的判据锁。 */
 class DeviceCardPolicyTest {
 
-    private fun card(online: Boolean = true, supported: Boolean = true, last: Long? = null) =
-        DeviceCardPolicy.Card("fp-1", online, supported, last)
+    private fun card(
+        online: Boolean = true,
+        supported: Boolean = true,
+        last: Long? = null,
+        mirrorCapable: Boolean = supported,
+    ) = DeviceCardPolicy.Card("fp-1", online, supported, last, mirrorCapable)
 
     @Test
     fun `点同一张收起 点另一张展开 同一时刻只有一张`() {
@@ -24,6 +28,14 @@ class DeviceCardPolicyTest {
         assertEquals(
             listOf(DeviceCardPolicy.CardAction.MIRROR, DeviceCardPolicy.CardAction.PUSH_VIDEO),
             DeviceCardPolicy.actions(card()),
+        )
+    }
+
+    @Test
+    fun `仅 DLNA 的设备只展示推送动作，不提供会连错端口的镜像入口`() {
+        assertEquals(
+            listOf(DeviceCardPolicy.CardAction.PUSH_VIDEO),
+            DeviceCardPolicy.actions(card(mirrorCapable = false)),
         )
     }
 

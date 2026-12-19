@@ -92,12 +92,12 @@ class SenderTwoStepUiTest {
     }
 
     @Test
-    fun `扫码不新增相机权限`() {
+    fun `扫码页声明相机权限与实时识别 Activity`() {
         val manifest = File(projectRoot(), "app/src/main/AndroidManifest.xml").readText()
-        assertFalse("T06105 走系统相机，不应声明 CAMERA 权限", manifest.contains("android.permission.CAMERA"))
-        assertTrue("提供一次性拍照输出 provider", manifest.contains("androidx.core.content.FileProvider"))
-        assertTrue("Android 11 包可见性要能解析系统相机", manifest.contains("android.media.action.IMAGE_CAPTURE"))
-        assertTrue("拍照目录限定在 cache", File(projectRoot(), "app/src/main/res/xml/qr_file_paths.xml").readText().contains("cache-path"))
+        assertTrue("T09180 实时扫码必须声明 CAMERA 权限", manifest.contains("android.permission.CAMERA"))
+        assertTrue("没有相机的设备仍可安装并回退投屏码", manifest.contains("android:required=\"false\""))
+        assertTrue("实时扫码页必须注册", manifest.contains(".ui.QrScanActivity"))
+        assertFalse("旧系统拍照 FileProvider 已下线", manifest.contains("androidx.core.content.FileProvider"))
     }
 
     private fun layout(activity: android.app.Activity) {

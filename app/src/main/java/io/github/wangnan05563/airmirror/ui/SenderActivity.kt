@@ -36,6 +36,7 @@ import io.github.wangnan05563.airmirror.crossnet.CrossNetProtocol
 import io.github.wangnan05563.airmirror.crossnet.HttpSignalingTransport
 import io.github.wangnan05563.airmirror.crossnet.SignalingClient
 import io.github.wangnan05563.airmirror.crossnet.SignalingSettings
+import io.github.wangnan05563.airmirror.dlna.SsdpBrowser
 import io.github.wangnan05563.airmirror.dlna.localIpv4
 import io.github.wangnan05563.airmirror.dlna.localIpv4s
 import io.github.wangnan05563.airmirror.error.ErrorNotice
@@ -106,7 +107,6 @@ class SenderActivity : Activity() {
     private var autoAttempted = false
     private var autoReadyAt = 0L
     private val decisions = TwoStepCastPolicy.Budget()
-    private var qrCaptureFile: File? = null
     /** 当前正在投屏/待投屏的设备；首帧到达时才把它写成“上次成功设备”。 */
     private var castingTarget: Target? = null
     private lateinit var addressInput: EditText
@@ -120,6 +120,8 @@ class SenderActivity : Activity() {
     /** 投屏中的目标设备名：停止按钮的可访问名要带上它（UI-03 §6）。 */
     private var castingTargetName = ""
     private var browser: ServiceBrowser? = null
+    /** T09180：第三方 DLNA 投屏设备（极光盒子等）不广播 AirMirror NSD，另开一路 SSDP 浏览。 */
+    private var ssdpBrowser: SsdpBrowser? = null
     private var pending: Target? = null
     private var pendingCredential: String = ""
     private var pendingTarget: Pair<Target, String>? = null
@@ -287,7 +289,7 @@ class SenderActivity : Activity() {
         ThemeRuntime.applySystem(this)
         SecureWindow.protect(this)
         store = DeviceStore(this)
-        cameraAvailable = QrPhotoScan.canCapture(this)
+        cameraAvailable = QrDecoder.hasCamera(this)
         entryMode = TwoStepCastPolicy.defaultMode(cameraAvailable)
         if (!cameraAvailable) entryReason = "这台设备没有可用相机，已切换到投屏码"
         autoReadyAt = SystemClock.uptimeMillis() + TwoStepCastPolicy.AUTO_SETTLE_MS
@@ -459,6 +461,7 @@ class SenderActivity : Activity() {
         refreshCrossNetRow()
         startBrowsing()
         startScanning()
+        startDlnaBrowsing()
         main.post(refresh)
         main.postDelayed(autoSettle, TwoStepCastPolicy.AUTO_SETTLE_MS)
         refreshEntryVisibility()
@@ -664,42 +667,31 @@ class SenderActivity : Activity() {
             toast("本次投屏已用 2 步，请直接选择已发现的电视")
             return
         }
-        val file = runCatching { QrPhotoScan.newCaptureFile(this) }.getOrNull()
-        val intent = file?.let { QrPhotoScan.startIntent(this, it) }
-        if (file == null || intent == null || intent.resolveActivity(packageManager) == null) {
-            file?.delete()
-            switchToCode("没有可用的系统相机，已切换到投屏码", charge = false)
-            return
-        }
-        qrCaptureFile = file
         userChoseEntry = true
         try {
-            startActivityForResult(intent, REQUEST_QR)
+            // T09180：实时预览 + 连续对焦扫码；相机权限由扫码页在真正用到时再申请
+            startActivityForResult(QrScanActivity.intent(this), REQUEST_QR)
         } catch (_: ActivityNotFoundException) {
-            file.delete()
-            qrCaptureFile = null
-            switchToCode("没有可用的系统相机，已切换到投屏码", charge = false)
+            switchToCode("没有可用的相机页面，已切换到投屏码", charge = false)
         }
-    }
-
-    /** 删掉扫码临时照片：删除失败只记日志，绝不能因为清理动作打断投屏主流程。 */
-    private fun discardCapture(file: File?) {
-        if (file != null && !file.delete()) Log.w(TAG, "临时扫码照片删除失败：${file.name}")
     }
 
     /** 扫码返回文本 → 本地校验 → 直接把一次性令牌交给既有连接链路；失败只切投屏码，不弹堆栈。 */
-    private fun handleQrCaptureResult(resultCode: Int) {
-        val file = qrCaptureFile
-        qrCaptureFile = null
+    private fun handleQrScanResult(resultCode: Int, data: Intent?) {
+        if (resultCode == QrScanActivity.RESULT_SCAN_ERROR) {
+            val reason = data?.getStringExtra(QrScanActivity.EXTRA_SCAN_ERROR).orEmpty()
+                .ifEmpty { "扫码不可用，已切换到投屏码" }
+            switchToCode(reason, charge = false)
+            toast(reason)
+            return
+        }
         if (resultCode != RESULT_OK) {
-            discardCapture(file)
-            // 取消不是失败：不切投屏码、不额外扣一次决策，用户可重拍
+            // 取消不是失败：不切投屏码、不额外扣一次决策，用户可重试
             decisions.reset()
             toast("已取消扫码")
             return
         }
-        val text = file?.let { QrPhotoScan.decodeFile(it) }
-        discardCapture(file)
+        val text = data?.getStringExtra(QrScanActivity.EXTRA_QR_TEXT)
         if (text.isNullOrBlank()) {
             switchToCode("没识别到投屏二维码，已切换到投屏码", charge = false)
             toast(A11yCopy.scanResultFailed())
@@ -808,6 +800,34 @@ class SenderActivity : Activity() {
         ).also { it.start() }
     }
 
+    /**
+     * T09180：SSDP 发现同网 DLNA/UPnP 投屏设备（极光盒子等）。AirMirror 接收端自己的
+     * SSDP 广播会被 [SsdpBrowser] 过滤，仍由 NSD/私有 UDP 那两路负责，避免列表重复。
+     */
+    private fun startDlnaBrowsing() {
+        val selfAddresses = localIpv4s()
+        ssdpBrowser = SsdpBrowser(
+            this,
+            onFound = { device ->
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed && device.host !in selfAddresses) {
+                        scanner?.noteMulticastHit()
+                        devices.report(device.fingerprint, device.name, device.protocol, "${device.host}:${device.port}")
+                        renderList()
+                    }
+                }
+            },
+            onLost = { fingerprint ->
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        devices.markLost(fingerprint)
+                        renderList()
+                    }
+                }
+            },
+        ).also { it.start() }
+    }
+
     /** T06107：开始一轮新的发现窗口；15 秒到点后再把“没发现”从搜索中改成明确原因。 */
     private fun restartEmptyWindow() {
         searchStartedAt = SystemClock.elapsedRealtime()
@@ -841,7 +861,7 @@ class SenderActivity : Activity() {
                         fingerprint = it.fingerprint,
                         name = it.name,
                         online = it.online,
-                        supported = ProtocolBoundary.bestSupported(it.protocols) != null,
+                        supported = ProtocolBoundary.mirrorSupported(it.protocols),
                     )
                 },
                 trusted = trusted?.let { TwoStepCastPolicy.Trusted(it.fingerprint, it.usedAt) },
@@ -883,6 +903,7 @@ class SenderActivity : Activity() {
             online = row.online,
             supported = usable != null,
             lastConnectedAt = row.lastConnectedAt,
+            mirrorCapable = ProtocolBoundary.mirrorSupported(row.protocols),
         )
         val actions = DeviceCardPolicy.actions(card)
         return LinearLayout(this).apply {
@@ -1252,7 +1273,7 @@ class SenderActivity : Activity() {
             return
         }
         val online = devices.rows().filter { it.online }
-        val usable = online.filter { ProtocolBoundary.bestSupported(it.protocols) != null }
+        val usable = online.filter { ProtocolBoundary.mirrorSupported(it.protocols) }
         when {
             online.isEmpty() -> {
                 // PRD FS-04：同网搜不到设备不等于不能投——跨网信令正是为这种场景兜底。
@@ -1652,7 +1673,7 @@ class SenderActivity : Activity() {
             return
         }
         if (requestCode == REQUEST_QR) {
-            handleQrCaptureResult(resultCode)
+            handleQrScanResult(resultCode, data)
             return
         }
         if (requestCode != REQUEST_CAPTURE) return
@@ -1962,12 +1983,12 @@ class SenderActivity : Activity() {
         main.removeCallbacks(loadingTimeout)
         main.removeCallbacks(autoSettle)
         main.removeCallbacks(emptyTimeout)
-        discardCapture(qrCaptureFile)
-        qrCaptureFile = null
         // 已建好但还没交给前台服务的跨网隧道必须在这里释放，daemon 线程不会替我们做这件事
         pendingCrossNetToken?.let { CrossNetLinkRegistry.discard(it) }
         pendingCrossNetToken = null
         browser?.stop()
+        ssdpBrowser?.stop()
+        ssdpBrowser = null
         scanner?.let { store.saveRecentTargets(it.snapshot()); it.stop() }
         scanner = null
         // 发送端离开界面即停止采集，避免后台持续录屏

@@ -32,14 +32,19 @@ object DeviceCardPolicy {
         val online: Boolean,
         val supported: Boolean,
         val lastConnectedAt: Long?,
+        /** DLNA 等仅推送能力设备没有 AMRC 镜像入口，不能展示「镜像屏幕」动作。 */
+        val mirrorCapable: Boolean = supported,
     )
 
     /** 点同一张收起、点另一张展开；同一时刻只展开一张，避免多张动作区堆叠。 */
     fun toggle(expanded: String?, tapped: String): String? = if (expanded == tapped) null else tapped
 
     /** 离线或能力不支持的卡片不展开动作，点击只给原因与替代路径。 */
-    fun actions(card: Card): List<CardAction> =
-        if (card.online && card.supported) listOf(CardAction.MIRROR, CardAction.PUSH_VIDEO) else emptyList()
+    fun actions(card: Card): List<CardAction> = when {
+        !card.online || !card.supported -> emptyList()
+        card.mirrorCapable -> listOf(CardAction.MIRROR, CardAction.PUSH_VIDEO)
+        else -> listOf(CardAction.PUSH_VIDEO)
+    }
 
     /** 投屏中控制条固定三件事：暂停、停止、声音；未投屏时整条不出现。 */
     fun controlActions(casting: Boolean): List<ControlAction> =

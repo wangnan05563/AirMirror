@@ -43,7 +43,7 @@ class SecureWindowTest {
 
     @Test
     fun `首页 发送端 关于页 接收端四个窗口全部受保护`() {
-        for (clazz in listOf(MainActivity::class.java, SenderActivity::class.java, AboutActivity::class.java, ReceiverActivity::class.java)) {
+        for (clazz in listOf(MainActivity::class.java, SenderActivity::class.java, AboutActivity::class.java, ReceiverActivity::class.java, QrScanActivity::class.java)) {
             val activity = launched(clazz)
             assertTrue("${clazz.simpleName} 窗口缺少 FLAG_SECURE", SecureWindow.isProtected(activity))
             activity.finish()
@@ -55,7 +55,7 @@ class SecureWindowTest {
         val manifest = File(projectRoot(), "app/src/main/AndroidManifest.xml")
         val declared = Regex("""android:name="\.ui\.(\w+Activity)"""").findAll(manifest.readText())
             .map { it.groupValues[1] }.toList()
-        assertEquals(4, declared.size)
+        assertEquals(5, declared.size)
 
         for (name in declared) {
             val source = File(projectRoot(), "app/src/main/java/io/github/wangnan05563/airmirror/ui/$name.kt")

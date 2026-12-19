@@ -44,6 +44,14 @@ object ProtocolBoundary {
     /** 同一台设备可能同时广播多种协议，取其中第一个我们真能用的；没有则返回 null */
     fun bestSupported(protocols: List<String>): String? = protocols.firstOrNull { supports(it) }
 
+    /**
+     * 只有 AirMirror 私有通道（AMRC）能承载屏幕镜像；DLNA 等第三方发现结果只做展示/推送提示，
+     * 不能把它的 HTTP 端口当成 AirMirror 连接端口，也不能被自动连接或投屏码输入误选中。
+     */
+    fun mirrorSupported(protocols: List<String>): Boolean = protocols.any {
+        of(it) == Protocol.AMRC && supports(it)
+    }
+
     fun describe(name: String): Capability = when (val protocol = of(name)) {
         Protocol.AMRC -> Capability(protocol, true, "AirMirror 镜像", "在本机打开 AirMirror，扫码或输入投屏码即可。")
         Protocol.DLNA -> Capability(protocol, true, DLNA_LABEL, "在视频 App 里点「投屏」选本机即可。")

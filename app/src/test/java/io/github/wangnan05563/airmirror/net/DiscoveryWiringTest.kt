@@ -63,6 +63,8 @@ class DiscoveryWiringTest {
         assertTrue(source("ReceiverService.kt").contains("ReceiverHost.get(this).shutdown()"))
         val sender = source("SenderActivity.kt")
         assertTrue(sender.contains("startScanning()"))
+        assertTrue("发送端必须接入第三方 DLNA/极光盒子发现", sender.contains("SsdpBrowser("))
+        assertTrue("离开页面要停止 SSDP 浏览", sender.contains("ssdpBrowser?.stop()"))
         assertTrue(sender.contains("noteMulticastHit()"))
         assertTrue(sender.contains("RecentTargets.decode(store.recentTargets())"))
         assertTrue("空列表要用结构化降级判决", sender.contains("EmptyDiagnosis.of("))

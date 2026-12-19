@@ -77,6 +77,7 @@ class AccessibilityManifestTest {
         assertEquals(1, countOf(source("ReceiverActivity.kt"), "setOnLongClickListener"))
         assertEquals(1, clickSites(source("ErrorStateCard.kt")))
         assertEquals(1, clickSites(source("LoadingStateCard.kt")))
+        assertEquals(1, clickSites(source("QrScanActivity.kt")))
     }
 
     @Test
@@ -88,6 +89,7 @@ class AccessibilityManifestTest {
             "AboutActivity.kt" to 3,
             "ErrorStateCard.kt" to 1,
             "LoadingStateCard.kt" to 1,
+            "QrScanActivity.kt" to 1,
         ).forEach { (file, sites) ->
             val src = source(file)
             // 图标按钮的可访问名在 UiKit.iconButton 内部统一登记，Activity 不必再写一遍同一文案。
