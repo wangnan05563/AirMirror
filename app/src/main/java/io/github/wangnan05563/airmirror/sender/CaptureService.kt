@@ -515,7 +515,9 @@ class CaptureService : Service() {
             SenderReport.quality = qualityText()
             watchPeer(conn)
             displayManager = (getSystemService(DISPLAY_SERVICE) as DisplayManager).also {
-                it.registerDisplayListener(displayListener, null)
+                // 采集线程没有 Looper：与 MediaProjection.Callback 一样显式切回主线程，
+                // 否则旋转回调可能在无 Looper 的调用线程上注册失败或收不到。
+                it.registerDisplayListener(displayListener, Handler(Looper.getMainLooper()))
             }
 
             openEncoder(mediaProjection, currentProfile())

@@ -2,6 +2,7 @@ package io.github.wangnan05563.airmirror.ui
 
 import android.app.Activity
 import android.content.Context
+import android.content.pm.ActivityInfo
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
@@ -143,9 +144,19 @@ class UiFlowTest {
         val panel = ReceiverActivity::class.java.getDeclaredField("settingsPanel").apply { isAccessible = true }.get(a) as View
 
         assertTrue("旋转行初始文案不符", rotation.text.toString().startsWith("旋转跟随：开"))
+        assertEquals(
+            "开启旋转跟随后手机接收端应按传感器方向旋转",
+            ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR,
+            a.requestedOrientation,
+        )
         rotation.performClick()
         assertEquals("旋转跟随：关", rotation.text.toString())
         assertFalse(store.followRotation())
+        assertEquals(
+            "关闭旋转跟随后应固定当前方向",
+            ActivityInfo.SCREEN_ORIENTATION_LOCKED,
+            a.requestedOrientation,
+        )
 
         assertTrue("竖屏行初始文案不符", label.text.toString().startsWith("竖屏标签：开"))
         label.performClick()

@@ -1,6 +1,7 @@
 package io.github.wangnan05563.airmirror.ui
 
 import android.app.Activity
+import android.content.pm.ActivityInfo
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -356,6 +357,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         pairing = host.pairing
         displayMode = store.displayMode()
         followRotation = store.followRotation()
+        applyFollowRotation()
         portraitLabel = store.portraitLabel()
         qualityLock = store.qualityLock()
         diagnostics = Diagnostics(this)
@@ -1051,7 +1053,9 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private fun buildPerfHud(): TextView {
         perfHud = TextView(this).apply {
             textSize = FocusPolicy.bodySp(isTv)
-            setTextColor(Theme.TEXT_PRIMARY)
+            // 底色是深色遮罩；同时使用恒白的 TEXT_ON_DARK，避免浅色主题下
+            // TEXT_PRIMARY 变成深字叠黑底，HUD 只剩一个看不清的黑色矩形。
+            setTextColor(Theme.TEXT_ON_DARK)
             typeface = Typeface.MONOSPACE
             setPadding(
                 Theme.dp(this@ReceiverActivity, Theme.SPACE_MD_DP), Theme.dp(this@ReceiverActivity, Theme.SPACE_SM_DP),
@@ -1106,6 +1110,19 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             TooltipCompat.setTooltipText(this, "显示设置")
         }
         return settingsEntry
+    }
+
+    /**
+     * 手机作为接收端时的旋转跟随：开启后忽略系统旋转锁，按传感器四方向跟随设备物理旋转；
+     * 关闭后锁在当前方向（PRD FS-08：关闭后固定上次方向）。TV 不跟随设备物理旋转。
+     */
+    private fun applyFollowRotation() {
+        if (isTv) return
+        requestedOrientation = if (followRotation) {
+            ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_LOCKED
+        }
     }
 
     /** 新编码配置到达：跟随方向并按模式重新计算画面区域（PRD FS-08 步骤 2）。 */
@@ -1230,6 +1247,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             setOnClickListener {
                 followRotation = !followRotation
                 store.saveFollowRotation(followRotation)
+                applyFollowRotation()
                 if (followRotation && latestWidth > 0) {
                     shownWidth = latestWidth
                     shownHeight = latestHeight

@@ -1,9 +1,12 @@
 package io.github.wangnan05563.airmirror.ui
 
 import android.app.Activity
+import android.provider.Settings
+import androidx.test.core.app.ApplicationProvider
 import io.github.wangnan05563.airmirror.receiver.ReceiverHost
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -15,9 +18,11 @@ import org.robolectric.shadows.ShadowLooper
 import java.io.File
 
 /**
- * T06832 第 1 项：四个页面的窗口都必须带 FLAG_SECURE，且新增页面不能绕开。
+ * T06832 第 1 项 + T09199：四个页面都走 SecureWindow.protect；
+ * 调试包默认允许截图方便 QA 取证，需要时可用全局开关临时恢复 FLAG_SECURE。
  *
- * 运行期断言管住「标志真打上去了」，源码守卫管住「以后新增的 manifest 页面也走同一条路」。
+ * 运行期断言管住「调试包默认不拦截图、开关能恢复保护」，源码守卫管住
+ * 「以后新增的 manifest 页面也走同一条路」。
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-420dpi")
@@ -31,7 +36,14 @@ class SecureWindowTest {
     fun resetHostBefore() = resetReceiverHost()
 
     @After
-    fun resetHostAfter() = resetReceiverHost()
+    fun resetHostAfter() {
+        Settings.Global.putInt(
+            ApplicationProvider.getApplicationContext<android.content.Context>().contentResolver,
+            SecureWindowPolicy.DEBUG_SECURE_KEY,
+            0,
+        )
+        resetReceiverHost()
+    }
 
     private fun resetReceiverHost() {
         val f = ReceiverHost::class.java.getDeclaredField("instance").apply { isAccessible = true }
@@ -42,12 +54,25 @@ class SecureWindowTest {
     }
 
     @Test
-    fun `首页 发送端 关于页 接收端四个窗口全部受保护`() {
+    fun `调试包页面默认允许截图取证`() {
         for (clazz in listOf(MainActivity::class.java, SenderActivity::class.java, AboutActivity::class.java, ReceiverActivity::class.java, QrScanActivity::class.java)) {
             val activity = launched(clazz)
-            assertTrue("${clazz.simpleName} 窗口缺少 FLAG_SECURE", SecureWindow.isProtected(activity))
+            assertFalse("${clazz.simpleName} 调试包不应再挂 FLAG_SECURE", SecureWindow.isProtected(activity))
             activity.finish()
         }
+    }
+
+    @Test
+    fun `调试包可显式开启保护，正式包恒受保护`() {
+        Settings.Global.putInt(
+            ApplicationProvider.getApplicationContext<android.content.Context>().contentResolver,
+            SecureWindowPolicy.DEBUG_SECURE_KEY,
+            1,
+        )
+        val activity = launched(MainActivity::class.java)
+        assertTrue("调试开关写 1 后应恢复 FLAG_SECURE", SecureWindow.isProtected(activity))
+        activity.finish()
+        assertTrue(SecureWindowPolicy.shouldApply(debuggable = false, debugSecureOn = false))
     }
 
     @Test
@@ -65,7 +90,7 @@ class SecureWindowTest {
     }
 
     private fun projectRoot(): File {
-        var dir = File(System.getProperty("user.dir")).absoluteFile
+        var dir: File? = File(System.getProperty("user.dir")).absoluteFile
         while (dir != null && !File(dir, "app/src/main/AndroidManifest.xml").isFile) {
             dir = dir.parentFile
         }

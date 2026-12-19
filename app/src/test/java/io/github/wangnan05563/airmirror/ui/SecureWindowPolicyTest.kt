@@ -5,27 +5,27 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** T08698：FLAG_SECURE 逃生开关只在可调试构建里生效，正式包必须恒受保护。 */
+/** T09199：调试包默认允许截图，正式包恒受 FLAG_SECURE 保护。 */
 class SecureWindowPolicyTest {
 
     @Test
     fun officialBuildAlwaysProtects() {
-        assertTrue(SecureWindowPolicy.shouldApply(debuggable = false, debugFlagSet = false))
-        assertTrue(SecureWindowPolicy.shouldApply(debuggable = false, debugFlagSet = true))
+        assertTrue(SecureWindowPolicy.shouldApply(debuggable = false, debugSecureOn = false))
+        assertTrue(SecureWindowPolicy.shouldApply(debuggable = false, debugSecureOn = true))
     }
 
     @Test
-    fun debugBuildProtectsByDefault() {
-        assertTrue(SecureWindowPolicy.shouldApply(debuggable = true, debugFlagSet = false))
+    fun debugBuildAllowsScreenshotByDefault() {
+        assertFalse(SecureWindowPolicy.shouldApply(debuggable = true, debugSecureOn = false))
     }
 
     @Test
-    fun debugBuildHonorsEscapeHatch() {
-        assertFalse(SecureWindowPolicy.shouldApply(debuggable = true, debugFlagSet = true))
+    fun debugBuildCanOptBackIntoProtection() {
+        assertTrue(SecureWindowPolicy.shouldApply(debuggable = true, debugSecureOn = true))
     }
 
     @Test
     fun keyNameStaysStable() {
-        assertEquals("airmirror_debug_secure_window_off", SecureWindowPolicy.DEBUG_DISABLE_KEY)
+        assertEquals("airmirror_debug_secure_window_on", SecureWindowPolicy.DEBUG_SECURE_KEY)
     }
 }
