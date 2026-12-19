@@ -24,7 +24,7 @@ object SystemBars {
      * 让 [view] 的内边距随系统栏自适应。对同一个 View 重复调用是幂等的：
      * 基准内边距只在注册时读取一次，后续每次系统栏变化都从基准重算，不会逐次累加。
      */
-    fun inset(view: View) {
+    fun inset(view: View, avoidBars: () -> Boolean = { true }) {
         val base = SystemBarInsetsPolicy.Padding(
             left = view.paddingLeft,
             top = view.paddingTop,
@@ -38,6 +38,7 @@ object SystemBars {
             val target = SystemBarInsetsPolicy.resolve(
                 base = base,
                 bars = SystemBarInsetsPolicy.Padding(bars.left, bars.top, bars.right, bars.bottom),
+                avoidBars = avoidBars(),
             )
             if (v.paddingLeft != target.left || v.paddingTop != target.top ||
                 v.paddingRight != target.right || v.paddingBottom != target.bottom

@@ -45,6 +45,13 @@ class SystemBarInsetsPolicyTest {
     }
 
     @Test
+    fun `casting ignores transient system bars to keep SurfaceView size stable`() {
+        val base = SystemBarInsetsPolicy.Padding(left = 0, top = 0, right = 0, bottom = 0)
+        val bars = SystemBarInsetsPolicy.Padding(top = 66, bottom = 48)
+        assertEquals(base, SystemBarInsetsPolicy.resolve(base, bars, avoidBars = false))
+    }
+
+    @Test
     fun `repeated dispatch resolves from base instead of accumulating`() {
         val base = SystemBarInsetsPolicy.Padding(top = 40, bottom = 40)
         val bars = SystemBarInsetsPolicy.Padding(top = 66, bottom = 48)

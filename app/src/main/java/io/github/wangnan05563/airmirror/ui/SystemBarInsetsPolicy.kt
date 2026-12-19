@@ -16,10 +16,15 @@ object SystemBarInsetsPolicy {
      * 系统栏尺寸按 0 兜底：个别 ROM 会在某些窗口模式下返回负值，
      * 直接相加会把内容推出屏幕，这里只接受「需要让位」的正向增量。
      */
-    fun resolve(base: Padding, bars: Padding): Padding = Padding(
-        left = base.left + bars.left.coerceAtLeast(0),
-        top = base.top + bars.top.coerceAtLeast(0),
-        right = base.right + bars.right.coerceAtLeast(0),
-        bottom = base.bottom + bars.bottom.coerceAtLeast(0),
-    )
+    fun resolve(base: Padding, bars: Padding, avoidBars: Boolean = true): Padding =
+        if (!avoidBars) {
+            base
+        } else {
+            Padding(
+                left = base.left + bars.left.coerceAtLeast(0),
+                top = base.top + bars.top.coerceAtLeast(0),
+                right = base.right + bars.right.coerceAtLeast(0),
+                bottom = base.bottom + bars.bottom.coerceAtLeast(0),
+            )
+        }
 }

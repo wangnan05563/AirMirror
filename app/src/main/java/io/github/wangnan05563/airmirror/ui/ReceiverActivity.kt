@@ -37,6 +37,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.TooltipCompat
+import androidx.core.view.ViewCompat
 import io.github.wangnan05563.airmirror.protocol.ControlAuditLog
 import io.github.wangnan05563.airmirror.protocol.ControlCooldown
 import io.github.wangnan05563.airmirror.protocol.ControlErrorCatalog
@@ -505,7 +506,9 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         }
         // T06839：设备名/设置入口（上）与结束/提示条（下）让位系统栏；
         // 画面本身仍按「内容区」取景，refitVideo 用减去内边距后的盒子算，不会被状态栏压住。
-        SystemBars.inset(root)
+        // T09202：投屏中轻触唤出系统栏时，root 不能再随 bars 改内边距——SurfaceView 一改大小
+        // 就会被重建，旧帧被清空，静态画面会一直停在底色灰屏；投屏期间把画面区钉死在基准内边距。
+        SystemBars.inset(root) { !isCasting }
         setContentView(root)
         // 待连接页 / 设置面板 / 授权与结束按钮统一接遥控器焦点
         TvFocus.applyTree(root, requestInitialFocus = false)
@@ -4088,6 +4091,8 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private fun onCasting(casting: Boolean, senderName: String) {
         val wasCasting = isCasting
         isCasting = casting
+        // T09202：状态变化后重新派发一次 insets，让 root 内边距在进入/退出投屏时立即落到新规则。
+        ViewCompat.requestApplyInsets(root)
         // 投屏中整屏只留画面；但遥控器与 TalkBack 用户执行不了长按，必须保留一个可达入口（设计 §8.2）
         val keepSettingsEntry = A11y.talkBackEnabled(this) || TvFocus.isTvMode(this)
         // T08620：投屏中设置入口默认随系统栏一起隐藏，轻触画面才出现；读屏开启时保留可达性。
