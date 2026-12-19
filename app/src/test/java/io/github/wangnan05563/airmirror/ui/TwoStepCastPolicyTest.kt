@@ -74,11 +74,12 @@ class TwoStepCastPolicyTest {
     }
 
     @Test
-    fun `在线设备出现后扫码让位给列表`() {
+    fun `扫码模式下在线设备出现也不隐藏扫码入口`() {
         val online = DeviceRegistry.Row("am-a", "电视", listOf("AMRC"), true, null)
-        assertFalse(TwoStepCastPolicy.scanEntryVisible(listOf(online), TwoStepCastPolicy.EntryMode.SCAN))
+        assertTrue("有在线设备时仍应保留扫码入口", TwoStepCastPolicy.scanEntryVisible(listOf(online), TwoStepCastPolicy.EntryMode.SCAN))
         assertTrue(TwoStepCastPolicy.scanEntryVisible(emptyList(), TwoStepCastPolicy.EntryMode.SCAN))
-        assertFalse(TwoStepCastPolicy.scanEntryVisible(emptyList(), TwoStepCastPolicy.EntryMode.CODE))
+        assertFalse("投屏码模式才隐藏扫码行", TwoStepCastPolicy.scanEntryVisible(emptyList(), TwoStepCastPolicy.EntryMode.CODE))
+        assertFalse(TwoStepCastPolicy.scanEntryVisible(listOf(online), TwoStepCastPolicy.EntryMode.CODE))
     }
 
     @Test

@@ -61,6 +61,22 @@ class SenderTwoStepUiTest {
     }
 
     @Test
+    fun `发现到在线设备时扫码入口仍稳定显示`() {
+        val a = Robolectric.buildActivity(SenderActivity::class.java).setup().get()
+        set(a, "cameraAvailable", true)
+        set(a, "entryMode", TwoStepCastPolicy.EntryMode.SCAN)
+        set(a, "entryReason", "")
+        val registry = field(a, "devices") as io.github.wangnan05563.airmirror.net.DeviceRegistry
+        registry.report("fp-box", "A4091-14", "AMRC", "192.168.50.17:1")
+        assertTrue("测试前提：设备确实在线", registry.rows().any { it.online })
+        invoke(a, "refreshEntryVisibility")
+        layout(a)
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertEquals("有在线设备时扫码行也必须在", View.VISIBLE, (field(a, "scanRow") as View).visibility)
+        assertTrue("有在线设备时扫码按钮不能消失", visible(a.window.decorView, "扫码连接"))
+    }
+
+    @Test
     fun `扫码失败切换投屏码并保留输入框`() {
         val a = Robolectric.buildActivity(SenderActivity::class.java).setup().get()
         set(a, "cameraAvailable", true)

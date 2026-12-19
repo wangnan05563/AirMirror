@@ -690,12 +690,19 @@ class SenderActivity : Activity() {
         }
     }
 
+    private var loggedEntryVisibility = ""
+
     private fun refreshEntryVisibility() {
         if (!::entryPanel.isInitialized || !::scanRow.isInitialized || !::codeRow.isInitialized) return
         val busy = lastCasting || (::loadingCard.isInitialized && loadingCard.visibility == View.VISIBLE)
         val codeMode = entryMode == TwoStepCastPolicy.EntryMode.CODE
         val rows = devices.rows()
         val scanVisible = !busy && TwoStepCastPolicy.scanEntryVisible(rows, entryMode)
+        val visibilityKey = "scan=$scanVisible code=$codeMode busy=$busy camera=$cameraAvailable rows=${rows.size} online=${rows.count { it.online }}"
+        if (visibilityKey != loggedEntryVisibility) {
+            loggedEntryVisibility = visibilityKey
+            Log.i(TAG, "entry visibility: $visibilityKey")
+        }
         applyEntryRows(busy, codeMode, scanVisible)
         entryNote.text = entryHint(codeMode)
         entryNote.setTextColor(if (entryReason.isNotEmpty()) Theme.ACCENT else Theme.TEXT_SECONDARY)

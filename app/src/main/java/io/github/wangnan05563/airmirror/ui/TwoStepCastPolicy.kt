@@ -67,16 +67,13 @@ object TwoStepCastPolicy {
     }
 
     /**
-     * 扫码入口是否露出：投屏码模式保持投屏码；
-     * 扫码模式下只要有一台在线可用设备，就让设备列表优先，扫码行让位。
+     * 扫码入口是否露出：扫码模式下恒显示（T09200：不能再被在线设备列表挤掉，
+     * 否则发现一台上线可用设备时扫码按钮偶发消失，用户无法走扫码路径）；
+     * 投屏码模式隐藏扫码行，显示投屏码输入区。
      */
-    fun scanEntryVisible(rows: List<DeviceRegistry.Row>, mode: EntryMode): Boolean {
-        if (mode == EntryMode.CODE) return false
-        return rows.none { it.online && it.hasSupportedProtocol() }
-    }
-
-    private fun DeviceRegistry.Row.hasSupportedProtocol(): Boolean =
-        io.github.wangnan05563.airmirror.protocol.ProtocolBoundary.bestSupported(protocols) != null
+    @Suppress("UNUSED_PARAMETER")
+    fun scanEntryVisible(rows: List<DeviceRegistry.Row>, mode: EntryMode): Boolean =
+        mode == EntryMode.SCAN
 
     /** 决策预算：超过上限返回 false，界面据此给“已用 2 步”的明确出口而不是继续叠动作。 */
     class Budget(private val max: Int = MAX_DECISIONS) {
