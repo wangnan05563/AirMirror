@@ -219,6 +219,8 @@ class SenderActivity : Activity() {
         // 有报错或首帧画质说明，首次连接就不再是“加载中”；跨网/局域网同一口径。
         if (report.isNotEmpty() || SenderReport.quality.isNotEmpty()) endLoading()
         lastReport = note
+        // T09201：任何失败（含大屏拒绝）都结束上一轮，恢复 2 步预算让用户能再次点设备发起投屏。
+        if (report.isNotEmpty()) decisions.reset()
         // UX-02：码类拒绝是发送端唯一可观测的「换码」时刻，按输入态给可重新确认的提示，
         // 输入框保留不清空（这里从不 setText("")）；非码类错误照旧走原提示。
         val rotation = codeRotationNotice(report)
@@ -1548,6 +1550,8 @@ class SenderActivity : Activity() {
         credential: String = codeInput.text.toString().trim(),
         statusLine: String? = null,
     ) {
+        // T09201：每次真正发起连接都开启新回合，上一轮（含被大屏拒绝）消耗的 2 步预算不能卡住再次投屏。
+        decisions.reset()
         connectGeneration++
         castingTarget = target
         beginLoading(target.name)

@@ -1,8 +1,10 @@
 package io.github.wangnan05563.airmirror.pairing
 
 /**
- * FR-03 首次连接授权：可信列表上限 32 台、拒绝后同一设备 10 分钟内不再弹窗、
- * 同一时刻只允许一个活动会话、扫码/投屏码是一次性授权而不入列表（除非用户选「记住这台设备」）。
+ * FR-03 首次连接授权：可信列表上限 32 台、同一时刻只允许一个活动会话、
+ * 扫码/投屏码是一次性授权而不入列表（除非用户选「记住这台设备」）。
+ * T09201：用户拒绝后再次发起连接应立即重新弹出授权提示，不再写入 10 分钟静默；
+ * 防刷由 [ConnectThrottle] 按来源计数兜底。
  *
  * T06112 起可信记录带 `lastUsedAt`，默认 30 天未实际使用即过期；过期只让设备回到「每次确认」，
  * 不自动续期。落盘使用带版本头的 v3 快照（v1/v2 行可迁移），版本未知或快照损坏时清空信任状态，
@@ -19,11 +21,10 @@ package io.github.wangnan05563.airmirror.pairing
 class TrustRegistry(
     private val now: () -> Long,
     private val capacity: Int = DEFAULT_CAPACITY,
-    private val suppressMillis: Long = DEFAULT_SUPPRESS,
     private val autoAllowMillis: Long = DEFAULT_AUTO_ALLOW,
     private val expiryMillis: Long = DEFAULT_TRUST_TTL,
 ) {
-    enum class Verdict { TRUSTED, ASK, SUPPRESSED }
+    enum class Verdict { TRUSTED, ASK }
 
     /** restore 的结果；调用方可据此决定是否把迁移后的快照写回。 */
     enum class RestoreResult { EMPTY, RESTORED, MIGRATED, FAILED }
@@ -41,7 +42,6 @@ class TrustRegistry(
     private class Record(val fingerprint: String, var name: String, var lastUsedAt: Long, val deviceKey: String)
 
     private val records = LinkedHashMap<String, Record>()
-    private val suppressed = HashMap<String, Long>()
     private var activeSession: String? = null
 
     /**
@@ -63,7 +63,6 @@ class TrustRegistry(
                 return Decision(Verdict.TRUSTED, t)
             }
         }
-        suppressed[fingerprint]?.let { if (t < it) return Decision(Verdict.SUPPRESSED, t) else suppressed.remove(fingerprint) }
         return Decision(Verdict.ASK, if (autoAllowMillis > 0L) t + autoAllowMillis else Long.MAX_VALUE)
     }
 
@@ -83,13 +82,12 @@ class TrustRegistry(
             records.put(fingerprint, Record(fingerprint, name, t, deviceKey))
             trim()
         }
-        suppressed.remove(fingerprint)
     }
 
     @Synchronized
     fun deny(fingerprint: String) {
-        suppressed[fingerprint] = now() + suppressMillis
-        trimSuppressed()
+        // T09201：拒绝后立即重试必须重新弹授权框；这里只撤销已有信任并释放其会话，
+        // 不再写入 10 分钟静默。连续恶意敲门由 ReceiverSession 的 ConnectThrottle 限流兜底。
         records.remove(fingerprint)
         if (activeSession == fingerprint) activeSession = null
     }
@@ -169,7 +167,6 @@ class TrustRegistry(
             records.remove(fingerprint)
             if (activeSession == fingerprint) activeSession = null
         }
-        suppressed.entries.removeAll { t >= it.value }
     }
 
     /** 落盘格式：首行固定版本头，之后每行 `id<TAB>name<TAB>lastUsedAt<TAB>deviceKey`；字段按 [PairingLink.escape] 转义。 */
@@ -237,7 +234,6 @@ class TrustRegistry(
 
     private fun reset() {
         records.clear()
-        suppressed.clear()
         activeSession = null
     }
 
@@ -307,17 +303,6 @@ class TrustRegistry(
         }
     }
 
-    /**
-     * 静默期表同样要封顶：每次拒绝都按设备指纹记一条，伪造随机指纹的人能让它无限增长。
-     * 淘汰最早过期的条目——它们本来也快恢复可连了，影响最小。
-     */
-    private fun trimSuppressed() {
-        while (suppressed.size > capacity) {
-            val earliest = suppressed.entries.minByOrNull { it.value } ?: return
-            suppressed.remove(earliest.key)
-        }
-    }
-
     private companion object {
         const val SNAPSHOT_HEADER = "# AirMirror TrustRegistry v3"
         const val LEGACY_HEADER = "# AirMirror TrustRegistry v2"
@@ -325,7 +310,6 @@ class TrustRegistry(
         /** 第四列的「这把公钥还没有」占位：空列会被行尾 trim 吃掉，不能当哨兵用。 */
         const val UNANCHORED = "-"
         const val DEFAULT_CAPACITY = 32
-        const val DEFAULT_SUPPRESS = 10 * 60_000L
         const val DEFAULT_AUTO_ALLOW = 5_000L
         const val DEFAULT_TRUST_TTL = 30L * 24 * 60 * 60 * 1000
     }

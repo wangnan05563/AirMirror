@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * FR-03 首次连接授权：可信列表长期免弹窗、上限 32 台、拒绝后 10 分钟静默、
+ * FR-03 首次连接授权：可信列表长期免弹窗、上限 32 台、拒绝后可立即重新弹窗（T09201）、
  * 同一时刻只允许一个活动会话；扫码与投屏码属一次性授权，不入列表。
  * T06112：可信记录 30 天未实际使用即过期，v1 快照迁移、坏版本回退每次确认。
  * T06827：免确认还要「这次连接验签通过的公钥」与记录里那把一致；v1/v2 迁移来的记录没有公钥，一律回落到确认。
@@ -68,26 +68,24 @@ class TrustRegistryTest {
     }
 
     @Test
-    fun deniedDeviceGetsTenMinutesOfSilenceThenIsAskedAgain() {
+    fun deniedDeviceCanBeAskedAgainImmediately() {
         val subject = registry()
         subject.deny("tv-hall")
-        clock = 10 * 60_000L - 1
-        assertEquals(TrustRegistry.Verdict.SUPPRESSED, subject.decide("tv-hall", keyA).verdict)
-        clock = 10 * 60_000L
-        assertEquals(TrustRegistry.Verdict.ASK, subject.decide("tv-hall", keyA).verdict)
+        assertEquals(
+            "T09201：拒绝后立即重试必须重新询问授权，不能静默丢弃",
+            TrustRegistry.Verdict.ASK,
+            subject.decide("tv-hall", keyA).verdict,
+        )
     }
 
     @Test
-    fun `海量拒绝不会让静默表无限增长`() {
+    fun `多次拒绝后仍可再次询问授权且不无限累积状态`() {
         val subject = registry()
-        // 每次拒绝都按设备指纹记一条静默：伪造随机指纹的人能让它随连接次数一直涨
         repeat(200) { i ->
             clock = i.toLong()
             subject.deny("forged-$i")
+            assertEquals(TrustRegistry.Verdict.ASK, subject.decide("forged-$i", "").verdict)
         }
-        // 容量满后按「最早过期」淘汰，最新那条的静默不受影响
-        assertEquals(TrustRegistry.Verdict.ASK, subject.decide("forged-0", "").verdict)
-        assertEquals(TrustRegistry.Verdict.SUPPRESSED, subject.decide("forged-199", "").verdict)
     }
 
     @Test
@@ -161,7 +159,7 @@ class TrustRegistryTest {
     }
 
     @Test
-    fun pruneDropsExpiredSuppressions() {
+    fun pruneKeepsRejectedDevicePromptable() {
         val subject = registry()
         subject.deny("phone-a")
         clock = 10 * 60_000L
@@ -182,7 +180,7 @@ class TrustRegistryTest {
         assertEquals(listOf("客厅 TV", "小明的手机"), restored.trusted().map { it.name })
         assertEquals(listOf(true, true), restored.trusted().map { it.anchored })
         assertTrue(subject.snapshot().contains(keyA) && subject.snapshot().contains(keyB))
-        // 落盘只带列表，拒绝后的静默期与活动会话不跨重启
+        // 落盘只带可信列表，活动会话不跨重启
         assertNull(restored.active())
     }
 

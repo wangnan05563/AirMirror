@@ -82,11 +82,8 @@ class AuthGate(
     ): Verdict {
         val id = deviceId.ifBlank { "unknown" }
         val cred = credential.trim()
-        // 拒绝后的静默期对凭据路径同样生效：否则刚点过「拒绝」的设备换个码就能上屏
+        // T09201：拒绝后不设静默期，同一设备再次连接直接回到正常授权门禁（未知设备重新弹确认）。
         val decision = trust.decide(id, deviceKey)
-        if (decision.verdict == TrustRegistry.Verdict.SUPPRESSED) {
-            return Verdict.Rejected(Refused.NOT_TRUSTED, 0)
-        }
         when (accessMode()) {
             AccessMode.TRUSTED_ONLY -> {
                 // 仅信任设备：连 6 位码/扫码令牌也不放行，避免“换个凭据就绕开白名单”。

@@ -216,29 +216,22 @@ class AuthGateTest {
     }
 
     @Test
-    fun aDeclinedDeviceIsIgnoredForTenMinutesInsteadOfPromptingAgain() {
+    fun aDeclinedDeviceIsPromptedAgainImmediately() {
         val subject = gate(codes = intArrayOf(123_456))
         subject.decline("phone-f")
-        assertEquals(
-            AuthGate.Refused.NOT_TRUSTED,
-            (subject.authorize("phone-f", "f", "") as AuthGate.Verdict.Rejected).reason,
+        assertTrue(
+            "T09201：拒绝后立即再次投屏应重新弹出授权确认",
+            subject.authorize("phone-f", "f", "") is AuthGate.Verdict.PendingPrompt,
         )
-        clock += 10 * 60_000L - 1
-        assertEquals(
-            AuthGate.Refused.NOT_TRUSTED,
-            (subject.authorize("phone-f", "f", "") as AuthGate.Verdict.Rejected).reason,
-        )
-        clock += 1
-        assertTrue(subject.authorize("phone-f", "f", "") is AuthGate.Verdict.PendingPrompt)
     }
 
     @Test
-    fun aDeclinedDeviceCannotBypassTheSilenceByGuessingTheCode() {
+    fun aDeclinedDeviceReconnectsThroughNormalCredentialFlow() {
         val subject = gate(codes = intArrayOf(123_456))
         subject.decline("phone-g")
-        assertEquals(
-            AuthGate.Refused.NOT_TRUSTED,
-            (subject.authorize("phone-g", "g", "123456") as AuthGate.Verdict.Rejected).reason,
+        assertTrue(
+            "拒绝不写入静默期，重新输入有效投屏码仍按一次性授权放行",
+            subject.authorize("phone-g", "g", "123456") is AuthGate.Verdict.Authorized,
         )
     }
 

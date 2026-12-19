@@ -125,6 +125,25 @@ class SenderTwoStepUiTest {
     }
 
     @Test
+    fun `大屏拒绝后再次发起连接会重置步骤计数`() {
+        val a = Robolectric.buildActivity(SenderActivity::class.java).setup().get()
+        val budget = field(a, "decisions") as TwoStepCastPolicy.Budget
+        assertTrue(budget.take())
+        assertTrue(budget.take())
+        assertFalse("测试前提：一轮两步已用完", budget.take())
+        val targetClass = Class.forName("io.github.wangnan05563.airmirror.ui.SenderActivity\$Target")
+        val ctor = targetClass.getDeclaredConstructor(
+            String::class.java, String::class.java, Int::class.javaPrimitiveType, String::class.java,
+        ).apply { isAccessible = true }
+        val target = ctor.newInstance("客厅电视", "192.168.50.17", 45678, "fp-box")
+        val connect = a.javaClass.getDeclaredMethod(
+            "connectTo", targetClass, String::class.java, String::class.java,
+        ).apply { isAccessible = true }
+        connect.invoke(a, target, "", null)
+        assertEquals("T09201：再次发起投屏必须重置上一轮已用完的步骤预算", 0, budget.used)
+    }
+
+    @Test
     fun `自动选中只在首次稳定窗口执行并记录成功设备`() {
         val sender = File(uiDir(), "SenderActivity.kt").readText()
         assertTrue("自动选中必须接纯策略层", sender.contains("TwoStepCastPolicy.autoTarget("))

@@ -204,9 +204,8 @@ object ErrorNotice {
             listOf(Action.REGET_CODE),
         ),
         Cause.REFUSED_BY_USER to Notice(
-            // 两个来源共用这一条：大屏当场点「拒绝」，以及拒绝后的静默期。
-            // 静默期内对方就算在大屏点允许也进不来，所以副文案要给出「等一会儿」这条路
-            Category.PAIRING, "大屏拒绝了投屏", "需要对方在大屏上点允许；刚被拒绝过的话，等一分钟再试。",
+            // T09201：拒绝后不再有静默期，用户可直接再次点击设备发起投屏。
+            Category.PAIRING, "大屏拒绝了投屏", "需要对方在大屏上点允许；可直接再次点击设备重新发起。",
             listOf(Action.RETRY_REQUEST),
         ),
         Cause.PAIRING_FAILED to Notice(
