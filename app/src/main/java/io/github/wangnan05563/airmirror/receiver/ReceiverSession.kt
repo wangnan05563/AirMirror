@@ -1826,9 +1826,30 @@ class ReceiverSession(
     private fun sampleAvSync(deviceName: String) {
         val out = audioOut ?: return
         val clock = out.clockUs()
+        if (clock == 0L) return
+        val nowNano = System.nanoTime()
+        val lastFrameNano = decoder?.lastRenderedAtNano ?: 0L
+        // 静止画面不产生新帧：上一帧 pts 停在原地，音频时钟却一直走，拿旧 pts 比会得到
+        // 越来越负的假偏差（实测静止 1~2 秒就触发连续硬对齐，把 1080p 一路降到 480p）。
+        // 只有刚上屏的新帧才代表当前画面时间；画面静止期间暂停判定，并清掉未完成的对齐计数。
+        if (!AvSync.hasFreshVideo(nowNano, lastFrameNano)) {
+            val stalePts = decoder?.lastRenderedPtsUs ?: 0L
+            avSync.onVideoIdle()
+            pacer.reset()
+            val now = System.currentTimeMillis()
+            if (now - avLoggedAtMs >= AV_LOG_INTERVAL_MS) {
+                avLoggedAtMs = now
+                val idleMs = if (lastFrameNano > 0L) (nowNano - lastFrameNano) / 1_000_000L else -1L
+                Log.i(
+                    TAG,
+                    "av-drift skipped: video idle ${idleMs}ms 画面PTS ${stalePts / 1_000}ms 音频时钟 ${clock / 1_000}ms",
+                )
+            }
+            return
+        }
         val videoPts = decoder?.lastRenderedPtsUs ?: 0L
-        // 主时钟还没锚定、或画面一帧都没上屏时不比对：拿 0 当时间戳会算出一个假的巨大偏差，直接把声音抽花
-        if (clock == 0L || videoPts == 0L) return
+        // 画面一帧都没上屏时不比对：拿 0 当时间戳会算出一个假的巨大偏差，直接把声音抽花
+        if (videoPts == 0L) return
         val driftMs = ((videoPts - clock) / 1_000).toInt()
         lastDriftMs = driftMs
         val now = System.currentTimeMillis()

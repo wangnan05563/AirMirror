@@ -151,6 +151,32 @@ class AvSyncTest {
     }
 
     @Test
+    fun `only a recently rendered video frame can be compared with the audio clock`() {
+        val frameAt = 1_000_000_000L
+        // 30/15fps 的正常帧间隔都在有效窗口内
+        assertTrue(AvSync.hasFreshVideo(frameAt + 33_000_000L, frameAt))
+        assertTrue(AvSync.hasFreshVideo(frameAt + AvSync.VIDEO_FRESH_MS * 1_000_000L, frameAt))
+        // 静止画面不再产出新帧：旧 pts 不能继续当作当前画面时间，否则音频时钟一直走会造出假偏差
+        assertFalse(AvSync.hasFreshVideo(frameAt + (AvSync.VIDEO_FRESH_MS + 1) * 1_000_000L, frameAt))
+        assertFalse(AvSync.hasFreshVideo(frameAt, 0L))
+        // 新鲜窗口必须小于硬对齐阈值，旧帧最多只能带来微调，不能触发硬对齐或降档
+        assertTrue(AvSync.VIDEO_FRESH_MS < AvSync.HARD_ALIGN_MS)
+    }
+
+    @Test
+    fun `video idle pauses sampling without carrying hard align streak or cooldown`() {
+        val tracker = AvSync.Tracker()
+        assertEquals(AvSync.Action.HARD_ALIGN, tracker.onDrift(320, nowMs = 0L))
+        assertEquals(1, tracker.hardAlignStreak)
+        tracker.onVideoIdle()
+        assertEquals(0, tracker.hardAlignStreak)
+        assertEquals(AvSync.State.SYNCED, tracker.state)
+        // 画面恢复后第一帧就直接重新计：不被静止前的一次硬对齐拼成连续降档，也不吃旧冷却
+        assertEquals(AvSync.Action.HARD_ALIGN, tracker.onDrift(320, nowMs = 100L))
+        assertEquals(1, tracker.hardAlignStreak)
+    }
+
+    @Test
     fun `one second of silence counts as an interrupted track`() {
         assertFalse(AvSync.audioInterrupted(lastAudioAtMs = 0L, nowMs = 10_000L))
         assertFalse(AvSync.audioInterrupted(1_000L, 1_999L))

@@ -51,6 +51,11 @@ class VideoDecoder(private val surface: Surface) {
     var lastRenderedPtsUs = 0L
         private set
 
+    /** 最近一帧真正上屏的本机时刻（nanoTime）：用于识别静止画面导致的旧 pts，不能拿来当当前画面时间。 */
+    @Volatile
+    var lastRenderedAtNano = 0L
+        private set
+
     /**
      * 用发送端的配置帧（内含宽高）建解码器。
      * [videoCodec] 由调用方从 CONFIG 帧的标记位得出：标记位只在对端声明过对应硬解时才会出现，
@@ -69,6 +74,7 @@ class VideoDecoder(private val surface: Surface) {
         lastWindow.set(null)
         firstRenderAtNano = 0L
         lastRenderedPtsUs = 0L
+        lastRenderedAtNano = 0L
         val format = when (videoCodec) {
             VideoCodec.AVC -> {
                 val units = H264.splitAnnexB(H264.normalize(config.annexB))
@@ -162,7 +168,10 @@ class VideoDecoder(private val surface: Surface) {
         renderedFrames++
         val nowNano = System.nanoTime()
         if (firstRenderAtNano == 0L) firstRenderAtNano = nowNano
-        if (info.presentationTimeUs > 0L) lastRenderedPtsUs = info.presentationTimeUs
+        if (info.presentationTimeUs > 0L) {
+            lastRenderedPtsUs = info.presentationTimeUs
+            lastRenderedAtNano = nowNano
+        }
         // 端到端延迟只能用本机时钟测量：发送端 pts 与接收端 nanoTime 没有共同零点，
         // 直接 now - pts 会算出「几百万秒」的假延迟并把降档阶梯一路打到底。
         // 没有本机到达时刻（补抽输出）就没有可用基准：计入 skew，

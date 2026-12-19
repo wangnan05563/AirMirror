@@ -39,6 +39,21 @@ object AvSync {
     /** 音频轨中断超 1 秒判为被占用（PRD FS-01/FS-06 异常表） */
     const val INTERRUPT_MS = 1_000
 
+    /**
+     * 画面最新一帧的有效期（毫秒）：超过它说明画面静止、编码器没有继续出帧。
+     * MediaProjection 对静止画面不会持续产出新帧，此时上一帧的 pts 停在原地而音频时钟继续走，
+     * 拿旧 pts 当「当前画面时间」会算出越来越大的假偏差，把健康的 1080p 一路降成 480p。
+     * 有效窗口必须小于硬对齐阈值 [HARD_ALIGN_MS]，并覆盖正常 10fps 以上的帧间隔：
+     * 超过这个年龄的旧画面不能把一份帧间空档误判成音画偏差、推动硬对齐/降档。
+     */
+    const val VIDEO_FRESH_MS = 100
+
+    /** 最近上屏的一帧是否仍足够新，可用来和音频主时钟比较（两端都基于 nanoTime）。 */
+    fun hasFreshVideo(nowNano: Long, lastFrameNano: Long, maxAgeMs: Int = VIDEO_FRESH_MS): Boolean {
+        if (lastFrameNano <= 0L || nowNano < lastFrameNano) return false
+        return (nowNano - lastFrameNano) / 1_000_000L <= maxAgeMs
+    }
+
     /** 暂停、跳转、恢复后必须在 1 秒内回到容忍区 */
     const val RESYNC_WINDOW_MS = 1_000
 
@@ -281,6 +296,17 @@ object AvSync {
 
         /** 系统时间跳变：重置基准重新对齐，不打扰用户（PRD 异常表「时间戳回退或大幅前跳」） */
         fun onClockJump(nowMs: Long) = onResync(nowMs)
+
+        /**
+         * 画面静止期间没有新帧可比，暂停音画判定并清掉未完成的对齐计数：
+         * 否则上一段的一次硬对齐会隔着静止期和下一次拼成「连续三次」，触发无意义的降档。
+         */
+        fun onVideoIdle() {
+            hardAlignStreak = 0
+            nextHardAlignAtMs = 0L
+            resyncDeadlineMs = 0L
+            state = State.SYNCED
+        }
 
         /** 跳变对齐执行完要落回 SYNCED（PRD「之后必须回到 SYNCED」） */
         fun afterHardAlign() {
