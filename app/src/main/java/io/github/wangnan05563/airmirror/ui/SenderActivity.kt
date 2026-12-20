@@ -111,6 +111,8 @@ class SenderActivity : Activity() {
     private var userChoseEntry = false
     /** 本轮页面是否已自动选过一次：自动连接只给一次机会，失败后回到列表由用户决定。 */
     private var autoAttempted = false
+    /** CrossDesk 风格首页「最近连接」一键直连：目标指纹由 Intent 带入，发现后直接连一次。 */
+    private var oneTapFingerprint = ""
     private var autoReadyAt = 0L
     private val decisions = TwoStepCastPolicy.Budget()
     /** 当前正在投屏/待投屏的设备；首帧到达时才把它写成“上次成功设备”。 */
@@ -298,6 +300,7 @@ class SenderActivity : Activity() {
         ThemeRuntime.applySystem(this)
         SecureWindow.protect(this)
         store = DeviceStore(this)
+        oneTapFingerprint = intent?.getStringExtra(EXTRA_CONNECT_FINGERPRINT).orEmpty()
         cameraAvailable = QrDecoder.hasCamera(this)
         entryMode = TwoStepCastPolicy.defaultMode(cameraAvailable)
         if (!cameraAvailable) entryReason = "这台设备没有可用相机，已切换到投屏码"
@@ -1002,6 +1005,15 @@ class SenderActivity : Activity() {
 
     /** T06105：唯一在线且上次成功投屏的设备才自动选中；没有稳定/不是唯一/用户已动手都不抢。 */
     private fun maybeAutoConnect(rows: List<DeviceRegistry.Row>) {
+        // 首页最近连接的一键直连优先于“上次设备”自动选：只认用户点的那台。
+        if (oneTapFingerprint.isNotEmpty()) {
+            val wanted = rows.firstOrNull { it.fingerprint == oneTapFingerprint } ?: return
+            if (!wanted.online || !ProtocolBoundary.mirrorSupported(wanted.protocols)) return
+            val real = targetOf(wanted.fingerprint, wanted.name) ?: return
+            oneTapFingerprint = ""
+            connectTo(real, credential = "", statusLine = "正在一键连接 ${real.name}…")
+            return
+        }
         val trusted = store.lastCastTarget()
         val nowWall = System.currentTimeMillis()
         val target = TwoStepCastPolicy.autoTarget(
@@ -1039,6 +1051,13 @@ class SenderActivity : Activity() {
                 name = target.name,
                 usedAt = System.currentTimeMillis(),
             ),
+        )
+        store.recordConnectionHistory(
+            fingerprint = target.fingerprint,
+            name = target.name,
+            host = target.host,
+            port = target.port,
+            now = System.currentTimeMillis(),
         )
         devices.markConnected(target.fingerprint)
         renderList()
@@ -2175,6 +2194,8 @@ class SenderActivity : Activity() {
     }
 
     companion object {
+        /** 首页「最近连接」卡片点按后带入目标设备指纹，列表发现该设备即自动直连。 */
+        const val EXTRA_CONNECT_FINGERPRINT = "connect_fingerprint"
         private const val TAG = "AirMirrorSender"
         private const val REQUEST_CAPTURE = 1
         private const val REQUEST_PERMISSION = 2

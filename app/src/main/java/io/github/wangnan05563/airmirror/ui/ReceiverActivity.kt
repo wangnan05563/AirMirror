@@ -520,6 +520,11 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             onFineToggle = { fine -> setVirtualMouseFine(fine) }
             onTextInput = { openTextInputDialog() }
             onSendClipboard = { sendClipboardToPeer() }
+            onShortcut = { combo -> sendA2PShortcut(combo) }
+            onMouseButtonDown = { button -> sendMouseBarDown(button) }
+            onMouseButtonMove = { button, dx, dy -> sendMouseBarMove(button, dx, dy) }
+            onMouseButtonUp = { button, cancelled -> sendMouseBarUp(button, cancelled) }
+            onMouseWheel = { notches -> sendMouseBarWheel(notches) }
         }
         root.addView(controlOverlay, fullScreen())
         registerControlListener()
@@ -2691,6 +2696,64 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         virtualMouse.setFine(fine)
         controlOverlay.setVirtualMouseState(true, fine)
         showCornerHint(if (fine) "精细模式：指针移动更慢" else "标准灵敏度")
+    }
+
+    /** 三键鼠标条首次触摸时自动拉起虚拟鼠标，保证画面里有可见指针，且无需用户先找底栏开关。 */
+    private fun ensureVirtualMouseForMouseBar(): Boolean {
+        if (!a2p.active) return false
+        if (virtualMouse.enabled) return true
+        a2pHandler.removeCallbacks(a2pLongPress)
+        a2pRecognizer.reset()
+        sendA2PEvents(virtualMouse.setEnabled(true, SystemClock.uptimeMillis()))
+        controlOverlay.setVirtualMouseState(true, false)
+        syncVirtualMouseCursor()
+        return virtualMouse.enabled
+    }
+
+    private fun sendMouseBarDown(button: ControlGestureRecognizer.Button) {
+        if (!ensureVirtualMouseForMouseBar()) return
+        sendA2PEvents(virtualMouse.beginButton(button, SystemClock.uptimeMillis()))
+        syncVirtualMouseCursor(flashLeft = button == ControlGestureRecognizer.Button.LEFT)
+    }
+
+    private fun sendMouseBarMove(button: ControlGestureRecognizer.Button, dxPx: Float, dyPx: Float) {
+        if (!virtualMouse.enabled || !::surfaceView.isInitialized) return
+        val width = surfaceView.width
+        val height = surfaceView.height
+        if (width <= 0 || height <= 0) return
+        sendA2PEvents(virtualMouse.moveButton(button, dxPx, dyPx, width, height, SystemClock.uptimeMillis()))
+        syncVirtualMouseCursor()
+    }
+
+    private fun sendMouseBarUp(button: ControlGestureRecognizer.Button, cancelled: Boolean) {
+        if (!virtualMouse.enabled) return
+        sendA2PEvents(virtualMouse.endButton(button, SystemClock.uptimeMillis(), cancelled))
+        syncVirtualMouseCursor()
+    }
+
+    private fun sendMouseBarWheel(notches: Int) {
+        if (!ensureVirtualMouseForMouseBar()) return
+        sendA2PEvents(virtualMouse.wheel(notches, SystemClock.uptimeMillis()))
+        syncVirtualMouseCursor()
+    }
+
+    /** CrossDesk 快捷操作：直接发协议白名单组合键，PC 端按控制状态机授权后注入。 */
+    private fun sendA2PShortcut(combo: String) {
+        if (!a2p.active || combo !in ControlPacketCodec.KEY_SHORTCUTS) return
+        val session = host.session ?: return
+        val seq = a2p.nextSeq(a2p.requestId) ?: return
+        val packet = ControlPacketCodec.Packet(
+            op = ControlPacketCodec.OP_INPUT,
+            direction = ControlPacketCodec.Direction.A2P,
+            requestId = a2p.requestId,
+            seq = seq,
+            kind = ControlPacketCodec.InputKind.KEY,
+            action = ControlPacketCodec.InputAction.DOWN,
+            btn = combo,
+            t = SystemClock.uptimeMillis() and 0xFFFF_FFFFL,
+        )
+        runCatching { session.sendA2PControl(packet.encode()) }
+        showCornerHint("已发送：${ShortcutCatalog.titleOf(combo)}")
     }
 
     /** 画面在 root 坐标系里的实际可视矩形；TV 旋转 90° 后取变换后的四个角边界。 */

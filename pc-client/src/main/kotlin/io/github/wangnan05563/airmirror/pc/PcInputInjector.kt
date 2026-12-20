@@ -60,6 +60,15 @@ class PcInputInjector(
          * 返回空串表示成功，否则返回 [ControlErrorCode] 的 wire 码。
          */
         fun setClipboard(text: String): String
+
+        /**
+         * 执行协议白名单里的组合键（CrossDesk 风格快捷键面板）。
+         * 返回 false 表示后端不支持该组合；默认不注入，便于测试替身保持只实现旧接口。
+         */
+        fun keyShortcut(shortcut: String): Boolean = false
+
+        /** 异常收口时释放可能按住的修饰键，默认无操作。 */
+        fun releaseModifiers() {}
     }
 
     /** 归一化坐标 (0..1) 转主屏像素；边界取 width-1/height-1，避免越界到副屏。 */
@@ -108,6 +117,15 @@ class PcInputInjector(
         return runInjection { backend.wheel(notches) }
     }
 
+    /** A2P 快捷组合键：只接受协议白名单，与鼠标输入共用控制授权和停止收口。 */
+    fun keyShortcut(direction: ControlPacketCodec.Direction, requestId: String, shortcut: String): Result {
+        if (!allowed(direction, requestId)) return gateResult()
+        if (shortcut !in ControlPacketCodec.KEY_SHORTCUTS) return Result.BAD_EVENT
+        return runInjection {
+            if (!backend.keyShortcut(shortcut)) throw IllegalArgumentException("shortcut_unsupported")
+        }
+    }
+
     /**
      * 键入文本（T08577 / FR-17）。授权由 [io.github.wangnan05563.airmirror.protocol.TextClipboardSession]
      * 逐帧判定，**不走控制状态机**：控制授权不会带出文本能力，反之亦然。
@@ -126,10 +144,11 @@ class PcInputInjector(
         return stopped
     }
 
-    /** 断线/异常/窗口关闭统一调用；左/右键都释放，重复调用安全。 */
+    /** 断线/异常/窗口关闭统一调用；左/右键与修饰键都释放，重复调用安全。 */
     fun releaseAll() {
         runCatching { backend.release(Button.LEFT) }
         runCatching { backend.release(Button.RIGHT) }
+        runCatching { backend.releaseModifiers() }
     }
 
     private fun allowed(direction: ControlPacketCodec.Direction, requestId: String): Boolean {
@@ -207,6 +226,26 @@ class PcInputInjector(
 
         override fun wheel(notches: Int) = robot.mouseWheel(notches)
 
+        override fun keyShortcut(shortcut: String): Boolean {
+            val codes = shortcutKeyCodes(shortcut) ?: return false
+            val modifiers = codes.dropLast(1)
+            val key = codes.last()
+            try {
+                modifiers.forEach { robot.keyPress(it) }
+                robot.keyPress(key)
+                robot.keyRelease(key)
+            } finally {
+                modifiers.asReversed().forEach { runCatching { robot.keyRelease(it) } }
+            }
+            return true
+        }
+
+        override fun releaseModifiers() {
+            listOf(KeyEvent.VK_CONTROL, KeyEvent.VK_SHIFT, KeyEvent.VK_ALT, KeyEvent.VK_META).forEach {
+                runCatching { robot.keyRelease(it) }
+            }
+        }
+
         override fun typeText(text: String, allowClipboardFallback: Boolean): String {
             if (text.isEmpty()) return ""
             // 打不出的字符只能靠剪贴板粘贴；未授权剪贴板同步时整段拒绝，不做部分注入。
@@ -264,7 +303,48 @@ class PcInputInjector(
             Button.RIGHT -> InputEvent.BUTTON3_DOWN_MASK
         }
 
-        private companion object {
+        internal companion object {
+            fun shortcutKeyCodes(shortcut: String): IntArray? {
+                if (shortcut !in ControlPacketCodec.KEY_SHORTCUTS) return null
+                val parts = shortcut.split("+")
+                val keyName = parts.lastOrNull() ?: return null
+                val keyCode = keyCodeOf(keyName) ?: return null
+                val modifiers = parts.dropLast(1).map { part ->
+                    when (part) {
+                        "ctrl" -> KeyEvent.VK_CONTROL
+                        "alt" -> KeyEvent.VK_ALT
+                        "shift" -> KeyEvent.VK_SHIFT
+                        "win" -> KeyEvent.VK_META
+                        else -> return null
+                    }
+                }
+                return (modifiers + keyCode).toIntArray()
+            }
+
+            private fun keyCodeOf(name: String): Int? = when (name) {
+                "esc" -> KeyEvent.VK_ESCAPE
+                "tab" -> KeyEvent.VK_TAB
+                "enter" -> KeyEvent.VK_ENTER
+                "backspace" -> KeyEvent.VK_BACK_SPACE
+                "delete" -> KeyEvent.VK_DELETE
+                "space" -> KeyEvent.VK_SPACE
+                "up" -> KeyEvent.VK_UP
+                "down" -> KeyEvent.VK_DOWN
+                "left" -> KeyEvent.VK_LEFT
+                "right" -> KeyEvent.VK_RIGHT
+                "home" -> KeyEvent.VK_HOME
+                "end" -> KeyEvent.VK_END
+                "pageup" -> KeyEvent.VK_PAGE_UP
+                "pagedown" -> KeyEvent.VK_PAGE_DOWN
+                "f5" -> KeyEvent.VK_F5
+                "f11" -> KeyEvent.VK_F11
+                else -> when {
+                    name.length == 1 && name[0] in 'a'..'z' -> KeyEvent.VK_A + (name[0] - 'a')
+                    name.length == 1 && name[0] in '0'..'9' -> KeyEvent.VK_0 + (name[0] - '0')
+                    else -> null
+                }
+            }
+
             val PLAIN_KEYS: Map<Char, Int> = mapOf(
                 '`' to KeyEvent.VK_BACK_QUOTE,
                 '-' to KeyEvent.VK_MINUS,

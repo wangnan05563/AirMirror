@@ -159,6 +159,33 @@ class ControlPacketCodecTest {
     }
 
     @Test
+    fun keyShortcutInputOnlyAcceptsWhitelistAndRoundTrips() {
+        val raw = "op=input&direction=a2p&requestId=req-0123456789abcdef&seq=44" +
+            "&kind=key&action=down&btn=ctrl%2Bc&t=123458"
+        val packet = ControlPacketCodec.decode(raw.toByteArray()) ?: error("key should decode")
+        assertEquals(ControlPacketCodec.InputKind.KEY, packet.kind)
+        assertEquals(ControlPacketCodec.InputAction.DOWN, packet.action)
+        assertEquals("ctrl+c", packet.btn)
+        assertNull(packet.x)
+
+        val withModifiers = ControlPacketCodec.Packet(
+            op = ControlPacketCodec.OP_INPUT,
+            direction = ControlPacketCodec.Direction.A2P,
+            requestId = "req-0123456789abcdef",
+            seq = 45,
+            kind = ControlPacketCodec.InputKind.KEY,
+            action = ControlPacketCodec.InputAction.DOWN,
+            btn = "ctrl+shift+esc",
+        )
+        assertEquals(withModifiers, ControlPacketCodec.decode(withModifiers.encode()))
+
+        assertBadPayload(raw.replace("direction=a2p", "direction=p2a"))
+        assertBadEvent(raw.replace("action=down", "action=up"))
+        assertBadEvent(raw.replace("btn=ctrl%2Bc", "btn=alt%2Bf4"))
+        assertBadPayload(raw + "&x=0.1&y=0.2")
+    }
+
+    @Test
     fun inputStatsParsesCounters() {
         val stats = "op=input_stats&direction=p2a&requestId=req-0123456789abcdef&seq=9" +
             "&injected=8&latencyMs=42&dropped=1&badPayload=2&badEvent=3"

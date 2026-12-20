@@ -26,6 +26,21 @@ object ControlPacketCodec {
     /** 显示器数量上限：与 UI 列表和协议取值范围共用，避免两端各写一个魔法数。 */
     const val MAX_DISPLAYS = 8
 
+    /**
+     * A2P 快捷按键白名单：手机端图标面板只能发送这里列出的组合，PC 端也只注入白名单。
+     * 不开放任意键码与危险系统组合（如 Alt+F4、Win+L、Ctrl+Alt+Del）。
+     */
+    val KEY_SHORTCUTS: Set<String> = linkedSetOf(
+        // 常用编辑
+        "ctrl+c", "ctrl+v", "ctrl+x", "ctrl+a", "ctrl+z", "ctrl+s",
+        // 基础按键
+        "esc", "tab", "enter", "backspace", "delete", "space",
+        // 方向与翻页
+        "up", "down", "left", "right", "home", "end", "pageup", "pagedown",
+        // 系统与浏览器
+        "alt+tab", "win+d", "ctrl+shift+esc", "ctrl+t", "ctrl+w", "ctrl+shift+t", "f5", "f11",
+    )
+
     const val OP_REQUEST = "control_request"
     const val OP_RESULT = "control_result"
     const val OP_STOP = "control_stop"
@@ -91,7 +106,8 @@ object ControlPacketCodec {
         LONG("long"),
         SCROLL("scroll"),
         BUTTON("button"),
-        GLOBAL("global");
+        GLOBAL("global"),
+        KEY("key");
 
         companion object {
             fun parse(value: String): InputKind =
@@ -238,6 +254,9 @@ object ControlPacketCodec {
                 InputKind.SCROLL -> {
                     if (x != null || y != null) throw ControlPayloadException("bad_payload: scroll has coordinates")
                     fields["dy"] = (dy ?: throw ControlPayloadException("bad_payload: dy missing")).toString()
+                }
+                InputKind.KEY -> {
+                    if (x != null || y != null) throw ControlPayloadException("bad_payload: key has coordinates")
                 }
                 else -> {
                     fields["x"] = formatCoordinate(x ?: throw ControlPayloadException("bad_payload: x missing"))
@@ -429,7 +448,11 @@ object ControlPacketCodec {
         val y = fields["y"]?.let { coordinate(it, "y") }
         requirePointerCoordinates(kind, x, y)
         val pid = fields["pid"]?.let { integer(it, "pid", 0, 1) }
-        val btn = fields["btn"].orEmpty().also { if (it.isNotEmpty() && it !in BUTTONS) throw ControlPayloadException("bad_event: btn=$it") }
+        val btn = fields["btn"].orEmpty().also {
+            if (it.isNotEmpty() && it !in BUTTONS && kind != InputKind.KEY) {
+                throw ControlPayloadException("bad_event: btn=$it")
+            }
+        }
         val dy = fields["dy"]?.let { integer(it, "dy", -10, 10) }
         if (kind == InputKind.SCROLL && dy == null) {
             throw ControlPayloadException("bad_payload: dy missing")
@@ -467,12 +490,19 @@ object ControlPacketCodec {
                 if (action !in POINTER_ACTIONS) throw ControlPayloadException("bad_event: action=$action")
                 if ("x" in fields || "y" in fields) throw ControlPayloadException("bad_payload: scroll has coordinates")
             }
+            InputKind.KEY -> {
+                if (direction != Direction.A2P) throw ControlPayloadException("bad_payload: key only a2p")
+                if (action != InputAction.DOWN) throw ControlPayloadException("bad_event: action=$action")
+                if ("x" in fields || "y" in fields) throw ControlPayloadException("bad_payload: key has coordinates")
+                val combo = fields["btn"].orEmpty()
+                if (combo !in KEY_SHORTCUTS) throw ControlPayloadException("bad_event: btn=$combo")
+            }
             else -> if (action !in POINTER_ACTIONS) throw ControlPayloadException("bad_event: action=$action")
         }
     }
 
     private fun requirePointerCoordinates(kind: InputKind, x: Double?, y: Double?) {
-        if (kind != InputKind.GLOBAL && kind != InputKind.SCROLL && (x == null || y == null)) {
+        if (kind != InputKind.GLOBAL && kind != InputKind.SCROLL && kind != InputKind.KEY && (x == null || y == null)) {
             throw ControlPayloadException("bad_payload: x/y missing")
         }
     }

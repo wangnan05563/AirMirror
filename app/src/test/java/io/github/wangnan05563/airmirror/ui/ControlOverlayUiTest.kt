@@ -155,16 +155,17 @@ class ControlOverlayUiTest {
     }
 
     @Test
-    fun `six toolbar actions fit the 360dp phone width`() {
+    fun `seven toolbar actions fit the 360dp phone width`() {
         val overlay = layout(ControlUiState(ControlUiPhase.ACTIVE))
         overlay.virtualMouseAction.performClick()
-        // T08730：文本/剪贴板入口同时可见时，六个图标按钮也不能顶出屏幕。
+        // T08730 + CrossDesk 风格：虚拟鼠标/精细/快捷操作/文本/剪贴板/手势/隐藏七个图标不能顶出屏幕。
         overlay.setContentToolsAvailable(true, true, true)
         measure(overlay, context)
 
         val tools = listOf(
             overlay.virtualMouseAction,
             overlay.fineAction,
+            overlay.shortcutAction,
             overlay.textAction,
             overlay.clipboardAction,
             overlay.hintAction,

@@ -3,11 +3,18 @@ package io.github.wangnan05563.airmirror.ui
 import android.app.Activity
 import android.content.Intent
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
+import io.github.wangnan05563.airmirror.net.RecentTargets
+import io.github.wangnan05563.airmirror.pairing.DeviceStore
 import io.github.wangnan05563.airmirror.privacy.Diagnostics
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * 入口页：装完就能用，首次启动没有任何引导或账号流程（PRD M1「安装即用」+ 14.4 无账号）。
@@ -65,6 +72,12 @@ class MainActivity : Activity() {
             },
             UiKit.fullWidth(this, 0, Theme.SPACE_XL_DP),
         )
+        buildRecentConnections()?.let { section ->
+            root.addView(section, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = Theme.dp(this@MainActivity, Theme.SPACE_XL_DP) })
+        }
         root.addView(TextView(this).apply {
             text = "局域网直连 · 无广告 · 不需要账号"
             textSize = bodySp
@@ -112,13 +125,144 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT,
         ).apply { topMargin = Theme.dp(this@MainActivity, Theme.SPACE_SM_DP) })
-        // T06839：Android 15 起内容铺到系统栏下，固定 dp 顶部/底部留白不再够用，交给系统栏自适应
-        SystemBars.inset(root)
-        setContentView(root)
-        // 全站可点控件统一接遥控器焦点（含「查看完整说明」这类 TextView 入口）
-        TvFocus.applyTree(root)
-        // T06103：入口页按视觉顺序串成一条链，D-pad 不再依赖几何搜索在文案入口间跳
-        TvFocus.chainVisible(root)
+        // T06839：Android 15 起内容铺到系统栏下，固定 dp 顶部/底部留白不再够用，交给系统栏自适应。
+        // 最近连接加入后手机小屏内容可能超出，用 ScrollView 兜底（fillViewport 保留居中）；
+        // TV 端保持 LinearLayout 直出，遥控器焦点链与 1080p 安全区尺寸沿用既有口径。
+        if (isTv) {
+            SystemBars.inset(root)
+            setContentView(root)
+            // 全站可点控件统一接遥控器焦点（含「查看完整说明」这类 TextView 入口）
+            TvFocus.applyTree(root)
+            TvFocus.chainVisible(root)
+        } else {
+            val scroll = ScrollView(this).apply {
+                isFillViewport = true
+                setBackgroundColor(Theme.BACKGROUND)
+                addView(root, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ))
+            }
+            SystemBars.inset(scroll)
+            setContentView(scroll)
+            TvFocus.applyTree(scroll)
+            TvFocus.chainVisible(scroll)
+        }
+    }
+
+    /**
+     * CrossDesk 风格首页「最近连接」：最多展示最近成功投屏的 3 台设备，整卡一键直连。
+     * 只读取真正出过首帧的历史，失败尝试不会污染入口；离线时由发送端页面继续等待发现。
+     */
+    private fun buildRecentConnections(): LinearLayout? {
+        val history = DeviceStore(this).connectionHistory().all()
+            .sortedByDescending { it.lastConnectedAt }
+            .take(3)
+        if (history.isEmpty()) return null
+        val isTv = TvFocus.isTvMode(this)
+        val section = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(TextView(this).apply {
+            text = "最近连接"
+            textSize = FocusPolicy.bodySp(isTv)
+            setTextColor(Theme.TEXT_PRIMARY)
+            setTypeface(typeface, Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        header.addView(TextView(this).apply {
+            text = "一键直连"
+            textSize = FocusPolicy.bodySp(isTv)
+            setTextColor(Theme.ACCENT)
+        })
+        section.addView(header, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).apply { bottomMargin = Theme.dp(this@MainActivity, Theme.SPACE_SM_DP) })
+        for (target in history) {
+            section.addView(recentConnectionCard(target), LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { bottomMargin = Theme.dp(this@MainActivity, Theme.SPACE_SM_DP) })
+        }
+        return section
+    }
+
+    private fun recentConnectionCard(target: RecentTargets.Target): LinearLayout {
+        val whenText = historyTimeText(target.lastConnectedAt)
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = Theme.dp(this@MainActivity, 64)
+            setPadding(
+                Theme.dp(this@MainActivity, Theme.SPACE_MD_DP),
+                Theme.dp(this@MainActivity, Theme.SPACE_SM_DP),
+                Theme.dp(this@MainActivity, Theme.SPACE_MD_DP),
+                Theme.dp(this@MainActivity, Theme.SPACE_SM_DP),
+            )
+            isClickable = true
+            isFocusable = true
+            tag = "recent-connect-${target.fingerprint}"
+            setOnClickListener {
+                startActivity(
+                    Intent(this@MainActivity, SenderActivity::class.java)
+                        .putExtra(SenderActivity.EXTRA_CONNECT_FINGERPRINT, target.fingerprint),
+                )
+            }
+            A11y.describe(this, "一键连接 ${target.name}，上次连接 $whenText")
+        }
+        UiKit.surface(card, color = Theme.component.cardBackground, elevationDp = 1)
+        card.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            addView(TextView(this@MainActivity).apply {
+                text = target.name
+                textSize = Theme.PHONE_BUTTON_DENSE_SP
+                setTextColor(Theme.TEXT_PRIMARY)
+                setTypeface(typeface, Typeface.BOLD)
+                maxLines = 1
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = "上次连接 · $whenText"
+                textSize = Theme.PHONE_BODY_SP
+                setTextColor(StatusColors.offlineText())
+                maxLines = 1
+            })
+        })
+        card.addView(TextView(this).apply {
+            text = "一键连接"
+            textSize = Theme.PHONE_BUTTON_COMPACT_SP
+            setTextColor(Theme.ACCENT)
+            gravity = Gravity.CENTER
+            setPadding(
+                Theme.dp(this@MainActivity, Theme.SPACE_SM_DP),
+                Theme.dp(this@MainActivity, Theme.SPACE_XS_DP),
+                Theme.dp(this@MainActivity, Theme.SPACE_SM_DP),
+                Theme.dp(this@MainActivity, Theme.SPACE_XS_DP),
+            )
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = Theme.dp(this@MainActivity, Theme.RADIUS_DIALOG_DP).toFloat()
+                setColor(Theme.component.tagProtocolBg)
+            }
+        }, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).apply { marginStart = Theme.dp(this@MainActivity, Theme.SPACE_SM_DP) })
+        return card
+    }
+
+    private fun historyTimeText(at: Long): String {
+        if (at <= 0L) return "最近"
+        val now = System.currentTimeMillis()
+        val day = SimpleDateFormat("yyyyMMdd", Locale.getDefault())
+        val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(at))
+        return if (day.format(Date(now)) == day.format(Date(at))) "今天 $time"
+        else SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(at))
     }
 
     private companion object {

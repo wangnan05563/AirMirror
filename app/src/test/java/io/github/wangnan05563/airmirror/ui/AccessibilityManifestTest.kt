@@ -71,7 +71,7 @@ class AccessibilityManifestTest {
      */
     @Test
     fun `点击接线点数量与无障碍决策表一致`() {
-        assertEquals(4, clickSites(source("MainActivity.kt")))
+        assertEquals(5, clickSites(source("MainActivity.kt")))
         assertEquals(14, clickSites(source("SenderActivity.kt")))
         assertEquals(49, clickSites(source("ReceiverActivity.kt")))
         assertEquals(3, clickSites(source("AboutActivity.kt")))
@@ -84,7 +84,7 @@ class AccessibilityManifestTest {
     @Test
     fun `每个点击接线点都配了可访问名`() {
         mapOf(
-            "MainActivity.kt" to 4,
+            "MainActivity.kt" to 5,
             "SenderActivity.kt" to 14,
             "ReceiverActivity.kt" to 49,
             "AboutActivity.kt" to 3,

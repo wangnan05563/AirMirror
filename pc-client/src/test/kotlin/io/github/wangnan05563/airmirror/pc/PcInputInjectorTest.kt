@@ -44,6 +44,12 @@ class PcInputInjectorTest {
             calls += "setClipboard:${text.length}"
             return if (failClipboard) ControlErrorCode.INJECTION_FAILED.wire else ""
         }
+
+        var shortcutSupported = true
+        override fun keyShortcut(shortcut: String): Boolean {
+            calls += "key:$shortcut"
+            return shortcutSupported
+        }
     }
 
     private fun id(n: Int): String = "req-${n.toString().padStart(16, '0')}"
@@ -208,6 +214,48 @@ class PcInputInjectorTest {
         val injector = PcInputInjector(ControlSessionStateMachine(), backend)
         assertEquals(ControlErrorCode.INJECTION_FAILED.wire, injector.typeText("hi", allowClipboardFallback = false))
         assertEquals("", injector.setClipboard("hi"))
+    }
+
+    @Test
+    fun keyShortcutUsesWhitelistAndControlGate() {
+        val (machine, request, backend) = granted()
+        val injector = PcInputInjector(machine, backend)
+        assertEquals(
+            PcInputInjector.Result.OK,
+            injector.keyShortcut(ControlPacketCodec.Direction.A2P, request, "ctrl+shift+esc"),
+        )
+        assertEquals(
+            PcInputInjector.Result.BAD_EVENT,
+            injector.keyShortcut(ControlPacketCodec.Direction.A2P, request, "alt+f4"),
+        )
+        assertEquals(
+            PcInputInjector.Result.NOT_AUTHORIZED,
+            injector.keyShortcut(ControlPacketCodec.Direction.P2A, request, "ctrl+c"),
+        )
+        assertEquals(listOf("key:ctrl+shift+esc"), backend.calls)
+
+        backend.shortcutSupported = false
+        assertEquals(
+            PcInputInjector.Result.INJECTION_FAILED,
+            injector.keyShortcut(ControlPacketCodec.Direction.A2P, request, "ctrl+c"),
+        )
+    }
+
+    @Test
+    fun awtShortcutMappingCoversModifiersAndNamedKeys() {
+        val copy = PcInputInjector.AwtRobotBackend.shortcutKeyCodes("ctrl+c")
+        assertTrue(copy != null && copy.toList() == listOf(java.awt.event.KeyEvent.VK_CONTROL, java.awt.event.KeyEvent.VK_C))
+        val desktop = PcInputInjector.AwtRobotBackend.shortcutKeyCodes("win+d")
+        assertTrue(desktop != null && desktop.toList() == listOf(java.awt.event.KeyEvent.VK_META, java.awt.event.KeyEvent.VK_D))
+        val taskManager = PcInputInjector.AwtRobotBackend.shortcutKeyCodes("ctrl+shift+esc")
+        assertTrue(
+            taskManager != null && taskManager.toList() == listOf(
+                java.awt.event.KeyEvent.VK_CONTROL,
+                java.awt.event.KeyEvent.VK_SHIFT,
+                java.awt.event.KeyEvent.VK_ESCAPE,
+            ),
+        )
+        assertNull(PcInputInjector.AwtRobotBackend.shortcutKeyCodes("alt+f4"))
     }
 
     @Test

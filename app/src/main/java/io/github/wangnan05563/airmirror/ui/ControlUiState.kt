@@ -94,7 +94,7 @@ object ControlUiCopy {
         }
     }
 
-    fun gestureHint(): String = "单指点击左键 · 拖拽移动 · 长按右键 · 双指滚动"
+    fun gestureHint(): String = "单指点击、拖拽、长按、双指缩放；也可用右下鼠标条左键、滚轮、右键与快捷操作面板"
 
     fun virtualMouseLabel(): String = "虚拟鼠标"
 
@@ -106,7 +106,7 @@ object ControlUiCopy {
     fun fineDescription(enabled: Boolean): String =
         if (enabled) "精细模式已开启，点按恢复标准灵敏度" else "开启精细模式，指针移动更慢，便于点小目标"
 
-    fun virtualMouseHint(): String = "虚拟鼠标：单指拖动移动指针，单击左键，长按右键；双指上下滚动"
+    fun virtualMouseHint(): String = "虚拟鼠标：拖动移动指针，单击左键、长按右键；也可用右下鼠标条左键、滚轮、右键"
 
     fun virtualMouseAnnouncement(enabled: Boolean): String =
         if (enabled) "虚拟鼠标已开启" else "已恢复触摸控制"
@@ -139,7 +139,7 @@ object ControlUiCopy {
 
     fun toolbarShownAnnouncement(): String = "工具栏已显示"
 
-    fun gestureHintDescription(): String = "查看手势提示：单指点击左键，拖拽移动，长按右键，双指上下滚动"
+    fun gestureHintDescription(): String = "查看手势提示：触控画面或右下鼠标条，支持左键、滚轮、右键与快捷操作面板"
 
     // ───────────────────────── T08577 / FR-17 文本与剪贴板 ─────────────────────────
 

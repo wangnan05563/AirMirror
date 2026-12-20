@@ -51,6 +51,12 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
      */
     var onTextInput: (() -> Unit)? = null
     var onSendClipboard: (() -> Unit)? = null
+    /** CrossDesk 风格：快捷操作面板与三键鼠标条。 */
+    var onShortcut: ((String) -> Unit)? = null
+    var onMouseButtonDown: ((ControlGestureRecognizer.Button) -> Unit)? = null
+    var onMouseButtonMove: ((ControlGestureRecognizer.Button, Float, Float) -> Unit)? = null
+    var onMouseButtonUp: ((ControlGestureRecognizer.Button, Boolean) -> Unit)? = null
+    var onMouseWheel: ((Int) -> Unit)? = null
 
     private val handler = Handler(Looper.getMainLooper())
     private val topBar: LinearLayout
@@ -68,6 +74,12 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
     private val fineButton: Button
     private val textButton: Button
     private val clipboardButton: Button
+    private val shortcutButton: Button
+    private val mouseBar: RemoteMouseBar
+    private val mouseBarParams: LayoutParams
+    private val shortcutPanel: ShortcutPanelView
+    private val shortcutPanelParams: LayoutParams
+    private var shortcutOpen = false
     private var state = ControlUiState()
     private var virtualMouseEnabled = false
     private var fineEnabled = false
@@ -218,8 +230,17 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
             visibility = View.GONE
             setOnClickListener { onSendClipboard?.invoke() }
         }
+        shortcutButton = iconToolButton(
+            R.drawable.ic_control_keyboard,
+            "快捷操作",
+            "打开快捷操作面板：复制粘贴、方向键与系统快捷键",
+        ).apply {
+            visibility = View.GONE
+            setOnClickListener { setShortcutPanelOpen(!shortcutOpen) }
+        }
         bottomBar.addView(virtualMouseButton, toolLayout())
         bottomBar.addView(fineButton, toolLayout())
+        bottomBar.addView(shortcutButton, toolLayout())
         bottomBar.addView(textButton, toolLayout())
         bottomBar.addView(clipboardButton, toolLayout())
         bottomBar.addView(hintButton, toolLayout())
@@ -230,6 +251,41 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
             Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
         ).apply { bottomMargin = dp(6) }
         addView(bottomBar, bottomBarParams)
+
+        mouseBar = RemoteMouseBar(context).apply {
+            visibility = View.GONE
+            onButtonDown = { onMouseButtonDown?.invoke(it) }
+            onButtonMove = { button, dx, dy -> onMouseButtonMove?.invoke(button, dx, dy) }
+            onButtonUp = { button, cancelled -> onMouseButtonUp?.invoke(button, cancelled) }
+            onWheel = { onMouseWheel?.invoke(it) }
+        }
+        mouseBarParams = LayoutParams(
+            LayoutParams.WRAP_CONTENT,
+            LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM or Gravity.END,
+        ).apply {
+            rightMargin = dp(10)
+            bottomMargin = dp(60)
+        }
+        addView(mouseBar, mouseBarParams)
+
+        shortcutPanel = ShortcutPanelView(context).apply {
+            visibility = View.GONE
+            onShortcut = { this@ControlOverlayView.onShortcut?.invoke(it) }
+            onClose = { setShortcutPanelOpen(false) }
+            onTextInput = { this@ControlOverlayView.onTextInput?.invoke() }
+            onSendClipboard = { this@ControlOverlayView.onSendClipboard?.invoke() }
+        }
+        shortcutPanelParams = LayoutParams(
+            LayoutParams.MATCH_PARENT,
+            LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
+        ).apply {
+            leftMargin = dp(8)
+            rightMargin = dp(8)
+            bottomMargin = dp(58)
+        }
+        addView(shortcutPanel, shortcutPanelParams)
 
         hintCard = TextView(context).apply {
             visibility = View.GONE
@@ -284,8 +340,12 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
                 bottomInset = navigation.bottom
                 bottomBarParams.bottomMargin = bottomInset + dp(6)
                 hintCardParams.bottomMargin = bottomInset + dp(58)
+                mouseBarParams.bottomMargin = bottomInset + dp(60)
+                shortcutPanelParams.bottomMargin = bottomInset + dp(58)
                 bottomBar.layoutParams = bottomBarParams
                 hintCard.layoutParams = hintCardParams
+                mouseBar.layoutParams = mouseBarParams
+                shortcutPanel.layoutParams = shortcutPanelParams
                 layoutChanged = true
             }
             val status = insets.getInsets(WindowInsetsCompat.Type.statusBars())
@@ -308,7 +368,9 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
         if (nextVisible && !wasVisible) resetBannerOffset()
         if (!nextVisible) {
             toolbarHidden = false
+            closeShortcutPanel()
             restoreChip.visibility = View.GONE
+            mouseBar.visibility = View.GONE
             return
         }
 
@@ -340,9 +402,13 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
         }
         virtualMouseButton.visibility = if (next.phase == ControlUiPhase.ACTIVE) View.VISIBLE else View.GONE
         fineButton.visibility = if (next.phase == ControlUiPhase.ACTIVE && virtualMouseEnabled) View.VISIBLE else View.GONE
+        shortcutButton.visibility = if (next.phase == ControlUiPhase.ACTIVE) View.VISIBLE else View.GONE
         // T08577：文本/剪贴板入口额外要求「本机已授权 + 对端支持」，缺一即 GONE，不留假入口。
         setContentToolsAvailable(next.phase == ControlUiPhase.ACTIVE, next.textEntryAvailable, next.clipboardSendAvailable)
-        if (next.phase != ControlUiPhase.ACTIVE) setVirtualMouseState(false, false)
+        if (next.phase != ControlUiPhase.ACTIVE) {
+            closeShortcutPanel()
+            setVirtualMouseState(false, false)
+        }
         if (next.phase == ControlUiPhase.ACTIVE && !hintShown) {
             hintShown = true
             showGestureHint(3000)
@@ -361,6 +427,7 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
         if (hidden) {
             handler.removeCallbacks(hideHint)
             hintCard.visibility = View.GONE
+            closeShortcutPanel()
         }
         applyToolbarVisibility()
     }
@@ -371,17 +438,49 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
     private fun applyToolbarVisibility() {
         if (!ControlUiCopy.visible(state)) {
             restoreChip.visibility = View.GONE
+            mouseBar.visibility = View.GONE
+            shortcutPanel.visibility = View.GONE
             return
         }
         topBar.visibility = if (toolbarHidden) View.GONE else View.VISIBLE
         val phase = state.phase
-        bottomBar.visibility = if (!toolbarHidden && (phase == ControlUiPhase.ACTIVE || phase == ControlUiPhase.GRANTED)) {
-            View.VISIBLE
-        } else {
-            View.GONE
-        }
+        val active = phase == ControlUiPhase.ACTIVE
+        val barVisible = !toolbarHidden && (active || phase == ControlUiPhase.GRANTED)
+        bottomBar.visibility = if (barVisible) View.VISIBLE else View.GONE
+        mouseBar.visibility = if (!toolbarHidden && active && !shortcutOpen) View.VISIBLE else View.GONE
+        shortcutPanel.visibility = if (!toolbarHidden && active && shortcutOpen) View.VISIBLE else View.GONE
         restoreChip.visibility = if (toolbarHidden) View.VISIBLE else View.GONE
         clampBannerOffset()
+    }
+
+    /** CrossDesk 快捷面板：同一时刻只展开一个面板，遮住画面下方并暂时收起三键鼠标条。 */
+    fun setShortcutPanelOpen(open: Boolean) {
+        if (open && (state.phase != ControlUiPhase.ACTIVE || toolbarHidden)) return
+        shortcutOpen = open
+        styleTool(shortcutButton, shortcutOpen)
+        A11y.describe(
+            shortcutButton,
+            if (shortcutOpen) "收起快捷操作面板" else "打开快捷操作面板：复制粘贴、方向键与系统快捷键",
+        )
+        if (shortcutOpen) {
+            handler.removeCallbacks(hideHint)
+            hintCard.visibility = View.GONE
+        }
+        applyToolbarVisibility()
+    }
+
+    private fun closeShortcutPanel() {
+        if (!shortcutOpen) return
+        shortcutOpen = false
+        styleTool(shortcutButton, false)
+        A11y.describe(shortcutButton, "打开快捷操作面板：复制粘贴、方向键与系统快捷键")
+        shortcutPanel.visibility = View.GONE
+    }
+
+    val isShortcutPanelOpen: Boolean get() = shortcutOpen
+
+    internal fun selectShortcutTab(tab: ShortcutTab) {
+        shortcutPanel.selectTab(tab)
     }
 
     /** 页面在停止/断线/退出时同步工具状态；不触发回调，避免与页面收口互相递归。 */
@@ -402,6 +501,7 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
     fun setContentToolsAvailable(active: Boolean, text: Boolean, clipboard: Boolean) {
         textButton.visibility = if (active && text) View.VISIBLE else View.GONE
         clipboardButton.visibility = if (active && clipboard) View.VISIBLE else View.GONE
+        shortcutPanel.setContentActions(active, text, clipboard)
     }
 
     fun showGestureHint(durationMs: Long = 0L) {
@@ -414,7 +514,9 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
         handler.removeCallbacks(hideHint)
         if (virtualMouseEnabled) setVirtualMouseState(false, false)
         setContentToolsAvailable(false, false, false)
+        closeShortcutPanel()
         toolbarHidden = false
+        mouseBar.visibility = View.GONE
         restoreChip.visibility = View.GONE
         visibility = View.GONE
     }
@@ -429,6 +531,9 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
     internal val fineAction: Button get() = fineButton
     internal val textAction: Button get() = textButton
     internal val clipboardAction: Button get() = clipboardButton
+    internal val shortcutAction: Button get() = shortcutButton
+    internal val mouseBarView: RemoteMouseBar get() = mouseBar
+    internal val shortcutPanelView: ShortcutPanelView get() = shortcutPanel
     internal val hintCardView: TextView get() = hintCard
     internal val restoreAction: TextView get() = restoreChip
 

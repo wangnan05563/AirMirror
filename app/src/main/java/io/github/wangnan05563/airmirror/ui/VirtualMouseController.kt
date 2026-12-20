@@ -209,6 +209,78 @@ class VirtualMouseController(
         press = null
     }
 
+    /**
+     * CrossDesk 三键鼠标条：按住左/右键并拖动时，不改触摸识别状态，直接移动指针并保持按键。
+     * 左键走 TAP、右键走 LONG（与既有长按右键协议一致），PC 端无需新增鼠标协议。
+     */
+    fun beginButton(button: ControlGestureRecognizer.Button, timeMs: Long): List<ControlGestureRecognizer.GestureEvent> {
+        if (!enabled) return emptyList()
+        resetGesture()
+        press = button
+        lastTime = timeMs
+        return listOf(buttonEvent(button, ControlGestureRecognizer.Action.DOWN, timeMs))
+    }
+
+    fun moveButton(
+        button: ControlGestureRecognizer.Button,
+        dxPx: Float,
+        dyPx: Float,
+        widthPx: Int,
+        heightPx: Int,
+        timeMs: Long,
+    ): List<ControlGestureRecognizer.GestureEvent> {
+        if (!enabled || widthPx <= 0 || heightPx <= 0) return emptyList()
+        val factor = if (fine) fineSensitivity else normalSensitivity
+        x = (x + dxPx / widthPx * factor).coerceIn(0f, 1f)
+        y = (y + dyPx / heightPx * factor).coerceIn(0f, 1f)
+        press = button
+        lastTime = timeMs
+        return listOf(buttonEvent(button, ControlGestureRecognizer.Action.MOVE, timeMs))
+    }
+
+    fun endButton(
+        button: ControlGestureRecognizer.Button,
+        timeMs: Long,
+        cancelled: Boolean,
+    ): List<ControlGestureRecognizer.GestureEvent> {
+        if (!enabled) return emptyList()
+        press = null
+        lastTime = timeMs
+        val action = if (cancelled) ControlGestureRecognizer.Action.CANCEL else ControlGestureRecognizer.Action.UP
+        return listOf(buttonEvent(button, action, timeMs))
+    }
+
+    /** 鼠标条滚轮：正数向下滚、负数向上滚；协议单帧范围 -10..10。 */
+    fun wheel(notches: Int, timeMs: Long): List<ControlGestureRecognizer.GestureEvent> {
+        if (!enabled || notches == 0) return emptyList()
+        lastTime = timeMs
+        return listOf(
+            ControlGestureRecognizer.GestureEvent(
+                kind = ControlGestureRecognizer.Kind.SCROLL,
+                action = ControlGestureRecognizer.Action.MOVE,
+                dy = notches.coerceIn(-10, 10),
+                timeMs = timeMs,
+            ),
+        )
+    }
+
+    private fun buttonEvent(
+        button: ControlGestureRecognizer.Button,
+        action: ControlGestureRecognizer.Action,
+        timeMs: Long,
+    ): ControlGestureRecognizer.GestureEvent = ControlGestureRecognizer.GestureEvent(
+        kind = if (button == ControlGestureRecognizer.Button.RIGHT) {
+            ControlGestureRecognizer.Kind.LONG
+        } else {
+            ControlGestureRecognizer.Kind.TAP
+        },
+        action = action,
+        x = x,
+        y = y,
+        button = button,
+        timeMs = timeMs,
+    )
+
     private fun onScroll(
         pointers: List<ControlGestureRecognizer.Pointer>,
         timeMs: Long,
@@ -266,7 +338,7 @@ class VirtualMouseController(
                 timeMs = timeMs,
             ),
         )
-        else -> emptyList()
+        else -> press?.let { listOf(buttonEvent(it, ControlGestureRecognizer.Action.CANCEL, timeMs)) } ?: emptyList()
     }
 
     private fun moveEvent(timeMs: Long): ControlGestureRecognizer.GestureEvent =

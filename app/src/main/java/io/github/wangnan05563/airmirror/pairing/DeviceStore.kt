@@ -6,6 +6,7 @@ import android.os.Build
 import android.util.Log
 import io.github.wangnan05563.airmirror.device.DisplayMode
 import io.github.wangnan05563.airmirror.device.QualityTier
+import io.github.wangnan05563.airmirror.net.RecentTargets
 import io.github.wangnan05563.airmirror.protocol.DeviceIdentity
 import io.github.wangnan05563.airmirror.util.Onboarding
 import java.util.UUID
@@ -102,6 +103,24 @@ class DeviceStore(
 
     fun saveRecentTargets(snapshot: String) {
         saveSecret(ALIAS_RECENT, KEY_RECENT_V2, KEY_RECENT, snapshot)
+    }
+
+    /**
+     * CrossDesk 风格首页「最近连接」：保留真正出过画面的设备（最多 8 台），
+     * 供首页一键直连入口使用；只存设备名、局域网地址与端口，不存画面/文件名/URL。
+     */
+    fun connectionHistory(): RecentTargets =
+        RecentTargets.decode(
+            readSecret(ALIAS_HISTORY, KEY_HISTORY_V2, KEY_HISTORY).orEmpty(),
+            capacity = RecentTargets.DEFAULT_CAPACITY,
+            ttlMillis = HISTORY_TTL_MS,
+        )
+
+    fun recordConnectionHistory(fingerprint: String, name: String, host: String, port: Int, now: Long) {
+        if (fingerprint.isBlank() || host.isBlank() || port !in 1..65_535) return
+        val history = connectionHistory()
+        history.record(fingerprint, name, host, port, now)
+        saveSecret(ALIAS_HISTORY, KEY_HISTORY_V2, KEY_HISTORY, history.encode())
     }
 
     /**
@@ -381,6 +400,8 @@ class DeviceStore(
         const val KEY_RECENT_V2 = "recent_targets_v2"
         const val KEY_LAST_CAST = "last_cast_target"
         const val KEY_LAST_CAST_V2 = "last_cast_target_v2"
+        const val KEY_HISTORY = "recent_connection_history"
+        const val KEY_HISTORY_V2 = "recent_connection_history_v2"
         const val KEY_NAME = "device_name"
         const val KEY_DEV_KEY = "device_identity_key"
         const val KEY_DEV_KEY_V2 = "device_identity_key_v2"
@@ -389,6 +410,8 @@ class DeviceStore(
         const val ALIAS_RECENT = "airmirror-recent-targets-key"
         const val ALIAS_DEVICE_IDENTITY = "airmirror-device-identity-key"
         const val ALIAS_LAST_CAST = "airmirror-last-cast-key"
+        const val ALIAS_HISTORY = "airmirror-recent-history-key"
+        const val HISTORY_TTL_MS = 365L * 24 * 60 * 60 * 1000
         const val KEY_FIRST_LAUNCH = "first_launch"
         const val KEY_AUTO_ALLOW = "auto_allow"
         const val KEY_DISPLAY_MODE = "display_mode"

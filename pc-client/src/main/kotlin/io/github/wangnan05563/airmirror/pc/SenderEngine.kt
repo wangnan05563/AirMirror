@@ -1156,6 +1156,9 @@ class SenderEngine(
                     controlInjector.mouseWheel(direction, requestId, packet.dy ?: 0)
                 }
             }
+            ControlPacketCodec.InputKind.KEY -> {
+                controlInjector.keyShortcut(direction, requestId, packet.btn)
+            }
             else -> when (packet.action) {
                 ControlPacketCodec.InputAction.DOWN -> {
                     packet.x?.let { x ->
