@@ -1205,6 +1205,12 @@ class SenderActivity : Activity() {
     }
 
     private fun handleActionClick(target: Target, action: DeviceCardPolicy.CardAction) {
+        if (action == DeviceCardPolicy.CardAction.PUSH_VIDEO) {
+            // 发送端暂未内置视频选择：只给替代路径，不发起会话、不消耗步骤预算，
+            // 也不收起动作区，用户可直接改点同一张卡片的「镜像屏幕」，不会被“已用 2 步”卡死。
+            toast(DeviceCardPolicy.pushVideoFallback())
+            return
+        }
         if (!decisions.take()) {
             toast("本次投屏已用 2 步，请重新扫码或输入投屏码")
             return
@@ -1212,11 +1218,7 @@ class SenderActivity : Activity() {
         userChoseEntry = true
         expandedFingerprint = null
         renderList()
-        when (action) {
-            DeviceCardPolicy.CardAction.MIRROR -> connectTo(target)
-            // 本片不伪装修好推送链路：按 7.3 给可执行替代路径
-            DeviceCardPolicy.CardAction.PUSH_VIDEO -> toast(DeviceCardPolicy.pushVideoFallback())
-        }
+        connectTo(target)
     }
 
     /** 最近一次连接距今多久：没有记录就说「还没连过」，有记录才提示间隔。 */

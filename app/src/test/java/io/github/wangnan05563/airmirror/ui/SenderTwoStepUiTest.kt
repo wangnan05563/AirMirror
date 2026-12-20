@@ -14,6 +14,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowToast
 import java.io.File
 import java.io.FileOutputStream
 
@@ -122,6 +123,55 @@ class SenderTwoStepUiTest {
         click.invoke(a, row, actions)
         assertEquals("取消后再次点击必须能重新展开", "fp-1", field(a, "expandedFingerprint"))
         assertEquals(1, budget.used)
+    }
+
+    @Test
+    fun `推送视频仅给替代路径不扣步骤且保留动作区`() {
+        val a = Robolectric.buildActivity(SenderActivity::class.java).setup().get()
+        val row = io.github.wangnan05563.airmirror.net.DeviceRegistry.Row(
+            "fp-1", "客厅电视", listOf("AMRC"), true, null,
+        )
+        val actions = listOf(
+            DeviceCardPolicy.CardAction.MIRROR,
+            DeviceCardPolicy.CardAction.PUSH_VIDEO,
+        )
+        val header = a.javaClass.getDeclaredMethod(
+            "handleHeaderClick",
+            io.github.wangnan05563.airmirror.net.DeviceRegistry.Row::class.java,
+            List::class.java,
+        ).apply { isAccessible = true }
+        val budget = field(a, "decisions") as TwoStepCastPolicy.Budget
+        header.invoke(a, row, actions)
+        assertEquals("fp-1", field(a, "expandedFingerprint"))
+        assertEquals(1, budget.used)
+
+        val targetClass = Class.forName("io.github.wangnan05563.airmirror.ui.SenderActivity\$Target")
+        val ctor = targetClass.getDeclaredConstructor(
+            String::class.java, String::class.java, Int::class.javaPrimitiveType, String::class.java,
+        ).apply { isAccessible = true }
+        val target = ctor.newInstance("客厅电视", "192.168.50.17", 45678, "fp-1")
+        val actionClick = a.javaClass.getDeclaredMethod(
+            "handleActionClick",
+            targetClass,
+            DeviceCardPolicy.CardAction::class.java,
+        ).apply { isAccessible = true }
+        actionClick.invoke(a, target, DeviceCardPolicy.CardAction.PUSH_VIDEO)
+
+        assertEquals("推送视频失败后动作区必须保留，便于直接改点镜像屏幕", "fp-1", field(a, "expandedFingerprint"))
+        assertEquals("未发起会话的替代路径提示不能消耗步骤预算", 1, budget.used)
+        assertTrue("必须还能继续选择镜像屏幕", budget.remaining >= 1)
+        assertTrue(
+            "必须给出推送视频的替代路径",
+            ShadowToast.getTextOfLatestToast()?.contains("暂未内置") == true,
+        )
+
+        header.invoke(a, row, actions)
+        assertEquals("再次点击设备只收起当前卡片", null, field(a, "expandedFingerprint"))
+        assertEquals("收起后预算归零，可重新选择", 0, budget.used)
+        assertFalse(
+            "不能提示本轮已用 2 步",
+            ShadowToast.getTextOfLatestToast()?.contains("本次投屏已用 2 步") == true,
+        )
     }
 
     @Test
