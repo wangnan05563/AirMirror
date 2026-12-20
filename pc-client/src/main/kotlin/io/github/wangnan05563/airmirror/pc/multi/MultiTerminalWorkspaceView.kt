@@ -47,10 +47,15 @@ class MultiTerminalWorkspaceView(
     private val sessionManager: TerminalSessionManager? = null,
     /** FR-17：确认面板点击「开始签到」后的目标终端列表回调（按设备池顺序）。 */
     private val onBatchStart: (List<String>) -> Unit = {},
+    /** T09212 / T09130：当前布局的画质计划变化回调，生产入口用它驱动真实解码与码率上限下发。 */
+    private val onQualityPlanChanged: (Map<String, StreamQuality>, QualityPriority) -> Unit = { _, _ -> },
 ) : JPanel(BorderLayout(0, 8)) {
 
     val layoutButtons: Map<LayoutMode, JToggleButton>
     val autoArrangeButton: JButton
+    /** FR-08：工作区设置「画质优先 / 流畅优先」分段开关。 */
+    val qualityPriorityButtons: Map<QualityPriority, JToggleButton>
+    val qualityPriorityGroup: ButtonGroup = ButtonGroup()
     val syncToggleButton: JToggleButton
     val syncStateLabel: JLabel
     /** FR-23：主从模式 / 全广播模式分段选择器。 */
@@ -111,6 +116,13 @@ class MultiTerminalWorkspaceView(
     /** FR-24：最近一次瓦片手势广播结果，供状态提示与测试断言。 */
     var lastGestureResult: BroadcastDispatchResult? = null
         private set
+
+    /** T09130：最近一次实际生效的逐台画质档位（布局/聚焦/画质偏好变化都会重算）。 */
+    var lastQualityPlan: Map<String, StreamQuality> = emptyMap()
+        private set
+
+    /** T09212：每台终端最近一帧解码结果；刷新瓦片/切布局后自动回填，避免闪黑。 */
+    private val latestFrames: MutableMap<String, java.awt.image.BufferedImage> = HashMap()
 
     /** FR-25：最近一次暂停/恢复结果与用户可见提示（拒绝原因）。 */
     var lastPauseResult: SyncPauseResult? = null
@@ -287,6 +299,23 @@ class MultiTerminalWorkspaceView(
             addActionListener { controller.autoArrange() }
         }
         toolbar.add(autoArrangeButton)
+        toolbar.add(JLabel("画质"))
+        val qualityButtons = LinkedHashMap<QualityPriority, JToggleButton>()
+        for (priority in QualityPriority.values()) {
+            val button = JToggleButton(priority.label).apply {
+                name = "quality-${priority.name}"
+                isFocusPainted = false
+                toolTipText = "影响每台瓦片解码分辨率/帧率与发送端码率上限"
+                addActionListener {
+                    pool.setQualityPriority(priority)
+                    refresh()
+                }
+            }
+            qualityPriorityGroup.add(button)
+            toolbar.add(button)
+            qualityButtons[priority] = button
+        }
+        qualityPriorityButtons = qualityButtons
         syncToggleButton = JToggleButton(SyncUiFormatter.SWITCH_LABEL).apply {
             name = "sync-toggle"
             isFocusPainted = false
@@ -460,9 +489,26 @@ class MultiTerminalWorkspaceView(
         pagerLabel.text = controller.pagerLabel
         pagerPrevButton.isEnabled = controller.canGoPrev
         pagerNextButton.isEnabled = controller.canGoNext
+        for ((id, tile) in tileViews) {
+            latestFrames[id]?.let { tile.videoSurface.showFrame(it) }
+        }
         updateSyncControls()
+        val plan = controller.qualityPlan(focusedId = controller.focusedDeviceId())
+        lastQualityPlan = plan
+        qualityPriorityButtons[pool.qualityPriority]?.isSelected = true
+        onQualityPlanChanged(plan, pool.qualityPriority)
         contentPanel.revalidate()
         contentPanel.repaint()
+    }
+
+    /** T09212：渲染一台终端的真实视频帧；切布局/刷新后从缓存回填。 */
+    fun showVideoFrame(deviceId: String, image: java.awt.image.BufferedImage?) {
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater { showVideoFrame(deviceId, image) }
+            return
+        }
+        if (image == null) latestFrames.remove(deviceId) else latestFrames[deviceId] = image
+        tileViews[deviceId]?.videoSurface?.showFrame(image)
     }
 
     /** FR-22：刷新工具栏同步开关（禁用原因 tooltip/状态文字）、同步状态条与同步组侧栏；FR-21 批量期间全部锁定。 */

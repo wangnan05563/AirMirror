@@ -2,6 +2,8 @@ package io.github.wangnan05563.airmirror.pc
 
 import io.github.wangnan05563.airmirror.pc.audio.AudioProfile
 import io.github.wangnan05563.airmirror.pc.audio.AudioProfileStore
+import io.github.wangnan05563.airmirror.pc.multi.MultiTerminalWorkspaceFrame
+import io.github.wangnan05563.airmirror.pc.multi.TerminalCandidateCatalog
 import io.github.wangnan05563.airmirror.pc.receiver.PcReceiveEngine
 import io.github.wangnan05563.airmirror.pc.update.PcUpdateBanner
 import io.github.wangnan05563.airmirror.pc.update.PcUpdateChecker
@@ -94,6 +96,12 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         toolTipText = "未连接"
         addActionListener { openFileWindow() }
     }
+    /** T09212：多终端控制工作区入口。 */
+    private val workspaceButton = JButton("多终端控制").apply {
+        name = "open-multi-terminal-workspace"
+        addActionListener { openMultiTerminalWorkspace() }
+    }
+    private var workspaceFrame: MultiTerminalWorkspaceFrame? = null
     /** 双端常驻条（PC 侧）：被控时 always-on-top，停止/断线/关闭窗口都同步释放按键。 */
     private val controlIndicator = PcControlIndicatorController(
         PcControlIndicator(),
@@ -164,6 +172,7 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
             statusLabel = statusLabel,
             statsLabel = statsLabel,
             logArea = logArea,
+            workspaceButton = workspaceButton,
         ),
     )
     private var engine: SenderEngine? = null
@@ -262,6 +271,11 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         }
         addWindowListener(object : java.awt.event.WindowAdapter() {
             override fun windowClosing(e: java.awt.event.WindowEvent) {
+                workspaceFrame?.let { frame ->
+                    runCatching { frame.shutdown() }
+                    runCatching { frame.dispose() }
+                }
+                workspaceFrame = null
                 controlIndicator.stop("app_close")
                 stop()
                 discovery.close()
@@ -591,6 +605,31 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         fileButton.isEnabled = false
         fileButton.toolTipText = "文件：未连接"
         statusLabel.text = "已停止"
+    }
+
+    /** T09212：打开多终端控制窗口，复用主窗口的发现结果与配对码输入。 */
+    private fun openMultiTerminalWorkspace() {
+        val existing = workspaceFrame
+        if (existing != null && existing.isDisplayable) {
+            existing.toFront()
+            existing.requestFocus()
+            return
+        }
+        val frame = MultiTerminalWorkspaceFrame(
+            pairedStore = pairedStore,
+            deviceCandidates = { pool ->
+                TerminalCandidateCatalog.from(
+                    paired = pairedStore.load(),
+                    discovered = foundDevices.values.toList(),
+                    existing = pool.entries(),
+                )
+            },
+            onRefreshDiscovery = { discovery.queryNow() },
+            pairingCode = { codeField.text.trim() },
+        )
+        workspaceFrame = frame
+        frame.setLocationRelativeTo(this)
+        frame.isVisible = true
     }
 
     private fun openFileWindow() {

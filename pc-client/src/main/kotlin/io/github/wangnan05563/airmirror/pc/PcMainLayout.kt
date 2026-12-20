@@ -48,6 +48,8 @@ internal class PcMainControls(
     val statusLabel: JLabel,
     val statsLabel: JLabel,
     val logArea: JTextArea,
+    /** T09212：主窗口「多终端控制」入口（测试预览可不提供）。 */
+    val workspaceButton: JComponent? = null,
 )
 
 /**
@@ -118,13 +120,18 @@ internal class PcMainLayout(private val controls: PcMainControls) {
         (controls.stopButton as? JButton)?.let {
             PcUi.iconAction(it, PcIcon.STOP, "停止投屏", "停止当前投屏")
         }
-        val actions = PcUi.actions(
-            controls.scanButton,
-            controls.wizardButton,
-            controls.fileButton,
-            controls.startButton,
-            controls.stopButton,
-        )
+        controls.workspaceButton?.let { button ->
+            (button as? JButton)?.toolTipText = "多终端控制：打开多终端工作区，管理多台 Android 终端与同步控制"
+        }
+        val actionButtons = ArrayList<JComponent>().apply {
+            add(controls.scanButton)
+            add(controls.wizardButton)
+            add(controls.fileButton)
+            controls.workspaceButton?.let { add(it) }
+            add(controls.startButton)
+            add(controls.stopButton)
+        }
+        val actions = PcUi.actions(*actionButtons.toTypedArray())
         actionsRow = actions
 
         controls.statusLabel.font = PcTheme.font(12f)
