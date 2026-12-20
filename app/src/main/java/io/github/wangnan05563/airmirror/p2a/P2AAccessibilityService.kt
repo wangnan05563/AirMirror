@@ -86,6 +86,7 @@ class P2AAccessibilityService : AccessibilityService(), P2AInputSink {
     private var pendingRequest: P2ARouteEvent.Request? = null
     private var activeRequest: P2ARouteEvent.Request? = null
     private var tornDown = false
+    private var revokeNotified = false
     private val mainHandler = Handler(Looper.getMainLooper())
 
     /** 锁屏/息屏监听；只用于停止注入，不恢复授权。 */
@@ -94,6 +95,7 @@ class P2AAccessibilityService : AccessibilityService(), P2AInputSink {
     override fun onServiceConnected() {
         super.onServiceConnected()
         tornDown = false
+        revokeNotified = false
         connected = true
         val metrics = resources.displayMetrics
         translator = P2AGestureTranslator(metrics.widthPixels, metrics.heightPixels)
@@ -135,7 +137,7 @@ class P2AAccessibilityService : AccessibilityService(), P2AInputSink {
         unregisterScreenReceiver()
         // 先广播撤销（control_stop 需要当前 requestId），再拆控制器。
         Log.i(TAG, "accessibility unbound; revoke active=${P2AControlInbox.activeRequestId.ifBlank { "none" }}")
-        P2AControlInbox.listener?.onRevoked("accessibility_revoked")
+        notifyRevokedOnce()
         teardown()
         translator?.reset()
         statsReporter = null
@@ -145,9 +147,16 @@ class P2AAccessibilityService : AccessibilityService(), P2AInputSink {
     override fun onDestroy() {
         connected = false
         unregisterScreenReceiver()
-        P2AControlInbox.listener?.onRevoked("accessibility_revoked")
+        notifyRevokedOnce()
         teardown()
         super.onDestroy()
+    }
+
+    /** onUnbind 与 onDestroy 会先后触发，一次解绑只允许广播一次撤销并记一次 STOP 审计。 */
+    private fun notifyRevokedOnce() {
+        if (revokeNotified) return
+        revokeNotified = true
+        P2AControlInbox.listener?.onRevoked("accessibility_revoked")
     }
 
     /** 由传输层拿到 CONTROL payload 后调用；返回错误码供 PC 回写。 */

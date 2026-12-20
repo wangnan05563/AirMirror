@@ -1003,7 +1003,8 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
 
             override fun onRevoked(reason: String) = onStop(reason)
 
-            override fun onLock(reason: String) = onStop(reason)
+            // 激活中锁屏已由 router.stop -> onStop 收口；onLock 只用于采集端暂停/广播，这里不再重复记 STOP。
+            override fun onLock(reason: String) = Unit
         }
         controlListener = listener
         P2AControlInbox.listener = listener
