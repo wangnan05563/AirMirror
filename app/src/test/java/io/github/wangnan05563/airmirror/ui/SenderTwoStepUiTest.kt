@@ -1,17 +1,21 @@
 package io.github.wangnan05563.airmirror.ui
 
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
+import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowToast
@@ -211,6 +215,117 @@ class SenderTwoStepUiTest {
         assertTrue("实时扫码页必须注册", manifest.contains(".ui.QrScanActivity"))
         assertFalse("旧系统拍照 FileProvider 已下线", manifest.contains("androidx.core.content.FileProvider"))
     }
+
+    @Test
+    fun `扫码与投屏码入口可反复切换并可连续重试扫码`() {
+        val a = Robolectric.buildActivity(SenderActivity::class.java).setup().get()
+        set(a, "cameraAvailable", true)
+        set(a, "entryMode", TwoStepCastPolicy.EntryMode.SCAN)
+        set(a, "entryReason", "")
+        invoke(a, "refreshEntryVisibility")
+        layout(a)
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+
+        val budget = field(a, "decisions") as TwoStepCastPolicy.Budget
+        // 模拟旧回合已用满两步：入口切换属于可逆导航，不能再因此被拦下。
+        assertTrue(budget.take())
+        assertTrue(budget.take())
+
+        val scanRow = field(a, "scanRow") as View
+        val codeRow = field(a, "codeRow") as View
+        val scanButton = field(a, "scanButton") as Button
+        val scanToCode = field(a, "scanToCodeButton") as Button
+        val codeToScan = field(a, "codeToScan") as TextView
+
+        repeat(4) { round ->
+            assertEquals("第 ${round + 1} 轮应从扫码入口开始", View.VISIBLE, scanRow.visibility)
+            scanToCode.performClick()
+            assertEquals(TwoStepCastPolicy.EntryMode.CODE, field(a, "entryMode"))
+            assertEquals(View.VISIBLE, codeRow.visibility)
+            assertEquals(View.GONE, scanRow.visibility)
+            assertEquals("切投屏码开启新回合，不继承旧计数", 0, budget.used)
+            assertFalse("反复切换不能出现步骤超限提示", stepLimitToastShown())
+
+            codeToScan.performClick()
+            assertEquals(TwoStepCastPolicy.EntryMode.SCAN, field(a, "entryMode"))
+            assertEquals(View.VISIBLE, scanRow.visibility)
+            assertEquals(View.GONE, codeRow.visibility)
+            assertEquals(0, budget.used)
+            assertFalse(stepLimitToastShown())
+        }
+
+        repeat(3) { round ->
+            scanButton.performClick()
+            val started = Shadows.shadowOf(a).nextStartedActivity
+            assertNotNull("第 ${round + 1} 次点击扫码连接必须能打开扫码页", started)
+            assertEquals(QrScanActivity::class.java.name, started.component?.className)
+            assertFalse(stepLimitToastShown())
+
+            // 扫码失败自动回退投屏码，返回扫码后仍能立刻重试。
+            handleQrScanResult(a, QrScanActivity.RESULT_SCAN_ERROR, Intent().putExtra(QrScanActivity.EXTRA_SCAN_ERROR, "相机权限被拒绝"))
+            assertEquals(TwoStepCastPolicy.EntryMode.CODE, field(a, "entryMode"))
+            assertEquals("扫码失败自动回退不消耗步骤计数", 0, budget.used)
+            assertFalse(stepLimitToastShown())
+
+            codeToScan.performClick()
+            assertEquals(TwoStepCastPolicy.EntryMode.SCAN, field(a, "entryMode"))
+        }
+
+        // 取消扫码后连续重试也保持可用，不会被历史步数锁死。
+        repeat(2) {
+            scanButton.performClick()
+            assertNotNull("取消后再次点击扫码连接仍必须打开扫码页", Shadows.shadowOf(a).nextStartedActivity)
+            handleQrScanResult(a, android.app.Activity.RESULT_CANCELED, null)
+            assertEquals(TwoStepCastPolicy.EntryMode.SCAN, field(a, "entryMode"))
+            assertEquals(0, budget.used)
+            assertFalse(stepLimitToastShown())
+        }
+    }
+
+    @Test
+    fun `步骤计数耗尽后仍可切换设备并重新展开`() {
+        val a = Robolectric.buildActivity(SenderActivity::class.java).setup().get()
+        val rowA = io.github.wangnan05563.airmirror.net.DeviceRegistry.Row(
+            "fp-a", "客厅电视", listOf("AMRC"), true, null,
+        )
+        val rowB = io.github.wangnan05563.airmirror.net.DeviceRegistry.Row(
+            "fp-b", "卧室电视", listOf("AMRC"), true, null,
+        )
+        val actions = listOf(DeviceCardPolicy.CardAction.MIRROR)
+        val click = a.javaClass.getDeclaredMethod(
+            "handleHeaderClick",
+            io.github.wangnan05563.airmirror.net.DeviceRegistry.Row::class.java,
+            List::class.java,
+        ).apply { isAccessible = true }
+        val budget = field(a, "decisions") as TwoStepCastPolicy.Budget
+        assertTrue(budget.take())
+        assertTrue(budget.take())
+
+        click.invoke(a, rowA, actions)
+        assertEquals("旧计数耗尽也不能阻断展开设备", "fp-a", field(a, "expandedFingerprint"))
+        assertEquals("展开设备开启新回合并记第 1 步", 1, budget.used)
+        assertFalse(stepLimitToastShown())
+
+        click.invoke(a, rowB, actions)
+        assertEquals("可直接换选另一台设备", "fp-b", field(a, "expandedFingerprint"))
+        assertEquals(1, budget.used)
+        assertFalse(stepLimitToastShown())
+
+        click.invoke(a, rowB, actions)
+        assertEquals(null, field(a, "expandedFingerprint"))
+        assertEquals(0, budget.used)
+    }
+
+    private fun handleQrScanResult(activity: android.app.Activity, resultCode: Int, data: Intent?) {
+        activity.javaClass.getDeclaredMethod(
+            "handleQrScanResult",
+            Int::class.javaPrimitiveType,
+            Intent::class.java,
+        ).apply { isAccessible = true }.invoke(activity, resultCode, data)
+    }
+
+    private fun stepLimitToastShown(): Boolean =
+        ShadowToast.getTextOfLatestToast()?.contains("本次投屏已用 2 步") == true
 
     private fun layout(activity: android.app.Activity) {
         activity.window.decorView.measure(

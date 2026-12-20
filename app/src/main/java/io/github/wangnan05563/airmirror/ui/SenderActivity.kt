@@ -228,7 +228,7 @@ class SenderActivity : Activity() {
         val rotation = codeRotationNotice(report)
         if (rotation != null && entryMode == TwoStepCastPolicy.EntryMode.SCAN) {
             // 扫码令牌/投屏码被接收端拒绝：这是 PRD 规定的回退时刻，直接露出投屏码，不再让用户猜。
-            switchToCode("投屏码或扫码令牌已失效，请输入电视上的新码", charge = false)
+            switchToCode("投屏码或扫码令牌已失效，请输入电视上的新码")
         }
         status.text = rotation ?: note.ifEmpty { hint.text.ifEmpty { SEARCHING } }
         statusState = statusStateOf(report)
@@ -650,7 +650,7 @@ class SenderActivity : Activity() {
         }
         scanToCodeButton = UiKit.button(this).apply {
             text = "改用投屏码"
-            setOnClickListener { switchToCode("", charge = true) }
+            setOnClickListener { switchToCode("") }
             A11y.describe(this, A11yCopy.scanToCode())
         }
         scanRow = LinearLayout(this).apply {
@@ -676,7 +676,7 @@ class SenderActivity : Activity() {
             setTextColor(Theme.ACCENT)
             setPadding(Theme.dp(this@SenderActivity, Theme.SPACE_XS_DP), Theme.dp(this@SenderActivity, Theme.SPACE_XS_DP), 0, 0)
             UiKit.touchTarget(this)
-            setOnClickListener { switchToScan(charge = true) }
+            setOnClickListener { switchToScan() }
             A11y.describe(this, A11yCopy.codeToScan())
         }
         entryPanel = LinearLayout(this).apply {
@@ -732,27 +732,20 @@ class SenderActivity : Activity() {
     }
 
     /**
-     * 切投屏码：扫码失败/无相机的自动回退不扣决策；用户主动点「改用投屏码」算一次选择。
-     * 返回 false 只在预算已用完且这次是主动选择时出现，界面不再偷偷替用户做第三次决定。
+     * 切投屏码：入口切换是可逆导航，不消耗步骤计数，也不允许被历史计数阻断；
+     * 每次切换都开启新回合，用户可反复在扫码与投屏码之间往返。
      */
-    private fun switchToCode(reason: String, charge: Boolean): Boolean {
-        if (entryMode == TwoStepCastPolicy.EntryMode.CODE && reason.isEmpty()) return true
-        if (charge && entryMode != TwoStepCastPolicy.EntryMode.CODE && !decisions.take()) {
-            toast("本次投屏已用 2 步，请直接选择已发现的电视，或重试扫码")
-            return false
-        }
+    private fun switchToCode(reason: String) {
+        decisions.reset()
+        if (entryMode == TwoStepCastPolicy.EntryMode.CODE && reason.isEmpty()) return
         entryMode = TwoStepCastPolicy.EntryMode.CODE
         if (reason.isNotEmpty()) entryReason = reason
         userChoseEntry = true
         applyEntryMode(focusCode = true)
-        return true
     }
 
-    private fun switchToScan(charge: Boolean) {
-        if (charge && !decisions.take()) {
-            toast("本次投屏已用 2 步，请直接选择已发现的电视")
-            return
-        }
+    private fun switchToScan() {
+        decisions.reset()
         entryMode = TwoStepCastPolicy.EntryMode.SCAN
         entryReason = ""
         userChoseEntry = true
@@ -761,19 +754,17 @@ class SenderActivity : Activity() {
 
     private fun startQrScan() {
         if (!cameraAvailable) {
-            switchToCode("这台设备没有可用相机，已切换到投屏码", charge = false)
+            switchToCode("这台设备没有可用相机，已切换到投屏码")
             return
         }
-        if (!decisions.take()) {
-            toast("本次投屏已用 2 步，请直接选择已发现的电视")
-            return
-        }
+        // 每次进入扫码页都开启新回合：取消/失败后再次扫码不再被上一步计数拦截。
+        decisions.reset()
         userChoseEntry = true
         try {
             // T09180：实时预览 + 连续对焦扫码；相机权限由扫码页在真正用到时再申请
             startActivityForResult(QrScanActivity.intent(this), REQUEST_QR)
         } catch (_: ActivityNotFoundException) {
-            switchToCode("没有可用的相机页面，已切换到投屏码", charge = false)
+            switchToCode("没有可用的相机页面，已切换到投屏码")
         }
     }
 
@@ -782,25 +773,25 @@ class SenderActivity : Activity() {
         if (resultCode == QrScanActivity.RESULT_SCAN_ERROR) {
             val reason = data?.getStringExtra(QrScanActivity.EXTRA_SCAN_ERROR).orEmpty()
                 .ifEmpty { "扫码不可用，已切换到投屏码" }
-            switchToCode(reason, charge = false)
+            switchToCode(reason)
             toast(reason)
             return
         }
         if (resultCode != RESULT_OK) {
-            // 取消不是失败：不切投屏码、不额外扣一次决策，用户可重试
+            // 取消不是失败：不切投屏码，重置当前回合，用户可立即重试
             decisions.reset()
             toast("已取消扫码")
             return
         }
         val text = data?.getStringExtra(QrScanActivity.EXTRA_QR_TEXT)
         if (text.isNullOrBlank()) {
-            switchToCode("没识别到投屏二维码，已切换到投屏码", charge = false)
+            switchToCode("没识别到投屏二维码，已切换到投屏码")
             toast(A11yCopy.scanResultFailed())
             return
         }
         val link = PairingLink.parse(text)
         if (link == null || link.host.isBlank() || link.port !in 1..65_535) {
-            switchToCode("这不是 AirMirror 投屏二维码，已切换到投屏码", charge = false)
+            switchToCode("这不是 AirMirror 投屏二维码，已切换到投屏码")
             toast("二维码不完整，请用电视待连接页上的二维码")
             return
         }
@@ -1146,15 +1137,13 @@ class SenderActivity : Activity() {
             return
         }
         if (expandedFingerprint != null) {
-            // 换选另一台设备时先取消上一次展开，不能把被取消的选择继续计入步骤预算。
+            // 换选另一台设备时先取消上一次展开，下一次展开从新的第 1 步重新计数。
             expandedFingerprint = null
-            decisions.reset()
             Log.i(TAG, "device selection switched: decisions reset")
         }
-        if (!decisions.take()) {
-            toast("本次投屏已用 2 步，请直接点「镜像屏幕」")
-            return
-        }
+        // 展开设备是当前回合第 1 步：只记录、不拦截；旧步数不能阻断重新选择。
+        decisions.reset()
+        decisions.recordStep()
         userChoseEntry = true
         expandedFingerprint = DeviceCardPolicy.toggle(expandedFingerprint, row.fingerprint)
         pendingFocusTag = focusActionTag(row.fingerprint, actions.first())
@@ -1225,15 +1214,13 @@ class SenderActivity : Activity() {
 
     private fun handleActionClick(target: Target, action: DeviceCardPolicy.CardAction) {
         if (action == DeviceCardPolicy.CardAction.PUSH_VIDEO) {
-            // 发送端暂未内置视频选择：只给替代路径，不发起会话、不消耗步骤预算，
-            // 也不收起动作区，用户可直接改点同一张卡片的「镜像屏幕」，不会被“已用 2 步”卡死。
+            // 发送端暂未内置视频选择：只给替代路径，不记录步骤，
+            // 也不收起动作区，用户可直接改点同一张卡片的「镜像屏幕」，不会被步骤计数卡住。
             toast(DeviceCardPolicy.pushVideoFallback())
             return
         }
-        if (!decisions.take()) {
-            toast("本次投屏已用 2 步，请重新扫码或输入投屏码")
-            return
-        }
+        // 选择镜像记录为当前设备回合第 2 步；只计数不阻断，真正发起连接时立即重置。
+        decisions.recordStep()
         userChoseEntry = true
         expandedFingerprint = null
         renderList()
@@ -1416,7 +1403,7 @@ class SenderActivity : Activity() {
             }
 
             ErrorNotice.Action.ENTER_CODE -> {
-                if (!switchToCode("", charge = true)) return
+                switchToCode("")
                 focusInput(codeInput)
             }
 

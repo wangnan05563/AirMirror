@@ -95,6 +95,19 @@ class TwoStepCastPolicyTest {
         assertTrue(budget.take())
     }
 
+    @Test
+    fun `记录步骤只封顶计数而不阻断反复操作`() {
+        val budget = TwoStepCastPolicy.Budget()
+        budget.recordStep()
+        budget.recordStep()
+        budget.recordStep()
+        assertEquals("反复操作时计数只封顶在两步目标，不产生阻断结果", 2, budget.used)
+        assertEquals(0, budget.remaining)
+        budget.reset()
+        budget.recordStep()
+        assertEquals("重置后新回合从第 1 步重新记录", 1, budget.used)
+    }
+
     private companion object {
         const val NOW = 1_700_000_000_000L
     }

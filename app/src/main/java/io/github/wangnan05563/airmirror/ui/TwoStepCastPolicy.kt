@@ -13,8 +13,9 @@ import io.github.wangnan05563.airmirror.net.DiscoveryLadder
  * 3. 这台设备命中本机「上次成功投屏」记录，且记录未超过 30 天；
  * 4. 用户还没主动改动入口、这次没有自动尝试过、没有正在连接或投屏。
  *
- * 决策预算只数“用户主动选择”：扫码入口 1 次、手动切投屏码 1 次、展开设备 1 次、
- * 选镜像 1 次；输入投屏码与提交属于执行，不重复计数。自动选中为 0 次。
+ * 步骤计数只跟踪当前尝试里的主动选择：展开设备 1 次、选择镜像 1 次；输入投屏码与提交属于
+ * 执行，不重复计数。扫码/投屏码入口切换、返回扫码、取消或失败后的重试都是可逆导航，不消耗
+ * 计数且会开启新回合，反复操作不会被历史步骤挡下。
  */
 object TwoStepCastPolicy {
 
@@ -75,7 +76,10 @@ object TwoStepCastPolicy {
     fun scanEntryVisible(rows: List<DeviceRegistry.Row>, mode: EntryMode): Boolean =
         mode == EntryMode.SCAN
 
-    /** 决策预算：超过上限返回 false，界面据此给“已用 2 步”的明确出口而不是继续叠动作。 */
+    /**
+     * 当前回合的步骤计数：保留两步目标用于度量，不再作为交互阻断条件。
+     * [take] 仍可用于纯策略判定“本轮是否还有余量”，页面只调用不拦截的 [recordStep]。
+     */
     class Budget(private val max: Int = MAX_DECISIONS) {
         var used: Int = 0
             private set
@@ -84,8 +88,13 @@ object TwoStepCastPolicy {
 
         fun take(): Boolean {
             if (used >= max) return false
-            used++
+            recordStep()
             return true
+        }
+
+        /** 记录一步但不返回/触发阻断：用于支持用户反复切换入口与重试的页面路径。 */
+        fun recordStep() {
+            if (used < max) used++
         }
 
         fun reset() {

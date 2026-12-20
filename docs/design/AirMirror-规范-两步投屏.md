@@ -14,7 +14,7 @@
 3. **扫码**：默认入口；T09180 起改为应用内实时相机预览 + 连续对焦 + 逐帧 ZXing 识别 `airmirror://pair` 链接，成功即带一次性令牌连接；
 4. **投屏码**：无相机、扫码取消识别失败、令牌失效时的回退，保留自动聚焦、粘贴和过期刷新。
 
-用户主动选择预算为 2 次：扫码 1 次、手动切投屏码 1 次、展开设备 1 次、选择镜像 1 次；自动选中 0 次，输入投屏码和提交算执行，不重复计数。第三次主动选择会被明确挡住并给既有出口，不静默忽略。
+两步投屏目标仍是单次尝试内用户主动选择不超过 2 次：扫码 1 次、手动切投屏码 1 次、展开设备 1 次 + 选择镜像 1 次；自动选中 0 次，输入投屏码和提交算执行，不重复计数。步骤计数只用于度量和约束单轮设备选择（展开设备 → 镜像屏幕），**不再作为交互阻断条件**：扫码/投屏码入口切换、返回扫码、取消或失败后的再次扫码都支持反复操作，每次切换/重试都会开启新回合并重置计数，不再弹出“本次投屏已用 2 步”。
 
 ## 02 自动选中口径
 
@@ -52,13 +52,14 @@
 | 扫码 | 1 | `SCAN -> SCANNING -> CONNECTING` |
 | 扫码失败/无相机/令牌失效 | 0（自动回退） | `SCANNING -> CODE_ENTRY` |
 | 手动“改用投屏码” | 1 | `SCAN -> CODE_ENTRY` |
+| 返回扫码/再次切换入口 | 1（新回合，不累计） | `CODE_ENTRY -> SCAN` |
 | 在线设备列表展开 | 1 | `DEVICE_LIST -> EXPANDED` |
 | 选择“镜像屏幕” | 1（累计 2） | `EXPANDED -> CONNECTING` |
 | 输入/提交投屏码 | 0（执行） | `CODE_ENTRY -> CONNECTING` |
 
-`TwoStepCastPolicy.Budget` 上限 2，`take()` 第三次返回 false；页面在扫码、入口切换、设备展开/镜像处消费预算，在取消、失败重试、停止投屏后重置。自动连接失败不重试，回到列表让用户决定，避免后台反复抢投。
+`TwoStepCastPolicy.Budget` 保留 `MAX_DECISIONS = 2` 作为两步目标口径：`take()` 仍可判定本轮余量，页面改调用只记录不拦截的 `recordStep()`。`SenderActivity` 在扫码/投屏码入口切换、返回扫码、进入/取消扫码、换选/收起设备、失败或重新发起连接时都会重置计数；入口切换与重试属于可逆导航，不消耗全页累计预算，也不会出现“本次投屏已用 2 步”的阻断提示，用户可反复切换与重试。自动连接失败不重试，回到列表让用户决定，避免后台反复抢投。
 
-`推送视频` 当前只有替代路径提示，不发起任何会话：点击后不消费预算、不收起展开动作区，用户可直接改点同一张卡片的 `镜像屏幕`，避免一次失败提示就把本轮预算耗尽。
+`推送视频` 当前只有替代路径提示，不发起任何会话：点击后不记录步骤、不收起展开动作区，用户可直接改点同一张卡片的 `镜像屏幕`，避免一次失败提示就把本轮操作卡住。
 
 ## 05 代码改动
 
@@ -68,17 +69,17 @@
 - `app/src/main/java/io/github/wangnan05563/airmirror/dlna/SsdpDiscovery.kt`：SSDP/UPnP 解析与发送端设备浏览。
 - `app/src/main/java/io/github/wangnan05563/airmirror/pairing/LastCastTarget.kt`：上次成功设备记录编解码、30 天有效期、损坏容错。
 - `app/src/main/java/io/github/wangnan05563/airmirror/pairing/DeviceStore.kt`：持久化 `last_cast_target`。
-- `app/src/main/java/io/github/wangnan05563/airmirror/ui/SenderActivity.kt`：扫码/投屏码入口面板、4.5s 自动选中、首帧写成功记录、扫码回退、预算接线、取消/失败清理。
+- `app/src/main/java/io/github/wangnan05563/airmirror/ui/SenderActivity.kt`：扫码/投屏码入口面板、4.5s 自动选中、首帧写成功记录、扫码回退、步骤计数（可反复切换/重试不阻断）、取消/失败清理。
 - `app/src/main/java/io/github/wangnan05563/airmirror/ui/A11yCopy.kt`：扫码/改用投屏码/返回扫码/识别失败读屏文案。
 - `app/src/main/AndroidManifest.xml`：声明 `CAMERA` 权限、`QrScanActivity` 与 `uses-feature camera required=false`；移除旧 `FileProvider`/`IMAGE_CAPTURE` 查询。
 
 ## 06 验证
 
-- `TwoStepCastPolicyTest` 9 项：唯一/多台/未信任/过期/未稳定/用户已动手/能力不支持/入口让位/预算。
+- `TwoStepCastPolicyTest` 10 项：唯一/多台/未信任/过期/未稳定/用户已动手/能力不支持/入口让位/预算上限/记录步骤不阻断。
 - `LastCastTargetTest` 3 项：往返、损坏、30 天与时钟回拨。
 - `QrDecoderTest` 3 项：Y 平面识别、90/180/270 旋转、空帧/无效尺寸返回 null。
 - `SsdpDiscoveryTest` 5 项：极光盒子应答解析、非渲染器/AirMirror 自身过滤、NOTIFY alive/byebye、description.xml 名称解析、M-SEARCH 头。
-- `SenderTwoStepUiTest` 4 项：默认扫码、扫码失败切投屏码、自动选中接线/首帧记录、CAMERA 权限与扫码页注册。
+- `SenderTwoStepUiTest` 10 项：默认扫码、扫码失败切投屏码、自动选中接线/首帧记录、CAMERA 权限与扫码页注册、入口反复切换/连续重试扫码、步骤计数耗尽后仍可切换设备。
 - 既有守卫：`AccessibilityManifestTest` 12 项（Sender 点击接线点 11→16）、`EmptyDiagnosisGuardTest` 4 项、`CompactPagesRenderTest` 5 项、`CodeInputGuardTest`（换码提示改为先取 `rotation` 再回落）、`ThemeTokenGuardTest`（聚焦延迟改用 `Theme.DURATION_FOCUS_MS`）、`LogHygieneTest`（只放行 `MediaStore` 系统相机 action/`EXTRA_OUTPUT`，公共媒体库读写仍为 0）。
 - 证据图：`docs/assets/two-step-cast-20261123/two-step-scan-360dp-20261123.png`、`two-step-code-360dp-20261123.png`。T06104 的 `sender-empty-360dp` 与 `sender-loading-360dp-cancel` 由同一 UI 测试刷新：空态新增无相机切换说明，加载态隐藏入口面板，属于本次入口改造的连带变化，用同一分支回归。
 
