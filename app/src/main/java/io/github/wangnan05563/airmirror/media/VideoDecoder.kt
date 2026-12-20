@@ -73,6 +73,7 @@ class VideoDecoder(private val surface: Surface) {
         pendingWindow.set(null)
         lastWindow.set(null)
         firstRenderAtNano = 0L
+        renderedFrames = 0L
         lastRenderedPtsUs = 0L
         lastRenderedAtNano = 0L
         val format = when (videoCodec) {

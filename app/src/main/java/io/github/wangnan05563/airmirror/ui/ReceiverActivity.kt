@@ -28,6 +28,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.SurfaceHolder
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.SurfaceView
 import android.view.WindowManager
@@ -1177,6 +1178,50 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
                 }
                 else -> true
             }
+        }
+    }
+
+    /**
+     * 设置面板内可点控件的 TV 首次点按兜底：TvFocus 会给控件打开 focusableInTouchMode，
+     * 未聚焦的控件第一次抬手会被系统用来聚焦并吞掉 click（AOSP View.onTouchEvent 的 focusTaken），
+     * 导致设置卡片和按钮需要点两次。这里不改 focusableInTouchMode，也不拦截滑动：
+     * 只有「按下前未聚焦 + 抬手仍是一次短按」时补一次 performClick，其余事件交回原控件处理。
+     */
+    private fun bindTvFirstTapClicks(root: View) {
+        if (!isTv) return
+        val slop = ViewConfiguration.get(this).scaledTouchSlop
+        val longPressMs = ViewConfiguration.getLongPressTimeout().toLong()
+        if (root.isClickable && root.hasOnClickListeners()) {
+            var downX = 0f
+            var downY = 0f
+            var downFocused = false
+            var downAt = 0L
+            root.setOnTouchListener { view, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        downX = event.x
+                        downY = event.y
+                        downFocused = view.isFocused
+                        downAt = event.eventTime
+                        false
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        val moved = kotlin.math.abs(event.x - downX) > slop || kotlin.math.abs(event.y - downY) > slop
+                        val shortTap = event.eventTime - downAt < longPressMs
+                        if (!downFocused && !moved && shortTap) {
+                            view.isPressed = false
+                            view.performClick()
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    else -> false
+                }
+            }
+        }
+        if (root is ViewGroup) {
+            for (i in 0 until root.childCount) bindTvFirstTapClicks(root.getChildAt(i))
         }
     }
 
@@ -2879,6 +2924,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             // T08600：把「文字被裁」从肉眼判断变成日志——布局完成后再扫。
             root.post { logClippedSettingsRows(root) }
         }
+        if (::settingsOverlay.isInitialized) bindTvFirstTapClicks(settingsOverlay)
     }
 
     private fun refreshSettingsCards() {

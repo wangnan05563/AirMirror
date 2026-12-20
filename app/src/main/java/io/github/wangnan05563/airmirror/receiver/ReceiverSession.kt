@@ -855,6 +855,7 @@ class ReceiverSession(
         hudFirstFrameAuthMs = PerfHudSnapshot.UNKNOWN_LONG
         hudLastMetricsAtMs = 0L
         hudLastRendered = 0L
+        loggedFirstRenderNano = 0L
     }
 
     /** 收流主循环；返回 true 表示对端发了 BYE（正常收尾）。 */

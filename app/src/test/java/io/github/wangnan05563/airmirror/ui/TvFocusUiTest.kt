@@ -5,6 +5,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.GradientDrawable
+import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
@@ -166,6 +168,27 @@ class TvFocusUiTest {
         val entry = field(a, "settingsEntry") as View
         val expected = if (entry.visibility == View.VISIBLE) entry.id else null
         assertEquals("取消后焦点回到可见的显示设置入口", expected, focusedId(a))
+    }
+
+    @Test
+    @Config(qualifiers = "w960dp-h540dp-320dpi")
+    fun settingsCardOpensOnFirstTouchTap() {
+        val a = setupReceiver()
+        invoke(a, "showSettings")
+        layout(a)
+        val cards = field(a, "settingsCards") as Map<*, *>
+        val access = cards["access"] as View
+        assertTrue("未聚焦的设置卡片首次点按前不应处于焦点", !access.isFocused)
+        val now = SystemClock.uptimeMillis()
+        val down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 10f, 10f, 0)
+        val up = MotionEvent.obtain(now, now + 20, MotionEvent.ACTION_UP, 10f, 10f, 0)
+        access.dispatchTouchEvent(down)
+        access.dispatchTouchEvent(up)
+        down.recycle()
+        up.recycle()
+        ShadowLooper.idleMainLooper()
+        assertEquals("首次点按应直接打开分组 Sheet，而不是只聚焦", "access", field(a, "openSheetId"))
+        assertTrue("分组 Sheet 应处于显示态", (field(a, "settingsSheet") as BottomSheetPanel).isShowing)
     }
 
     @Test
