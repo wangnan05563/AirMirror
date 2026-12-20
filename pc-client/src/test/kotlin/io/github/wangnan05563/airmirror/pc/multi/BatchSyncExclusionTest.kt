@@ -427,7 +427,10 @@ class BatchSyncExclusionTest {
     @Test
     fun `workspace keeps sync off after batch when sync was off at start and never claims restored - FR21`() {
         assumeFalse("批量同步关闭保持集成测试需要图形环境", GraphicsEnvironment.isHeadless())
-        val f = fixture(1, "workspace-off")
+        // 两台 ACTIVE 终端已入同步组但同步开关关闭；本次仅选 dev-1 批量签到
+        val f = fixture(2, "workspace-off")
+        assertTrue(f.pool.joinSync("dev-1", asMaster = true) is SyncMembershipResult.Ok)
+        assertTrue(f.pool.joinSync("dev-2") is SyncMembershipResult.Ok)
         val notices = ArrayList<String>()
         val gestures = BroadcastGestureController(f.pool, f.manager, onNotice = { notices += it })
         val view = MultiTerminalWorkspaceView(
@@ -440,10 +443,14 @@ class BatchSyncExclusionTest {
         try {
             SwingUtilities.invokeAndWait {
                 confirm = view.buildBatchCheckinDialog()
-                confirm!!.targetChecks.values.forEach { check -> if (!check.isSelected) check.doClick() }
+                confirm!!.targetChecks.forEach { (deviceId, check) ->
+                    val shouldSelect = deviceId == "dev-1"
+                    if (check.isSelected != shouldSelect) check.doClick()
+                }
                 confirm!!.start()
             }
             val startMs = System.currentTimeMillis()
+            assertEquals(listOf("dev-1"), view.lastBatchStartTargets)
             assertTrue(f.pool.batchTaskActive)
             assertFalse(f.pool.syncEnabled)
             assertEquals(false, view.lastBatchSyncPausedAtStart)
@@ -467,7 +474,8 @@ class BatchSyncExclusionTest {
             SwingUtilities.invokeAndWait {
                 assertFalse(view.syncStatusBar.isVisible)
                 assertFalse(view.syncToggleButton.isSelected)
-                assertTrue(view.syncToggleButton.isEnabled)
+                assertTrue("批量结束后解除锁定，2 台可用终端满足同步开启前置", view.syncToggleButton.isEnabled)
+                assertEquals("开启同步操作", view.syncToggleButton.toolTipText)
                 assertTrue(view.stopSyncButton.isEnabled)
                 assertTrue(view.batchCheckinButton.isEnabled)
                 assertEquals(BatchSyncMessages.KEPT_OFF_NOTICE, view.syncGroupPanel.noticeLabel.text)

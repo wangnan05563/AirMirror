@@ -404,6 +404,8 @@ class BatchCheckinResultTest {
             assertFalse(view.batchRunner!!.isRunning)
             assertEquals(BatchTaskState.Success, f.pool.get("dev-1")?.batchState)
             assertEquals(BatchTaskState.Failed("injection_failed"), f.pool.get("dev-2")?.batchState)
+            // FR-27：注入失败（injected=0）按确定性失效摘除，该台需重新授权后才能再次受控。
+            assertEquals(TerminalSessionState.AUTH_INVALID, f.pool.get("dev-2")?.sessionState)
 
             SwingUtilities.invokeAndWait {
                 val result = view.lastBatchResultDialog
@@ -425,6 +427,10 @@ class BatchCheckinResultTest {
             assertEquals(2, firstLog.terminalCount)
             assertTrue(firstLog.durationMs >= 0L)
 
+            // 重试前重新授权 dev-2（FR-27 权限失效后必须先恢复 ACTIVE，重试才可执行完整序列）
+            assertTrue(f.manager.reconnect("dev-2") is SessionConnectResult.Connected)
+            f.authorize("dev-2")
+            val dev1InputsBeforeRetry = f.inputPackets("dev-1").size
             // 点击重试：只重跑失败终端 dev-2，保留已完成 dev-1，不重发其步骤
             SwingUtilities.invokeAndWait { firstResult.get().retryButton.doClick() }
             assertEquals(listOf("dev-2"), view.lastBatchRetryTargets)
@@ -433,7 +439,7 @@ class BatchCheckinResultTest {
             assertNotNull(retryProgress)
             assertTrue(retryProgress!!.isVisible)
             assertEquals("正在批量签到", retryProgress.titleLabel.text)
-            assertEquals(2, f.inputPackets("dev-1").size)
+            assertEquals(dev1InputsBeforeRetry, f.inputPackets("dev-1").size)
             assertEquals(4, f.inputPackets("dev-2").size)
 
             val retryMs = System.currentTimeMillis()
@@ -445,7 +451,7 @@ class BatchCheckinResultTest {
             view.runBatchTick(retryMs + 800L)
             SwingUtilities.invokeAndWait { }
 
-            assertEquals(2, f.inputPackets("dev-1").size)
+            assertEquals(dev1InputsBeforeRetry, f.inputPackets("dev-1").size)
             assertFalse(view.batchRunner!!.isRunning)
             assertEquals(BatchTaskState.Success, f.pool.get("dev-1")?.batchState)
             assertEquals(BatchTaskState.Success, f.pool.get("dev-2")?.batchState)
