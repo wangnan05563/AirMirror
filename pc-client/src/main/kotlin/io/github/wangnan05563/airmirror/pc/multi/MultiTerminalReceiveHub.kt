@@ -1,5 +1,6 @@
 package io.github.wangnan05563.airmirror.pc.multi
 
+import io.github.wangnan05563.airmirror.pc.MdnsAdvertiser
 import io.github.wangnan05563.airmirror.pc.receiver.PcPairingCode
 import io.github.wangnan05563.airmirror.pc.receiver.PcReceiveEngine
 import io.github.wangnan05563.airmirror.protocol.Handshake
@@ -27,6 +28,7 @@ class MultiTerminalReceiveHub(
     private val running = AtomicBoolean(false)
     private var server: ServerSocket? = null
     private var acceptThread: Thread? = null
+    private var advertiser: MdnsAdvertiser? = null
 
     val listeningPort: Int get() = server?.localPort ?: port
 
@@ -39,6 +41,18 @@ class MultiTerminalReceiveHub(
             }
             server = socket
             running.set(true)
+            // 与单设备接收端一致：广播 mDNS，手机端「用投屏码连接」才能发现并连到本机；失败不阻塞直连 IP。
+            if (port != 0) {
+                val adv = MdnsAdvertiser(
+                    serviceName = deviceName,
+                    port = socket.localPort,
+                    fingerprint = PcReceiveEngine.fingerprint(deviceName),
+                )
+                advertiser = adv
+                runCatching { adv.start() }.onFailure {
+                    onError("mDNS 通告失败：${it.message ?: it.javaClass.simpleName}（可手输 IP + 投屏码）")
+                }
+            }
             acceptThread = Thread({ acceptLoop(socket) }, "airmirror-multi-hub").apply {
                 isDaemon = true
                 start()
@@ -102,6 +116,8 @@ class MultiTerminalReceiveHub(
 
     override fun close() {
         if (!running.compareAndSet(true, false)) return
+        runCatching { advertiser?.close() }
+        advertiser = null
         runCatching { server?.close() }
         server = null
         acceptThread?.interrupt()
