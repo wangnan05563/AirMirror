@@ -8,6 +8,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
+import android.graphics.Matrix
+import android.graphics.PointF
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
@@ -21,6 +24,7 @@ import android.text.InputFilter
 import android.text.TextUtils
 import android.util.Log
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.SurfaceHolder
 import android.view.View
@@ -253,6 +257,8 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private var orientationSwitchEnabled = true
     /** 手动横竖切换的本次会话覆盖；null 表示按旋转跟随/系统方向走。 */
     private var orientationOverride: Int? = null
+    /** TV 屏幕固定横屏，无法靠系统窗口旋转；用画面自身旋转 90° 实现真实横竖翻转。 */
+    private var tvQuarterTurns = 0
     /** 实际送入画面的方向：关闭旋转跟随后冻结在最后一次跟随到的方向 */
     private var shownWidth = 0
     private var shownHeight = 0
@@ -1117,6 +1123,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             minimumWidth = Theme.dp(this@ReceiverActivity, size)
             minimumHeight = Theme.dp(this@ReceiverActivity, size)
             setOnClickListener { showSettings() }
+            bindTvDirectClick(this)
             A11y.describe(this, A11yCopy.settingsEntry(false))
             TooltipCompat.setTooltipText(this, "显示设置")
         }
@@ -1140,9 +1147,37 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             minimumHeight = Theme.dp(this@ReceiverActivity, size)
             visibility = View.GONE
             setOnClickListener { toggleOrientation() }
+            bindTvDirectClick(this)
         }
         refreshOrientationToggle()
         return orientationToggle
+    }
+
+    /**
+     * TV/盒子端触控与鼠标点击兜底：TvFocus 会给控件打开 focusableInTouchMode，
+     * 未聚焦时第一次抬手会被系统用来聚焦而吞掉 click（AOSP View.onTouchEvent 的 focusTaken）。
+     * 这两个悬浮图标直接消费按下/抬起并补一次 performClick，单击即生效；遥控器确认键仍走焦点点击。
+     */
+    private fun bindTvDirectClick(button: View) {
+        if (!isTv) return
+        button.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    v.isPressed = true
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    v.isPressed = false
+                    v.performClick()
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    v.isPressed = false
+                    true
+                }
+                else -> true
+            }
+        }
     }
 
     private fun overlayIconBackground(): RippleDrawable {
@@ -1159,7 +1194,20 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         )
     }
 
+    private fun isTvTurned(): Boolean = isTv && tvQuarterTurns % 2 != 0
+
     private fun isLandscapeNow(): Boolean {
+        if (isTv) {
+            // TV 物理屏固定横屏：切换的是画面内容方向，按钮描述必须跟实际呈现的方向一致。
+            val sourceLandscape = if (shownWidth > 0 && shownHeight > 0) {
+                shownWidth > shownHeight
+            } else if (::root.isInitialized && root.width > 0 && root.height > 0) {
+                root.width > root.height
+            } else {
+                resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            }
+            return sourceLandscape.xor(isTvTurned())
+        }
         orientationOverride?.let { return it == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
         if (::root.isInitialized && root.width > 0 && root.height > 0) return root.width > root.height
         return resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -1179,6 +1227,19 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
      */
     private fun toggleOrientation() {
         if (!isCasting) return
+        if (isTv) {
+            val toLandscape = !isLandscapeNow()
+            tvQuarterTurns = (tvQuarterTurns + 1) % 2
+            Log.i(TAG, "tv orientation toggle -> ${if (toLandscape) "landscape" else "portrait"} turns=$tvQuarterTurns")
+            animateOrientationIcon()
+            refreshOrientationToggle()
+            if (!systemBarsHidden) {
+                main.removeCallbacks(autoHideSystemBars)
+                main.postDelayed(autoHideSystemBars, ImmersiveBars.AUTO_HIDE_MS)
+            }
+            if (::root.isInitialized) root.post { refitVideo(); syncVirtualMouseCursor() }
+            return
+        }
         val toLandscape = !isLandscapeNow()
         orientationOverride = if (toLandscape) {
             ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
@@ -1208,12 +1269,13 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
      * 关闭后锁在当前方向（PRD FS-08：关闭后固定上次方向）。TV 不跟随设备物理旋转。
      */
     private fun applyFollowRotation() {
+        // TV 屏幕固定横屏，系统窗口方向请求通常被忽略；手动翻转在 refitVideo 里旋转画面。
+        if (isTv) return
         // T09204：手动横竖切换优先于「旋转跟随」，两者都在本次会话内生效。
         orientationOverride?.let {
             requestedOrientation = it
             return
         }
-        if (isTv) return
         requestedOrientation = if (followRotation) {
             ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
         } else {
@@ -1266,19 +1328,31 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         val boxW = contentWidth
         val boxH = contentHeight
         if (boxW <= 0 || boxH <= 0) return
-        val viewport = DisplayFit.viewport(displayMode, boxW, boxH, videoW, videoH)
+        val turned = isTvTurned()
+        // 旋转后的目标可视矩形按交换宽高后的画幅计算；SurfaceView 自身仍承载原始方向缓冲区，
+        // 只交换布局宽高再旋转 90°，SurfaceFlinger 直接把原始帧转成横屏满幅。
+        val fitW = if (turned) videoH else videoW
+        val fitH = if (turned) videoW else videoH
+        val viewport = DisplayFit.viewport(displayMode, boxW, boxH, fitW, fitH)
         if (viewport.width <= 0 || viewport.height <= 0) return
         Log.i(
             TAG,
-            "fit ${displayMode.name} video=${videoW}x$videoH box=${boxW}x$boxH -> ${viewport.width}x${viewport.height}",
+            "fit ${displayMode.name} video=${videoW}x$videoH box=${boxW}x$boxH -> ${viewport.width}x${viewport.height}" +
+                if (turned) " turned=90" else "",
         )
+        val layoutW = if (turned) viewport.height else viewport.width
+        val layoutH = if (turned) viewport.width else viewport.height
+        val targetRotation = if (turned) 90f else 0f
         val params = surfaceView.layoutParams as? FrameLayout.LayoutParams ?: return
-        if (params.width == viewport.width && params.height == viewport.height) {
+        if (params.width == layoutW && params.height == layoutH &&
+            params.gravity == Gravity.CENTER && surfaceView.rotation == targetRotation
+        ) {
             syncVirtualMouseCursor()
             return
         }
-        params.width = viewport.width
-        params.height = viewport.height
+        surfaceView.rotation = targetRotation
+        params.width = layoutW
+        params.height = layoutH
         params.gravity = Gravity.CENTER
         surfaceView.layoutParams = params
         surfaceView.post { syncVirtualMouseCursor() }
@@ -2573,17 +2647,54 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         showCornerHint(if (fine) "精细模式：指针移动更慢" else "标准灵敏度")
     }
 
+    /** 画面在 root 坐标系里的实际可视矩形；TV 旋转 90° 后取变换后的四个角边界。 */
+    private fun surfaceVisualRect(): RectF {
+        val left = surfaceView.left.toFloat()
+        val top = surfaceView.top.toFloat()
+        val w = surfaceView.width.toFloat()
+        val h = surfaceView.height.toFloat()
+        if (w <= 0f || h <= 0f) return RectF(left, top, left + w, top + h)
+        val matrix = surfaceView.matrix
+        val points = floatArrayOf(0f, 0f, w, 0f, 0f, h, w, h)
+        matrix.mapPoints(points)
+        var minX = Float.MAX_VALUE
+        var minY = Float.MAX_VALUE
+        var maxX = -Float.MAX_VALUE
+        var maxY = -Float.MAX_VALUE
+        for (i in points.indices step 2) {
+            val x = left + points[i]
+            val y = top + points[i + 1]
+            minX = minOf(minX, x)
+            minY = minOf(minY, y)
+            maxX = maxOf(maxX, x)
+            maxY = maxOf(maxY, y)
+        }
+        return RectF(minX, minY, maxX, maxY)
+    }
+
+    /** 把 root 坐标反变换到 SurfaceView 自身坐标，旋转后触摸归一化仍对应原始画面。 */
+    private fun surfaceLocalPoint(rootX: Float, rootY: Float): PointF {
+        val points = floatArrayOf(rootX - surfaceView.left, rootY - surfaceView.top)
+        if (surfaceView.rotation != 0f) {
+            val inverse = Matrix()
+            if (surfaceView.matrix.invert(inverse)) inverse.mapPoints(points)
+        }
+        return PointF(points[0], points[1])
+    }
+
     private fun syncVirtualMouseCursor(flashLeft: Boolean = false) {
         if (!::virtualMouseCursor.isInitialized || !::surfaceView.isInitialized) return
         if (!virtualMouse.enabled) {
             virtualMouseCursor.hide()
             return
         }
+        val visual = surfaceVisualRect()
         virtualMouseCursor.setSurface(
-            surfaceView.left,
-            surfaceView.top,
-            surfaceView.width,
-            surfaceView.height,
+            Math.round(visual.left),
+            Math.round(visual.top),
+            Math.round(visual.width()),
+            Math.round(visual.height()),
+            isTvTurned(),
         )
         virtualMouseCursor.showAt(virtualMouse.x, virtualMouse.y)
         virtualMouseCursor.setPressed(virtualMouse.press)
@@ -2605,8 +2716,11 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             MotionEvent.ACTION_POINTER_UP -> ControlGestureRecognizer.Action.POINTER_UP
             else -> return true
         }
-        val downInside = event.x + longPressCatcher.left - surfaceView.left in 0f..width.toFloat() &&
-            event.y + longPressCatcher.top - surfaceView.top in 0f..height.toFloat()
+        val down = surfaceLocalPoint(
+            event.x + longPressCatcher.left,
+            event.y + longPressCatcher.top,
+        )
+        val downInside = down.x in 0f..width.toFloat() && down.y in 0f..height.toFloat()
         if (action == ControlGestureRecognizer.Action.DOWN) {
             if (!downInside) {
                 showCornerHint("点在画面内容区才能控制")
@@ -2620,10 +2734,14 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         ) {
             a2pHandler.removeCallbacks(a2pLongPress)
         }
-        // SurfaceView 已按内容矩形摆放，触摸点直接除以它的宽高即为 0..1 归一化坐标。
+        // SurfaceView 已按内容矩形摆放，触摸点反变换回它自身坐标后除以宽高即为 0..1 归一化坐标。
         val pointers = (0 until event.pointerCount).map { index ->
-            val nx = ((event.getX(index) + longPressCatcher.left - surfaceView.left) / width).coerceIn(0f, 1f)
-            val ny = ((event.getY(index) + longPressCatcher.top - surfaceView.top) / height).coerceIn(0f, 1f)
+            val local = surfaceLocalPoint(
+                event.getX(index) + longPressCatcher.left,
+                event.getY(index) + longPressCatcher.top,
+            )
+            val nx = (local.x / width).coerceIn(0f, 1f)
+            val ny = (local.y / height).coerceIn(0f, 1f)
             ControlGestureRecognizer.Pointer(event.getPointerId(index), nx, ny)
         }
         val output = a2pRecognizer.onFrame(
@@ -2647,18 +2765,21 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         val height = surfaceView.height
         if (width <= 0 || height <= 0) return true
         val action = event.actionMasked
-        val downInside = event.x + longPressCatcher.left - surfaceView.left in 0f..width.toFloat() &&
-            event.y + longPressCatcher.top - surfaceView.top in 0f..height.toFloat()
+        val down = surfaceLocalPoint(
+            event.x + longPressCatcher.left,
+            event.y + longPressCatcher.top,
+        )
+        val downInside = down.x in 0f..width.toFloat() && down.y in 0f..height.toFloat()
         if (action == MotionEvent.ACTION_DOWN && !downInside) {
             showCornerHint("点在画面内容区才能移动指针")
             return true
         }
         val pointers = (0 until event.pointerCount).map { index ->
-            ControlGestureRecognizer.Pointer(
-                event.getPointerId(index),
-                event.getX(index) + longPressCatcher.left - surfaceView.left,
-                event.getY(index) + longPressCatcher.top - surfaceView.top,
+            val local = surfaceLocalPoint(
+                event.getX(index) + longPressCatcher.left,
+                event.getY(index) + longPressCatcher.top,
             )
+            ControlGestureRecognizer.Pointer(event.getPointerId(index), local.x, local.y)
         }
         val time = SystemClock.uptimeMillis()
         val events = when (action) {
@@ -3425,8 +3546,8 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         A11y.showSubtree(waiting)
         A11y.showSubtree(settingsScroller)
         if (::orientationToggle.isInitialized) A11y.showSubtree(orientationToggle)
-        // T08620：投屏全面屏状态下入口保持隐藏，等下一次轻触再随系统栏一起出现。
-        if (isCasting && systemBarsHidden && !A11y.talkBackEnabled(this) && !TvFocus.isTvMode(this)) {
+        // T08620：投屏全面屏状态下入口保持隐藏，等下一次轻触/遥控器确认键再随控制栏一起出现。
+        if (isCasting && systemBarsHidden && !A11y.talkBackEnabled(this)) {
             A11y.announce(waiting, A11yCopy.settingsClosed(), "settings-close")
             return
         }
@@ -4189,20 +4310,18 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private fun setSystemBarsHidden(hidden: Boolean) {
         systemBarsHidden = hidden
         if (hidden) ImmersiveBars.hide(this) else ImmersiveBars.show(this)
-        // 设置入口与系统栏同显隐，避免全面屏画面里始终浮着一个按钮。
-        if (isCasting && ::settingsEntry.isInitialized &&
-            !A11y.talkBackEnabled(this) && !TvFocus.isTvMode(this)
-        ) {
+        // 设置入口与系统栏同显隐，避免全面屏画面里始终浮着一个按钮（TV 接收端同样默认隐藏）。
+        if (isCasting && ::settingsEntry.isInitialized && !A11y.talkBackEnabled(this)) {
             settingsEntry.visibility = if (hidden) View.GONE else View.VISIBLE
         }
         // T09204：右下角横竖切换图标与设置入口保持同一显隐状态。
         updateOrientationToggleVisibility()
     }
 
-    /** 横竖切换图标与设置入口同层：默认藏、轻触屏幕同显、再点屏幕同藏；TV/TalkBack 保留可达入口。 */
+    /** 横竖切换图标与设置入口同层：默认藏、轻触/遥控器确认键唤出；读屏开启时保留常驻入口。 */
     private fun updateOrientationToggleVisibility() {
         if (!::orientationToggle.isInitialized) return
-        val keepControls = A11y.talkBackEnabled(this) || TvFocus.isTvMode(this)
+        val keepControls = A11y.talkBackEnabled(this)
         val show = isCasting && orientationSwitchEnabled && (keepControls || !systemBarsHidden)
         orientationToggle.visibility = if (show) View.VISIBLE else View.GONE
     }
@@ -4217,13 +4336,98 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             setSystemBarsHidden(true)
         }
     }
+
+    /**
+     * 遥控器在控制栏隐藏时按确认键/MENU：先唤出控制栏并把焦点放到显示设置入口；
+     * 否则 TV 端默认隐藏后，纯方向键用户没有触摸入口可点。
+     */
+    private fun revealCastingControlsForRemote() {
+        main.removeCallbacks(autoHideSystemBars)
+        setSystemBarsHidden(false)
+        main.postDelayed(autoHideSystemBars, ImmersiveBars.AUTO_HIDE_MS)
+        main.post {
+            if (!isCasting || systemBarsHidden) return@post
+            val target = when {
+                ::settingsEntry.isInitialized && settingsEntry.visibility == View.VISIBLE -> settingsEntry
+                ::orientationToggle.isInitialized && orientationToggle.visibility == View.VISIBLE -> orientationToggle
+                else -> null
+            }
+            target?.requestFocus()
+            target?.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED)
+        }
+    }
+
+    private fun canRevealCastingControlsByKey(): Boolean {
+        if (!isCasting || !systemBarsHidden) return false
+        if (::settingsOverlay.isInitialized && settingsOverlay.visibility == View.VISIBLE) return false
+        if (::onboarding.isInitialized && onboarding.visibility == View.VISIBLE) return false
+        if (::endBar.isInitialized && endBar.visibility == View.VISIBLE) return false
+        if (::promptBar.isInitialized && promptBar.visibility == View.VISIBLE) return false
+        return true
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && canRevealCastingControlsByKey()) {
+            val reveal = when (event.keyCode) {
+                KeyEvent.KEYCODE_DPAD_CENTER,
+                KeyEvent.KEYCODE_ENTER,
+                KeyEvent.KEYCODE_NUMPAD_ENTER,
+                KeyEvent.KEYCODE_MENU,
+                -> true
+                else -> false
+            }
+            if (reveal) {
+                revealCastingControlsForRemote()
+                return true
+            }
+        }
+        if (isCasting && !systemBarsHidden && event.action == KeyEvent.ACTION_DOWN &&
+            event.keyCode != KeyEvent.KEYCODE_BACK
+        ) {
+            // 遥控器/键盘操作期间重新计时，避免 3 秒自动收起在方向键导航途中把按钮藏掉。
+            main.removeCallbacks(autoHideSystemBars)
+            main.postDelayed(autoHideSystemBars, ImmersiveBars.AUTO_HIDE_MS)
+        }
+        if (isCasting && !systemBarsHidden && event.action == KeyEvent.ACTION_DOWN &&
+            moveCastingControlFocus(event.keyCode)
+        ) {
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    /** 投屏控制栏里的两个悬浮入口上下直达：设置入口 ↓ 翻转按钮，翻转按钮 ↑ 设置入口。 */
+    private fun moveCastingControlFocus(keyCode: Int): Boolean {
+        if (!::settingsEntry.isInitialized || !::orientationToggle.isInitialized) return false
+        if (::settingsOverlay.isInitialized && settingsOverlay.visibility == View.VISIBLE) return false
+        val focused = currentFocus ?: window?.decorView?.findFocus()
+        when {
+            keyCode == KeyEvent.KEYCODE_DPAD_DOWN &&
+                focused === settingsEntry &&
+                orientationToggle.visibility == View.VISIBLE -> {
+                if (!orientationToggle.requestFocus()) return false
+                orientationToggle.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED)
+                return true
+            }
+            keyCode == KeyEvent.KEYCODE_DPAD_UP &&
+                focused === orientationToggle &&
+                settingsEntry.visibility == View.VISIBLE -> {
+                if (!settingsEntry.requestFocus()) return false
+                settingsEntry.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED)
+                return true
+            }
+            else -> return false
+        }
+    }
+
     private fun onCasting(casting: Boolean, senderName: String) {
         val wasCasting = isCasting
         isCasting = casting
         // T09202：状态变化后重新派发一次 insets，让 root 内边距在进入/退出投屏时立即落到新规则。
         ViewCompat.requestApplyInsets(root)
-        // 投屏中整屏只留画面；但遥控器与 TalkBack 用户执行不了长按，必须保留一个可达入口（设计 §8.2）
-        val keepSettingsEntry = A11y.talkBackEnabled(this) || TvFocus.isTvMode(this)
+        // 投屏中整屏只留画面；TV 接收端也默认隐藏，轻触或按遥控器确认键唤出。
+        // TalkBack 用户无法通过普通触摸定位隐藏按钮，保留常驻入口（设计 §8.2）。
+        val keepSettingsEntry = A11y.talkBackEnabled(this)
         // T08620：投屏中设置入口默认随系统栏一起隐藏，轻触画面才出现；读屏开启时保留可达性。
         settingsEntry.visibility = if (casting && !keepSettingsEntry && systemBarsHidden) View.GONE else View.VISIBLE
         updateOrientationToggleVisibility()
@@ -4240,6 +4444,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         if (!wasCasting) {
             // T09204：新会话从头按用户「旋转跟随」偏好走，不沿用上一场的手动横竖覆盖。
             orientationOverride = null
+            tvQuarterTurns = 0
             applyFollowRotation()
             refreshOrientationToggle()
             setSystemBarsHidden(true)
@@ -4270,9 +4475,11 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         main.removeCallbacks(autoHideSystemBars)
         if (systemBarsHidden) setSystemBarsHidden(false)
         orientationOverride = null
+        tvQuarterTurns = 0
         applyFollowRotation()
         refreshOrientationToggle()
         updateOrientationToggleVisibility()
+        if (::root.isInitialized) root.post { refitVideo(); syncVirtualMouseCursor() }
         waiting.visibility = View.VISIBLE
         promptBar.visibility = View.GONE
         settingsScroller.visibility = View.GONE

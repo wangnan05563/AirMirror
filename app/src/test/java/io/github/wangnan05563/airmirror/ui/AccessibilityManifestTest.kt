@@ -182,8 +182,8 @@ class AccessibilityManifestTest {
         val start = src.indexOf("private fun onCasting")
         assertTrue(start >= 0)
         val body = src.substring(start, minOf(src.length, start + 1200))
-        assertTrue("TV / TalkBack 必须保留设置入口", body.contains("TvFocus.isTvMode(this)"))
-        assertTrue(body.contains("A11y.talkBackEnabled(this)"))
+        assertFalse("TV 接收端也默认隐藏设置入口，不再强制常驻", body.contains("TvFocus.isTvMode(this)"))
+        assertTrue("TalkBack 必须保留可达入口", body.contains("A11y.talkBackEnabled(this)"))
         assertTrue(body.contains("settingsEntry.visibility = if (casting && !keepSettingsEntry && systemBarsHidden)"))
     }
 

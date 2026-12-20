@@ -46,6 +46,7 @@ class VirtualMouseCursorView(context: Context) : View(context) {
     private var surfaceTop = 0f
     private var surfaceWidth = 0f
     private var surfaceHeight = 0f
+    private var sourceRotated = false
     private var nx = 0.5f
     private var ny = 0.5f
     private var pressed: ControlGestureRecognizer.Button? = null
@@ -63,11 +64,16 @@ class VirtualMouseCursorView(context: Context) : View(context) {
         A11y.decorative(this)
     }
 
-    fun setSurface(left: Int, top: Int, width: Int, height: Int) {
+    fun setSurface(left: Int, top: Int, width: Int, height: Int) =
+        setSurface(left, top, width, height, rotated = false)
+
+    /** [rotated] 为 true 时传入的是画面顺时针旋转 90° 后的可视矩形。 */
+    fun setSurface(left: Int, top: Int, width: Int, height: Int, rotated: Boolean) {
         surfaceLeft = left.toFloat()
         surfaceTop = top.toFloat()
         surfaceWidth = width.toFloat()
         surfaceHeight = height.toFloat()
+        sourceRotated = rotated
         invalidate()
     }
 
@@ -101,8 +107,12 @@ class VirtualMouseCursorView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         if (visibility != View.VISIBLE || surfaceWidth <= 0f || surfaceHeight <= 0f) return
-        val px = surfaceLeft + nx * surfaceWidth
-        val py = surfaceTop + ny * surfaceHeight
+        val (px, py) = if (sourceRotated) {
+            // 原始画面顺时针转 90°：原始左上角落到可视区域右上角。
+            (surfaceLeft + (1f - ny) * surfaceWidth) to (surfaceTop + nx * surfaceHeight)
+        } else {
+            (surfaceLeft + nx * surfaceWidth) to (surfaceTop + ny * surfaceHeight)
+        }
 
         val scale = min(width, height) / 640f
         val unit = dp(1f) * scale.coerceIn(0.7f, 1.6f)
