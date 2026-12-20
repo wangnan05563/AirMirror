@@ -182,6 +182,9 @@ class CaptureService : Service() {
     @Volatile
     private var videoCodec: VideoCodec = VideoCodec.AVC
 
+    /** H.265 硬件编码器本次会话运行时报错后不再重选，后续协商固定回 H.264。 */
+    private var hevcRuntimeFailed = false
+
     @Volatile
     private var yielded = false
 
@@ -482,6 +485,7 @@ class CaptureService : Service() {
             SenderControl.paused = false
             SenderControl.clearTakeover()
             yielded = false
+            hevcRuntimeFailed = false
             peerGone = false
             syncRequested.set(false)
             recoveryQuality.stop()
@@ -538,11 +542,20 @@ class CaptureService : Service() {
                 handleRecoveryQuality()
                 handleSyncRequest()
                 if (reconfigure.getAndSet(false)) restartEncoder()
-                sendFrames(live)
+                try {
+                    sendFrames(live)
+                } catch (e: VideoEncoder.Failure) {
+                    if (!fallbackFromHevc(e, live)) throw e
+                }
             }
         } catch (e: Exception) {
-            Log.w(TAG, "capture session ended: ${Redactor.throwable(e)}")
-            if (SenderReport.last.isEmpty()) SenderReport.last = ErrorNotice.textFor(ErrorNotice.Cause.UNREACHABLE)
+            Log.w(TAG, "capture session ended: ${e.javaClass.simpleName}: ${Redactor.throwable(e)}")
+            if (SenderReport.last.isEmpty()) {
+                SenderReport.last = ErrorNotice.textFor(
+                    if (e is VideoEncoder.Failure) ErrorNotice.Cause.DEVICE_UNSUPPORTED
+                    else ErrorNotice.Cause.UNREACHABLE,
+                )
+            }
         } finally {
             cleanup()
             stopSelf()
@@ -1233,13 +1246,19 @@ class CaptureService : Service() {
      */
     private fun chooseCodec(): VideoCodec {
         val local = CodecProbe.hardwareEncoders()
-        val chosen = CodecChoice.select(peerCeiling.codecs, local, band)
+        val usable = if (hevcRuntimeFailed) local - VideoCodec.HEVC else local
+        val chosen = CodecChoice.select(peerCeiling.codecs, usable, band)
+        val reason = if (hevcRuntimeFailed && chosen == VideoCodec.AVC) {
+            "本机 H.265 编码器运行失败，改用 H.264"
+        } else {
+            CodecChoice.reason(chosen, peerCeiling.codecs, usable, band)
+        }
         if (chosen != videoCodec) {
-            Log.i(TAG, "codec ${videoCodec.display} -> ${chosen.display} · ${CodecChoice.reason(chosen, peerCeiling.codecs, local, band)}")
+            Log.i(TAG, "codec ${videoCodec.display} -> ${chosen.display} · $reason")
             videoCodec = chosen
         } else {
             // 首次选定（默认值就是 H.264）也要留一句成因，否则「为什么没用 H.265」只能靠猜
-            Log.i(TAG, "codec ${chosen.display} · ${CodecChoice.reason(chosen, peerCeiling.codecs, local, band)}")
+            Log.i(TAG, "codec ${chosen.display} · $reason")
         }
         return chosen
     }
@@ -1367,11 +1386,42 @@ class CaptureService : Service() {
             VideoEncoder(profile.width, profile.height, profile.fps, profile.bitRate, codec)
         } catch (e: Exception) {
             Log.w(TAG, "no working ${codec.display} encoder at ${profile.width}x${profile.height}" +
-                "@${profile.fps}, fall back to ${VideoCodec.AVC.display}", e)
+                "@${profile.fps}, fall back to ${VideoCodec.AVC.display}: ${e.javaClass.simpleName}: ${Redactor.throwable(e)}")
+            hevcRuntimeFailed = true
             videoCodec = VideoCodec.AVC
             SenderReport.quality = qualityText()
             VideoEncoder(profile.width, profile.height, profile.fps, profile.bitRate, VideoCodec.AVC)
         }
+    }
+
+    /**
+     * 有的盒子（如 Amlogic Android 9）H.265 编码器 configure/start 都返回成功，
+     * 但第一帧输出前才异步报 0x80001001。此时仍复用同一条虚拟屏，把输出面切到
+     * H.264 编码器并重发关键帧，避免整场投屏被误判成「连不上对方设备」。
+     */
+    private fun fallbackFromHevc(error: VideoEncoder.Failure, live: LiveSession): Boolean {
+        if (videoCodec != VideoCodec.HEVC) return false
+        val display = virtualDisplay
+        if (display == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) return false
+        Log.w(TAG, "HEVC encoder failed (${Redactor.throwable(error)}), fall back to H.264")
+        hevcRuntimeFailed = true
+        videoCodec = VideoCodec.AVC
+        val profile = currentProfile()
+        return runCatching {
+            runCatching { display.setSurface(null) }
+            runCatching { encoder?.release() }
+            encoder = null
+            val next = newEncoder(profile)
+            encoder = next
+            display.setSurface(next.inputSurface)
+            display.resize(profile.width, profile.height, densityDpi)
+            next.requestKeyFrame()
+            live.lastOutputAt = System.currentTimeMillis()
+            SenderReport.quality = qualityText()
+            Log.i(TAG, "encoder switched to ${next.codec.display} ${profile.width}x${profile.height}@${profile.fps}")
+        }.onFailure {
+            Log.w(TAG, "H.264 fallback failed: ${it.javaClass.simpleName}: ${Redactor.throwable(it)}")
+        }.isSuccess
     }
 
     private fun failReconfigure(error: Throwable) {

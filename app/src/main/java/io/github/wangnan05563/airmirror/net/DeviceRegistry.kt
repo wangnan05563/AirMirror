@@ -5,7 +5,7 @@ package io.github.wangnan05563.airmirror.net
  * 离线条目置灰保留 10 分钟后移除，排序为「最近成功连接 → 同网段 → 其他」。
  *
  * 展示模型 [Row] 刻意不含地址：卡片只给设备名、协议角标与在线状态，
- * 地址仅通过 [addressOf] 在真正发起连接时取用。
+ * 地址仅通过 [addressOf] 在真正发起连接时取用；同一设备换 IP 后以最近一次上报的地址为准。
  */
 class DeviceRegistry(
     private val now: () -> Long,
@@ -51,8 +51,13 @@ class DeviceRegistry(
             Entry(fingerprint, name, LinkedHashSet(), LinkedHashSet(), t, null, null)
         }
         if (name.isNotBlank()) entry.name = name
-        // 单个指纹的地址同样封顶：反复换源地址的伪造广播不该把这一条越撑越大
-        if (entry.addresses.size < MAX_ADDRESSES) entry.addresses.add(address)
+        // 单个指纹的地址同样封顶：反复换源地址的伪造广播不该把这一条越撑越大。
+        // 收到新地址时移到队尾并淘汰最旧地址，DHCP 换 IP 后连接不能继续用第一次的旧地址。
+        if (address.isNotBlank()) {
+            entry.addresses.remove(address)
+            while (entry.addresses.size >= MAX_ADDRESSES) entry.addresses.remove(entry.addresses.first())
+            entry.addresses.add(address)
+        }
         // 协议集合同样封顶：探测应答里的协议串来自任意 UDP 包，不能让一条目无限累加
         if (protocol in entry.protocols || entry.protocols.size < MAX_PROTOCOLS) entry.protocols.add(protocol)
         entry.lastSeenAt = t
@@ -72,7 +77,7 @@ class DeviceRegistry(
         entries[fingerprint]?.lastConnectedAt = now()
     }
 
-    fun addressOf(fingerprint: String): String? = entries[fingerprint]?.addresses?.firstOrNull()
+    fun addressOf(fingerprint: String): String? = entries[fingerprint]?.addresses?.lastOrNull()
 
     fun rows(): List<Row> {
         prune()

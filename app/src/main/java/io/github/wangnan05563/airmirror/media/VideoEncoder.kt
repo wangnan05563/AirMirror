@@ -25,6 +25,12 @@ class VideoEncoder(
 ) {
     data class Encoded(val data: ByteArray, val ptsUs: Long, val keyFrame: Boolean, val config: Boolean)
 
+    /** 编码器运行中报错（如部分老盒子 OMX 在 start 后才抛 0x80001001），交由上层换编码重试。 */
+    class Failure(cause: Throwable) : Exception(
+        "${cause.javaClass.simpleName}: ${cause.message.orEmpty()}",
+        cause,
+    )
+
     private val tag get() = "AirMirrorCapture"
     private val codecInstance: MediaCodec = MediaCodec.createEncoderByType(codec.mimeType)
     private var configSent = false
@@ -72,17 +78,23 @@ class VideoEncoder(
         codecInstance.setParameters(params)
     }
 
-    /** 取出当前可用的编码输出；没有则返回空列表。 */
+    /** 取出当前可用的编码输出；没有则返回空列表。编码器异步报错统一包装成 [Failure]。 */
     fun drain(): List<Encoded> {
         val result = ArrayList<Encoded>(2)
         val info = MediaCodec.BufferInfo()
-        while (true) {
-            val index = codecInstance.dequeueOutputBuffer(info, 0)
-            when {
-                index == MediaCodec.INFO_TRY_AGAIN_LATER -> return result
-                index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> emitConfig(result)
-                index >= 0 -> emitSample(result, index, info)
+        try {
+            while (true) {
+                val index = codecInstance.dequeueOutputBuffer(info, 0)
+                when {
+                    index == MediaCodec.INFO_TRY_AGAIN_LATER -> return result
+                    index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> emitConfig(result)
+                    index >= 0 -> emitSample(result, index, info)
+                }
             }
+        } catch (e: IllegalStateException) {
+            // MediaCodec.CodecException 继承自 IllegalStateException：
+            // configure/start 都成功不代表硬件编码器真能出帧，这里统一转成可回退的失败。
+            throw Failure(e)
         }
     }
 

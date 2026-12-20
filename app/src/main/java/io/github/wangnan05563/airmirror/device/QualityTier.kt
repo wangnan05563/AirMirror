@@ -34,7 +34,11 @@ enum class QualityTier(
 enum class NetworkBand { UNKNOWN, GHZ_2, GHZ_5 }
 
 /**
- * 一档画质落到具体编码参数：目标长边不超过档位，等比缩放并取偶数（编码器要求宽高为 2 的倍数）。
+ * 一档画质落到具体编码参数：目标长边不超过档位，等比缩放并向下对齐到 16 的倍数。
+ *
+ * 部分电视盒子的 OMX 硬编（如 Amlogic Android 9）在 start 之后才以
+ * `0x80001001/0x80001005` 拒绝非 16 倍数尺寸（480p 的 854 宽、1080p 的 1080 高），
+ * 对齐后再交给 MediaCodec，同时兼容只要求 2 的倍数的一般编码器。
  */
 data class EncodeProfile(
     val tier: QualityTier,
@@ -111,8 +115,8 @@ object QualityTiers {
         val sourceLong = maxOf(sourceWidth, sourceHeight)
         val tierLong = maxOf(tier.width, tier.height)
         val scale = if (sourceLong <= tierLong) 1.0 else tierLong.toDouble() / sourceLong
-        val width = evenOf(sourceWidth * scale)
-        val height = evenOf(sourceHeight * scale)
+        val width = alignedOf(sourceWidth * scale)
+        val height = alignedOf(sourceHeight * scale)
         val bitrate = midBitRate(tier, width, height)
         return EncodeProfile(tier, width, height, tier.fps, bitrate)
     }
@@ -126,9 +130,12 @@ object QualityTiers {
         return (tier.minBitRateKbps + (span * ratio)).toInt()
     }
 
-    private fun evenOf(value: Double): Int {
-        val rounded = value.toInt().coerceAtLeast(2)
-        return if (rounded % 2 == 0) rounded else rounded - 1
+    /** 编码器对齐粒度；向下取整保证不超过档位上限，也不放大源画面。 */
+    private const val ENCODER_ALIGNMENT = 16
+
+    private fun alignedOf(value: Double): Int {
+        val rounded = value.toInt().coerceAtLeast(ENCODER_ALIGNMENT)
+        return rounded / ENCODER_ALIGNMENT * ENCODER_ALIGNMENT
     }
 
     /**

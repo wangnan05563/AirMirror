@@ -148,11 +148,31 @@ class DeviceRegistryTest {
 
     @Test
     fun repeatedAddressesOfOneFingerprintAreCapped() {
-        // 同一指纹反复换源地址同样不能无限累加；连接时仍用最先到达的那个
+        // 同一指纹反复换源地址同样不能无限累加；保留最近的一批，连接用最近一次的地址
         val subject = registry()
         repeat(100) { index -> subject.report("udn-1", "客厅电视", "DLNA", "192.168.7.$index") }
         assertEquals(1, subject.rows().size)
-        assertEquals("192.168.7.0", subject.addressOf("udn-1"))
+        assertEquals("192.168.7.99", subject.addressOf("udn-1"))
+    }
+
+    @Test
+    fun latestAddressWinsAfterDeviceChangesIp() {
+        // DHCP 换 IP 后设备会以新地址重新上报：列表仍合并成一条，但发起连接必须用新地址
+        val subject = registry()
+        subject.report("am-phone", "手机", "AMRC", "192.168.50.9:41523")
+        subject.report("am-phone", "手机", "AMRC", "192.168.50.223:41523")
+        assertEquals(1, subject.rows().size)
+        assertTrue(subject.rows()[0].online)
+        assertEquals("192.168.50.223:41523", subject.addressOf("am-phone"))
+    }
+
+    @Test
+    fun reReportingAnOldAddressStillMakesItCurrent() {
+        val subject = registry()
+        subject.report("am-phone", "手机", "AMRC", "192.168.50.9:41523")
+        subject.report("am-phone", "手机", "AMRC", "192.168.50.223:41523")
+        subject.report("am-phone", "手机", "AMRC", "192.168.50.9:41523")
+        assertEquals("192.168.50.9:41523", subject.addressOf("am-phone"))
     }
 
     @Test

@@ -75,16 +75,26 @@ class QualityTierTest {
         val profile = QualityTiers.profile(QualityTier.FHD60, 1080, 2400)
         assertEquals(864, profile.width)
         assertEquals(1920, profile.height)
-        assertTrue(profile.width % 2 == 0 && profile.height % 2 == 0)
+        assertTrue(profile.width % 16 == 0 && profile.height % 16 == 0)
         assertEquals(60, profile.fps)
         assertTrue(profile.bitRateKbps in QualityTier.FHD60.minBitRateKbps..QualityTier.FHD60.maxBitRateKbps)
     }
 
     @Test
-    fun `source that already fits is not upscaled`() {
+    fun `source that already fits is not upscaled but stays aligned to encoder`() {
         val profile = QualityTiers.profile(QualityTier.FHD60, 1080, 1920)
-        assertEquals(1080, profile.width)
+        assertEquals(1072, profile.width)
         assertEquals(1920, profile.height)
+        assertTrue(profile.width <= 1080)
+    }
+
+    @Test
+    fun `480p profile is aligned to multiple of 16 for Amlogic encoders`() {
+        val profile = QualityTiers.profile(QualityTier.SD480, 1920, 1080)
+        assertEquals(848, profile.width)
+        assertEquals(480, profile.height)
+        assertTrue(profile.width % 16 == 0 && profile.height % 16 == 0)
+        assertTrue(profile.width <= QualityTier.SD480.width && profile.height <= QualityTier.SD480.height)
     }
 
     @Test
