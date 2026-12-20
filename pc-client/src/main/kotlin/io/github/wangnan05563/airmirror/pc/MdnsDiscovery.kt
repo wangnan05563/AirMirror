@@ -39,6 +39,11 @@ class MdnsDiscovery(
     private val devices = LinkedHashMap<String, Device>()
     private val lock = Any()
 
+    /** 绑定本机 IPv4 的备用发送套接字（按网卡名缓存）。 */
+    private class BoundSender(val socket: MulticastSocket, val worker: Thread)
+
+    private val boundSenders = LinkedHashMap<String, BoundSender>()
+
     fun start() {
         if (running) return
         val bound = runCatching {
@@ -69,8 +74,13 @@ class MdnsDiscovery(
         running = false
         runCatching { socket?.close() }
         socket = null
+        val senders = synchronized(boundSenders) {
+            boundSenders.values.toList().also { boundSenders.clear() }
+        }
+        senders.forEach { runCatching { it.socket.close() } }
         runCatching { worker?.join(1_000) }
         worker = null
+        senders.forEach { runCatching { it.worker.join(300) } }
         synchronized(lock) { devices.clear() }
     }
 
@@ -120,16 +130,78 @@ class MdnsDiscovery(
         val targets = listOfNotNull(preferred) .ifEmpty { faces.filter { it.isUp && !it.isLoopback && it.supportsMulticast() } }
         var sent = 0
         for (face in targets) {
-            runCatching {
+            // Windows 上部分无线网卡（如 Intel AX211）JDK 的 setNetworkInterface 会直接
+            // 抛 "Invalid argument: setsockopt"，导致只选这一张首选网卡时查询根本发不出去。
+            // 先走原路径；失败就改用绑定该网卡 IPv4 地址的独立套接字发送，并接住单播应答。
+            val direct = runCatching {
                 socket.networkInterface = face
                 socket.send(packet)
+            }
+            if (direct.isSuccess) {
                 sent++
-            }.onFailure { onError("发送 mDNS 查询失败 ${face.name}：${it.message ?: it.javaClass.simpleName}") }
+                continue
+            }
+            val fallback = runCatching { sendViaBoundSocket(face, packet) }
+            if (fallback.isSuccess) {
+                sent++
+            } else {
+                val cause = fallback.exceptionOrNull() ?: direct.exceptionOrNull()
+                onError("发送 mDNS 查询失败 ${face.name}：${cause?.message ?: cause?.javaClass?.simpleName ?: "unknown"}")
+            }
         }
         if (sent == 0) {
             // 没有可用 IPv4 组播口时再退回默认路由。
             runCatching { socket.send(packet) }
                 .onFailure { onError("发送 mDNS 查询失败：${it.message ?: it.javaClass.simpleName}") }
+        }
+    }
+
+    /**
+     * 用绑定到指定网卡 IPv4 地址的套接字发出查询：源地址由内核选定出口网卡，无需
+     * IP_MULTICAST_IF，绕开 setNetworkInterface 的 setsockopt 失败。由于查询源端口是临时端口，
+     * 对端会按源地址/端口回单播，所以同一个套接字上必须持续收包并交给 [handle]。
+     */
+    private fun sendViaBoundSocket(face: NetworkInterface, packet: DatagramPacket) {
+        val sender = synchronized(boundSenders) {
+            boundSenders[face.name] ?: createBoundSender(face).also { boundSenders[face.name] = it }
+        }
+        runCatching { sender.socket.send(packet) }.onFailure {
+            synchronized(boundSenders) {
+                if (boundSenders[face.name] === sender) boundSenders.remove(face.name)
+            }
+            runCatching { sender.socket.close() }
+            throw it
+        }
+    }
+
+    private fun createBoundSender(face: NetworkInterface): BoundSender {
+        val address = face.inetAddresses.toList()
+            .filterIsInstance<Inet4Address>()
+            .firstOrNull { !it.isLoopbackAddress && !it.isLinkLocalAddress }
+            ?: throw IllegalArgumentException("${face.name} 没有可用的 IPv4 地址")
+        val outbound = MulticastSocket(null)
+        outbound.reuseAddress = true
+        outbound.bind(InetSocketAddress(address, 0))
+        outbound.timeToLive = 255
+        outbound.soTimeout = SOCKET_TIMEOUT_MS
+        val reader = thread(name = "airmirror-mdns-out-${face.name}", isDaemon = true) { boundReceiveLoop(outbound) }
+        return BoundSender(outbound, reader)
+    }
+
+    private fun boundReceiveLoop(outbound: MulticastSocket) {
+        val buffer = ByteArray(MAX_PACKET)
+        while (running) {
+            val packet = DatagramPacket(buffer, buffer.size)
+            try {
+                outbound.receive(packet)
+            } catch (_: SocketTimeoutException) {
+                continue
+            } catch (e: Exception) {
+                if (running && !outbound.isClosed) onError("mDNS 收包失败：${e.message ?: e.javaClass.simpleName}")
+                return
+            }
+            handle(packet)
+            prune()
         }
     }
 

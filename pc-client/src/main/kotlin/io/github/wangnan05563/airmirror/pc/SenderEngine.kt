@@ -242,6 +242,12 @@ class SenderEngine(
     var controlActiveHandler: ((String, String) -> Unit)? = null
     var controlStoppedHandler: ((String) -> Unit)? = null
 
+    /**
+     * 其他设备请求接管当前会话时的表态：true=让出，false=拒绝。
+     * 未设置（CLI/无界面默认）一律拒绝并回执，避免接收端空等 60 秒超时。
+     */
+    var takeoverDecider: ((from: String) -> Boolean)? = null
+
     fun start() {
         if (!running.compareAndSet(false, true)) return
         worker = Thread({ runSender() }, "airmirror-pc-sender").apply { isDaemon = true; start() }
@@ -890,10 +896,10 @@ class SenderEngine(
             handleA2PControl(conn, control)
             return
         }
-        applySessionControl(SessionControl.decode(payload))
+        applySessionControl(conn, SessionControl.decode(payload))
     }
 
-    private fun applySessionControl(signal: SessionControl.Signal) {
+    private fun applySessionControl(conn: PcConnection, signal: SessionControl.Signal) {
         when (signal.op) {
             SessionControl.OP_PAUSE -> paused.set(true)
             SessionControl.OP_RESUME -> {
@@ -902,6 +908,30 @@ class SenderEngine(
             }
             SessionControl.OP_SYNC -> requestKeyFrames()
             SessionControl.OP_AUDIO -> audioSender?.setEnabled(signal.allow)
+            SessionControl.OP_TAKEOVER -> answerTakeover(conn, signal.from)
+        }
+    }
+
+    /**
+     * 接收端转来「另一台设备请求接管」：必须回一条 OP_TAKEOVER_RESULT，
+     * 否则接收端要等满 60 秒才按超时保留旧会话（PRD FS-09）。
+     */
+    private fun answerTakeover(conn: PcConnection, from: String) {
+        val who = from.trim().ifEmpty { "其他设备" }
+        val allow = runCatching { takeoverDecider?.invoke(who) ?: false }.getOrDefault(false)
+        val sent = runCatching {
+            conn.send(Protocol.Frame(Protocol.Type.CONTROL, payload = SessionControl.takeoverResult(allow)))
+        }.isSuccess
+        if (!sent) {
+            onStatus("「${who}」请求接管，但回执发送失败")
+            return
+        }
+        if (allow) {
+            onStatus("已同意「${who}」接管，结束本次投屏")
+            // 当前就在读线程里，不能同步停掉自己；异步收口，让回执先落到对端。
+            Thread({ stop() }, "airmirror-pc-takeover-stop").apply { isDaemon = true; start() }
+        } else {
+            onStatus("已拒绝「${who}」的接管请求，继续投屏")
         }
     }
 

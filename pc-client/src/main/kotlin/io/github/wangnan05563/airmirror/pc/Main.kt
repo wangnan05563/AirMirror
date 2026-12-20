@@ -542,6 +542,24 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
             },
         )
         engine = sender
+        // 其他设备申请接管当前投屏：必须由本机用户表态并回执，不能沉默到接收端 60 秒超时。
+        sender.takeoverDecider = { from ->
+            var allow = false
+            try {
+                SwingUtilities.invokeAndWait {
+                    allow = javax.swing.JOptionPane.showConfirmDialog(
+                        null,
+                        "「$from」请求接管当前投屏会话，是否让出？",
+                        "接管请求",
+                        javax.swing.JOptionPane.YES_NO_OPTION,
+                        javax.swing.JOptionPane.QUESTION_MESSAGE,
+                    ) == javax.swing.JOptionPane.YES_OPTION
+                }
+            } catch (_: Exception) {
+                allow = false
+            }
+            allow
+        }
         // 被控授权在 EDT 弹窗；decide 可晚到，状态机在 REQUESTED 期间不会注入。
         // PC 发送端没有访客会话类型，guest 固定 false，明文与总开关仍由 gate 拦截。
         sender.controlRequestHandler = { request, secure, decide ->
