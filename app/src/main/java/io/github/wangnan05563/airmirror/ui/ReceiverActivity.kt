@@ -2,6 +2,7 @@ package io.github.wangnan05563.airmirror.ui
 
 import android.app.Activity
 import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -174,6 +175,8 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private val sheetContents = LinkedHashMap<String, LinearLayout>()
     private var openSheetId: String? = null
     private lateinit var settingsEntry: ImageButton
+    /** T09204：投屏右下角无文字横竖切换图标，与设置入口同显隐、同控制层级。 */
+    private lateinit var orientationToggle: ImageButton
     /** 投屏中盖在画面上接长按：ScrollView 会吃掉落在画面上的触摸，根布局收不到长按。 */
     private lateinit var longPressCatcher: View
     private lateinit var promptBar: LinearLayout
@@ -246,7 +249,10 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
 
     private var displayMode = DisplayMode.FIT
     private var followRotation = true
-    private var portraitLabel = true
+    /** 原「竖屏标签」开关，T09204 起控制右下角横竖切换按钮是否可用。 */
+    private var orientationSwitchEnabled = true
+    /** 手动横竖切换的本次会话覆盖；null 表示按旋转跟随/系统方向走。 */
+    private var orientationOverride: Int? = null
     /** 实际送入画面的方向：关闭旋转跟随后冻结在最后一次跟随到的方向 */
     private var shownWidth = 0
     private var shownHeight = 0
@@ -359,7 +365,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         displayMode = store.displayMode()
         followRotation = store.followRotation()
         applyFollowRotation()
-        portraitLabel = store.portraitLabel()
+        orientationSwitchEnabled = store.orientationSwitchEnabled()
         qualityLock = store.qualityLock()
         diagnostics = Diagnostics(this)
         // T05669：诊断接管已由 ReceiverHost.init（开机自启路径）与 MainActivity 单点安装，
@@ -434,10 +440,13 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             FrameLayout.LayoutParams.WRAP_CONTENT,
             Gravity.BOTTOM or Gravity.END,
         ).apply {
-            rightMargin = pagePadH(Theme.SPACE_XL_DP)
-            bottomMargin = pagePadV(Theme.SPACE_XXL_DP)
+            rightMargin = pagePadH(20)
+            // 角落提示让出右下角的横竖切换按钮，避免 3 秒提示与常驻控制图标叠在一起。
+            bottomMargin = pagePadV(Theme.SPACE_XXL_DP) +
+                Theme.dp(this@ReceiverActivity, if (isTv) 52 else 44) +
+                Theme.dp(this@ReceiverActivity, 12)
         })
-        // 画质角标固定左下角：右下角留给竖屏/模式提示，两处同时出现会互相盖住
+        // 画质角标固定左下角：右下角留给横竖切换按钮，两处同时出现会互相盖住
         root.addView(buildQualityBadge(), FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.WRAP_CONTENT,
             FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -462,6 +471,15 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         ).apply {
             rightMargin = pagePadH(20)
             topMargin = pagePadV(20)
+        })
+        // T09204：横竖切换图标固定在右下角，与设置入口共用投屏控制层的显隐状态。
+        root.addView(buildOrientationToggle(), FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM or Gravity.END,
+        ).apply {
+            rightMargin = pagePadH(20)
+            bottomMargin = pagePadV(Theme.SPACE_XXL_DP)
         })
         root.addView(buildPromptBar(), FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
@@ -900,7 +918,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         recoveryBar.visibility = if (active) View.VISIBLE else View.GONE
     }
 
-    /** 角落提示：竖屏标签与「比例不同可切换模式」都只出现 3 秒（PRD FS-08 步骤 5）。 */
+    /** 角落提示：比例不同可切换模式等临时文案只出现 3 秒，位置让出右下角横竖切换图标。 */
     private fun buildCornerHint(): TextView {
         cornerHint = TextView(this).apply {
             textSize = FocusPolicy.bodySp(isTv)
@@ -1095,17 +1113,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             setPadding(Theme.dp(this@ReceiverActivity, 10), Theme.dp(this@ReceiverActivity, 10), Theme.dp(this@ReceiverActivity, 10), Theme.dp(this@ReceiverActivity, 10))
             stateListAnimator = null
             // 画面可能是任意内容：图标自带深色半透明圆底，不靠画面本身保证对比度。
-            val circle = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Theme.SCRIM)
-                setStroke(Theme.dp(this@ReceiverActivity, 1), Theme.component.cardStroke)
-            }
-            background = RippleDrawable(
-                ColorStateList.valueOf(Theme.FOCUS_FILL),
-                circle,
-                // mask 只看 alpha：用不透明令牌把水波纹裁在圆内。
-                GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Theme.TEXT_ON_DARK) },
-            )
+            background = overlayIconBackground()
             minimumWidth = Theme.dp(this@ReceiverActivity, size)
             minimumHeight = Theme.dp(this@ReceiverActivity, size)
             setOnClickListener { showSettings() }
@@ -1115,16 +1123,114 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         return settingsEntry
     }
 
+    /** T09204：投屏右下角横竖切换按钮——无文字图标，与设置入口同样带深色圆底和按压反馈。 */
+    private fun buildOrientationToggle(): ImageButton {
+        val size = if (isTv) 52 else 44
+        orientationToggle = ImageButton(this).apply {
+            setImageResource(R.drawable.ic_orientation_switch)
+            imageTintList = ColorStateList.valueOf(Theme.ACCENT)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setPadding(
+                Theme.dp(this@ReceiverActivity, 10), Theme.dp(this@ReceiverActivity, 10),
+                Theme.dp(this@ReceiverActivity, 10), Theme.dp(this@ReceiverActivity, 10),
+            )
+            stateListAnimator = null
+            background = overlayIconBackground()
+            minimumWidth = Theme.dp(this@ReceiverActivity, size)
+            minimumHeight = Theme.dp(this@ReceiverActivity, size)
+            visibility = View.GONE
+            setOnClickListener { toggleOrientation() }
+        }
+        refreshOrientationToggle()
+        return orientationToggle
+    }
+
+    private fun overlayIconBackground(): RippleDrawable {
+        val circle = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Theme.SCRIM)
+            setStroke(Theme.dp(this@ReceiverActivity, 1), Theme.component.cardStroke)
+        }
+        return RippleDrawable(
+            ColorStateList.valueOf(Theme.FOCUS_FILL),
+            circle,
+            // mask 只看 alpha：用不透明令牌把水波纹裁在圆内。
+            GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Theme.TEXT_ON_DARK) },
+        )
+    }
+
+    private fun isLandscapeNow(): Boolean {
+        orientationOverride?.let { return it == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
+        if (::root.isInitialized && root.width > 0 && root.height > 0) return root.width > root.height
+        return resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    }
+
+    private fun refreshOrientationToggle() {
+        if (!::orientationToggle.isInitialized) return
+        val toLandscape = !isLandscapeNow()
+        A11y.describe(orientationToggle, A11yCopy.orientationToggle(toLandscape))
+        TooltipCompat.setTooltipText(orientationToggle, A11yCopy.orientationAction(toLandscape))
+    }
+
+    /**
+     * T09204：点击右下角图标立即把接收端画面切到相反方向。
+     * 只覆盖本次投屏会话的窗口方向，不改用户落盘的「旋转跟随」偏好；
+     * 不调用系统栏显隐，避免点击功能图标反把控制按钮藏掉。
+     */
+    private fun toggleOrientation() {
+        if (!isCasting) return
+        val toLandscape = !isLandscapeNow()
+        orientationOverride = if (toLandscape) {
+            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
+        Log.i(TAG, "orientation toggle -> ${if (toLandscape) "landscape" else "portrait"}")
+        animateOrientationIcon()
+        applyFollowRotation()
+        refreshOrientationToggle()
+        if (!systemBarsHidden) {
+            main.removeCallbacks(autoHideSystemBars)
+            main.postDelayed(autoHideSystemBars, ImmersiveBars.AUTO_HIDE_MS)
+        }
+        if (::root.isInitialized) root.post { refitVideo(); syncVirtualMouseCursor() }
+    }
+
+    private fun animateOrientationIcon() {
+        if (!::orientationToggle.isInitialized) return
+        if (!DeviceProbe.policy(this).animationsEnabled) return
+        orientationToggle.animate().cancel()
+        orientationToggle.animate().rotationBy(180f).setDuration(180L).start()
+    }
+
     /**
      * 手机作为接收端时的旋转跟随：开启后忽略系统旋转锁，按传感器四方向跟随设备物理旋转；
      * 关闭后锁在当前方向（PRD FS-08：关闭后固定上次方向）。TV 不跟随设备物理旋转。
      */
     private fun applyFollowRotation() {
+        // T09204：手动横竖切换优先于「旋转跟随」，两者都在本次会话内生效。
+        orientationOverride?.let {
+            requestedOrientation = it
+            return
+        }
         if (isTv) return
         requestedOrientation = if (followRotation) {
             ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
         } else {
             ActivityInfo.SCREEN_ORIENTATION_LOCKED
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        Log.i(TAG, "configuration orientation=${newConfig.orientation} requested=$requestedOrientation")
+        // 切方向时窗口可能重置系统栏状态，投屏全面屏要立即重新压回隐藏；控制按钮显隐不随方向重置。
+        if (isCasting && systemBarsHidden) ImmersiveBars.hide(this)
+        refreshOrientationToggle()
+        if (::root.isInitialized) root.post {
+            refreshOrientationToggle()
+            refitVideo()
+            syncVirtualMouseCursor()
         }
     }
 
@@ -1139,10 +1245,9 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         }
         Log.i(TAG, "video size ${width}x$height follow=$followRotation shown=${shownWidth}x$shownHeight")
         refitVideo()
-        // 关闭旋转跟随后画面冻结在旧方向：新方向既不上屏，也不该提示「竖屏」
+        // 关闭旋转跟随后画面冻结在旧方向：新方向既不上屏，也不再弹旧的「竖屏」文字标签
+        // （T09204：方向入口统一收敛到右下角无文字切换图标）。
         val shownPortrait = shownHeight > shownWidth
-        val adopted = shownWidth == width && shownHeight == height
-        if (isCasting && adopted && shownPortrait && portraitLabel && !lastPortrait) showCornerHint("竖屏")
         if (isCasting && !shownPortrait && !modeHintShown && DisplayFit.mismatched(contentWidth, contentHeight, shownWidth, shownHeight)) {
             modeHintShown = true
             showCornerHint("比例与屏幕不同 · 长按可切换显示模式")
@@ -1259,7 +1364,9 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             setOnClickListener {
                 followRotation = !followRotation
                 store.saveFollowRotation(followRotation)
+                orientationOverride = null
                 applyFollowRotation()
+                refreshOrientationToggle()
                 if (followRotation && latestWidth > 0) {
                     shownWidth = latestWidth
                     shownHeight = latestHeight
@@ -1278,9 +1385,10 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             setPadding(0, 0, 0, Theme.dp(this@ReceiverActivity, Theme.SPACE_MD_DP))
             UiKit.touchTarget(this)
             setOnClickListener {
-                portraitLabel = !portraitLabel
-                store.savePortraitLabel(portraitLabel)
+                orientationSwitchEnabled = !orientationSwitchEnabled
+                store.saveOrientationSwitchEnabled(orientationSwitchEnabled)
                 refreshSettings()
+                updateOrientationToggleVisibility()
             }
         }
         settingsPanel.addView(labelRow, matchWidth())
@@ -3099,9 +3207,9 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         rotationRow.text = "旋转跟随：${if (followRotation) "开" else "关"}"
         A11y.describe(rotationRow, A11yCopy.toggle("旋转跟随", followRotation))
         A11y.switchRow(rotationRow, followRotation)
-        labelRow.text = "竖屏标签：${if (portraitLabel) "开" else "关"}"
-        A11y.describe(labelRow, A11yCopy.toggle("竖屏标签", portraitLabel))
-        A11y.switchRow(labelRow, portraitLabel)
+        labelRow.text = "横竖切换按钮：${if (orientationSwitchEnabled) "开" else "关"}"
+        A11y.describe(labelRow, A11yCopy.toggle("横竖切换按钮", orientationSwitchEnabled))
+        A11y.switchRow(labelRow, orientationSwitchEnabled)
         val autoStart = store.autoStartEnabled()
         autoStartRow.text = "开机自启：${if (autoStart) "开" else "关"}"
         A11y.describe(autoStartRow, A11yCopy.toggle("开机自启", autoStart))
@@ -3286,6 +3394,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         // 覆盖层隔离（设计 §8.1）：底页与设置入口退出无障碍树，焦点落到第一张分组卡
         A11y.hideSubtree(waiting)
         A11y.hideSubtree(settingsEntry)
+        if (::orientationToggle.isInitialized) A11y.hideSubtree(orientationToggle)
         settingsCards["screen"]?.let {
             it.requestFocus()
             it.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED)
@@ -3315,6 +3424,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         settingsOverlay.visibility = View.GONE
         A11y.showSubtree(waiting)
         A11y.showSubtree(settingsScroller)
+        if (::orientationToggle.isInitialized) A11y.showSubtree(orientationToggle)
         // T08620：投屏全面屏状态下入口保持隐藏，等下一次轻触再随系统栏一起出现。
         if (isCasting && systemBarsHidden && !A11y.talkBackEnabled(this) && !TvFocus.isTvMode(this)) {
             A11y.announce(waiting, A11yCopy.settingsClosed(), "settings-close")
@@ -4085,6 +4195,16 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         ) {
             settingsEntry.visibility = if (hidden) View.GONE else View.VISIBLE
         }
+        // T09204：右下角横竖切换图标与设置入口保持同一显隐状态。
+        updateOrientationToggleVisibility()
+    }
+
+    /** 横竖切换图标与设置入口同层：默认藏、轻触屏幕同显、再点屏幕同藏；TV/TalkBack 保留可达入口。 */
+    private fun updateOrientationToggleVisibility() {
+        if (!::orientationToggle.isInitialized) return
+        val keepControls = A11y.talkBackEnabled(this) || TvFocus.isTvMode(this)
+        val show = isCasting && orientationSwitchEnabled && (keepControls || !systemBarsHidden)
+        orientationToggle.visibility = if (show) View.VISIBLE else View.GONE
     }
 
     private fun toggleSystemBars() {
@@ -4106,6 +4226,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         val keepSettingsEntry = A11y.talkBackEnabled(this) || TvFocus.isTvMode(this)
         // T08620：投屏中设置入口默认随系统栏一起隐藏，轻触画面才出现；读屏开启时保留可达性。
         settingsEntry.visibility = if (casting && !keepSettingsEntry && systemBarsHidden) View.GONE else View.VISIBLE
+        updateOrientationToggleVisibility()
         A11y.describe(settingsEntry, A11yCopy.settingsEntry(casting))
         longPressCatcher.visibility = if (casting) View.VISIBLE else View.GONE
         refreshQualityBadge()
@@ -4116,7 +4237,13 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
 
     private fun onCastingStarted(senderName: String, wasCasting: Boolean) {
         // T08620：新会话开始立即全面屏；同一会话的方向/画质变化不重置用户手动唤出的状态。
-        if (!wasCasting) setSystemBarsHidden(true)
+        if (!wasCasting) {
+            // T09204：新会话从头按用户「旋转跟随」偏好走，不沿用上一场的手动横竖覆盖。
+            orientationOverride = null
+            applyFollowRotation()
+            refreshOrientationToggle()
+            setSystemBarsHidden(true)
+        }
         // 会话对象在 host.start 后才有；每次投屏中补挂 A2P 监听，重连复用同一 session 也不丢。
         host.session?.a2pListener = a2pListener
         wireTextClipboard(host.session)
@@ -4132,9 +4259,8 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     }
 
     private fun showOrientationHintIfNeeded() {
-        if (lastPortrait && portraitLabel) {
-            showCornerHint("竖屏")
-        } else if (!modeHintShown && shownWidth > 0 && DisplayFit.mismatched(contentWidth, contentHeight, shownWidth, shownHeight)) {
+        if (lastPortrait) return
+        if (!modeHintShown && shownWidth > 0 && DisplayFit.mismatched(contentWidth, contentHeight, shownWidth, shownHeight)) {
             modeHintShown = true
             showCornerHint("比例与屏幕不同 · 长按可切换显示模式")
         }
@@ -4143,6 +4269,10 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private fun onCastingStopped() {
         main.removeCallbacks(autoHideSystemBars)
         if (systemBarsHidden) setSystemBarsHidden(false)
+        orientationOverride = null
+        applyFollowRotation()
+        refreshOrientationToggle()
+        updateOrientationToggleVisibility()
         waiting.visibility = View.VISIBLE
         promptBar.visibility = View.GONE
         settingsScroller.visibility = View.GONE

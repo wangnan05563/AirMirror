@@ -283,10 +283,19 @@ class DeviceStore(
         prefs.edit().putBoolean(KEY_FOLLOW_ROTATION, follow).apply()
     }
 
-    fun portraitLabel(): Boolean = prefs.getBoolean(KEY_PORTRAIT_LABEL, true)
+    /**
+     * T09204：投屏右下角横竖切换按钮开关。旧版本只有「竖屏标签」开关（同义偏好），
+     * 未写过新键时回退读旧键，避免升级后用户原来的关闭选择丢失。
+     */
+    fun orientationSwitchEnabled(): Boolean =
+        if (prefs.contains(KEY_ORIENTATION_SWITCH)) {
+            prefs.getBoolean(KEY_ORIENTATION_SWITCH, true)
+        } else {
+            prefs.getBoolean(KEY_PORTRAIT_LABEL, true)
+        }
 
-    fun savePortraitLabel(show: Boolean) {
-        prefs.edit().putBoolean(KEY_PORTRAIT_LABEL, show).apply()
+    fun saveOrientationSwitchEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_ORIENTATION_SWITCH, enabled).apply()
     }
 
     /** 开机自启默认开启（PRD FS-13）；系统拦截时降级为「从应用列表手动打开」。 */
@@ -392,6 +401,8 @@ class DeviceStore(
         const val KEY_PIN_STATE = "pin_state_v1"
         const val KEY_PIN_STATE_V2 = "pin_state_v2"
         const val KEY_FOLLOW_ROTATION = "follow_rotation"
+        const val KEY_ORIENTATION_SWITCH = "orientation_switch_enabled"
+        /** 旧版「竖屏标签」开关，仅用于迁移回退。 */
         const val KEY_PORTRAIT_LABEL = "portrait_label"
         const val KEY_AUTO_START = "auto_start"
         const val KEY_MIRROR_AUDIO = "mirror_audio"

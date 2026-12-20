@@ -103,6 +103,12 @@ object A11yCopy {
 
     fun settingsEntry(casting: Boolean): String = if (casting) "打开显示设置，当前正在投屏" else "打开显示设置"
 
+    /** T09204：右下角无文字横竖切换图标；描述同时给出动作与当前方向，普通描述 ≤40 字。 */
+    fun orientationAction(toLandscape: Boolean): String = if (toLandscape) "切换为横屏" else "切换为竖屏"
+
+    fun orientationToggle(toLandscape: Boolean): String =
+        "${orientationAction(toLandscape)}，当前${if (toLandscape) "竖屏" else "横屏"}"
+
     fun mode(label: String, hint: String, selected: Boolean): String =
         "显示模式：${clip(label, 8)}，${selected(selected)}。${clip(hint, 14)}"
 

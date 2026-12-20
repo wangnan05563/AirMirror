@@ -15,6 +15,9 @@ import io.github.wangnan05563.airmirror.device.DeviceProbe
 import java.util.Collections
 import java.util.WeakHashMap
 
+/** 大横屏兜底判 TV 的最小宽度（dp）：手机横屏最小宽度通常 ≤411dp，1080p/720p 盒子普遍 ≥480dp。 */
+private const val TV_MIN_SMALLEST_WIDTH_DP = 480f
+
 /**
  * 电视端遥控器焦点（PRD §11.5「TV 焦点态必须有 2px 高对比描边 + 轻微放大」）。
  *
@@ -55,14 +58,26 @@ object TvFocus {
     /**
      * 电视/盒子判定：真正的 TELEVISION uiMode 优先；杂牌盒子常不报 uiMode，
      * 再用「宽度 ≥1024px 且横向」兜底，避免 1080p 盒子落回手机 14sp 字号。
+     *
+     * T09204：手机横屏后宽高比同样满足 2400x1080，但不能把手机误判成 TV，
+     * 否则横屏投屏时设置入口/横竖切换按钮会在自动隐藏后仍常驻，且与全屏状态机不一致。
+     * 用最小宽度 dp 区分：手机横屏 sw 仍为 411dp，盒子/电视为 480dp 以上。
      */
     fun isTvMode(context: Context): Boolean {
         val configuration = context.resources.configuration
         val uiModeTv =
             (configuration.uiMode and Configuration.UI_MODE_TYPE_MASK) ==
                 Configuration.UI_MODE_TYPE_TELEVISION
+        if (uiModeTv) return true
         val metrics = context.resources.displayMetrics
-        return TvLayoutSpec.isTvLayout(uiModeTv, metrics.widthPixels, metrics.heightPixels)
+        if (!TvLayoutSpec.isTvLayout(false, metrics.widthPixels, metrics.heightPixels)) return false
+        val density = configuration.densityDpi / 160f
+        val smallestWidthDp = if (density > 0f) {
+            minOf(metrics.widthPixels, metrics.heightPixels) / density
+        } else {
+            0f
+        }
+        return smallestWidthDp >= TV_MIN_SMALLEST_WIDTH_DP
     }
 
     /**

@@ -67,12 +67,13 @@ class AccessibilityManifestTest {
      * 属于 ControlOverlayView，不在本文件计数。
      * T08745 再 +1（47→48）：A2P 控制中「重新显示控制工具栏」行，承接 X 只隐藏工具栏后的恢复路径，
      * 行本身经 A11y.describe 配名；隐藏后的浮标在 ControlOverlayView，不在此文件计数。
+     * T09204 再 +1（48→49）：投屏右下角无文字横竖切换图标，经 A11y.describe 随方向更新动作描述。
      */
     @Test
     fun `点击接线点数量与无障碍决策表一致`() {
         assertEquals(4, clickSites(source("MainActivity.kt")))
         assertEquals(14, clickSites(source("SenderActivity.kt")))
-        assertEquals(48, clickSites(source("ReceiverActivity.kt")))
+        assertEquals(49, clickSites(source("ReceiverActivity.kt")))
         assertEquals(3, clickSites(source("AboutActivity.kt")))
         assertEquals(1, countOf(source("ReceiverActivity.kt"), "setOnLongClickListener"))
         assertEquals(1, clickSites(source("ErrorStateCard.kt")))
@@ -85,7 +86,7 @@ class AccessibilityManifestTest {
         mapOf(
             "MainActivity.kt" to 4,
             "SenderActivity.kt" to 14,
-            "ReceiverActivity.kt" to 48,
+            "ReceiverActivity.kt" to 49,
             "AboutActivity.kt" to 3,
             "ErrorStateCard.kt" to 1,
             "LoadingStateCard.kt" to 1,

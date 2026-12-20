@@ -158,10 +158,10 @@ class UiFlowTest {
             a.requestedOrientation,
         )
 
-        assertTrue("竖屏行初始文案不符", label.text.toString().startsWith("竖屏标签：开"))
+        assertTrue("横竖切换按钮行初始文案不符", label.text.toString().startsWith("横竖切换按钮：开"))
         label.performClick()
-        assertEquals("竖屏标签：关", label.text.toString())
-        assertFalse(store.portraitLabel())
+        assertEquals("横竖切换按钮：关", label.text.toString())
+        assertFalse(store.orientationSwitchEnabled())
 
         assertTrue("角标行初始文案不符", badge.text.toString().startsWith("画质角标：关"))
         badge.performClick()
