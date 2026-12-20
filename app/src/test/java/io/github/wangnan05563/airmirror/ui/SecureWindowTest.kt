@@ -1,6 +1,8 @@
 package io.github.wangnan05563.airmirror.ui
 
 import android.app.Activity
+import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
 import io.github.wangnan05563.airmirror.receiver.ReceiverHost
@@ -54,10 +56,16 @@ class SecureWindowTest {
     }
 
     @Test
-    fun `调试包页面默认允许截图取证`() {
+    fun `调试包默认允许截图，正式包默认受保护`() {
+        val debuggable = (ApplicationProvider.getApplicationContext<Context>().applicationInfo.flags and
+            ApplicationInfo.FLAG_DEBUGGABLE) != 0
         for (clazz in listOf(MainActivity::class.java, SenderActivity::class.java, AboutActivity::class.java, ReceiverActivity::class.java, QrScanActivity::class.java)) {
             val activity = launched(clazz)
-            assertFalse("${clazz.simpleName} 调试包不应再挂 FLAG_SECURE", SecureWindow.isProtected(activity))
+            if (debuggable) {
+                assertFalse("${clazz.simpleName} 调试包不应再挂 FLAG_SECURE", SecureWindow.isProtected(activity))
+            } else {
+                assertTrue("${clazz.simpleName} 正式包必须带 FLAG_SECURE", SecureWindow.isProtected(activity))
+            }
             activity.finish()
         }
     }

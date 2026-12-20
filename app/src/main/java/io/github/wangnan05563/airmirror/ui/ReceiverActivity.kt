@@ -451,7 +451,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             // 角落提示让出右下角的横竖切换按钮，避免 3 秒提示与常驻控制图标叠在一起。
             bottomMargin = pagePadV(Theme.SPACE_XXL_DP) +
                 Theme.dp(this@ReceiverActivity, if (isTv) 52 else 44) +
-                Theme.dp(this@ReceiverActivity, 12)
+                Theme.dp(this@ReceiverActivity, Theme.SPACE_MD_DP)
         })
         // 画质角标固定左下角：右下角留给横竖切换按钮，两处同时出现会互相盖住
         root.addView(buildQualityBadge(), FrameLayout.LayoutParams(
