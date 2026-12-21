@@ -47,7 +47,7 @@ class EmptyNetworkCheckTest {
         assertEquals(ErrorNotice.Cause.NO_RECEIVER, result.cause)
         assertEquals("AM-ND-02", result.code)
         assertEquals(
-            listOf(ErrorNotice.Action.RETRY_DISCOVERY, ErrorNotice.Action.ENTER_CODE, ErrorNotice.Action.ENTER_IP),
+            listOf(ErrorNotice.Action.RETRY_DISCOVERY, ErrorNotice.Action.ENTER_IP),
             result.actions,
         )
     }

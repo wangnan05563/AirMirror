@@ -81,18 +81,23 @@ class DeviceRegistry(
 
     fun rows(): List<Row> {
         prune()
-        return entries.values.map { entry ->
-            Row(
+        // sameSubnet 在宿主里会枚举网卡（Windows/多网卡环境可达秒级），排序比较器会调用 O(n log n) 次；
+        // 先为每行算一次同网段键再排序，避免主线程排序时的重复 IO。
+        val decorated = entries.values.map { entry ->
+            val row = Row(
                 fingerprint = entry.fingerprint,
                 name = entry.name,
                 protocols = strongestFirst(entry.protocols),
                 online = entry.lostAt == null,
                 lastConnectedAt = entry.lastConnectedAt,
             )
-        }.sortedWith(compareByDescending<Row> { it.lastConnectedAt ?: 0L }
-            .thenByDescending { it.online && sameSubnet(addressOf(it.fingerprint) ?: "") }
-            .thenByDescending { it.online }
-            .thenByDescending { strongestRank(it.protocols) })
+            row to (row.online && sameSubnet(entry.addresses.lastOrNull().orEmpty()))
+        }
+        return decorated.sortedWith(compareByDescending<Pair<Row, Boolean>> { it.first.lastConnectedAt ?: 0L }
+            .thenByDescending { it.second }
+            .thenByDescending { it.first.online }
+            .thenByDescending { strongestRank(it.first.protocols) })
+            .map { it.first }
     }
 
     /** 列表为空时界面必须说明原因并给替代入口，这里区分「没搜到」与「全离线」。 */

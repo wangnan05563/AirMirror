@@ -58,8 +58,12 @@ class SenderTwoStepUiTest {
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
         assertEquals(View.VISIBLE, (field(a, "scanRow") as View).visibility)
         assertEquals(View.GONE, (field(a, "codeRow") as View).visibility)
-        assertTrue("扫码按钮必须在首屏", visible(a.window.decorView, "扫码连接"))
-        assertTrue("必须有投屏码回退入口", visible(a.window.decorView, "改用投屏码"))
+        assertTrue("扫码图标按钮必须在首屏", visibleDesc(a.window.decorView, A11yCopy.scanStart()))
+        assertTrue("必须有投屏码图标入口", visibleDesc(a.window.decorView, A11yCopy.scanToCode()))
+        val scan = field(a, "scanButton") as Button
+        val toCode = field(a, "scanToCodeButton") as Button
+        assertEquals("扫码按钮无可见文字", "", scan.text.toString())
+        assertEquals("改用投屏码按钮无可见文字", "", toCode.text.toString())
         val bitmap = Bitmap.createBitmap(720, 1280, Bitmap.Config.ARGB_8888)
         a.window.decorView.draw(Canvas(bitmap))
         save(bitmap, "two-step-scan-360dp")
@@ -78,7 +82,7 @@ class SenderTwoStepUiTest {
         layout(a)
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
         assertEquals("有在线设备时扫码行也必须在", View.VISIBLE, (field(a, "scanRow") as View).visibility)
-        assertTrue("有在线设备时扫码按钮不能消失", visible(a.window.decorView, "扫码连接"))
+        assertTrue("有在线设备时扫码图标按钮不能消失", visibleDesc(a.window.decorView, A11yCopy.scanStart()))
     }
 
     @Test
@@ -195,6 +199,49 @@ class SenderTwoStepUiTest {
         ).apply { isAccessible = true }
         connect.invoke(a, target, "", null)
         assertEquals("T09201：再次发起投屏必须重置上一轮已用完的步骤预算", 0, budget.used)
+    }
+
+    @Test
+    fun `手机触屏下投屏码与地址输入框可触摸聚焦`() {
+        val a = Robolectric.buildActivity(SenderActivity::class.java).setup().get()
+        layout(a)
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        val codeInput = field(a, "codeInput") as EditText
+        val addressInput = field(a, "addressInput") as EditText
+        assertTrue("手机端投屏码输入框必须可触摸聚焦", codeInput.isFocusableInTouchMode)
+        assertTrue("手机端 IP 地址输入框必须可触摸聚焦", addressInput.isFocusableInTouchMode)
+        assertTrue("地址输入框应能获焦", addressInput.requestFocus())
+        assertEquals("地址输入框获焦后焦点应在自身", addressInput.id, a.window.decorView.findFocus()?.id)
+        assertTrue("投屏码输入框应能获焦", codeInput.requestFocus())
+        assertEquals("投屏码输入框获焦后焦点应在自身", codeInput.id, a.window.decorView.findFocus()?.id)
+        // 普通按钮在手机端仍不因触摸留下遥控器焦点框。
+        val scan = field(a, "scanButton") as Button
+        val direct = field(a, "addressConnectButton") as Button
+        assertFalse("手机端普通图标按钮不应进入 touch-mode 焦点", scan.isFocusableInTouchMode || direct.isFocusableInTouchMode)
+    }
+
+    @Test
+    fun `扫码与改用投屏码与直接连接均为无文字图标按钮`() {
+        val a = Robolectric.buildActivity(SenderActivity::class.java).setup().get()
+        set(a, "cameraAvailable", true)
+        set(a, "entryMode", TwoStepCastPolicy.EntryMode.SCAN)
+        set(a, "entryReason", "")
+        invoke(a, "refreshEntryVisibility")
+        layout(a)
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+
+        val scan = field(a, "scanButton") as Button
+        val toCode = field(a, "scanToCodeButton") as Button
+        val direct = field(a, "addressConnectButton") as Button
+        assertEquals("", scan.text.toString())
+        assertEquals("", toCode.text.toString())
+        assertEquals("", direct.text.toString())
+        assertEquals(A11yCopy.scanStart(), scan.contentDescription.toString())
+        assertEquals(A11yCopy.scanToCode(), toCode.contentDescription.toString())
+        assertEquals(A11yCopy.addressConnect(), direct.contentDescription.toString())
+        assertTrue("扫码图标按钮触控区应≥48dp", scan.width >= 96 && scan.height >= 96)
+        assertTrue("底部直连图标按钮应显示", isShownUpTo(direct, a.window.decorView))
+        assertTrue("底部直连图标按钮也应无文字且可点击", direct.hasOnClickListeners())
     }
 
     @Test
@@ -347,6 +394,29 @@ class SenderTwoStepUiTest {
     }
 
     private fun visible(root: View, text: String): Boolean = findText(root, text)?.visibility == View.VISIBLE
+
+    private fun visibleDesc(root: View, description: String): Boolean {
+        val view = findByDescription(root, description) ?: return false
+        return isShownUpTo(view, root)
+    }
+
+    private fun findByDescription(root: View, description: String): View? {
+        if (root.contentDescription?.toString() == description) return root
+        if (root is android.view.ViewGroup) for (i in 0 until root.childCount) {
+            findByDescription(root.getChildAt(i), description)?.let { return it }
+        }
+        return null
+    }
+
+    private fun isShownUpTo(v: View, root: View): Boolean {
+        var cur: View? = v
+        while (cur != null) {
+            if (cur.visibility != View.VISIBLE) return false
+            if (cur === root) return true
+            cur = cur.parent as? View
+        }
+        return false
+    }
 
     private fun findText(root: View, target: String): TextView? {
         if (root is TextView && root.text?.toString() == target) return root

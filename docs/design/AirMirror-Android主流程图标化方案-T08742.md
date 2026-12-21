@@ -5,6 +5,7 @@
 > 范围：Android 主流程 26 个固定文字按钮 + 1 个错误卡动态动作按钮（共 27 个调用点）。
 > 关联规范：`AirMirror-规范-UI基础.md`（T04812）、《AirMirror-规范-无障碍.md》R10。
 > 前置结论：T08730 只改了 PC 动作行与 Android 控制浮层；主流程仍全部保留文字。
+> 2026-12-21 后续变更：应用户要求，`扫码连接`、`改用投屏码`、`重试发现`、`直接连接` 4 个按钮改为 Lucide 开源图标按钮（无可见文字，保留长按提示与读屏描述），见文末 §6；本方案 §2 的 27 项判定为 2026-12-13 基线记录。
 
 ## 1. 结论先行
 
@@ -123,3 +124,19 @@ R10 原文已由 2026-12-15 产品签字版替代；主流程仅图标按钮严�
 - 新增 `ic_arrow_left`、`ic_pause`、`ic_play`、`ic_volume_on`、`ic_volume_off` 5 个 VectorDrawable。
 - 验证：`:app:compileDebugKotlin` 通过；`:app:testDebugUnitTest` 1208 项、0 失败。新增用例覆盖仅图标按钮的空可见文字、状态换图、长按提示与读屏描述。
 - 待补：当前 N204 无 adb 设备，尚未完成 UI dump 100%、TalkBack、200% 字号与真机视觉走查；T08742 暂不标 `verified`。
+
+## 9. 2026-12-21 用户指定图标化补充
+
+应用户明确要求，以下入口改为 Lucide 开源线性图标按钮（无可见文字），触控区保持 ≥48dp（TV 56dp）、长按提示与读屏描述沿用原有 `A11yCopy` 文案：
+
+| 位置 | 图标资源 | Lucide 图标 | 长按提示 / 读屏文案 | 布局 |
+| --- | --- | --- | --- | --- |
+| 发送页入口-扫码连接 | `ic_qr_code` | `qr-code` | 扫码连接 / `A11yCopy.scanStart()` | 48dp 方形（TV 56dp） |
+| 发送页入口-改用投屏码 | `ic_hash` | `hash` | 改用投屏码 / `A11yCopy.scanToCode()` | 48dp 方形（TV 56dp），与扫码间隔 8dp |
+| 发送页地址行-直接连接 | `ic_link` | `link` | 直接连接 / `A11yCopy.addressConnect()` | 随输入行 48dp 触控 |
+| 诊断卡-重试发现 | `ic_refresh_cw` | `refresh-cw` | 重试发现 / `A11yCopy.diagnosisRetry()` | 48dp 方形（TV 56dp），横排 |
+
+- 新增 4 个 Lucide 图标（ISC 许可，归属声明已写入根目录 `NOTICE`）。
+- 诊断卡内原「用投屏码连接」与顶部「改用投屏码」功能重复，已移除；空态诊断固定动作为 `[RETRY_DISCOVERY, ENTER_IP]`。
+- 手机触屏焦点策略同步修正：`EditText` 保留 `isFocusableInTouchMode = true`，保证点击输入框可获焦弹输入法。
+- 原 §2 分档与 §7 勾选为 2026-12-13 基线记录；本次 4 个按钮按用户 2026-12-21 指令执行，并已补充对应单测。

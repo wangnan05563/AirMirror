@@ -68,6 +68,8 @@ class ProbeScanner(
     private val clock: () -> Long = { System.currentTimeMillis() },
     private val token: () -> String = { UUID.randomUUID().toString().take(8) },
     private val senderName: String = "AirMirror",
+    /** 本机指纹：接收端回环应答（同机双端/后台接收服务）不得计入命中，否则列表空着却判 Found。 */
+    private val selfFingerprint: String = "",
 ) {
     interface Sink {
         fun onDevice(fingerprint: String, name: String, host: String, port: Int, protocols: List<String>)
@@ -106,6 +108,7 @@ class ProbeScanner(
     fun begin(now: Long = clock()) {
         ladder.start(now)
         failed = false
+        lastNotice = ""
         lastVerdict = DiscoveryLadder.Verdict.Nothing(DiscoveryLadder.Empty.SEARCHING, "")
     }
 
@@ -167,6 +170,7 @@ class ProbeScanner(
     private fun handle(datagram: ProbeDatagram, now: Long) {
         val reply = ProbeProtocol.parse(datagram.bytes) as? ProbeProtocol.Packet.Reply ?: return
         if (reply.fingerprint.isBlank() || datagram.host.isBlank()) return
+        if (selfFingerprint.isNotEmpty() && reply.fingerprint == selfFingerprint) return
         val channel = when (reply.kind) {
             ProbeProtocol.KIND_ACK -> {
                 // nonce 必须对本轮提问，且带出当时走的是哪一路；串台的旧应答一律丢

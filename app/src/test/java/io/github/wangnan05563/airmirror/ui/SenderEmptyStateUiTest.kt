@@ -148,8 +148,12 @@ class SenderEmptyStateUiTest {
         card.visibility = View.VISIBLE
         (field(a, "hint") as TextView).visibility = View.GONE
         layout(a, 720, 1280)
-        val entry = findText(a.window.decorView, "用投屏码连接")!!
-        assertInsideScreen("发送端-空态投屏码", entry, 1280)
+        val ip = findText(a.window.decorView, "手动输 IP")!!
+        val retry = findByDescription(a.window.decorView, A11yCopy.diagnosisRetry())!!
+        assertInsideScreen("发送端-空态手动输 IP", ip, 1280)
+        assertInsideScreen("发送端-空态重试发现图标", retry, 1280)
+        assertEquals("重试发现为无文字图标按钮", "", (retry as android.widget.Button).text.toString())
+        assertEquals("卡内不再重复投屏码按钮", null, findText(a.window.decorView, "用投屏码连接"))
         val bitmap = Bitmap.createBitmap(720, 1280, Bitmap.Config.ARGB_8888)
         a.window.decorView.draw(Canvas(bitmap))
         save(bitmap, "sender-empty-360dp")
@@ -187,6 +191,14 @@ class SenderEmptyStateUiTest {
     private fun findText(root: View, target: String): TextView? {
         if (root is TextView && root.text?.toString() == target) return root
         if (root is ViewGroup) for (i in 0 until root.childCount) findText(root.getChildAt(i), target)?.let { return it }
+        return null
+    }
+
+    private fun findByDescription(root: View, description: String): View? {
+        if (root.contentDescription?.toString() == description) return root
+        if (root is ViewGroup) for (i in 0 until root.childCount) {
+            findByDescription(root.getChildAt(i), description)?.let { return it }
+        }
         return null
     }
 

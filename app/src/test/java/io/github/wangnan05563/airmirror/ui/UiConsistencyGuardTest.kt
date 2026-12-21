@@ -68,19 +68,26 @@ class UiConsistencyGuardTest {
     }
 
     @Test
-    fun `诊断卡三动作全宽且不换行`() {
+    fun `诊断卡横排动作且图标文字按钮不换行`() {
         val sender = ui("SenderActivity.kt")
         val card = ui("ErrorStateCard.kt")
         assertTrue("发送端诊断区未委托 ErrorStateCard", sender.contains("ErrorStateCard"))
         assertTrue(
-            "诊断卡动作区未按窄屏横排/宽屏纵向切换",
-            card.contains("orientation = if (compact) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL"),
+            "诊断卡动作区应固定横排，避免竖排把卡片撑出首屏",
+            card.contains("orientation = LinearLayout.HORIZONTAL"),
         )
         assertTrue(
-            "诊断卡按钮未全宽或未限制单行",
-            card.contains("LayoutParams(LayoutParams.MATCH_PARENT, buttonHeight)") &&
-                card.contains("maxLines = 1") &&
-                card.contains("TextUtils.TruncateAt.END"),
+            "重试发现应为无文字图标按钮",
+            card.contains("R.drawable.ic_refresh_cw") && card.contains("UiKit.iconButton("),
+        )
+        assertTrue(
+            "图标按钮固定方形、文字按钮占满剩余宽度",
+            card.contains("LayoutParams(buttonHeight, buttonHeight)") &&
+                card.contains("LayoutParams(0, buttonHeight, 1f)"),
+        )
+        assertTrue(
+            "文字动作按钮未限制单行",
+            card.contains("maxLines = 1") && card.contains("TextUtils.TruncateAt.END"),
         )
     }
 

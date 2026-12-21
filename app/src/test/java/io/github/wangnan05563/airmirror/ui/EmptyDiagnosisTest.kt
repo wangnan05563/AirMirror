@@ -12,7 +12,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** UX-01 空列表自救判决映射（设计 §6.1）：唯一映射、固定三动作、文案硬门、全组合不抛异常。 */
+/** UX-01 空列表自救判决映射（设计 §6.1）：唯一映射、固定两动作、文案硬门、全组合不抛异常。 */
 class EmptyDiagnosisTest {
 
     private val verdicts = listOf(
@@ -33,7 +33,6 @@ class EmptyDiagnosisTest {
 
     private val fixedActions = listOf(
         ErrorNotice.Action.RETRY_DISCOVERY,
-        ErrorNotice.Action.ENTER_CODE,
         ErrorNotice.Action.ENTER_IP,
     )
 
@@ -102,22 +101,23 @@ class EmptyDiagnosisTest {
     }
 
     @Test
-    fun `三条诊断动作恰为固定三按钮且顺序固定`() {
+    fun `诊断动作恰为固定两按钮且顺序固定`() {
         assertEquals(fixedActions, EmptyDiagnosis.ACTIONS)
-        for (cause in diagnosed) {
+        assertFalse("投屏码入口已移到顶部，这里不得重复给按钮", EmptyDiagnosis.ACTIONS.contains(ErrorNotice.Action.ENTER_CODE))
+        for (cause in diagnosed + ErrorNotice.Cause.NO_DISCOVERY) {
             assertEquals("$cause 动作口径漂移", fixedActions, ErrorNotice.noticeFor(cause).actions)
         }
     }
 
     @Test
-    fun `三条诊断首行两两不同`() {
+    fun `两条诊断首行两两不同`() {
         val headlines = diagnosed.map { ErrorNotice.noticeFor(it).headline }
         assertEquals("首行复用会造成误诊", headlines.size, headlines.toSet().size)
     }
 
     @Test
-    fun `三条诊断通过既有文案硬门`() {
-        for (cause in diagnosed) {
+    fun `两条诊断通过既有文案硬门`() {
+        for (cause in diagnosed + ErrorNotice.Cause.NO_DISCOVERY) {
             val notice = ErrorNotice.noticeFor(cause)
             assertTrue("$cause 首行超 18 字", notice.headline.length <= ErrorNotice.MAX_HEADLINE_CHARS)
             assertFalse("$cause 下一步重复首行", notice.nextStep.contains(notice.headline))

@@ -1,6 +1,7 @@
 package io.github.wangnan05563.airmirror.ui
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.drawable.GradientDrawable
 import android.view.KeyEvent
@@ -11,6 +12,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.graphics.drawable.DrawableCompat
+import com.google.android.material.button.MaterialButton
 import io.github.wangnan05563.airmirror.device.DeviceProbe
 import java.util.Collections
 import java.util.WeakHashMap
@@ -331,22 +333,24 @@ object TvFocus {
     private fun apply(view: View, animationsEnabled: Boolean, focusScale: Boolean) {
         if (!applied.add(view)) return
         view.isFocusable = true
-        // 手机端点一下不该留下遥控器焦点框；TV/盒子必须允许 touch mode 聚焦，
-        // 否则部分误报 touch mode 的设备（含 Robolectric）会让 requestFocus 直接落空。
-        view.isFocusableInTouchMode = isTvMode(view.context)
+        // 手机普通按钮不留在 touch mode 焦点框里；但 EditText 必须保留 touch-mode 聚焦，
+        // 否则手指点输入框不会获焦、也不会弹出输入法（Android 默认输入框为 true）。
+        view.isFocusableInTouchMode = if (view is EditText) true else isTvMode(view.context)
         val originalBackground = view.background
         // MaterialButton 的背景着色会盖在焦点描边层上，把 2dp 高对比环染成按钮底色；
         // 聚焦时先摘掉 tint，失焦再原样装回。
         val originalTint = view.backgroundTintList
         // 主按钮的文字色是深色（buttonPrimaryFg=background），而焦点态背景是深蓝半透明；
         // 若只换背景不换字色，TV 1080p 首焦点会出现“只剩两条青色描边”的隐形按钮。
-        // 焦点时统一用亮色文字，失焦恢复调用方原色。
+        // 焦点时统一用亮色文字/图标，失焦恢复调用方原色。
         val originalTextColors = (view as? TextView)?.textColors
+        val originalIconTint = (view as? MaterialButton)?.iconTint
         view.setOnFocusChangeListener { target, focused ->
             if (focused) {
                 target.backgroundTintList = null
                 target.background = outline(target.context)
                 (target as? TextView)?.setTextColor(Theme.TEXT_PRIMARY)
+                (target as? MaterialButton)?.iconTint = ColorStateList.valueOf(Theme.TEXT_PRIMARY)
             } else {
                 target.background = originalBackground
                 // MaterialButton 的 backgroundTintList setter 在换回原背景后可能来不及
@@ -356,6 +360,7 @@ object TvFocus {
                     DrawableCompat.setTintList(background, originalTint)
                 }
                 originalTextColors?.let { (target as? TextView)?.setTextColor(it) }
+                originalIconTint?.let { (target as? MaterialButton)?.iconTint = it }
             }
             relaxClipping(target, focused)
             val scale = if (focusScale) FocusPolicy.focusScale(animationsEnabled, focused) else 1f

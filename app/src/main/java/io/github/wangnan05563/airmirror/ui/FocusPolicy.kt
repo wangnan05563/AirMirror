@@ -35,8 +35,9 @@ object FocusPolicy {
 
     /**
      * 开局总是尝试给首个可点控件焦点：TV / 接遥控器的设备上，这是 D-pad 能起步的唯一入口。
-     * 纯触屏手机处于 touch mode，[TvFocus] 把 `isFocusableInTouchMode` 置为 false，
-     * `requestFocus()` 会自然失败，不会留下焦点框；所以这里**不能**只按 uiMode 判断——
+     * 纯触屏手机处于 touch mode，[TvFocus] 把普通按钮的 `isFocusableInTouchMode` 置为 false，
+     * `requestFocus()` 会自然失败，不会留下焦点框；输入框仍保留 true 以支持点击后弹输入法。
+     * 所以这里**不能**只按 uiMode 判断——
      * 杂牌盒子经常不报 `UI_MODE_TYPE_TELEVISION`，只判断它会让遥控器彻底失效。
      */
     fun shouldRequestInitialFocus(): Boolean = true

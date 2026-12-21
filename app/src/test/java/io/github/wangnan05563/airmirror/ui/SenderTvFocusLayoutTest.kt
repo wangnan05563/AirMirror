@@ -45,7 +45,9 @@ class SenderTvFocusLayoutTest {
 
         val title = findText(a.window.decorView, "投到其他设备")!!
         val entry = findText(a.window.decorView, "用码连接")!!
-        val direct = findText(a.window.decorView, "直接连接")!!
+        val direct = field(a, "addressConnectButton") as View
+        assertEquals("直接连接图标按钮无可见文字", "", (direct as android.widget.Button).text.toString())
+        assertEquals(A11yCopy.addressConnect(), direct.contentDescription.toString())
         assertInside(width, height, title, "标题")
         assertInside(width, height, entry, "用码连接")
         assertInside(width, height, direct, "直接连接")

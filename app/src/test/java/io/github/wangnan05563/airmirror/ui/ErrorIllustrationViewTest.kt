@@ -76,12 +76,15 @@ class ErrorIllustrationViewTest {
         val ui = File(projectRoot(), "app/src/main/java/io/github/wangnan05563/airmirror/ui")
         val illustration = File(ui, "ErrorIllustrationView.kt").readText()
         val card = File(ui, "ErrorStateCard.kt").readText()
+        // 插画本身仍必须是纯 Canvas 绘制；卡片可引用 VectorDrawable 图标（如 Lucide 刷新图标），
+        // 但不能出现任何位图 API 或位图资源。
+        assertFalse("插画不得引用 drawable 位图", illustration.contains("R.drawable"))
         for (source in listOf(illustration, card)) {
             assertFalse(source.contains("Bitmap"))
-            assertFalse(source.contains("R.drawable"))
             assertFalse(source.contains("setImageBitmap"))
             assertFalse(source.contains("BitmapFactory"))
         }
+        assertTrue("卡片图标必须走矢量图资源", card.contains("R.drawable.ic_refresh_cw"))
         assertTrue("装饰图必须走 A11y 统一出口", illustration.contains("A11y.decorative(this)"))
         assertTrue("线宽必须取焦点环同源令牌", illustration.contains("FocusPolicy.OUTLINE_DP"))
     }

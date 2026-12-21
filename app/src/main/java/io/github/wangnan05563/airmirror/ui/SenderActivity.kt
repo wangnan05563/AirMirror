@@ -118,6 +118,7 @@ class SenderActivity : Activity() {
     /** 当前正在投屏/待投屏的设备；首帧到达时才把它写成“上次成功设备”。 */
     private var castingTarget: Target? = null
     private lateinit var addressInput: EditText
+    private lateinit var addressConnectButton: Button
     private lateinit var pauseButton: MaterialButton
     private lateinit var stopButton: Button
     private lateinit var audioButton: MaterialButton
@@ -152,7 +153,7 @@ class SenderActivity : Activity() {
     private lateinit var controlBar: LinearLayout
     private lateinit var listScroller: ScrollView
     private var scanner: ProbeScanner? = null
-    /** UX-01 空列表自救卡：T06104 起由 [ErrorStateCard] 渲染三套插画、稳定错误码与固定三动作。 */
+    /** UX-01 空列表自救卡：T06104 起由 [ErrorStateCard] 渲染三套插画、稳定错误码与固定动作。 */
     private lateinit var diagnosisCard: ErrorStateCard
     private lateinit var diagnosisHeadline: TextView
     private lateinit var diagnosisNextStep: TextView
@@ -394,7 +395,15 @@ class SenderActivity : Activity() {
         }
 
         addressInput = makeInput("IP 地址或配对链接", InputType.TYPE_CLASS_TEXT)
-        val addressRow = rowWith(addressInput, "直接连接") { connectByAddress() }
+        // 2026-12-21 用户反馈：直接连接改为开源 Lucide 链接图标按钮，无可见文字。
+        addressConnectButton = UiKit.iconButton(
+            this,
+            iconRes = R.drawable.ic_link,
+            label = "直接连接",
+            description = A11yCopy.addressConnect(),
+            kind = UiKit.Kind.Primary,
+        )
+        val addressRow = rowWith(addressInput, addressConnectButton) { connectByAddress() }
         val tagline = TextView(this).apply {
             text = "局域网直连 · 无广告 · 不经服务器"
             textSize = FocusPolicy.bodySp(isTv)
@@ -643,28 +652,40 @@ class SenderActivity : Activity() {
 
     /** T06105 入口面板：扫码默认，投屏码作为扫描失败/无相机时的回退。 */
     private fun buildEntryPanel() {
-        scanButton = UiKit.button(this, kind = UiKit.Kind.Primary).apply {
-            text = "扫码连接"
+        // 2026-12-21 用户反馈：扫码连接/改用投屏码改为开源 Lucide 图标按钮，无可见文字。
+        scanButton = UiKit.iconButton(
+            this,
+            iconRes = R.drawable.ic_qr_code,
+            label = "扫码连接",
+            description = A11yCopy.scanStart(),
+            kind = UiKit.Kind.Primary,
+        ).apply {
             setOnClickListener { startQrScan() }
-            A11y.describe(this, A11yCopy.scanStart())
         }
-        scanToCodeButton = UiKit.button(this).apply {
-            text = "改用投屏码"
+        scanToCodeButton = UiKit.iconButton(
+            this,
+            iconRes = R.drawable.ic_hash,
+            label = "改用投屏码",
+            description = A11yCopy.scanToCode(),
+        ).apply {
             setOnClickListener { switchToCode("") }
-            A11y.describe(this, A11yCopy.scanToCode())
         }
+        val actionSize = Theme.dp(this, if (isTv) 56 else UiKit.TOUCH_TARGET_DP)
         scanRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(scanButton, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(scanButton, LinearLayout.LayoutParams(actionSize, actionSize))
             addView(
                 scanToCodeButton,
-                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                LinearLayout.LayoutParams(actionSize, actionSize).apply {
                     leftMargin = Theme.dp(this@SenderActivity, Theme.SPACE_SM_DP)
                 },
             )
         }
-        codeRow = rowWith(codeInput, "用码连接") { connectByCode() }
+        codeRow = rowWith(codeInput, UiKit.button(this, kind = UiKit.Kind.Primary).apply {
+            text = "用码连接"
+            A11y.describe(this, A11yCopy.codeConnect())
+        }) { connectByCode() }
         entryNote = TextView(this).apply {
             textSize = FocusPolicy.bodySp(isTv)
             setTextColor(Theme.TEXT_SECONDARY)
@@ -805,18 +826,15 @@ class SenderActivity : Activity() {
     }
 
 
-    private fun rowWith(input: EditText, action: String, onClick: () -> Unit) = LinearLayout(this).apply {
+    private fun rowWith(input: EditText, button: Button, onClick: () -> Unit) = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         addView(input, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        addView(UiKit.button(this@SenderActivity, kind = UiKit.Kind.Primary).apply {
-            text = action
-            A11y.describe(this, if (action == "用码连接") A11yCopy.codeConnect() else A11yCopy.addressConnect())
-            setOnClickListener { onClick() }
-        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-            // 输入框与按钮之间留 8dp，贴在一起时点错率明显变高
+        // 输入框与按钮之间留 8dp，贴在一起时点错率明显变高
+        addView(button, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             leftMargin = Theme.dp(this@SenderActivity, Theme.SPACE_SM_DP)
         })
+        button.setOnClickListener { onClick() }
     }
 
     private fun matchWidth() = LinearLayout.LayoutParams(
@@ -834,15 +852,17 @@ class SenderActivity : Activity() {
                 // 整段回主线程，不能只把 renderList 包起来——否则 report 会在网络线程里
                 // 改 LinkedHashMap，和主线程的 rows()/markConnected() 撞出丢条目或并发异常。
                 runOnUiThread {
-                    scanner?.noteMulticastHit()
+                    if (isFinishing || isDestroyed) return@runOnUiThread
                     // mDNS 的 TXT 记录在部分系统上拿不到，服务名只是展示名；解析出的地址落在本机
-                    // 那就是同机双端回环，直接跳过——这一条不依赖 TXT 是否可用
-                    if (service.host !in selfAddresses) {
-                        // 用指纹而不是服务名入表：同一台接收端还会从 UDP 探测那条路报一次，
-                        // 两条路用同一个身份才能合并成一条，也才能被 selfFingerprint 挡掉
-                        devices.report(service.fingerprint, service.name, PROTOCOL, "${service.host}:${service.port}")
-                        renderList()
-                    }
+                    // 或指纹就是本机时视为同机双端回环，直接跳过——必须先于 noteMulticastHit，
+                    // 否则会把本机回环当成「组播发现成功」，列表空着却判 Found，几秒后把诊断卡藏掉。
+                    if (service.host in selfAddresses) return@runOnUiThread
+                    if (service.fingerprint == devices.selfFingerprint) return@runOnUiThread
+                    scanner?.noteMulticastHit()
+                    // 用指纹而不是服务名入表：同一台接收端还会从 UDP 探测那条路报一次，
+                    // 两条路用同一个身份才能合并成一条，也才能被 selfFingerprint 挡掉
+                    devices.report(service.fingerprint, service.name, PROTOCOL, "${service.host}:${service.port}")
+                    renderList()
                 }
             },
             onLost = { fingerprint ->
@@ -864,15 +884,22 @@ class SenderActivity : Activity() {
             override fun onDevice(fingerprint: String, name: String, host: String, port: Int, protocols: List<String>) {
                 // DeviceRegistry 不是线程安全的，一律回主线程再改列表
                 runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
                     val address = "$host:$port"
                     for (protocol in protocols.ifEmpty { listOf(PROTOCOL) }) {
                         devices.report(fingerprint, name, protocol, address)
                     }
+                    // 命中后立即重绘：不能等 4.5 秒 autoSettle，否则空态诊断卡会多挂几秒。
+                    renderList()
                 }
             }
 
             override fun onLost(fingerprint: String) {
-                runOnUiThread { devices.markLost(fingerprint) }
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    devices.markLost(fingerprint)
+                    renderList()
+                }
             }
 
             override fun onNotice(text: String) {
@@ -889,6 +916,7 @@ class SenderActivity : Activity() {
             recent = RecentTargets.decode(store.recentTargets()),
             interfaces = { ProbeResponder.localInterfaces() },
             senderName = "AirMirror",
+            selfFingerprint = store.deviceId(),
         ).also { it.start() }
     }
 
@@ -902,7 +930,9 @@ class SenderActivity : Activity() {
             this,
             onFound = { device ->
                 runOnUiThread {
-                    if (!isFinishing && !isDestroyed && device.host !in selfAddresses) {
+                    if (!isFinishing && !isDestroyed && device.host !in selfAddresses &&
+                        device.fingerprint != devices.selfFingerprint
+                    ) {
                         scanner?.noteMulticastHit()
                         devices.report(device.fingerprint, device.name, device.protocol, "${device.host}:${device.port}")
                         renderList()
@@ -1249,10 +1279,10 @@ class SenderActivity : Activity() {
         if (showNetworkProblem(checkEmptyNetwork(verdict, registry))) return
         val cause = EmptyDiagnosis.of(verdict, registry)
         if (cause == null) {
-            renderNoCause(verdict, registry)
+            renderNoCause(registry)
             return
         }
-        // 三套插画、稳定错误码、原因/下一步、主次兜底三动作都由 ErrorStateCard 统一渲染。
+        // 三套插画、稳定错误码、原因/下一步与固定动作都由 ErrorStateCard 统一渲染。
         bindDiagnosis(cause)
     }
 
@@ -1280,13 +1310,10 @@ class SenderActivity : Activity() {
         else -> false
     }
 
-    private fun renderNoCause(verdict: DiscoveryLadder.Verdict, registry: DeviceRegistry.EmptyReason) {
-        val searchingEmpty = verdict is DiscoveryLadder.Verdict.Nothing &&
-            verdict.reason == DiscoveryLadder.Empty.SEARCHING &&
-            registry == DeviceRegistry.EmptyReason.NONE_FOUND &&
-            list.childCount == 0
-        if (searchingEmpty) {
-            // T06104：搜索窗口未结束但一台都没出现，显式给无设备空态；三动作保持 EmptyDiagnosis 固定顺序。
+    private fun renderNoCause(registry: DeviceRegistry.EmptyReason) {
+        // 空列表永远不能只剩空白：搜索中、以及 Found 但注册表无卡片（例如本机回环/脏地址被过滤）时，
+        // 都必须落回带「重试发现」的诊断卡，保证视图不会几秒后消失且随时能再次触发。
+        if (list.childCount == 0) {
             bindDiagnosis(ErrorNotice.Cause.NO_DISCOVERY)
             return
         }
@@ -1302,7 +1329,7 @@ class SenderActivity : Activity() {
         hint.visibility = View.GONE
     }
 
-    /** 链路判决自带动作时用它，避免把网络模块建议的三动作再覆盖成默认三动作。 */
+    /** 链路判决自带动作时用它，避免把网络模块建议的动作再覆盖成默认动作。 */
     private fun bindDiagnosisWith(cause: ErrorNotice.Cause, actions: List<ErrorNotice.Action>) {
         diagnosisCard.bind(cause, actions)
         diagnosisCard.visibility = View.VISIBLE
@@ -1312,7 +1339,7 @@ class SenderActivity : Activity() {
 
     /**
      * UX-01 空列表自救卡（设计 §4）：T06104 起交给 [ErrorStateCard]，
-     * 保持固定三动作、就地生效、48dp 触控高度；页面只负责把动作接到输入框/搜索器。
+     * 保持固定动作、就地生效、48dp 触控高度；页面只负责把动作接到输入框/搜索器。
      */
     private fun buildDiagnosisCard(): ErrorStateCard = ErrorStateCard(this).apply {
         visibility = View.GONE
@@ -1386,7 +1413,7 @@ class SenderActivity : Activity() {
         status.setTextColor(StatusColors.textOf(state))
     }
 
-    /** UX-01 三动作就地生效（设计 §3.3）：不跳页、不清空已输入内容、不自动提交。 */
+    /** UX-01 诊断动作就地生效（设计 §3.3）：不跳页、不清空已输入内容、不自动提交。 */
     private fun onDiagnosisAction(action: ErrorNotice.Action) {
         when (action) {
             ErrorNotice.Action.RETRY_DISCOVERY -> {
@@ -2150,9 +2177,20 @@ class SenderActivity : Activity() {
         UpdateNotifier.cancel(this)
     }
 
+    @Volatile
+    private var localPrefix: String? = null
+    private var localPrefixAt = 0L
+    private var localPrefixChecked = false
+
     private fun sameSubnet(address: String): Boolean {
-        val local = localIpv4() ?: return false
-        return address.substringBefore(':').substringBeforeLast('.') == local.substringBeforeLast('.')
+        val now = SystemClock.elapsedRealtime()
+        if (!localPrefixChecked || now < localPrefixAt || now - localPrefixAt >= LOCAL_SUBNET_TTL_MS) {
+            localPrefix = localIpv4()?.substringBeforeLast('.')
+            localPrefixAt = now
+            localPrefixChecked = true
+        }
+        val local = localPrefix ?: return false
+        return address.substringBefore(':').substringBeforeLast('.') == local
     }
 
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
@@ -2194,6 +2232,9 @@ class SenderActivity : Activity() {
         private const val PIN_LENGTH = 4
         private const val DEFAULT_PORT = 41523
         private const val POLL_MS = 800L
+
+        /** 本机网段缓存：同网段排序与多协议回调很密集，不能每次都枚举网卡。 */
+        private const val LOCAL_SUBNET_TTL_MS = 10_000L
         const val EXTRA_TARGET_HOST = "io.github.wangnan05563.airmirror.TARGET_HOST"
         const val EXTRA_TARGET_PORT = "io.github.wangnan05563.airmirror.TARGET_PORT"
         const val EXTRA_TARGET_CREDENTIAL = "io.github.wangnan05563.airmirror.TARGET_CREDENTIAL"

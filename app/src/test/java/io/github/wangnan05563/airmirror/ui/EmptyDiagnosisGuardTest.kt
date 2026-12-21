@@ -6,7 +6,7 @@ import org.junit.Test
 import java.io.File
 
 /**
- * UX-01 源码守卫：空态诊断卡必须由固定三动作驱动、就地生效、不引扫码。
+ * UX-01 源码守卫：空态诊断卡必须由固定动作驱动、就地生效、不引扫码。
  * 与 [EmptyDiagnosisTest]（纯逻辑）互补：这里锁「判决真的接进了界面渲染」，
  * 防止只留一个没被调用的映射函数（设计 §07「点击动作就地进入对应输入态，不跳新页面」）。
  */
@@ -23,21 +23,24 @@ class EmptyDiagnosisGuardTest {
     }
 
     private fun sender(): String =
-        File(projectRoot(), "app/src/main/java/io/github/wangnan05563/airmirror/ui/SenderActivity.kt").readText()
+        File(projectRoot(), "app/src/main/java/io/github/wangnan05563/airmirror/ui/SenderActivity.kt")
+            .readText().replace("\r\n", "\n")
 
     private fun card(): String =
-        File(projectRoot(), "app/src/main/java/io/github/wangnan05563/airmirror/ui/ErrorStateCard.kt").readText()
+        File(projectRoot(), "app/src/main/java/io/github/wangnan05563/airmirror/ui/ErrorStateCard.kt")
+            .readText().replace("\r\n", "\n")
 
     @Test
-    fun `诊断卡由固定三动作循环渲染`() {
+    fun `诊断卡由固定动作循环渲染`() {
         val c = card()
         assertTrue(
             "按钮要遍历 EmptyDiagnosis.ACTIONS",
             c.contains("actions.forEachIndexed { index, action ->"),
         )
         assertTrue("默认动作集走统一出口", c.contains("actions: List<ErrorNotice.Action> = EmptyDiagnosis.ACTIONS"))
-        assertTrue("按钮文案走统一出口", c.contains("text = ErrorNotice.actionLabel(action)"))
+        assertTrue("文字按钮文案走统一出口", c.contains("text = ErrorNotice.actionLabel(action)"))
         assertTrue("按钮触控高度 ≥48dp", c.contains("minimumHeight = buttonHeight"))
+        assertTrue("重试发现必须是开源图标按钮", c.contains("R.drawable.ic_refresh_cw") && c.contains("UiKit.iconButton("))
     }
 
     @Test
@@ -49,13 +52,17 @@ class EmptyDiagnosisGuardTest {
         assertTrue("无诊断要隐藏", s.contains("diagnosisCard.visibility = View.GONE"))
         assertTrue("诊断原因交给组件统一绑定", s.contains("diagnosisCard.bind(cause, EmptyDiagnosis.ACTIONS)"))
         assertTrue(
-            "搜索中 0 台也要给无设备入口",
-            s.contains("bindDiagnosis(ErrorNotice.Cause.NO_DISCOVERY)"),
+            "空列表必须有兜底诊断卡（不能因为判决 Found 或注册表不一致把重试入口藏掉）",
+            s.contains("if (list.childCount == 0) {\n            bindDiagnosis(ErrorNotice.Cause.NO_DISCOVERY)"),
         )
+        val nsd = s.substringAfter("browser = ServiceBrowser(").substringBefore("onLost = {")
+        val selfFilter = nsd.indexOf("service.host in selfAddresses")
+        val noteHit = nsd.indexOf("scanner?.noteMulticastHit()")
+        assertTrue("NSD 自发现必须先过滤再记命中（否则列表空着判 Found，诊断卡几秒后消失）", selfFilter in 0 until noteHit)
     }
 
     @Test
-    fun `三动作就地生效不跳页`() {
+    fun `固定动作就地生效不跳页`() {
         val s = sender()
         assertTrue("重试发现重起搜索窗口", s.contains("scanner?.begin()"))
         assertTrue("用投屏码连接切到投屏码入口", s.contains("ErrorNotice.Action.ENTER_CODE -> {"))

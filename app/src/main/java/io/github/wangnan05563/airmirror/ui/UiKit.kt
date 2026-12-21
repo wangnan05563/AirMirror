@@ -81,7 +81,7 @@ object UiKit {
 
     /**
      * T08742：仅图标按钮。可见文字为空，但长按提示与读屏描述必须完整。
-     * 触控区域不小于 48dp，图标 24dp；图标颜色默认跟随按钮文字色。
+     * 触控区域不小于 48dp，图标 24dp；图标颜色默认跟随按钮文字色，并保留禁用/聚焦态。
      */
     fun iconButton(
         context: Context,
@@ -100,22 +100,24 @@ object UiKit {
             setPadding(0, 0, 0, 0)
             minWidth = px(TOUCH_TARGET_DP)
             minimumWidth = px(TOUCH_TARGET_DP)
-            // 显式 tint 也要带禁用/聚焦状态；不传 tint 时完全不动 iconTint，
-            // 交给 MaterialButton 保留主题自带的状态 ColorStateList（旧代码传 null 会把禁用态冲掉）。
-            if (tint != null) {
-                iconTint = ColorStateList(
-                    arrayOf(
-                        intArrayOf(-android.R.attr.state_enabled),
-                        intArrayOf(android.R.attr.state_focused),
-                        intArrayOf(),
-                    ),
-                    intArrayOf(
-                        Color.argb(0x66, Color.red(tint), Color.green(tint), Color.blue(tint)),
-                        androidx.core.graphics.ColorUtils.blendARGB(tint, Color.WHITE, 0.24f),
-                        tint,
-                    ),
-                )
+            // 不传 tint 时按按钮类型取对应的前景色，避免主按钮图标落回主题默认色而与底色撞色。
+            val resolvedTint = tint ?: when (kind) {
+                Kind.Primary -> Theme.component.buttonPrimaryFg
+                Kind.Secondary -> Theme.component.buttonSecondaryFg
+                Kind.Ghost -> Theme.component.buttonGhostFg
             }
+            iconTint = ColorStateList(
+                arrayOf(
+                    intArrayOf(-android.R.attr.state_enabled),
+                    intArrayOf(android.R.attr.state_focused),
+                    intArrayOf(),
+                ),
+                intArrayOf(
+                    Color.argb(0x66, Color.red(resolvedTint), Color.green(resolvedTint), Color.blue(resolvedTint)),
+                    androidx.core.graphics.ColorUtils.blendARGB(resolvedTint, Color.WHITE, 0.24f),
+                    resolvedTint,
+                ),
+            )
             TooltipCompat.setTooltipText(this, label)
             A11y.describe(this, description)
         }

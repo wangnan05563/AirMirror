@@ -13,10 +13,12 @@ import io.github.wangnan05563.airmirror.net.DiscoveryLadder
  */
 object EmptyDiagnosis {
 
-    /** 诊断态固定三动作，顺序固定（设计 §3.3）：重试发现 / 用投屏码连接 / 手动输 IP。 */
+    /**
+     * 诊断态固定两动作，顺序固定（2026-12-21 用户反馈：诊断卡内「用投屏码连接」与顶部
+     * 入口区的「改用投屏码」重复，去掉前者，保留「重试发现 / 手动输 IP」）。
+     */
     val ACTIONS: List<ErrorNotice.Action> = listOf(
         ErrorNotice.Action.RETRY_DISCOVERY,
-        ErrorNotice.Action.ENTER_CODE,
         ErrorNotice.Action.ENTER_IP,
     )
 

@@ -87,6 +87,12 @@ class CompactPagesRenderTest {
         return null
     }
 
+    private fun findByDescription(root: View, target: String): View? {
+        if (root.contentDescription?.toString() == target) return root
+        if (root is ViewGroup) for (i in 0 until root.childCount) findByDescription(root.getChildAt(i), target)?.let { return it }
+        return null
+    }
+
     private fun assertInsideScreen(name: String, v: View) {
         val loc = IntArray(2)
         v.getLocationOnScreen(loc)
@@ -116,8 +122,12 @@ class CompactPagesRenderTest {
         (field(a, "diagnosisNextStep") as TextView).text = "先允许互访，或用投屏码连接"
         card.visibility = View.VISIBLE
         capture(a, "02-sender-diagnosis")
-        val entry = findText(a.window.decorView, "用投屏码连接")!!
-        assertInsideScreen("发送端-用投屏码连接", entry)
+        val entry = findText(a.window.decorView, "手动输 IP")!!
+        val retry = findByDescription(a.window.decorView, A11yCopy.diagnosisRetry())!!
+        assertInsideScreen("发送端-手动输 IP", entry)
+        assertInsideScreen("发送端-重试发现图标", retry)
+        assertEquals("重试发现为无文字图标按钮", "", (retry as Button).text.toString())
+        assertEquals("卡内不再重复投屏码按钮", null, findText(a.window.decorView, "用投屏码连接"))
     }
 
     @Test

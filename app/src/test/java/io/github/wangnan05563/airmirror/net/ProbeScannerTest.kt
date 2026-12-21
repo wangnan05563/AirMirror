@@ -36,7 +36,11 @@ class ProbeScannerTest {
 
     private inner class Rig(val transport: FakeTransport = FakeTransport(), val sink: FakeSink = FakeSink()) {
         lateinit var scanner: ProbeScanner
-        fun build(recent: RecentTargets = RecentTargets(), interfaces: () -> List<BroadcastTargets.Interface> = { local }): Rig {
+        fun build(
+            recent: RecentTargets = RecentTargets(),
+            interfaces: () -> List<BroadcastTargets.Interface> = { local },
+            selfFingerprint: String = "",
+        ): Rig {
             scanner = ProbeScanner(
                 transport = transport,
                 sink = sink,
@@ -45,6 +49,7 @@ class ProbeScannerTest {
                 clock = { t0 },
                 token = { "tok123" },
                 senderName = "测试手机",
+                selfFingerprint = selfFingerprint,
             )
             return this
         }
@@ -139,6 +144,20 @@ class ProbeScannerTest {
         rig.scanner.poll(t0)
         rig.scanner.poll(t0 + DiscoveryLadder.DEFAULT_ROUND * DiscoveryLadder.DEFAULT_ROUNDS)
         assertEquals(DiscoveryLadder.TEXT_DUAL_BAND, rig.sink.notices.last())
+    }
+
+    @Test
+    fun `本机回环应答不计命中也不上报设备`() {
+        val rig = Rig().build(selfFingerprint = "self-phone")
+        rig.scanner.begin(t0)
+        rig.transport.inbox.add(
+            ProbeDatagram(ProbeProtocol.hello("self-phone", "本机接收端", 41523, listOf("AMRC")), "192.168.1.23", 41525),
+        )
+        rig.scanner.poll(t0)
+        assertTrue("本机指纹不能进设备列表", rig.sink.found.isEmpty())
+        assertTrue("本机回环不能算发现命中", rig.scanner.verdict() is DiscoveryLadder.Verdict.Nothing)
+        rig.scanner.poll(t0 + DiscoveryLadder.DEFAULT_ROUND * DiscoveryLadder.DEFAULT_ROUNDS)
+        assertEquals("忽略本机回环后仍按三轮全空给 AP 隔离原因", DiscoveryLadder.TEXT_AP_ISOLATED, rig.sink.notices.last())
     }
 
     @Test

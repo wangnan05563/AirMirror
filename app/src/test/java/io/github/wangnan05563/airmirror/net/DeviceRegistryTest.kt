@@ -86,6 +86,24 @@ class DeviceRegistryTest {
     }
 
     @Test
+    fun sameSubnetIsEvaluatedOncePerOnlineRow() {
+        var calls = 0
+        val subject = DeviceRegistry(
+            now = { clock },
+            sameSubnet = { address ->
+                calls++
+                address.startsWith("192.168.7.")
+            },
+        )
+        repeat(5) { index ->
+            subject.report("dev-$index", "电视$index", "AMRC", "192.168.7.${10 + index}")
+        }
+        calls = 0
+        assertEquals(5, subject.rows().size)
+        assertEquals("每行只应查询一次同网段，不能随排序比较次数放大", 5, calls)
+    }
+
+    @Test
     fun emptyListDistinguishesNothingFoundFromAllOffline() {
         val subject = registry()
         assertEquals(DeviceRegistry.EmptyReason.NONE_FOUND, subject.emptyReason())

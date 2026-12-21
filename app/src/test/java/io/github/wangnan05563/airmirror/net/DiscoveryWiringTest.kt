@@ -69,7 +69,7 @@ class DiscoveryWiringTest {
         assertTrue(sender.contains("RecentTargets.decode(store.recentTargets())"))
         assertTrue("空列表要用结构化降级判决", sender.contains("EmptyDiagnosis.of("))
         assertTrue("空态诊断要消费发现判决", sender.contains("scanner?.verdict()"))
-        assertTrue("空态三动作要就地生效", sender.contains("onDiagnosisAction("))
+        assertTrue("空态诊断动作要就地生效", sender.contains("onDiagnosisAction("))
         assertTrue("连接过要落盘直连缓存", sender.contains("saveRecentTargets(it.snapshot())"))
         assertTrue("离开页面要停扫描器", sender.contains("it.stop()"))
         assertTrue(source("DeviceStore.kt").contains("fun recentTargets()"))
