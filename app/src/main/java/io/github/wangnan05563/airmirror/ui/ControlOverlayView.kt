@@ -484,6 +484,7 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
         fineEnabled = enabled && fine
         styleTool(virtualMouseButton, virtualMouseEnabled)
         A11y.describe(virtualMouseButton, ControlUiCopy.virtualMouseDescription(virtualMouseEnabled))
+        syncHintCardText()
         fineButton.visibility = if (virtualMouseEnabled && state.phase == ControlUiPhase.ACTIVE) View.VISIBLE else View.GONE
         styleTool(fineButton, fineEnabled)
         A11y.describe(fineButton, ControlUiCopy.fineDescription(fineEnabled))
@@ -501,8 +502,17 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
 
     fun showGestureHint(durationMs: Long = 0L) {
         handler.removeCallbacks(hideHint)
+        syncHintCardText()
         hintCard.visibility = View.VISIBLE
         if (durationMs > 0L) handler.postDelayed(hideHint, durationMs)
+    }
+
+    private fun syncHintCardText() {
+        hintCard.text = if (virtualMouseEnabled) {
+            ControlUiCopy.virtualMouseHint()
+        } else {
+            ControlUiCopy.gestureHint()
+        }
     }
 
     fun hide() {

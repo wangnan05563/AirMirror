@@ -101,12 +101,13 @@ object ControlUiCopy {
     fun fineLabel(): String = "精细"
 
     fun virtualMouseDescription(enabled: Boolean): String =
-        if (enabled) "虚拟鼠标已开启，点按关闭并恢复触摸控制" else "开启虚拟鼠标，用相对移动精细定位"
+        if (enabled) "虚拟鼠标已开启，任意位置拖动移动指针，点按关闭并恢复触摸控制"
+        else "开启虚拟鼠标，全屏任意位置拖动，用相对移动精细定位"
 
     fun fineDescription(enabled: Boolean): String =
         if (enabled) "精细模式已开启，点按恢复标准灵敏度" else "开启精细模式，指针移动更慢，便于点小目标"
 
-    fun virtualMouseHint(): String = "虚拟鼠标：拖动移动指针，单击左键、长按右键；也可用右下鼠标条左键、滚轮、右键"
+    fun virtualMouseHint(): String = "虚拟鼠标：在屏幕任意位置拖动移动指针（不遮挡画面），单击左键、长按右键；双指上下滚动，也可用右下鼠标条"
 
     fun virtualMouseAnnouncement(enabled: Boolean): String =
         if (enabled) "虚拟鼠标已开启" else "已恢复触摸控制"

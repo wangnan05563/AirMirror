@@ -310,6 +310,22 @@ class ControlOverlayUiTest {
     }
 
     @Test
+    fun `gesture hint follows virtual mouse touchpad mode`() {
+        val overlay = layout(ControlUiState(ControlUiPhase.ACTIVE))
+
+        overlay.showGestureHint()
+        assertEquals(ControlUiCopy.gestureHint(), overlay.hintCardView.text.toString())
+
+        overlay.setVirtualMouseState(true, false)
+        overlay.showGestureHint()
+        assertEquals(ControlUiCopy.virtualMouseHint(), overlay.hintCardView.text.toString())
+
+        overlay.setVirtualMouseState(false, false)
+        overlay.showGestureHint()
+        assertEquals(ControlUiCopy.gestureHint(), overlay.hintCardView.text.toString())
+    }
+
+    @Test
     fun `exit hides toolbar but keeps control and restore chip`() {
         val overlay = layout(ControlUiState(ControlUiPhase.ACTIVE))
         overlay.shortcutAction.performClick()

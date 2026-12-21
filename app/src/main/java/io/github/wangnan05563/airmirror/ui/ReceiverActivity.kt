@@ -2947,21 +2947,16 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     /**
      * 虚拟鼠标触摸：单指相对移动指针，双指交给控制器做滚动。
      * 这里不再转成绝对坐标，避免手指落点直接跳光标。
+     *
+     * 触摸板模式：整个页面都是有效拖动区，不校验落点是否在被控画面矩形内。
+     * 竖屏时画面上下有大片留白，用户可以在空白处拖动而不遮挡画面；指针按相对位移
+     * 移动，落点本身不会触发 PC 光标跳变，所以无需“点对点”点到画面里的目标。
      */
     private fun handleA2PVirtualTouch(event: MotionEvent): Boolean {
         val width = surfaceView.width
         val height = surfaceView.height
         if (width <= 0 || height <= 0) return true
         val action = event.actionMasked
-        val down = surfaceLocalPoint(
-            event.x + longPressCatcher.left,
-            event.y + longPressCatcher.top,
-        )
-        val downInside = down.x in 0f..width.toFloat() && down.y in 0f..height.toFloat()
-        if (action == MotionEvent.ACTION_DOWN && !downInside) {
-            showCornerHint("点在画面内容区才能移动指针")
-            return true
-        }
         val pointers = (0 until event.pointerCount).map { index ->
             val local = surfaceLocalPoint(
                 event.getX(index) + longPressCatcher.left,
