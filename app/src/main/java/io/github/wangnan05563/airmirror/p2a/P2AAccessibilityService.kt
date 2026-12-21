@@ -58,8 +58,13 @@ object P2AControlInbox {
     @Volatile
     var controller: ((ByteArray) -> String)? = null
 
-    fun receive(payload: ByteArray): String =
-        controller?.invoke(payload) ?: ControlErrorCode.ACCESSIBILITY_REVOKED.wire
+    /**
+     * 所有 P2A CONTROL 的生产入口都先经过明文门禁（FR-08 / AC-26）：
+     * 非安全会话在进入 controller/router 前直接拒绝，确保无法创建授权或调用注入层。
+     */
+    fun receive(payload: ByteArray, secure: Boolean = true): String =
+        if (!secure) ControlErrorCode.INSECURE_SESSION.wire
+        else controller?.invoke(payload) ?: ControlErrorCode.ACCESSIBILITY_REVOKED.wire
 
     fun send(payload: ByteArray) {
         sender?.invoke(payload)

@@ -1168,8 +1168,9 @@ class CaptureService : Service() {
                 .onFailure { Log.w(TAG, "p2a decode failed: ${it.javaClass.simpleName} ${Redactor.throwable(it)}") }
                 .getOrNull()
             if (control != null && control.direction == ControlPacketCodec.Direction.P2A) {
-                val error = P2AControlInbox.receive(frame.payload)
-                Log.i(TAG, "p2a control op=${control.op} error=${error.ifEmpty { "none" }}")
+                val secure = connection?.secure == true
+                val error = P2AControlInbox.receive(frame.payload, secure)
+                Log.i(TAG, "p2a control op=${control.op} secure=$secure error=${error.ifEmpty { "none" }}")
                 if (error.isNotEmpty() && control.op == ControlPacketCodec.OP_REQUEST) {
                     // 无障碍未连接/被撤销时必须立刻回拒绝，不能让 PC 等 35 秒超时
                     val payload = runCatching {

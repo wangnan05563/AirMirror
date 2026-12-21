@@ -880,7 +880,7 @@ class ReceiverSession(
                         onAudioData(frame, hello, stats)
                     }
                 Protocol.Type.PING -> conn.send(Protocol.Frame(Protocol.Type.PONG, payload = frame.payload))
-                Protocol.Type.CONTROL -> onControl(frame, hello)
+                Protocol.Type.CONTROL -> onControl(frame, hello, conn.secure)
                 Protocol.Type.FILE -> fileTransfer?.onPayload(frame.payload)
                 Protocol.Type.TEXT -> onTextFrame(frame)
                 Protocol.Type.BYE -> return true
@@ -1163,11 +1163,11 @@ class ReceiverSession(
     }
 
     /** 对端控制帧：暂停/恢复/接管答复/声音开关。 */
-    private fun onControl(frame: Protocol.Frame, hello: Handshake.Hello) {
+    private fun onControl(frame: Protocol.Frame, hello: Handshake.Hello, secure: Boolean) {
         // P2A 控制是独立 CONTROL op 族；先按严格编解码分流，旧 pause/resume 仍走 SessionControl。
         val controlPacket = runCatching { ControlPacketCodec.decode(frame.payload) }.getOrNull()
         if (controlPacket != null && controlPacket.direction == ControlPacketCodec.Direction.P2A) {
-            val error = P2AControlInbox.receive(frame.payload)
+            val error = P2AControlInbox.receive(frame.payload, secure)
             if (error.isNotEmpty()) Log.w(TAG, "p2a control rejected: $error")
             return
         }
