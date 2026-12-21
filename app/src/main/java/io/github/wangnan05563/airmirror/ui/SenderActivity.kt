@@ -652,7 +652,7 @@ class SenderActivity : Activity() {
 
     /** T06105 入口面板：扫码默认，投屏码作为扫描失败/无相机时的回退。 */
     private fun buildEntryPanel() {
-        // 2026-12-21 用户反馈：扫码连接/改用投屏码改为开源 Lucide 图标按钮，无可见文字。
+        // 2026-12-21 用户反馈：扫码连接/改用投屏码改为图标按钮，无可见文字；扫码连接图标 2026-12-22 按用户参考图重绘。
         scanButton = UiKit.iconButton(
             this,
             iconRes = R.drawable.ic_qr_code,
