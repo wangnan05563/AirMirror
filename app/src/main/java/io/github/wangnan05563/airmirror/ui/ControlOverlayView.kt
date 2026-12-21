@@ -86,7 +86,14 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
     private var bottomInset = 0
     private var topInset = 0
     private var toolbarHidden = false
+    /** 按钮反馈开关：由 ReceiverActivity 按设置项同步，快捷面板/工具栏/鼠标条共用同一份。 */
+    internal val buttonFeedback = ButtonFeedback()
     private val hideHint = Runnable { hintCard.visibility = View.GONE }
+
+    fun setButtonFeedback(hapticEnabled: Boolean, soundEnabled: Boolean) {
+        buttonFeedback.hapticEnabled = hapticEnabled
+        buttonFeedback.soundEnabled = soundEnabled
+    }
 
     init {
         visibility = View.GONE
@@ -197,7 +204,7 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
         bottomBar.addView(hintButton, toolLayout())
         bottomBar.addView(exitButton, toolLayout())
 
-        mouseBar = RemoteMouseBar(context).apply {
+        mouseBar = RemoteMouseBar(context, buttonFeedback).apply {
             visibility = View.GONE
             onButtonDown = { onMouseButtonDown?.invoke(it) }
             onButtonMove = { button, dx, dy -> onMouseButtonMove?.invoke(button, dx, dy) }
@@ -253,6 +260,10 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
             setPadding(dp(12), dp(8), dp(12), dp(8))
             background = rounded(Theme.SCRIM_STRONG, Theme.RADIUS_DIALOG_DP)
             A11y.describe(this, ControlUiCopy.showToolbarDescription())
+            setOnTouchListener { view, event ->
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) buttonFeedback.onPress(view)
+                false
+            }
             setOnClickListener {
                 setToolbarHidden(false)
                 onRestore?.invoke()
@@ -270,7 +281,7 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
         addView(restoreChip, restoreChipParams)
 
         // 快捷面板独立悬浮在右上角，头部内嵌「正在控制电脑」提示与停止按钮。
-        shortcutPanel = ShortcutPanelView(context).apply {
+        shortcutPanel = ShortcutPanelView(context, buttonFeedback).apply {
             visibility = View.GONE
             onShortcut = { this@ControlOverlayView.onShortcut?.invoke(it) }
             onClose = { setShortcutPanelOpen(false) }
@@ -575,6 +586,7 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
                 MotionEvent.ACTION_DOWN -> {
                     view.animate().cancel()
                     view.animate().scaleX(0.93f).scaleY(0.93f).setDuration(55L).start()
+                    buttonFeedback.onPress(view)
                 }
 
                 MotionEvent.ACTION_UP,

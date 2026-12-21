@@ -68,12 +68,14 @@ class AccessibilityManifestTest {
      * T08745 再 +1（47→48）：A2P 控制中「重新显示控制工具栏」行，承接 X 只隐藏工具栏后的恢复路径，
      * 行本身经 A11y.describe 配名；隐藏后的浮标在 ControlOverlayView，不在此文件计数。
      * T09204 再 +1（48→49）：投屏右下角无文字横竖切换图标，经 A11y.describe 随方向更新动作描述。
+     * 2026-12-22 按钮反馈再加 +2（49→51）：远程控制 Sheet 的「震动反馈」「音效反馈」两行独立开关，
+     * 两行均经 A11y.describe + A11y.switchRow 配名并上报开关态。
      */
     @Test
     fun `点击接线点数量与无障碍决策表一致`() {
         assertEquals(5, clickSites(source("MainActivity.kt")))
         assertEquals(14, clickSites(source("SenderActivity.kt")))
-        assertEquals(49, clickSites(source("ReceiverActivity.kt")))
+        assertEquals(51, clickSites(source("ReceiverActivity.kt")))
         assertEquals(3, clickSites(source("AboutActivity.kt")))
         assertEquals(1, countOf(source("ReceiverActivity.kt"), "setOnLongClickListener"))
         assertEquals(1, clickSites(source("ErrorStateCard.kt")))
@@ -86,7 +88,7 @@ class AccessibilityManifestTest {
         mapOf(
             "MainActivity.kt" to 5,
             "SenderActivity.kt" to 14,
-            "ReceiverActivity.kt" to 49,
+            "ReceiverActivity.kt" to 51,
             "AboutActivity.kt" to 3,
             "ErrorStateCard.kt" to 1,
             "LoadingStateCard.kt" to 1,

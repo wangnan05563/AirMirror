@@ -242,6 +242,20 @@ class DeviceStore(
         prefs.edit().putBoolean(KEY_CLIPBOARD_SYNC, enabled).apply()
     }
 
+    /** 控制浮层按钮的震动反馈，默认开启；与系统触感总开关叠加生效。 */
+    fun hapticFeedbackEnabled(): Boolean = prefs.getBoolean(KEY_HAPTIC_FEEDBACK, true)
+
+    fun saveHapticFeedbackEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_HAPTIC_FEEDBACK, enabled).apply()
+    }
+
+    /** 控制浮层按钮的按键音反馈，默认开启；应用内自带短音效，不依赖系统 Touch sounds。 */
+    fun soundFeedbackEnabled(): Boolean = prefs.getBoolean(KEY_SOUND_FEEDBACK, true)
+
+    fun saveSoundFeedbackEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_SOUND_FEEDBACK, enabled).apply()
+    }
+
     /**
      * 明文兼容开关（T06828），默认关闭：老发送端不交换临时公钥，整段会话既不加密、AUTH 里的投屏码
      * 也走明文——同网段抓一次包就能同时拿到码和画面。要接老版本时由用户在大屏显式打开，
@@ -420,6 +434,8 @@ class DeviceStore(
         const val KEY_FILE_ACCESS = "file_access"
         const val KEY_TEXT_INPUT = "text_input"
         const val KEY_CLIPBOARD_SYNC = "clipboard_sync"
+        const val KEY_HAPTIC_FEEDBACK = "haptic_feedback"
+        const val KEY_SOUND_FEEDBACK = "sound_feedback"
         const val KEY_PLAIN_LEGACY = "plain_legacy"
         const val KEY_PIN_STATE = "pin_state_v1"
         const val KEY_PIN_STATE_V2 = "pin_state_v2"

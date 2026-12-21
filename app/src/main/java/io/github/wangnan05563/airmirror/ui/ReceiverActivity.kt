@@ -309,6 +309,8 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     /** FR-17：文本输入与剪贴板同步各自独立授权，默认关闭，与控制授权完全解耦。 */
     private lateinit var textInputRow: TextView
     private lateinit var clipboardSyncRow: TextView
+    private lateinit var hapticFeedbackRow: TextView
+    private lateinit var soundFeedbackRow: TextView
     /** 文本/剪贴板会话的审计会话标识；只进审计元数据，不带任何正文。 */
     // 这个字段在 reader 线程（审计回调）与主线程之间读写，Kotlin 的普通字段不保证跨线程可见性；
     // 判空/复用一旦读到旧值，会把同一次控制拆成两段会话 id，故显式 @Volatile。
@@ -527,6 +529,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             onMouseWheel = { notches -> sendMouseBarWheel(notches) }
         }
         root.addView(controlOverlay, fullScreen())
+        syncButtonFeedback()
         registerControlListener()
         // 首启三步引导覆盖在最上层（FrameLayout 后 add 的盖在先 add 的之上）
         root.addView(buildOnboarding(), fullScreen())
@@ -1750,6 +1753,34 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             }
         }
         settingsPanel.addView(a2pShowRow, matchWidth())
+        // 按钮按压反馈：快捷面板、底部工具栏和鼠标条共用两个独立开关，默认全开；关闭只影响反馈，不影响点击。
+        settingsPanel.addView(divider(), LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            Theme.dp(this@ReceiverActivity, 1),
+        ))
+        settingsPanel.addView(sectionLabel("按钮反馈"))
+        hapticFeedbackRow = TextView(this).apply {
+            textSize = FocusPolicy.bodySp(isTv)
+            setTextColor(Theme.TEXT_PRIMARY)
+            setPadding(0, Theme.dp(this@ReceiverActivity, 10), 0, Theme.dp(this@ReceiverActivity, 10))
+            UiKit.touchTarget(this)
+            setOnClickListener { toggleHapticFeedback() }
+        }
+        settingsPanel.addView(hapticFeedbackRow, matchWidth())
+        soundFeedbackRow = TextView(this).apply {
+            textSize = FocusPolicy.bodySp(isTv)
+            setTextColor(Theme.TEXT_PRIMARY)
+            setPadding(0, Theme.dp(this@ReceiverActivity, 10), 0, Theme.dp(this@ReceiverActivity, 10))
+            UiKit.touchTarget(this)
+            setOnClickListener { toggleSoundFeedback() }
+        }
+        settingsPanel.addView(soundFeedbackRow, matchWidth())
+        settingsPanel.addView(TextView(this).apply {
+            text = "作用于快捷操作面板、底部工具栏和鼠标条按钮；关闭后仍可正常点击。"
+            textSize = FocusPolicy.bodySp(isTv)
+            setTextColor(Theme.TEXT_SECONDARY)
+            setPadding(0, 0, 0, Theme.dp(this@ReceiverActivity, Theme.SPACE_SM_DP))
+        }, matchWidth())
         // FR-17：文本输入与剪贴板同步是两组独立授权，入口与控制分组同屏但各自独立，
         // 避免被理解成“允许控制就等于允许发文本/发剪贴板”。默认关闭，与控制授权完全解耦。
         settingsPanel.addView(sectionLabel("文本与剪贴板（独立授权）"))
@@ -2154,6 +2185,54 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         clipboardSyncRow.setTextColor(if (clipOn) Theme.ACCENT else Theme.TEXT_SECONDARY)
         A11y.describe(clipboardSyncRow, A11yCopy.clipboardSyncRow(clipOn))
         A11y.switchRow(clipboardSyncRow, clipOn)
+    }
+
+    /** 按钮反馈两行开关：默认全开；文案首行给状态，次行说明作用范围。 */
+    private fun refreshButtonFeedbackRows() {
+        if (!::hapticFeedbackRow.isInitialized) return
+        val hapticOn = store.hapticFeedbackEnabled()
+        hapticFeedbackRow.text = if (hapticOn) {
+            "震动反馈：已开启（默认）\n快捷面板、底部工具栏与鼠标条按钮按下时轻震"
+        } else {
+            "震动反馈：已关闭\n按钮按下时不再震动，点击功能不受影响"
+        }
+        hapticFeedbackRow.setTextColor(if (hapticOn) Theme.ACCENT else Theme.TEXT_SECONDARY)
+        A11y.describe(hapticFeedbackRow, A11yCopy.toggle("震动反馈", hapticOn))
+        A11y.switchRow(hapticFeedbackRow, hapticOn)
+
+        val soundOn = store.soundFeedbackEnabled()
+        soundFeedbackRow.text = if (soundOn) {
+            "音效反馈：已开启（默认）\n按钮按下时播放按键音"
+        } else {
+            "音效反馈：已关闭\n按钮按下时不再播放按键音，点击功能不受影响"
+        }
+        soundFeedbackRow.setTextColor(if (soundOn) Theme.ACCENT else Theme.TEXT_SECONDARY)
+        A11y.describe(soundFeedbackRow, A11yCopy.toggle("音效反馈", soundOn))
+        A11y.switchRow(soundFeedbackRow, soundOn)
+    }
+
+    private fun toggleHapticFeedback() {
+        val enable = !store.hapticFeedbackEnabled()
+        store.saveHapticFeedbackEnabled(enable)
+        refreshSettings()
+        Log.i(TAG, "haptic feedback -> $enable")
+        showCornerHint(if (enable) "震动反馈已开启" else "震动反馈已关闭")
+    }
+
+    private fun toggleSoundFeedback() {
+        val enable = !store.soundFeedbackEnabled()
+        store.saveSoundFeedbackEnabled(enable)
+        refreshSettings()
+        Log.i(TAG, "sound feedback -> $enable")
+        showCornerHint(if (enable) "音效反馈已开启" else "音效反馈已关闭")
+    }
+
+    private fun syncButtonFeedback() {
+        if (!::controlOverlay.isInitialized) return
+        controlOverlay.setButtonFeedback(
+            hapticEnabled = store.hapticFeedbackEnabled(),
+            soundEnabled = store.soundFeedbackEnabled(),
+        )
     }
 
     private fun toggleTextInput() {
@@ -2975,6 +3054,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         refreshA2pRows()
         refreshFileRows()
         refreshTextRows()
+        refreshButtonFeedbackRows()
         refreshPlainLegacyRow()
         refreshMaintenanceRows()
         refreshSettingsCards()
@@ -2989,6 +3069,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             root.post { logClippedSettingsRows(root) }
         }
         if (::settingsOverlay.isInitialized) bindTvFirstTapClicks(settingsOverlay)
+        syncButtonFeedback()
     }
 
     private fun refreshSettingsCards() {

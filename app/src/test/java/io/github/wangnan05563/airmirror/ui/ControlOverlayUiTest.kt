@@ -12,6 +12,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -240,6 +241,29 @@ class ControlOverlayUiTest {
         // OnTouchListener 只负责动效并返回 false，不能吞掉原本的点击回调。
         tile.performClick()
         assertEquals(1, clicks)
+    }
+
+    @Test
+    fun `button feedback switches propagate to shortcut panel and mouse bar`() {
+        val overlay = layout(ControlUiState(ControlUiPhase.ACTIVE))
+        assertTrue(overlay.buttonFeedback.hapticEnabled)
+        assertTrue(overlay.buttonFeedback.soundEnabled)
+        assertSame(overlay.buttonFeedback, overlay.shortcutPanelView.feedback)
+        assertSame(overlay.buttonFeedback, overlay.mouseBarView.feedback)
+
+        overlay.setButtonFeedback(hapticEnabled = false, soundEnabled = false)
+
+        assertFalse(overlay.buttonFeedback.hapticEnabled)
+        assertFalse(overlay.buttonFeedback.soundEnabled)
+        assertFalse(overlay.shortcutPanelView.feedback.hapticEnabled)
+        assertFalse(overlay.shortcutPanelView.feedback.soundEnabled)
+        assertFalse(overlay.mouseBarView.feedback.hapticEnabled)
+        assertFalse(overlay.mouseBarView.feedback.soundEnabled)
+
+        overlay.setButtonFeedback(hapticEnabled = true, soundEnabled = true)
+
+        assertTrue(overlay.shortcutPanelView.feedback.hapticEnabled)
+        assertTrue(overlay.mouseBarView.feedback.soundEnabled)
     }
 
     @Test

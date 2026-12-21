@@ -10,6 +10,7 @@ import io.github.wangnan05563.airmirror.pairing.DeviceStore
 import io.github.wangnan05563.airmirror.receiver.ReceiverHost
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -98,6 +99,45 @@ class P2ASettingsUiTest {
         controlRow.performClick()
         assertTrue(store.controlEnabled())
         assertTrue(controlRow.text.contains("已开启"))
+    }
+
+    @Test
+    fun buttonFeedbackRowsPersistAndSyncToOverlay() {
+        DeviceStore(ApplicationProvider.getApplicationContext<Context>()).setFirstLaunch(false)
+        val a = setup()
+        val store = field(a, "store") as DeviceStore
+        store.saveHapticFeedbackEnabled(true)
+        store.saveSoundFeedbackEnabled(true)
+        val panel = openSettings(a)
+
+        assertTrue(texts(panel).any { it.text == "按钮反馈" })
+        val hapticRow = field(a, "hapticFeedbackRow") as TextView
+        val soundRow = field(a, "soundFeedbackRow") as TextView
+        val overlay = field(a, "controlOverlay") as ControlOverlayView
+        assertTrue(hapticRow.text.contains("已开启（默认）"))
+        assertTrue(soundRow.text.contains("已开启（默认）"))
+        assertTrue(overlay.buttonFeedback.hapticEnabled)
+        assertTrue(overlay.buttonFeedback.soundEnabled)
+
+        hapticRow.performClick()
+
+        assertFalse(store.hapticFeedbackEnabled())
+        assertFalse(overlay.buttonFeedback.hapticEnabled)
+        assertTrue("关闭震动不应影响音效", overlay.buttonFeedback.soundEnabled)
+        assertTrue(hapticRow.text.contains("已关闭"))
+        assertEquals("震动反馈已关闭", (field(a, "cornerHint") as TextView).text.toString())
+
+        soundRow.performClick()
+
+        assertFalse(store.soundFeedbackEnabled())
+        assertFalse(overlay.buttonFeedback.soundEnabled)
+        assertTrue(soundRow.text.contains("已关闭"))
+        assertEquals("音效反馈已关闭", (field(a, "cornerHint") as TextView).text.toString())
+
+        // 落盘后重建 store 仍保持关闭，默认全开只在首次使用生效。
+        val reopened = DeviceStore(ApplicationProvider.getApplicationContext<Context>())
+        assertFalse(reopened.hapticFeedbackEnabled())
+        assertFalse(reopened.soundFeedbackEnabled())
     }
 
     @Test

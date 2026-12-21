@@ -26,7 +26,10 @@ import androidx.core.graphics.ColorUtils
  * - 滚轮收成中间细胶囊 + 滚动线条，上下滑动/轻点带连续滚动动画（线条跟手位移并回弹到刻度）；
  * - 尺寸收紧到 42dp 高，和底栏 icon 工具条并排放在同一行，尽量少挡画面。
  */
-class RemoteMouseBar(context: Context) : LinearLayout(context) {
+class RemoteMouseBar(
+    context: Context,
+    internal val feedback: ButtonFeedback = ButtonFeedback(),
+) : LinearLayout(context) {
 
     var onButtonDown: ((ControlGestureRecognizer.Button) -> Unit)? = null
     var onButtonMove: ((ControlGestureRecognizer.Button, Float, Float) -> Unit)? = null
@@ -88,6 +91,7 @@ class RemoteMouseBar(context: Context) : LinearLayout(context) {
         TooltipCompat.setTooltipText(this, label)
         // TalkBack / D-pad 直接点击等价于一次完整点击；真实触控由 onTouch 分包发送按住/拖动/松开。
         setOnClickListener {
+            feedback.onPress(this)
             onButtonDown?.invoke(button)
             onButtonUp?.invoke(button, false)
         }
@@ -99,6 +103,7 @@ class RemoteMouseBar(context: Context) : LinearLayout(context) {
         TooltipCompat.setTooltipText(this, "滚轮")
         // 真实触摸由 handleWheelTouch 驱动；这里承接 TalkBack / 键盘点击。
         setOnClickListener {
+            feedback.onPress(this)
             rollByNotches(1)
             onWheel?.invoke(1)
         }
@@ -112,6 +117,7 @@ class RemoteMouseBar(context: Context) : LinearLayout(context) {
                 view.background = keyBackground(true)
                 view.animate().cancel()
                 view.animate().scaleX(0.94f).scaleY(0.94f).setDuration(60L).start()
+                feedback.onPress(view)
                 lastX = event.rawX
                 lastY = event.rawY
                 moved = false
@@ -153,6 +159,7 @@ class RemoteMouseBar(context: Context) : LinearLayout(context) {
                 view.setPressedVisual(true)
                 view.animate().cancel()
                 view.animate().scaleX(0.94f).scaleY(0.94f).setDuration(60L).start()
+                feedback.onPress(view)
                 lastY = event.rawY
                 wheelAccum = 0f
                 moved = false

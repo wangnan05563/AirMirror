@@ -8,7 +8,6 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.StateListDrawable
 import android.view.Gravity
-import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.animation.OvershootInterpolator
@@ -29,7 +28,10 @@ import io.github.wangnan05563.airmirror.R
  * - 所有 tab、卡片、底部按钮和关闭按钮都带手机键盘式按压反馈：按下缩到 93% + 轻触震动 + 高亮底色，
  *   松手用 Overshoot 回弹到 100%，同时通过 StateListDrawable 呈现按压态。
  */
-class ShortcutPanelView(context: Context) : LinearLayout(context) {
+class ShortcutPanelView(
+    context: Context,
+    internal val feedback: ButtonFeedback = ButtonFeedback(),
+) : LinearLayout(context) {
 
     var onShortcut: ((String) -> Unit)? = null
     var onClose: (() -> Unit)? = null
@@ -268,14 +270,14 @@ class ShortcutPanelView(context: Context) : LinearLayout(context) {
         setOnClickListener { onClick() }
     }
 
-    /** 手机键盘按键式反馈：按压缩小 + 高亮底色 + 键盘轻震，松手 Overshoot 回弹。 */
+    /** 手机键盘按键式反馈：按压缩小 + 高亮底色 + 可开关的轻震/按键音，松手 Overshoot 回弹。 */
     private fun installKeyPressFeedback(view: View) {
         view.setOnTouchListener { v, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     v.animate().cancel()
                     v.animate().scaleX(0.93f).scaleY(0.93f).setDuration(55L).start()
-                    v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    feedback.onPress(v)
                 }
                 MotionEvent.ACTION_UP,
                 MotionEvent.ACTION_CANCEL,
