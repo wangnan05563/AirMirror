@@ -14,12 +14,11 @@ import io.github.wangnan05563.airmirror.net.DiscoveryLadder
 object EmptyDiagnosis {
 
     /**
-     * 诊断态固定两动作，顺序固定（2026-12-21 用户反馈：诊断卡内「用投屏码连接」与顶部
-     * 入口区的「改用投屏码」重复，去掉前者，保留「重试发现 / 手动输 IP」）。
+     * 诊断态固定动作（2026-12-22 用户反馈：底部已有 IP 地址输入框与直连按钮，
+     * 诊断卡里的「手动输 IP」冗余，移除；顶部已有投屏码入口，卡内也不再重复）。
      */
     val ACTIONS: List<ErrorNotice.Action> = listOf(
         ErrorNotice.Action.RETRY_DISCOVERY,
-        ErrorNotice.Action.ENTER_IP,
     )
 
     /**

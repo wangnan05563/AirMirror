@@ -44,7 +44,7 @@ class AccessibilityManifestTest {
      * 详情弹窗改名/撤销、重命名保存，Receiver 由 21 增至 29。
      * T06114 PIN 锁定机制在 Receiver 新增 2 个接线点：设置页 PIN 行、PIN 数字键盘（12 键共用一处循环接线），
      * Receiver 由 29 增至 31。
-     * T06104 把空态动作循环从 SenderActivity 迁入 ErrorStateCard（源码 1 处循环，2026-12-21 起运行时 2 枚：重试发现图标 + 手动输 IP），
+     * T06104 把空态动作循环从 SenderActivity 迁入 ErrorStateCard（源码 1 处循环，2026-12-21 起先为 2 枚，2026-12-22 起收口为仅重试发现图标 1 枚），
      * Sender 由 12 回到 11；加载卡取消按钮由 LoadingStateCard 自带（源码 1 处）。
      * T06105 新增扫码/改用投屏码/返回扫码三个入口，并给两处步数超限分支加了 return 标签，
      * 源码计数由 11 增至 16；三处新增入口都有 A11y 描述。

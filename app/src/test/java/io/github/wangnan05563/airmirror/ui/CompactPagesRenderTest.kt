@@ -122,11 +122,10 @@ class CompactPagesRenderTest {
         (field(a, "diagnosisNextStep") as TextView).text = "先允许互访，或用投屏码连接"
         card.visibility = View.VISIBLE
         capture(a, "02-sender-diagnosis")
-        val entry = findText(a.window.decorView, "手动输 IP")!!
         val retry = findByDescription(a.window.decorView, A11yCopy.diagnosisRetry())!!
-        assertInsideScreen("发送端-手动输 IP", entry)
         assertInsideScreen("发送端-重试发现图标", retry)
         assertEquals("重试发现为无文字图标按钮", "", (retry as Button).text.toString())
+        assertEquals("底部已有 IP 输入框，卡内不再重复手动输 IP 按钮", null, findText(a.window.decorView, "手动输 IP"))
         assertEquals("卡内不再重复投屏码按钮", null, findText(a.window.decorView, "用投屏码连接"))
     }
 

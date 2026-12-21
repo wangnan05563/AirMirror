@@ -30,6 +30,12 @@ class SystemBarsApplyTest {
             .setInsets(WindowInsets.Type.systemBars(), Insets.of(0, top, 0, bottom))
             .build()
 
+    private fun withIme(top: Int, bottom: Int, imeBottom: Int): WindowInsets =
+        WindowInsets.Builder()
+            .setInsets(WindowInsets.Type.systemBars(), Insets.of(0, top, 0, bottom))
+            .setInsets(WindowInsets.Type.ime(), Insets.of(0, 0, 0, imeBottom))
+            .build()
+
     private fun assertInsetsApplied(activity: Activity) {
         val root = contentRoot(activity)
         val baseLeft = root.paddingLeft
@@ -59,5 +65,23 @@ class SystemBarsApplyTest {
     @Test
     fun `about page root avoids system bars`() {
         assertInsetsApplied(Robolectric.buildActivity(AboutActivity::class.java).setup().get())
+    }
+
+    @Test
+    fun `sender page root avoids keyboard and restores after keyboard hides`() {
+        val a = Robolectric.buildActivity(SenderActivity::class.java).setup().get()
+        val root = contentRoot(a)
+        val baseBottom = root.paddingBottom
+
+        root.dispatchApplyWindowInsets(systemBars(72, 48))
+        assertEquals(baseBottom + 48, root.paddingBottom)
+
+        // 键盘弹起：底部内边距按 IME 高度增长（与导航栏取较大值，不重复叠加）
+        root.dispatchApplyWindowInsets(withIme(72, 48, 900))
+        assertEquals(baseBottom + 900, root.paddingBottom)
+
+        // 键盘收起：回到仅导航栏避让
+        root.dispatchApplyWindowInsets(systemBars(72, 48))
+        assertEquals(baseBottom + 48, root.paddingBottom)
     }
 }

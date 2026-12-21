@@ -129,23 +129,23 @@ object ErrorNotice {
         ),
         Cause.NO_DISCOVERY to Notice(
             Category.NETWORK, "列表里没有设备", "路由器可能屏蔽了设备发现，点上方投屏码图标连接。",
-            listOf(Action.RETRY_DISCOVERY, Action.ENTER_IP),
+            listOf(Action.RETRY_DISCOVERY),
         ),
         Cause.NO_RECEIVER to Notice(
             Category.NETWORK, "没有发现接收端", "确认电视已打开 AirMirror，并和手机连同一个 Wi-Fi。",
-            listOf(Action.RETRY_DISCOVERY, Action.ENTER_IP),
+            listOf(Action.RETRY_DISCOVERY),
         ),
         Cause.DEVICE_OFFLINE to Notice(
             Category.NETWORK, "设备已离线", "可能换网或关机；重试发现，或点上方投屏码图标连接。",
-            listOf(Action.RETRY_DISCOVERY, Action.ENTER_IP),
+            listOf(Action.RETRY_DISCOVERY),
         ),
         Cause.DISCOVERY_AP_ISOLATED to Notice(
             Category.NETWORK, "网络禁止设备互访", "关闭路由器的 AP 隔离，或点上方投屏码图标连接。",
-            listOf(Action.RETRY_DISCOVERY, Action.ENTER_IP),
+            listOf(Action.RETRY_DISCOVERY),
         ),
         Cause.DISCOVERY_DUAL_BAND to Notice(
             Category.NETWORK, "手机和电视不在同一频段", "把两台设备连到同一个 Wi-Fi，或点上方投屏码图标连接。",
-            listOf(Action.RETRY_DISCOVERY, Action.ENTER_IP),
+            listOf(Action.RETRY_DISCOVERY),
         ),
         Cause.DEVICE_UNSUPPORTED to Notice(
             Category.CAPABILITY, "这台设备不支持", "本机条件不足，改用电视自带投屏或换一台设备。",

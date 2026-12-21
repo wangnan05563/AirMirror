@@ -531,8 +531,9 @@ class SenderActivity : Activity() {
             root.addView(controlBar, matchWidth())
             focusContainers = listOf(root)
         }
-        // T06839：顶部标题与底部控制条整体让位系统栏，不再靠固定 dp 猜高度
-        SystemBars.inset(root)
+        // T06839：顶部标题与底部控制条整体让位系统栏，不再靠固定 dp 猜高度；
+        // 2026-12-22 用户反馈：软键盘会遮挡底部 IP 输入框，这里同时避让 IME inset。
+        SystemBars.inset(root, ime = true)
         setContentView(root)
         rootView = root
 

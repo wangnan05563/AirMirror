@@ -137,6 +137,7 @@ R10 原文已由 2026-12-15 产品签字版替代；主流程仅图标按钮严�
 | 诊断卡-重试发现 | `ic_refresh_cw` | Lucide `refresh-cw` | 重试发现 / `A11yCopy.diagnosisRetry()` | 48dp 方形（TV 56dp），横排 |
 
 - 改用投屏码 / 直接连接 / 重试发现 3 个图标来自 Lucide（ISC 许可，归属声明已写入根目录 `NOTICE`）；扫码连接图标按用户 2026-12-22 提供的参考图重绘。
-- 诊断卡内原「用投屏码连接」与顶部「改用投屏码」功能重复，已移除；空态诊断固定动作为 `[RETRY_DISCOVERY, ENTER_IP]`。
+- 诊断卡内原「用投屏码连接」与顶部「改用投屏码」功能重复，已移除；2026-12-22 用户反馈底部已有 IP 输入框与直接连接图标，卡内「手动输 IP」同样冗余，空态诊断固定动作收口为 `[RETRY_DISCOVERY]`。
+- 2026-12-22 软键盘避让：`SystemBars.inset(root, ime = true)` 在键盘弹起时按 IME inset 收缩页面底部，发送页 `windowSoftInputMode` 设为 `adjustResize`，底部 IP 输入框不再被键盘遮挡。
 - 手机触屏焦点策略同步修正：`EditText` 保留 `isFocusableInTouchMode = true`，保证点击输入框可获焦弹输入法。
 - 原 §2 分档与 §7 勾选为 2026-12-13 基线记录；本次 4 个按钮按用户 2026-12-21 指令执行，并已补充对应单测。

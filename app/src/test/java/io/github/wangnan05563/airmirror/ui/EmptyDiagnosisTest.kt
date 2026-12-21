@@ -33,7 +33,6 @@ class EmptyDiagnosisTest {
 
     private val fixedActions = listOf(
         ErrorNotice.Action.RETRY_DISCOVERY,
-        ErrorNotice.Action.ENTER_IP,
     )
 
     @Test
@@ -101,9 +100,10 @@ class EmptyDiagnosisTest {
     }
 
     @Test
-    fun `诊断动作恰为固定两按钮且顺序固定`() {
+    fun `诊断动作恰为固定重试按钮且无重复输入入口`() {
         assertEquals(fixedActions, EmptyDiagnosis.ACTIONS)
         assertFalse("投屏码入口已移到顶部，这里不得重复给按钮", EmptyDiagnosis.ACTIONS.contains(ErrorNotice.Action.ENTER_CODE))
+        assertFalse("底部已有 IP 输入框，诊断卡不得重复给手动输 IP 按钮", EmptyDiagnosis.ACTIONS.contains(ErrorNotice.Action.ENTER_IP))
         for (cause in diagnosed + ErrorNotice.Cause.NO_DISCOVERY) {
             assertEquals("$cause 动作口径漂移", fixedActions, ErrorNotice.noticeFor(cause).actions)
         }

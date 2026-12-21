@@ -110,8 +110,11 @@ class ErrorStateCardUiTest {
             assertTrue("下一步不能为空", card.nextStep.text.isNotBlank())
             assertEquals("动作数量按原因渲染", case.actions.size, card.actionsBar.childCount)
             val buttons = (0 until card.actionsBar.childCount).map { card.actionsBar.getChildAt(it) as MaterialButton }
+            assertTrue("每个错误态至少有一个主动作", buttons.isNotEmpty())
             assertEquals("主按钮实底", Theme.ACCENT, buttons[0].backgroundTintList?.defaultColor)
-            assertEquals("次按钮面底", Theme.SURFACE, buttons[1].backgroundTintList?.defaultColor)
+            if (buttons.size > 1) {
+                assertEquals("次按钮面底", Theme.SURFACE, buttons[1].backgroundTintList?.defaultColor)
+            }
             if (buttons.size > 2) {
                 assertEquals("兜底按钮透明", Color.TRANSPARENT, buttons[2].backgroundTintList?.defaultColor)
             }

@@ -148,11 +148,10 @@ class SenderEmptyStateUiTest {
         card.visibility = View.VISIBLE
         (field(a, "hint") as TextView).visibility = View.GONE
         layout(a, 720, 1280)
-        val ip = findText(a.window.decorView, "手动输 IP")!!
         val retry = findByDescription(a.window.decorView, A11yCopy.diagnosisRetry())!!
-        assertInsideScreen("发送端-空态手动输 IP", ip, 1280)
         assertInsideScreen("发送端-空态重试发现图标", retry, 1280)
         assertEquals("重试发现为无文字图标按钮", "", (retry as android.widget.Button).text.toString())
+        assertEquals("底部已有 IP 输入框，卡内不再重复手动输 IP 按钮", null, findText(a.window.decorView, "手动输 IP"))
         assertEquals("卡内不再重复投屏码按钮", null, findText(a.window.decorView, "用投屏码连接"))
         val bitmap = Bitmap.createBitmap(720, 1280, Bitmap.Config.ARGB_8888)
         a.window.decorView.draw(Canvas(bitmap))

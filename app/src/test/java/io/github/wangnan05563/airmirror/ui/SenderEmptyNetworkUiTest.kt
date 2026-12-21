@@ -113,9 +113,10 @@ class SenderEmptyNetworkUiTest {
         val card = field(a, "diagnosisCard") as ErrorStateCard
         assertEquals(View.VISIBLE, card.visibility)
 
-        // 重试改为无文字图标按钮，手动输 IP 保留；投屏码入口只剩顶部 icon，不再在卡内重复。
-        assertEquals(2, card.actionsBar.childCount)
-        assertEquals("手动输 IP", ((card.actionsBar.getChildAt(1)) as Button).text.toString())
+        // 2026-12-22 用户反馈：底部已有 IP 输入框，诊断卡只保留无文字「重试发现」图标；
+        // 投屏码入口也只剩顶部图标，卡内不再重复。
+        assertEquals(1, card.actionsBar.childCount)
+        assertTrue("卡内不得再重复手动输 IP 按钮", findText(card, "手动输 IP") == null)
         assertTrue("卡内不得再有投屏码文字按钮", findText(card, "用投屏码连接") == null)
 
         val scanner = field(a, "scanner") as ProbeScanner
