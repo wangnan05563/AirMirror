@@ -6,14 +6,13 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.StateListDrawable
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewConfiguration
 import android.view.ViewGroup
+import android.view.animation.OvershootInterpolator
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -27,14 +26,13 @@ import androidx.core.view.WindowInsetsCompat
 import io.github.wangnan05563.airmirror.R
 
 /**
- * Android 控制器浮层（PRD FR-06 / AC-08 / AC-11）：
- * 顶部常驻状态条 + 停止按钮；底部保留「虚拟鼠标 / 精细 / 手势提示 / 隐藏工具栏」。
- * 虚拟鼠标默认关闭，只在控制会话内可选开启；不再放左/右键/滚动按钮。
- * 浮层本身不拦截视频触控：只有顶部与底部条消费触摸，中间空白继续落到 SurfaceView。
+ * Android 控制器浮层（PRD FR-06 / AC-08 / AC-11）。
  *
- * 2026-12-11 用户口径：顶部条紧贴屏幕顶部、只与左右留边，字号缩小，停止按钮去文字改图标；
- * 底部工具条收成居中的单胶囊，去掉每个按钮各自的大方块，减少对画面的遮挡。
- * T08745：底栏按系统导航/手势 insets 上移，避免按钮下缘落进系统导航热区。
+ * 2026-12-21 视觉收敛：
+ * - 顶部不再常驻状态胶囊；右上角只保留品牌 Logo 圆钮，默认收起，点击才展开右上角快捷面板；
+ * - 「正在控制电脑」状态文案 + 停止按钮移入快捷面板头部，请求/授权阶段自动展开面板；
+ * - 底部工具栏（虚拟鼠标 / 精细 / 文本 / 剪贴板 / 手势提示 / 隐藏）与左键·滚轮·右键鼠标条并排一行；
+ * - 整个浮层不拦截视频触控：只有实际按钮消费触摸，中间空白继续落到 SurfaceView。
  */
 class ControlOverlayView(context: Context) : FrameLayout(context) {
 
@@ -59,11 +57,11 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
     var onMouseWheel: ((Int) -> Unit)? = null
 
     private val handler = Handler(Looper.getMainLooper())
-    private val topBar: LinearLayout
     private val statusText: TextView
     private val stopButton: Button
+    private val bottomRow: LinearLayout
     private val bottomBar: LinearLayout
-    private val bottomBarParams: LayoutParams
+    private val bottomRowParams: LayoutParams
     private val hintCardParams: LayoutParams
     private val hintCard: TextView
     private val restoreChip: TextView
@@ -74,9 +72,9 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
     private val fineButton: Button
     private val textButton: Button
     private val clipboardButton: Button
-    private val shortcutButton: Button
+    private val shortcutButton: BrandLogoButton
+    private val shortcutButtonParams: LayoutParams
     private val mouseBar: RemoteMouseBar
-    private val mouseBarParams: LayoutParams
     private val shortcutPanel: ShortcutPanelView
     private val shortcutPanelParams: LayoutParams
     private var shortcutOpen = false
@@ -88,15 +86,6 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
     private var bottomInset = 0
     private var topInset = 0
     private var toolbarHidden = false
-    private var bannerOffsetX = 0f
-    private var bannerOffsetY = 0f
-    private var bannerDragging = false
-    private var bannerDragStartRawX = 0f
-    private var bannerDragStartRawY = 0f
-    private var bannerDragStartOffsetX = 0f
-    private var bannerDragStartOffsetY = 0f
-    private var bannerActivePointerId = MotionEvent.INVALID_POINTER_ID
-    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     private val hideHint = Runnable { hintCard.visibility = View.GONE }
 
     init {
@@ -104,34 +93,16 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
         isClickable = false
         isFocusable = false
 
-        topBar = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            // 停止按钮触控区扩到 48dp，视觉圆仍用 InsetDrawable 保持 36dp；纵向 padding 收到 0，横幅总高仍 <=48dp。
-            setPadding(dp(12), 0, dp(4), 0)
-            background = rounded(Theme.SCRIM_STRONG, Theme.RADIUS_DIALOG_DP)
-        }
-        val statusBlock = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            isFocusable = false
-            // 不再用 weight 撑满：让横幅按文案收窄，只有长状态才向外扩。
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            )
-        }
+        // 状态文案与停止按钮不再单独置顶，而是在构造后注入快捷面板头部。
         statusText = TextView(context).apply {
-            setTextColor(StatusColors.overlayText())
+            setTextColor(Theme.SCRIM_STRONG)
             textSize = controlTextSize(context)
             typeface = Typeface.DEFAULT_BOLD
-            // 只保留一句状态（最多两行）；设备名与方向交给读屏描述，避免横幅越铺越大。
             maxLines = 2
             ellipsize = null
             includeFontPadding = false
             isFocusable = true
         }
-        statusBlock.addView(statusText)
-        topBar.addView(statusBlock)
 
         stopButton = Button(context).apply {
             minWidth = dp(48)
@@ -152,28 +123,17 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
                 onStop?.invoke()
             }
         }
-        topBar.addView(stopButton, LinearLayout.LayoutParams(dp(48), dp(48)).apply {
-            marginStart = dp(4)
-        })
-        addView(topBar, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
-            leftMargin = dp(10)
-            rightMargin = dp(10)
-        })
-        // 端到端控制提示统一支持拖拽：顶部胶囊可在画面内自由移动并夹紧在可用区域内。
-        topBar.setOnTouchListener { _, event -> handleBannerTouch(event) }
-        addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> clampBannerOffset() }
-        topBar.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
-            if (l != ol || t != ot || r != or || b != ob) clampBannerOffset()
-        }
 
         bottomBar = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(dp(1), dp(3), dp(3), dp(3))
-            background = rounded(Theme.SCRIM, 25)
-        }
-        bottomBar.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
-            if (l != ol || t != ot || r != or || b != ob) clampBannerOffset()
+            setPadding(dp(1), dp(1), dp(1), dp(1))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                setColor(Theme.SCRIM)
+                cornerRadius = dp(21).toFloat()
+                setStroke(dp(1), ColorUtils.setAlphaComponent(Theme.TEXT_ON_DARK, 0x26))
+            }
         }
         virtualMouseButton = iconToolButton(
             R.drawable.ic_control_mouse,
@@ -230,27 +190,12 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
             visibility = View.GONE
             setOnClickListener { onSendClipboard?.invoke() }
         }
-        shortcutButton = iconToolButton(
-            R.drawable.ic_control_keyboard,
-            "快捷操作",
-            "打开快捷操作面板：复制粘贴、方向键与系统快捷键",
-        ).apply {
-            visibility = View.GONE
-            setOnClickListener { setShortcutPanelOpen(!shortcutOpen) }
-        }
         bottomBar.addView(virtualMouseButton, toolLayout())
         bottomBar.addView(fineButton, toolLayout())
-        bottomBar.addView(shortcutButton, toolLayout())
         bottomBar.addView(textButton, toolLayout())
         bottomBar.addView(clipboardButton, toolLayout())
         bottomBar.addView(hintButton, toolLayout())
         bottomBar.addView(exitButton, toolLayout())
-        bottomBarParams = LayoutParams(
-            LayoutParams.WRAP_CONTENT,
-            LayoutParams.WRAP_CONTENT,
-            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
-        ).apply { bottomMargin = dp(6) }
-        addView(bottomBar, bottomBarParams)
 
         mouseBar = RemoteMouseBar(context).apply {
             visibility = View.GONE
@@ -259,33 +204,29 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
             onButtonUp = { button, cancelled -> onMouseButtonUp?.invoke(button, cancelled) }
             onWheel = { onMouseWheel?.invoke(it) }
         }
-        mouseBarParams = LayoutParams(
-            LayoutParams.WRAP_CONTENT,
-            LayoutParams.WRAP_CONTENT,
-            Gravity.BOTTOM or Gravity.END,
-        ).apply {
-            rightMargin = dp(10)
-            bottomMargin = dp(60)
-        }
-        addView(mouseBar, mouseBarParams)
 
-        shortcutPanel = ShortcutPanelView(context).apply {
-            visibility = View.GONE
-            onShortcut = { this@ControlOverlayView.onShortcut?.invoke(it) }
-            onClose = { setShortcutPanelOpen(false) }
-            onTextInput = { this@ControlOverlayView.onTextInput?.invoke() }
-            onSendClipboard = { this@ControlOverlayView.onSendClipboard?.invoke() }
+        // 工具栏与鼠标条并排同一行：底部只占 42dp 高，左右间距收紧，尽量把画面留出来。
+        bottomRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
         }
-        shortcutPanelParams = LayoutParams(
-            LayoutParams.MATCH_PARENT,
+        bottomRow.addView(bottomBar, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).apply { gravity = Gravity.CENTER_VERTICAL })
+        bottomRow.addView(mouseBar, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            marginStart = dp(4)
+        })
+        bottomRowParams = LayoutParams(
+            LayoutParams.WRAP_CONTENT,
             LayoutParams.WRAP_CONTENT,
             Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
-        ).apply {
-            leftMargin = dp(8)
-            rightMargin = dp(8)
-            bottomMargin = dp(58)
-        }
-        addView(shortcutPanel, shortcutPanelParams)
+        ).apply { bottomMargin = dp(6) }
+        addView(bottomRow, bottomRowParams)
 
         hintCard = TextView(context).apply {
             visibility = View.GONE
@@ -301,11 +242,10 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
             LayoutParams.WRAP_CONTENT,
             LayoutParams.WRAP_CONTENT,
             Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
-        ).apply { bottomMargin = dp(58) }
+        ).apply { bottomMargin = dp(54) }
         addView(hintCard, hintCardParams)
 
-        // T08745：隐藏工具栏后必须留一个可见入口。控制中轻触画面会被 A2P 手势吃掉，
-        // 设置齿轮也会随系统栏一起藏起来；没有这颗浮标就只能断开重连才能找回工具栏。
+        // T08745：隐藏工具栏后必须留一个可见入口，控制连接保持不变。
         restoreChip = TextView(context).apply {
             text = ControlUiCopy.showToolbarLabel()
             textSize = controlTextSize(context)
@@ -329,60 +269,88 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
         }
         addView(restoreChip, restoreChipParams)
 
-        // T08745：三键导航/手势条会把底栏按钮下缘吞进系统热区（实测 y≈3088 触发「最近任务」）。
-        // 以 navigationBars 与 systemGestures 的较大值上移底栏，提示卡跟着抬，避免互相压住。
-        ViewCompat.setOnApplyWindowInsetsListener(this) { v, insets ->
+        // 快捷面板独立悬浮在右上角，头部内嵌「正在控制电脑」提示与停止按钮。
+        shortcutPanel = ShortcutPanelView(context).apply {
+            visibility = View.GONE
+            onShortcut = { this@ControlOverlayView.onShortcut?.invoke(it) }
+            onClose = { setShortcutPanelOpen(false) }
+            onTextInput = { this@ControlOverlayView.onTextInput?.invoke() }
+            onSendClipboard = { this@ControlOverlayView.onSendClipboard?.invoke() }
+            attachStatus(statusText, stopButton)
+        }
+        shortcutPanelParams = LayoutParams(
+            LayoutParams.MATCH_PARENT,
+            LayoutParams.WRAP_CONTENT,
+            Gravity.TOP or Gravity.END,
+        ).apply {
+            leftMargin = dp(48)
+            rightMargin = dp(10)
+            topMargin = dp(60)
+        }
+        addView(shortcutPanel, shortcutPanelParams)
+
+        // 右上角唯一常驻入口：品牌 Logo 圆钮，点击开关快捷面板。
+        shortcutButton = BrandLogoButton(context).apply {
+            visibility = View.GONE
+            A11y.describe(this, "打开快捷操作面板：复制粘贴、方向键与系统快捷键")
+            TooltipCompat.setTooltipText(this, "快捷操作")
+            installPressFeedback(this)
+            setOnClickListener { setShortcutPanelOpen(!shortcutOpen) }
+        }
+        shortcutButtonParams = LayoutParams(dp(46), dp(46), Gravity.TOP or Gravity.END).apply {
+            topMargin = dp(8)
+            rightMargin = dp(10)
+        }
+        addView(shortcutButton, shortcutButtonParams)
+
+        // T08745：以 navigationBars 与 systemGestures 的较大值上移底栏/提示卡/鼠标条，避免落进系统导航热区。
+        // 设置 layoutParams 本身会触发一次 requestLayout；这里不再额外 post，避免 insets 重入时自激。
+        ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
             val navigation = insets.getInsets(
                 WindowInsetsCompat.Type.navigationBars() or WindowInsetsCompat.Type.systemGestures(),
             )
-            var layoutChanged = false
             if (navigation.bottom != bottomInset) {
                 bottomInset = navigation.bottom
-                bottomBarParams.bottomMargin = bottomInset + dp(6)
-                hintCardParams.bottomMargin = bottomInset + dp(58)
-                mouseBarParams.bottomMargin = bottomInset + dp(60)
-                shortcutPanelParams.bottomMargin = bottomInset + dp(58)
-                bottomBar.layoutParams = bottomBarParams
+                bottomRowParams.bottomMargin = bottomInset + dp(6)
+                hintCardParams.bottomMargin = bottomInset + dp(54)
+                bottomRow.layoutParams = bottomRowParams
                 hintCard.layoutParams = hintCardParams
-                mouseBar.layoutParams = mouseBarParams
-                shortcutPanel.layoutParams = shortcutPanelParams
-                layoutChanged = true
             }
             val status = insets.getInsets(WindowInsetsCompat.Type.statusBars())
             if (status.top != topInset) {
                 topInset = status.top
                 restoreChipParams.topMargin = topInset + dp(8)
+                shortcutButtonParams.topMargin = topInset + dp(8)
+                shortcutPanelParams.topMargin = topInset + dp(60)
                 restoreChip.layoutParams = restoreChipParams
-                layoutChanged = true
+                shortcutButton.layoutParams = shortcutButtonParams
+                shortcutPanel.layoutParams = shortcutPanelParams
             }
-            if (layoutChanged) v.post { clampBannerOffset() }
             insets
         }
     }
 
     fun render(next: ControlUiState) {
+        val previousPhase = state.phase
         state = next
         val wasVisible = visibility == View.VISIBLE
         val nextVisible = ControlUiCopy.visible(next)
         visibility = if (nextVisible) View.VISIBLE else View.GONE
-        if (nextVisible && !wasVisible) resetBannerOffset()
         if (!nextVisible) {
             toolbarHidden = false
             closeShortcutPanel()
             restoreChip.visibility = View.GONE
+            bottomRow.visibility = View.GONE
             mouseBar.visibility = View.GONE
+            shortcutButton.visibility = View.GONE
             return
         }
 
         statusText.text = ControlUiCopy.status(next)
-        // 状态描述允许为空（IDLE 已在上方 return），空串不接线，避免 A11y.describe 的 blank 断言。
         val statusDescription = ControlUiCopy.statusDescription(next)
         if (statusDescription.isNotBlank()) A11y.describe(statusText, statusDescription)
         val canStop = ControlUiCopy.canStop(next)
         stopButton.visibility = if (canStop) View.VISIBLE else View.GONE
-        // 可访问名统一走 A11y.describe：界面层直写 contentDescription 会被
-        // AccessibilityManifestTest 的源码守卫拦截（空串也会在开发期直接抛出）。
-        // 只在按钮真的可见时接线：GONE 的按钮对读屏没有意义，也避免文案表将来允许空串时踩断言。
         if (canStop) A11y.describe(stopButton, ControlUiCopy.stopActionDescription(next))
         TooltipCompat.setTooltipText(stopButton, ControlUiCopy.stopLabel(next))
         val nextStopIcon = if (next.phase == ControlUiPhase.REQUESTED) {
@@ -392,22 +360,33 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
         }
         if (nextStopIcon != stopIconRes) {
             stopIconRes = nextStopIcon
-            // 顶部停止钮是 48dp 触控容器，背景圆缩进 6dp 保持 36dp 视觉；图标按 48dp 居中。
             stopButton.applyToolIcon(nextStopIcon, StatusColors.overlayText(), boxDp = 48)
-        }
-        bottomBar.visibility = if (next.phase == ControlUiPhase.ACTIVE || next.phase == ControlUiPhase.GRANTED) {
-            View.VISIBLE
-        } else {
-            View.GONE
         }
         virtualMouseButton.visibility = if (next.phase == ControlUiPhase.ACTIVE) View.VISIBLE else View.GONE
         fineButton.visibility = if (next.phase == ControlUiPhase.ACTIVE && virtualMouseEnabled) View.VISIBLE else View.GONE
-        shortcutButton.visibility = if (next.phase == ControlUiPhase.ACTIVE) View.VISIBLE else View.GONE
-        // T08577：文本/剪贴板入口额外要求「本机已授权 + 对端支持」，缺一即 GONE，不留假入口。
+        shortcutPanel.setActionsEnabled(next.phase == ControlUiPhase.ACTIVE)
         setContentToolsAvailable(next.phase == ControlUiPhase.ACTIVE, next.textEntryAvailable, next.clipboardSendAvailable)
         if (next.phase != ControlUiPhase.ACTIVE) {
-            closeShortcutPanel()
             setVirtualMouseState(false, false)
+        }
+
+        // 请求/授权阶段自动展开面板，保证状态语与取消/拒绝/停止按钮可见；进入 ACTIVE 默认收起，点击右上角 Logo 才展开；
+        // 终止态保留状态结果（已停止/已拒绝/失败），不让提示语随面板收起直接消失。
+        when (next.phase) {
+            ControlUiPhase.REQUESTED,
+            ControlUiPhase.GRANTED,
+            ControlUiPhase.STOPPED,
+            ControlUiPhase.DENIED,
+            ControlUiPhase.ERROR,
+            -> if (!shortcutOpen) setShortcutPanelOpen(true)
+
+            ControlUiPhase.ACTIVE -> if (previousPhase != ControlUiPhase.ACTIVE && shortcutOpen) setShortcutPanelOpen(false)
+            ControlUiPhase.IDLE -> Unit
+        }
+
+        if (nextVisible && !wasVisible) {
+            // 新一轮可见会话不沿用上一轮的 3 秒手势提示已展示标记。
+            hintShown = false
         }
         if (next.phase == ControlUiPhase.ACTIVE && !hintShown) {
             hintShown = true
@@ -421,7 +400,7 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
         A11y.liveStatus(statusText)
     }
 
-    /** T08745：X 只收起顶栏/底栏，保留一颗「显示工具栏」浮标，控制会话不中断。 */
+    /** T08745：隐藏右下角按钮只收起工具栏/鼠标条/Logo 入口，保留一颗「显示工具栏」浮标，控制会话不中断。 */
     fun setToolbarHidden(hidden: Boolean) {
         toolbarHidden = hidden
         if (hidden) {
@@ -438,30 +417,34 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
     private fun applyToolbarVisibility() {
         if (!ControlUiCopy.visible(state)) {
             restoreChip.visibility = View.GONE
+            bottomRow.visibility = View.GONE
             mouseBar.visibility = View.GONE
+            shortcutButton.visibility = View.GONE
             shortcutPanel.visibility = View.GONE
             return
         }
-        topBar.visibility = if (toolbarHidden) View.GONE else View.VISIBLE
         val phase = state.phase
         val active = phase == ControlUiPhase.ACTIVE
+        // 非 IDLE 阶段都要露出右上角 Logo：请求/授权/终止态面板自动展开，用来承接状态语与停止/取消/关闭入口。
+        val chromeVisible = phase != ControlUiPhase.IDLE
         val barVisible = !toolbarHidden && (active || phase == ControlUiPhase.GRANTED)
-        bottomBar.visibility = if (barVisible) View.VISIBLE else View.GONE
-        mouseBar.visibility = if (!toolbarHidden && active && !shortcutOpen) View.VISIBLE else View.GONE
-        shortcutPanel.visibility = if (!toolbarHidden && active && shortcutOpen) View.VISIBLE else View.GONE
+        bottomRow.visibility = if (barVisible) View.VISIBLE else View.GONE
+        mouseBar.visibility = if (!toolbarHidden && active) View.VISIBLE else View.GONE
+        shortcutButton.visibility = if (!toolbarHidden && chromeVisible) View.VISIBLE else View.GONE
+        shortcutPanel.visibility = if (!toolbarHidden && chromeVisible && shortcutOpen) View.VISIBLE else View.GONE
         restoreChip.visibility = if (toolbarHidden) View.VISIBLE else View.GONE
-        clampBannerOffset()
     }
 
-    /** CrossDesk 快捷面板：同一时刻只展开一个面板，遮住画面下方并暂时收起三键鼠标条。 */
+    /** CrossDesk 快捷面板：独立悬浮右上角，默认收起；展开时底部工具栏和鼠标条保持原位。 */
     fun setShortcutPanelOpen(open: Boolean) {
-        if (open && (state.phase != ControlUiPhase.ACTIVE || toolbarHidden)) return
+        if (open) {
+            if (state.phase == ControlUiPhase.IDLE || toolbarHidden) return
+        }
         shortcutOpen = open
-        styleTool(shortcutButton, shortcutOpen)
-        A11y.describe(
-            shortcutButton,
-            if (shortcutOpen) "收起快捷操作面板" else "打开快捷操作面板：复制粘贴、方向键与系统快捷键",
-        )
+        shortcutButton.setPanelOpen(open)
+        val desc = if (open) "收起快捷操作面板" else "打开快捷操作面板：复制粘贴、方向键与系统快捷键"
+        A11y.describe(shortcutButton, desc)
+        TooltipCompat.setTooltipText(shortcutButton, if (open) "收起快捷操作" else "快捷操作")
         if (shortcutOpen) {
             handler.removeCallbacks(hideHint)
             hintCard.visibility = View.GONE
@@ -472,8 +455,9 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
     private fun closeShortcutPanel() {
         if (!shortcutOpen) return
         shortcutOpen = false
-        styleTool(shortcutButton, false)
+        shortcutButton.setPanelOpen(false)
         A11y.describe(shortcutButton, "打开快捷操作面板：复制粘贴、方向键与系统快捷键")
+        TooltipCompat.setTooltipText(shortcutButton, "快捷操作")
         shortcutPanel.visibility = View.GONE
     }
 
@@ -489,7 +473,7 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
         fineEnabled = enabled && fine
         styleTool(virtualMouseButton, virtualMouseEnabled)
         A11y.describe(virtualMouseButton, ControlUiCopy.virtualMouseDescription(virtualMouseEnabled))
-        fineButton.visibility = if (virtualMouseEnabled) View.VISIBLE else View.GONE
+        fineButton.visibility = if (virtualMouseEnabled && state.phase == ControlUiPhase.ACTIVE) View.VISIBLE else View.GONE
         styleTool(fineButton, fineEnabled)
         A11y.describe(fineButton, ControlUiCopy.fineDescription(fineEnabled))
     }
@@ -517,13 +501,15 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
         closeShortcutPanel()
         toolbarHidden = false
         mouseBar.visibility = View.GONE
+        bottomRow.visibility = View.GONE
+        shortcutButton.visibility = View.GONE
         restoreChip.visibility = View.GONE
         visibility = View.GONE
     }
 
     internal val statusTextView: TextView get() = statusText
-    internal val topBanner: View get() = topBar
     internal val bottomToolbar: View get() = bottomBar
+    internal val bottomRowView: View get() = bottomRow
     internal val stopAction: Button get() = stopButton
     internal val exitAction: Button get() = exitButton
     internal val hintAction: Button get() = hintButton
@@ -531,7 +517,7 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
     internal val fineAction: Button get() = fineButton
     internal val textAction: Button get() = textButton
     internal val clipboardAction: Button get() = clipboardButton
-    internal val shortcutAction: Button get() = shortcutButton
+    internal val shortcutAction: BrandLogoButton get() = shortcutButton
     internal val mouseBarView: RemoteMouseBar get() = mouseBar
     internal val shortcutPanelView: ShortcutPanelView get() = shortcutPanel
     internal val hintCardView: TextView get() = hintCard
@@ -543,121 +529,19 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
     }
 
     /**
-     * 顶部状态胶囊拖拽：超过系统 touchSlop 后才开始移动，避免按下停止按钮/轻触时抖动。
-     * 位置以 translation 表达，不改变顶栏测量与默认居中布局；移动范围夹紧在父容器内容区内。
-     */
-    private fun handleBannerTouch(event: MotionEvent): Boolean {
-        when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                bannerDragging = false
-                bannerActivePointerId = event.getPointerId(0)
-                beginBannerDrag(event, 0)
-                return true
-            }
-
-            MotionEvent.ACTION_POINTER_DOWN -> return true
-
-            MotionEvent.ACTION_MOVE -> {
-                val index = event.findPointerIndex(bannerActivePointerId)
-                if (index < 0) return true
-                val dx = pointerRawX(event, index) - bannerDragStartRawX
-                val dy = pointerRawY(event, index) - bannerDragStartRawY
-                if (!bannerDragging && kotlin.math.hypot(dx.toDouble(), dy.toDouble()) >= touchSlop) {
-                    bannerDragging = true
-                }
-                if (bannerDragging) {
-                    applyBannerOffset(bannerDragStartOffsetX + dx, bannerDragStartOffsetY + dy)
-                }
-                return true
-            }
-
-            MotionEvent.ACTION_POINTER_UP -> {
-                val upIndex = event.actionIndex
-                if (event.getPointerId(upIndex) == bannerActivePointerId) {
-                    // 当前拖拽指抬起即结束本次拖拽，剩余手指不接管，避免横幅跳变。
-                    bannerActivePointerId = MotionEvent.INVALID_POINTER_ID
-                    bannerDragging = false
-                }
-                return true
-            }
-
-            MotionEvent.ACTION_UP,
-            MotionEvent.ACTION_CANCEL,
-            -> {
-                bannerActivePointerId = MotionEvent.INVALID_POINTER_ID
-                bannerDragging = false
-                return true
-            }
-        }
-        return false
-    }
-
-    private fun beginBannerDrag(event: MotionEvent, pointerIndex: Int) {
-        bannerDragStartRawX = pointerRawX(event, pointerIndex)
-        bannerDragStartRawY = pointerRawY(event, pointerIndex)
-        bannerDragStartOffsetX = bannerOffsetX
-        bannerDragStartOffsetY = bannerOffsetY
-    }
-
-    private fun pointerRawX(event: MotionEvent, pointerIndex: Int): Float =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) event.getRawX(pointerIndex)
-        else event.getX(pointerIndex) + (event.rawX - event.getX(0))
-
-    private fun pointerRawY(event: MotionEvent, pointerIndex: Int): Float =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) event.getRawY(pointerIndex)
-        else event.getY(pointerIndex) + (event.rawY - event.getY(0))
-
-    private fun clampBannerOffset() {
-        if (width <= 0 || height <= 0 || topBar.width <= 0 || topBar.height <= 0) return
-        applyBannerOffset(bannerOffsetX, bannerOffsetY)
-    }
-
-    private fun applyBannerOffset(dx: Float, dy: Float) {
-        if (topBar.width <= 0 || topBar.height <= 0) return
-        // 布局坐标（left/top）不随 translation 变化，始终是当前顶栏的默认基准位置。
-        val baseLeft = topBar.left.toFloat()
-        val baseTop = topBar.top.toFloat()
-        val contentLeft = paddingLeft.toFloat()
-        val contentTop = maxOf(paddingTop, topInset).toFloat()
-        val contentRight = (width - paddingRight).toFloat()
-        val contentBottom = (height - paddingBottom).toFloat()
-        // 底部工具条可见时，提示条不压住工具条按钮；工具条隐藏后可用区域恢复到底边。
-        val barrierTop = if (bottomBar.visibility == View.VISIBLE && bottomBar.height > 0) {
-            minOf(contentBottom, bottomBar.top.toFloat())
-        } else {
-            contentBottom
-        }
-        val maxLeft = (contentRight - topBar.width).coerceAtLeast(contentLeft)
-        val maxTop = (barrierTop - topBar.height).coerceAtLeast(contentTop)
-        val targetLeft = (baseLeft + dx).coerceIn(contentLeft, maxLeft)
-        val targetTop = (baseTop + dy).coerceIn(contentTop, maxTop)
-        bannerOffsetX = targetLeft - baseLeft
-        bannerOffsetY = targetTop - baseTop
-        topBar.translationX = bannerOffsetX
-        topBar.translationY = bannerOffsetY
-    }
-
-    private fun resetBannerOffset() {
-        bannerDragging = false
-        bannerOffsetX = 0f
-        bannerOffsetY = 0f
-        topBar.translationX = 0f
-        topBar.translationY = 0f
-    }
-
-    /**
      * T08730：底部工具条改为「图标 + 长按提示」。
      *
      * 触屏没有鼠标悬浮，悬浮提示在这里的等价物是长按 0.5 秒（API 26+ 走系统 tooltip，
-     * 更低版本由 AndroidX TooltipCompat 兜底）；读屏名仍走 [A11y.describe]，
-     * 描述里已包含动作与状态，去掉可见文字不会让 TalkBack 失去信息。
+     * 更低版本由 AndroidX TooltipCompat 兜底）；读屏名仍走 [A11y.describe]。
      */
     private fun iconToolButton(iconRes: Int, label: String, description: String): Button =
         Button(context).apply {
             text = ""
             isAllCaps = false
-            minWidth = dp(44)
-            minHeight = dp(44)
+            minWidth = dp(40)
+            minHeight = dp(40)
+            minimumWidth = dp(40)
+            minimumHeight = dp(40)
             setPadding(0, 0, 0, 0)
             gravity = Gravity.CENTER
             stateListAnimator = null
@@ -666,59 +550,59 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
             A11y.describe(this, description)
             TooltipCompat.setTooltipText(this, label)
             installPressFeedback(this)
-            // 浮层底色在两种主题下都是深色：图标只能取恒白令牌，不能用语义正文色
-            // （T08601 踩过：浅色主题下 Theme.TEXT_PRIMARY 是深蓝黑，画在浮层上等于看不见）。
-            applyToolIcon(iconRes, StatusColors.overlayText())
+            // 浮层底色在两种主题下都是深色：图标只能取恒白令牌，不能用语义正文色。
+            applyToolIcon(iconRes, StatusColors.overlayText(), boxDp = 40)
         }
 
     /** 图标着色：矢量图统一填白，实际颜色由状态决定（普通白 / 选中主色底白 / 禁用降对比）。 */
-    private fun Button.applyToolIcon(iconRes: Int, tint: Int, boxDp: Int = 44) {
+    private fun Button.applyToolIcon(iconRes: Int, tint: Int, boxDp: Int = 40) {
         val drawable = ContextCompat.getDrawable(context, iconRes)?.mutate() ?: return
         DrawableCompat.setTint(drawable, tint)
-        // TextView 的 compound drawable 在空文本时不跟 gravity 走，会贴内容区左侧（实测偏左约 14dp）。
-        // 用 InsetDrawable 把图标撑到与按钮同宽，图标自然落在正中；compoundDrawables 仍非空，测试与旧行为不受影响。
+        // TextView 的 compound drawable 在空文本时不跟 gravity 走，用 InsetDrawable 把图标撑到按钮同宽居中。
         val inset = ((dp(boxDp) - drawable.intrinsicWidth) / 2).coerceAtLeast(0)
         setCompoundDrawablesWithIntrinsicBounds(InsetDrawable(drawable, inset, 0, inset, 0), null, null, null)
     }
 
     private fun Button.tintToolIcon(tint: Int) {
         val compound = compoundDrawables.firstOrNull() ?: return
-        // applyToolIcon 包了一层 InsetDrawable，着色要落到里面的矢量图，否则颜色不生效。
         DrawableCompat.setTint((compound as? InsetDrawable)?.drawable ?: compound, tint)
     }
 
-    /** 按压缩放：90ms 缩到 90%，松手 160ms 回弹；只动缩放，不改布局尺寸。 */
+    /** 按压缩放：55ms 缩到 93%，松手 150ms Overshoot 回弹；只动缩放，不改布局尺寸。 */
     private fun installPressFeedback(button: Button) {
         button.setOnTouchListener { view, event ->
             when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN ->
-                    view.animate().scaleX(0.9f).scaleY(0.9f).setDuration(90L).start()
+                MotionEvent.ACTION_DOWN -> {
+                    view.animate().cancel()
+                    view.animate().scaleX(0.93f).scaleY(0.93f).setDuration(55L).start()
+                }
 
                 MotionEvent.ACTION_UP,
                 MotionEvent.ACTION_CANCEL,
                 MotionEvent.ACTION_POINTER_UP,
-                -> view.animate().scaleX(1f).scaleY(1f).setDuration(160L).start()
+                -> {
+                    view.animate().cancel()
+                    view.animate().scaleX(1f).scaleY(1f).setDuration(Theme.DURATION_CODE_FADE_MS)
+                        .setInterpolator(OvershootInterpolator(1.25f)).start()
+                }
             }
             false
         }
     }
 
     private fun toolLayout(): LinearLayout.LayoutParams = LinearLayout.LayoutParams(
-        dp(44),
-        dp(44),
-    ).apply {
-        marginStart = dp(2)
-    }
+        dp(40),
+        dp(40),
+    )
 
     private fun styleTool(button: Button, enabled: Boolean) {
         button.background = toolBackground(enabled)
-        // 选中态是主色圆底，未选中完全透明，两种状态都只接恒白图标。
         val tint = StatusColors.overlayText()
         button.setTextColor(tint)
         button.tintToolIcon(tint)
     }
 
-    /** 工具按钮底：44dp 触控区里内缩 2dp 的圆，未选中用全透明，避免整条工具条被方块塞满。 */
+    /** 工具按钮底：40dp 触控区里内缩 2dp 的圆，未选中用全透明，避免整条工具条被方块塞满。 */
     private fun toolBackground(selected: Boolean): InsetDrawable {
         val circle = GradientDrawable().apply {
             shape = GradientDrawable.OVAL

@@ -68,26 +68,32 @@ class CrossDeskInteractionTest {
     }
 
     @Test
-    fun `mouse bar is visible during active control and hidden with toolbar or panel`() {
+    fun `mouse bar stays visible while quick panel opens independently and hides with toolbar`() {
         val overlay = overlay()
         assertEquals(View.VISIBLE, overlay.mouseBarView.visibility)
         assertEquals(View.VISIBLE, overlay.shortcutAction.visibility)
-        assertNotNull("左键缺图标", overlay.mouseBarView.leftButton.compoundDrawables[0])
-        assertNotNull("滚轮缺图标", overlay.mouseBarView.wheelButtonView.compoundDrawables[0])
-        assertNotNull("右键缺图标", overlay.mouseBarView.rightButton.compoundDrawables[0])
+        assertTrue("左键应铺满背景且无图标", overlay.mouseBarView.leftButtonFillIsOpaqueBlock)
+        assertTrue("右键应铺满背景且无图标", overlay.mouseBarView.rightButton.compoundDrawables.all { it == null })
+        assertTrue("滚轮应自绘五条横线", overlay.mouseBarView.wheelButtonView.compoundDrawables.all { it == null })
+        assertEquals("ACTIVE 默认收起快捷面板", View.GONE, overlay.shortcutPanelView.visibility)
 
         overlay.shortcutAction.performClick()
         assertTrue(overlay.isShortcutPanelOpen)
-        assertEquals(View.GONE, overlay.mouseBarView.visibility)
+        assertTrue(overlay.shortcutAction.isPanelOpen)
         assertEquals(View.VISIBLE, overlay.shortcutPanelView.visibility)
+        assertEquals("面板独立于底栏，打开时鼠标条仍可见", View.VISIBLE, overlay.mouseBarView.visibility)
+        assertEquals(View.VISIBLE, overlay.bottomRowView.visibility)
 
         overlay.shortcutPanelView.closeAction.performClick()
         assertFalse(overlay.isShortcutPanelOpen)
+        assertEquals(View.GONE, overlay.shortcutPanelView.visibility)
         assertEquals(View.VISIBLE, overlay.mouseBarView.visibility)
 
+        overlay.shortcutAction.performClick()
         overlay.exitAction.performClick()
         assertEquals(View.GONE, overlay.mouseBarView.visibility)
         assertEquals(View.GONE, overlay.shortcutPanelView.visibility)
+        assertEquals(View.GONE, overlay.shortcutAction.visibility)
     }
 
     @Test
