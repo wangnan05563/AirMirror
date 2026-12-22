@@ -17,7 +17,6 @@ import javax.swing.JCheckBox
 import javax.swing.JComponent
 import javax.swing.JLabel
 import javax.swing.JPanel
-import javax.swing.JTextArea
 import javax.swing.UIManager
 import javax.swing.border.AbstractBorder
 import javax.swing.border.Border
@@ -254,14 +253,25 @@ object PcUi {
 
     /** 上标签下输入（DEMO `.field`）；widthDp 非空时该字段按内容定宽，不再拉满整行。 */
     fun field(label: String, component: JComponent, widthDp: Int? = null): JPanel {
-        val column = if (widthDp == null) LAYOUT_GROW_FILL else "[${PcTheme.scale(widthDp)}px!]"
-        return JPanel(MigLayout("insets 0, gapy ${PcTheme.scale(4)}, fillx", column)).apply {
+        // 标签列只吃掉自己的首选宽度，输入控件列才负责伸缩；
+        // 之前把 [grow,fill] 放在第一列，窄屏/高 DPI 下标签列会吃掉半张卡片并把输入推到右边。
+        val columns = if (widthDp == null) "[] [grow,shrink,fill]" else "[] [${PcTheme.scale(widthDp)}px!]"
+        return JPanel(
+            MigLayout(
+                "insets 0, gapx ${PcTheme.scale(8)}, gapy ${PcTheme.scale(4)}, fillx",
+                columns,
+            ),
+        ).apply {
             isOpaque = false
             add(JLabel(label).apply {
                 font = PcTheme.font(12f)
                 foreground = PcTheme.textSecondary
-            }, "growx")
-            add(component, "growx")
+            }, "aligny center")
+            if (widthDp == null) {
+                add(component, "growx, shrinkx, wmin 0")
+            } else {
+                add(component, "aligny center")
+            }
         }
     }
 
@@ -296,16 +306,7 @@ object PcUi {
         box.font = PcTheme.font(14f, bold = true)
         box.foreground = PcTheme.textPrimary
 
-        val desc = JTextArea(detail).apply {
-            isEditable = false
-            isFocusable = false
-            isOpaque = false
-            lineWrap = true
-            wrapStyleWord = true
-            font = PcTheme.font(12f)
-            foreground = PcTheme.textSecondary
-            border = null
-        }
+        val desc = noteLabel(detail)
         card.add(box, "growx")
         card.add(desc, "growx")
 
@@ -329,17 +330,21 @@ object PcUi {
             font = PcTheme.font(14f, bold = true)
             foreground = PcTheme.textPrimary
         }, "growx")
-        card.add(JTextArea(detail).apply {
-            isEditable = false
-            isFocusable = false
-            isOpaque = false
-            lineWrap = true
-            wrapStyleWord = true
-            font = PcTheme.font(12f)
-            foreground = PcTheme.textSecondary
-            border = null
-        }, "growx")
+        card.add(noteLabel(detail), "growx")
         return card
+    }
+
+    /**
+     * 说明文案用带固定换行宽度的 HTML 标签，而不是 JTextArea：
+     * JTextArea 开启 lineWrap 后会把自己的当前宽度回写成首选/最小宽度，
+     * 窗口从宽拖窄后会把授权卡越撑越大，导致边框内表单被裁切。
+     */
+    private fun noteLabel(text: String): JLabel = JLabel(
+        "<html><table cellpadding=0 cellspacing=0><tr><td width='${PcTheme.scale(400)}'>$text</td></tr></table></html>",
+    ).apply {
+        font = PcTheme.font(12f)
+        foreground = PcTheme.textSecondary
+        verticalAlignment = javax.swing.SwingConstants.TOP
     }
 
     /** 动作按钮行（左对齐，主按钮走主色）。 */

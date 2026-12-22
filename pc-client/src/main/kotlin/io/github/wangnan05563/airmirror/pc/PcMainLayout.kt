@@ -86,17 +86,17 @@ internal class PcMainLayout(private val controls: PcMainControls) {
         authGrid.isOpaque = false
         authGrid.add(
             PcUi.checkCard(controls.allowControlBox, "默认关闭；开启后每次请求仍需人工允许，30 秒未操作自动拒绝"),
-            "growx",
+            "growx, shrinkx, wmin 0",
         )
         authGrid.add(
             PcUi.checkCard(controls.allowTextInputBox, "默认关闭；开启后手机发来的文本才会键入本机，中途关闭立即生效"),
-            "growx",
+            "growx, shrinkx, wmin 0",
         )
         authGrid.add(
             PcUi.checkCard(controls.allowClipboardSyncBox, "默认关闭；只写不读，不读取本机剪贴板"),
-            "growx",
+            "growx, shrinkx, wmin 0",
         )
-        authGrid.add(PcUi.infoCard("文件访问", "由手机侧授权决定，未连接时入口置灰"), "growx")
+        authGrid.add(PcUi.infoCard("文件访问", "由手机侧授权决定，未连接时入口置灰"), "growx, shrinkx, wmin 0")
 
         val authCard = PcCard(
             MigLayout("insets 0, gapy ${PcTheme.scale(10)}, fillx, wrap 1", LAYOUT_GROW_FILL),
@@ -226,7 +226,8 @@ internal class PcMainLayout(private val controls: PcMainControls) {
         ipRow.add(PcUi.field("端口", controls.portField, 96), "")
         card.add(ipRow, "growx")
 
-        val identityRow = JPanel(MigLayout("insets 0, gap ${PcTheme.scale(12)}, fillx")).apply { isOpaque = false }
+        // 两个短字段按内容宽度靠左并排，不再随卡片变宽被均分成两块中间留大片空白。
+        val identityRow = JPanel(MigLayout("insets 0, gap ${PcTheme.scale(24)}")).apply { isOpaque = false }
         identityRow.add(PcUi.field("投屏码", controls.codeField, 96), "")
         identityRow.add(PcUi.field("设备名", controls.nameField, 180), "")
         card.add(identityRow, "growx")
