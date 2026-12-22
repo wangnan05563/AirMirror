@@ -1,5 +1,7 @@
 package io.github.wangnan05563.airmirror.ui
 
+import kotlin.math.abs
+import kotlin.math.ln
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
@@ -17,7 +19,7 @@ class ControlGestureRecognizer(
 
     enum class Action { DOWN, MOVE, UP, CANCEL, POINTER_DOWN, POINTER_UP }
 
-    enum class Kind { TAP, DRAG, LONG, SCROLL }
+    enum class Kind { TAP, DRAG, LONG, SCROLL, ZOOM }
 
     enum class Button(val wire: String) { LEFT("left"), RIGHT("right") }
 
@@ -39,6 +41,7 @@ class ControlGestureRecognizer(
         val y: Float? = null,
         val pid: Int = 0,
         val button: Button? = null,
+        /** SCROLL/ZOOM 的滚轮格数；ZOOM 负数放大、正数缩小（映射 PC Ctrl+滚轮）。 */
         val dy: Int? = null,
         val timeMs: Long,
     )
@@ -54,10 +57,14 @@ class ControlGestureRecognizer(
     private var lastY = 0f
     private var dragStarted = false
     private var longFired = false
-    private var scrolling = false
+    private enum class TwoFingerMode { NONE, SCROLL, ZOOM }
+    private var twoFingerMode = TwoFingerMode.NONE
     private var scrollBaseY = 0f
     private var scrollLastY = 0f
     private var scrollAccum = 0f
+    private var twoStartSpan = 0f
+    private var zoomLastSpan = 0f
+    private var zoomAccum = 0f
 
     fun onFrame(frame: TouchFrame): Output {
         if (frame.rotation !in 0..3) return Output(error = Error.INVALID_FRAME)
@@ -97,7 +104,7 @@ class ControlGestureRecognizer(
 
     /** 宿主在长按计时器到点时调用；返回 long/right down 事件或空。 */
     fun onTick(nowMs: Long): Output {
-        if (!active || dragStarted || scrolling || longFired) return Output()
+        if (!active || dragStarted || twoFingerMode != TwoFingerMode.NONE || longFired) return Output()
         if (nowMs - downTime < longPressMs) return Output()
         longFired = true
         return Output(
@@ -119,13 +126,16 @@ class ControlGestureRecognizer(
         active = false
         dragStarted = false
         longFired = false
-        scrolling = false
+        twoFingerMode = TwoFingerMode.NONE
         scrollAccum = 0f
+        twoStartSpan = 0f
+        zoomLastSpan = 0f
+        zoomAccum = 0f
     }
 
     private fun onMove(frame: TouchFrame): Output {
         if (frame.pointers.size >= 2) {
-            if (!scrolling) {
+            if (twoFingerMode == TwoFingerMode.NONE) {
                 if (dragStarted) {
                     dragStarted = false
                     return Output(
@@ -137,13 +147,25 @@ class ControlGestureRecognizer(
                 }
                 return Output(events = listOf(startScroll(frame)))
             }
+            if (twoFingerMode == TwoFingerMode.SCROLL && shouldSwitchToZoom(frame)) {
+                twoFingerMode = TwoFingerMode.ZOOM
+                zoomLastSpan = span(frame.pointers.take(2))
+                zoomAccum = 0f
+                val events = mutableListOf(
+                    GestureEvent(Kind.SCROLL, Action.CANCEL, timeMs = frame.timeMs),
+                    GestureEvent(Kind.ZOOM, Action.DOWN, timeMs = frame.timeMs),
+                )
+                events += moveZoom(frame)
+                return Output(events = events)
+            }
+            if (twoFingerMode == TwoFingerMode.ZOOM) return Output(events = moveZoom(frame))
             return Output(events = moveScroll(frame))
         }
 
         val pointer = frame.pointers.firstOrNull() ?: return Output()
         lastX = pointer.x
         lastY = pointer.y
-        if (longFired || scrolling) return Output()
+        if (longFired || twoFingerMode != TwoFingerMode.NONE) return Output()
 
         if (!dragStarted) {
             if (distanceFromDown(pointer) > touchSlop) {
@@ -172,7 +194,10 @@ class ControlGestureRecognizer(
         }
         val time = frame.timeMs
         val result = when {
-            scrolling -> Output(
+            twoFingerMode == TwoFingerMode.ZOOM -> Output(
+                events = listOf(GestureEvent(Kind.ZOOM, Action.UP, timeMs = time)),
+            )
+            twoFingerMode == TwoFingerMode.SCROLL -> Output(
                 events = listOf(GestureEvent(Kind.SCROLL, Action.UP, timeMs = time)),
             )
             longFired -> Output(
@@ -200,7 +225,8 @@ class ControlGestureRecognizer(
     private fun onCancel(frame: TouchFrame): Output {
         val time = frame.timeMs
         val event = when {
-            scrolling -> GestureEvent(Kind.SCROLL, Action.CANCEL, timeMs = time)
+            twoFingerMode == TwoFingerMode.ZOOM -> GestureEvent(Kind.ZOOM, Action.CANCEL, timeMs = time)
+            twoFingerMode == TwoFingerMode.SCROLL -> GestureEvent(Kind.SCROLL, Action.CANCEL, timeMs = time)
             longFired -> GestureEvent(Kind.LONG, Action.CANCEL, lastX, lastY, 0, Button.RIGHT, timeMs = time)
             dragStarted -> GestureEvent(Kind.DRAG, Action.CANCEL, lastX, lastY, 0, Button.LEFT, timeMs = time)
             else -> null
@@ -215,7 +241,7 @@ class ControlGestureRecognizer(
             return Output(error = Error.TOO_MANY_POINTERS)
         }
         if (frame.pointers.size < 2) return Output(error = Error.INVALID_FRAME)
-        if (scrolling) return Output()
+        if (twoFingerMode != TwoFingerMode.NONE) return Output()
         val events = mutableListOf<GestureEvent>()
         if (longFired) {
             longFired = false
@@ -230,19 +256,21 @@ class ControlGestureRecognizer(
     }
 
     private fun onPointerUp(frame: TouchFrame): Output {
-        if (!scrolling) return Output()
+        if (twoFingerMode == TwoFingerMode.NONE) return Output()
+        val kind = if (twoFingerMode == TwoFingerMode.ZOOM) Kind.ZOOM else Kind.SCROLL
         reset()
         return Output(
-            events = listOf(GestureEvent(Kind.SCROLL, Action.UP, timeMs = frame.timeMs)),
+            events = listOf(GestureEvent(kind, Action.UP, timeMs = frame.timeMs)),
         )
     }
 
     private fun startScroll(frame: TouchFrame): GestureEvent {
-        scrolling = true
+        twoFingerMode = TwoFingerMode.SCROLL
         val points = frame.pointers.take(2)
         scrollBaseY = points.map { it.y }.average().toFloat()
         scrollLastY = scrollBaseY
         scrollAccum = 0f
+        twoStartSpan = span(points)
         return GestureEvent(Kind.SCROLL, Action.DOWN, timeMs = frame.timeMs)
     }
 
@@ -259,6 +287,40 @@ class ControlGestureRecognizer(
         return listOf(
             GestureEvent(Kind.SCROLL, Action.MOVE, dy = notches, timeMs = frame.timeMs),
         )
+    }
+
+    /** 双指张开/捏合超过阈值即从滚动切成缩放；平行滑动不改变两指间距，仍保持滚动。 */
+    private fun shouldSwitchToZoom(frame: TouchFrame): Boolean {
+        val points = frame.pointers.take(2)
+        if (points.size < 2 || twoStartSpan < 0.02f) return false
+        val current = span(points)
+        val ratio = current / twoStartSpan
+        return abs(ratio - 1f) > 0.12f && abs(current - twoStartSpan) > 0.03f
+    }
+
+    private fun moveZoom(frame: TouchFrame): List<GestureEvent> {
+        val points = frame.pointers.take(2)
+        if (points.size < 2) return emptyList()
+        val current = span(points)
+        if (zoomLastSpan <= 0.001f) {
+            zoomLastSpan = current
+            return emptyList()
+        }
+        // 两指间距按 12% 记一格缩放；张开=放大（滚轮向上=负 dy），捏合=缩小。
+        zoomAccum += ln(current / zoomLastSpan) / ln(1.12f)
+        zoomLastSpan = current
+        val notches = zoomAccum.roundToInt().coerceIn(-10, 10)
+        if (notches == 0) return emptyList()
+        zoomAccum -= notches
+        return listOf(
+            GestureEvent(Kind.ZOOM, Action.MOVE, dy = -notches, timeMs = frame.timeMs),
+        )
+    }
+
+    private fun span(points: List<Pointer>): Float {
+        val dx = points[0].x - points[1].x
+        val dy = points[0].y - points[1].y
+        return sqrt(dx * dx + dy * dy)
     }
 
     private fun distanceFromDown(pointer: Pointer): Float {

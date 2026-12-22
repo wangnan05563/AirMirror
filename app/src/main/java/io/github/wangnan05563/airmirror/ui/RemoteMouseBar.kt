@@ -35,12 +35,25 @@ class RemoteMouseBar(
     var onButtonMove: ((ControlGestureRecognizer.Button, Float, Float) -> Unit)? = null
     var onButtonUp: ((ControlGestureRecognizer.Button, Boolean) -> Unit)? = null
     var onWheel: ((Int) -> Unit)? = null
+    /** 长按约 320ms 后进入鼠标条拖拽，避免按住左右键拖动 PC 鼠标时误触。 */
+    var onBarDragStart: (() -> Unit)? = null
+    var onBarDragMove: ((Float, Float) -> Unit)? = null
+    var onBarDragEnd: (() -> Unit)? = null
 
     private val left: Button
     private val wheel: WheelScrollButton
     private val right: Button
     private val wheelStepPx: Float
     private var wheelAccum = 0f
+    private val barHandler = Handler(Looper.getMainLooper())
+    private val barDragRunnable = Runnable { beginBarDrag() }
+    private var barDragging = false
+    private var pendingButton: ControlGestureRecognizer.Button? = null
+    private var pendingButtonView: View? = null
+    private var pendingWheel: WheelScrollButton? = null
+    private var buttonDownSent = false
+    private var lastTouchRawX = 0f
+    private var lastTouchRawY = 0f
 
     init {
         orientation = HORIZONTAL
@@ -111,6 +124,20 @@ class RemoteMouseBar(
     }
 
     private fun handleButtonTouch(view: View, event: MotionEvent, button: ControlGestureRecognizer.Button): Boolean {
+        if (barDragging) {
+            if (event.actionMasked == MotionEvent.ACTION_MOVE) {
+                handleBarDragMove(event)
+            } else if (event.actionMasked == MotionEvent.ACTION_UP) {
+                barDragging = false
+                finishButton(view)
+                onBarDragEnd?.invoke()
+            } else if (event.actionMasked == MotionEvent.ACTION_CANCEL) {
+                barDragging = false
+                finishButton(view)
+                onBarDragEnd?.invoke()
+            }
+            return true
+        }
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 view.isPressed = true
@@ -121,12 +148,21 @@ class RemoteMouseBar(
                 lastX = event.rawX
                 lastY = event.rawY
                 moved = false
-                onButtonDown?.invoke(button)
+                pendingButton = button
+                pendingButtonView = view
+                pendingWheel = null
+                buttonDownSent = false
+                armBarDrag(event)
             }
             MotionEvent.ACTION_MOVE -> {
                 val dx = event.rawX - lastX
                 val dy = event.rawY - lastY
                 if (kotlin.math.abs(dx) > 0.5f || kotlin.math.abs(dy) > 0.5f) {
+                    cancelBarDragTimer()
+                    if (!buttonDownSent && pendingButton != null) {
+                        buttonDownSent = true
+                        onButtonDown?.invoke(button)
+                    }
                     moved = true
                     lastX = event.rawX
                     lastY = event.rawY
@@ -134,12 +170,25 @@ class RemoteMouseBar(
                 }
             }
             MotionEvent.ACTION_UP -> {
+                cancelBarDragTimer()
+                if (!buttonDownSent && pendingButton != null) {
+                    buttonDownSent = true
+                    onButtonDown?.invoke(button)
+                }
+                pendingButton = null
+                pendingButtonView = null
+                buttonDownSent = false
                 finishButton(view)
                 onButtonUp?.invoke(button, false)
             }
             MotionEvent.ACTION_CANCEL -> {
+                cancelBarDragTimer()
+                val sendCancel = buttonDownSent
+                pendingButton = null
+                pendingButtonView = null
+                buttonDownSent = false
                 finishButton(view)
-                onButtonUp?.invoke(button, true)
+                if (sendCancel) onButtonUp?.invoke(button, true)
             }
         }
         return true
@@ -154,6 +203,16 @@ class RemoteMouseBar(
     }
 
     private fun handleWheelTouch(view: WheelScrollButton, event: MotionEvent): Boolean {
+        if (barDragging) {
+            if (event.actionMasked == MotionEvent.ACTION_MOVE) {
+                handleBarDragMove(event)
+            } else if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
+                barDragging = false
+                finishWheel(view)
+                onBarDragEnd?.invoke()
+            }
+            return true
+        }
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 view.setPressedVisual(true)
@@ -163,8 +222,13 @@ class RemoteMouseBar(
                 lastY = event.rawY
                 wheelAccum = 0f
                 moved = false
+                pendingWheel = view
+                pendingButton = null
+                pendingButtonView = null
+                armBarDrag(event)
             }
             MotionEvent.ACTION_MOVE -> {
+                cancelBarDragTimer()
                 val dy = lastY - event.rawY
                 lastY = event.rawY
                 if (kotlin.math.abs(dy) > 0.5f) moved = true
@@ -179,6 +243,8 @@ class RemoteMouseBar(
                 }
             }
             MotionEvent.ACTION_UP -> {
+                cancelBarDragTimer()
+                pendingWheel = null
                 finishWheel(view)
                 // 轻点没有形成滑动时给一格向下的明确反馈：动画滚一格 + 发协议。
                 if (!moved) {
@@ -190,12 +256,62 @@ class RemoteMouseBar(
                 moved = false
             }
             MotionEvent.ACTION_CANCEL -> {
+                cancelBarDragTimer()
+                pendingWheel = null
                 finishWheel(view)
                 view.settleToLine()
                 moved = false
             }
         }
         return true
+    }
+
+    private fun armBarDrag(event: MotionEvent) {
+        cancelBarDragTimer()
+        lastTouchRawX = event.rawX
+        lastTouchRawY = event.rawY
+        barHandler.postDelayed(barDragRunnable, BAR_DRAG_LONG_PRESS_MS)
+    }
+
+    private fun cancelBarDragTimer() {
+        barHandler.removeCallbacks(barDragRunnable)
+    }
+
+    private fun beginBarDrag() {
+        if (barDragging) return
+        val buttonView = pendingButtonView
+        val wheelView = pendingWheel
+        if (buttonView == null && wheelView == null) return
+        barDragging = true
+        pendingButton = null
+        pendingButtonView = null
+        pendingWheel = null
+        buttonDownSent = false
+        moved = false
+        if (buttonView != null) finishButton(buttonView)
+        if (wheelView != null) finishWheel(wheelView)
+        animate().cancel()
+        animate().scaleX(0.97f).scaleY(0.97f).setDuration(70L).start()
+        feedback.onPress(this)
+        onBarDragStart?.invoke()
+    }
+
+    private fun handleBarDragMove(event: MotionEvent) {
+        val dx = event.rawX - lastTouchRawX
+        val dy = event.rawY - lastTouchRawY
+        lastTouchRawX = event.rawX
+        lastTouchRawY = event.rawY
+        if (dx != 0f || dy != 0f) onBarDragMove?.invoke(dx, dy)
+    }
+
+    override fun onDetachedFromWindow() {
+        cancelBarDragTimer()
+        barDragging = false
+        super.onDetachedFromWindow()
+    }
+
+    private companion object {
+        const val BAR_DRAG_LONG_PRESS_MS = 320L
     }
 
     private fun finishWheel(view: WheelScrollButton) {

@@ -48,6 +48,11 @@ class PcInputInjector(
         fun release(button: Button)
         fun wheel(notches: Int)
 
+        /** A2P 双指缩放：默认退化为滚轮，AWT 后端覆写为 Ctrl+滚轮。 */
+        fun zoom(notches: Int) {
+            wheel(notches)
+        }
+
         /**
          * 键入文本（T08577 / FR-17）。**只写不读**：不读系统剪贴板，也不读窗口内容。
          * [allowClipboardFallback] 为 false 时，含当前键位打不出的字符（如中文）整段拒绝，
@@ -115,6 +120,13 @@ class PcInputInjector(
         if (!allowed(direction, requestId)) return gateResult()
         if (notches !in -10..10) return Result.BAD_EVENT
         return runInjection { backend.wheel(notches) }
+    }
+
+    /** A2P 双指捏合缩放：PC 端映射 Ctrl+滚轮，与滚轮共用授权/限幅/异常收口。 */
+    fun mouseZoom(direction: ControlPacketCodec.Direction, requestId: String, notches: Int): Result {
+        if (!allowed(direction, requestId)) return gateResult()
+        if (notches !in -10..10) return Result.BAD_EVENT
+        return runInjection { backend.zoom(notches) }
     }
 
     /** A2P 快捷组合键：只接受协议白名单，与鼠标输入共用控制授权和停止收口。 */
@@ -225,6 +237,15 @@ class PcInputInjector(
         override fun release(button: Button) = robot.mouseRelease(mask(button))
 
         override fun wheel(notches: Int) = robot.mouseWheel(notches)
+
+        override fun zoom(notches: Int) {
+            robot.keyPress(KeyEvent.VK_CONTROL)
+            try {
+                robot.mouseWheel(notches)
+            } finally {
+                robot.keyRelease(KeyEvent.VK_CONTROL)
+            }
+        }
 
         override fun keyShortcut(shortcut: String): Boolean {
             val codes = shortcutKeyCodes(shortcut) ?: return false

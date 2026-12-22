@@ -134,6 +134,49 @@ class ControlGestureRecognizerTest {
     }
 
     @Test
+    fun twoFingerSpreadSwitchesFromScrollToZoom() {
+        recognizer.onFrame(frame(ControlGestureRecognizer.Action.DOWN, listOf(point(0, 0.5f, 0.5f)), 1_000))
+        recognizer.onFrame(
+            frame(
+                ControlGestureRecognizer.Action.POINTER_DOWN,
+                listOf(point(0, 0.4f, 0.5f), point(1, 0.6f, 0.5f)),
+                1_050,
+            ),
+        )
+        val spread = recognizer.onFrame(
+            frame(
+                ControlGestureRecognizer.Action.MOVE,
+                listOf(point(0, 0.2f, 0.5f), point(1, 0.8f, 0.5f)),
+                1_100,
+            ),
+        )
+        assertEquals(2, spread.events.size)
+        assertEquals(ControlGestureRecognizer.Kind.SCROLL, spread.events[0].kind)
+        assertEquals(ControlGestureRecognizer.Action.CANCEL, spread.events[0].action)
+        assertEquals(ControlGestureRecognizer.Kind.ZOOM, spread.events[1].kind)
+        assertEquals(ControlGestureRecognizer.Action.DOWN, spread.events[1].action)
+
+        val zoomIn = recognizer.onFrame(
+            frame(
+                ControlGestureRecognizer.Action.MOVE,
+                listOf(point(0, 0.1f, 0.5f), point(1, 0.9f, 0.5f)),
+                1_150,
+            ),
+        )
+        val zoomEvent = zoomIn.events.single()
+        assertEquals(ControlGestureRecognizer.Kind.ZOOM, zoomEvent.kind)
+        assertEquals(ControlGestureRecognizer.Action.MOVE, zoomEvent.action)
+        assertTrue("spread should zoom in with negative dy", zoomEvent.dy!! < 0)
+        assertNull(zoomEvent.x)
+
+        val end = recognizer.onFrame(
+            frame(ControlGestureRecognizer.Action.POINTER_UP, listOf(point(0, 0.1f, 0.5f)), 1_200),
+        )
+        assertEquals(ControlGestureRecognizer.Kind.ZOOM, end.events.single().kind)
+        assertEquals(ControlGestureRecognizer.Action.UP, end.events.single().action)
+    }
+
+    @Test
     fun secondFingerCancelsHeldRightButtonBeforeScrolling() {
         recognizer.onFrame(frame(ControlGestureRecognizer.Action.DOWN, listOf(point(0, 0.4f, 0.4f)), 1_000))
         assertEquals(1, recognizer.onTick(1_500).events.size)

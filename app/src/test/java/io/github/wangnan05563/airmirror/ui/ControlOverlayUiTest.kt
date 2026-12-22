@@ -108,11 +108,14 @@ class ControlOverlayUiTest {
         assertEquals("鼠标条高度应收紧到 42dp", Theme.dp(context, 42), mouse.height)
 
         val row = overlay.bottomRowView
-        val leftGap = row.left
-        val rightGap = overlay.width - row.right
-        assertTrue("底栏整行不应超出 360dp 屏幕", row.width <= overlay.width)
+        val rowLeft = minOf(bar.left, mouse.left)
+        val rowRight = maxOf(bar.right, mouse.right)
+        val rowWidth = rowRight - rowLeft
+        val leftGap = rowLeft
+        val rightGap = overlay.width - rowRight
+        assertTrue("底栏整行不应超出 360dp 屏幕", rowWidth <= overlay.width)
         assertTrue("底栏整行应水平居中：左 $leftGap / 右 $rightGap", kotlin.math.abs(leftGap - rightGap) <= Theme.dp(context, 2))
-        assertTrue("底栏应留出视野，宽度不超过屏幕 98%", row.width <= overlay.width * 0.98f)
+        assertTrue("底栏应留出视野，宽度不超过屏幕 98%", rowWidth <= overlay.width * 0.98f)
 
         // 鼠标按键铺满白色胶囊内部、无图标；滚轮自绘不在 compoundDrawable 上。
         assertTrue("左键应直接铺满背景且无图标", mouse.leftButton.compoundDrawables.all { it == null })
@@ -267,6 +270,60 @@ class ControlOverlayUiTest {
     }
 
     @Test
+    fun `toolbar mouse bar and shortcut logo can be dragged within bounds`() {
+        val overlay = layout(ControlUiState(ControlUiPhase.ACTIVE))
+        val barStartLeft = overlay.bottomToolbar.left
+        val barStartTop = overlay.bottomToolbar.top
+        val barX = (overlay.bottomToolbar.left + overlay.bottomToolbar.right) / 2f
+        val barY = (overlay.bottomToolbar.top + overlay.bottomToolbar.bottom) / 2f
+        drag(overlay, barX, barY, barX - Theme.dp(context, 80), barY - Theme.dp(context, 60))
+        measure(overlay, context)
+        assertTrue("工具栏应被拖离默认位置", overlay.bottomToolbar.left < barStartLeft)
+        assertTrue("工具栏应可上移", overlay.bottomToolbar.top < barStartTop)
+        assertTrue(overlay.bottomToolbar.left >= 0 && overlay.bottomToolbar.right <= overlay.width)
+        assertTrue(overlay.bottomToolbar.top >= 0 && overlay.bottomToolbar.bottom <= overlay.height)
+
+        val mouseStartLeft = overlay.mouseBarView.left
+        val mouseX = (overlay.mouseBarView.left + overlay.mouseBarView.right) / 2f
+        val mouseY = (overlay.mouseBarView.top + overlay.mouseBarView.bottom) / 2f
+        val downTime = SystemClock.uptimeMillis()
+        overlay.dispatchTouchEvent(MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, mouseX, mouseY, 0))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(380))
+        // 长按后在鼠标条内部小幅拖动，确保事件仍命中鼠标条并移动它。
+        val mouseStep = Theme.dp(context, 24)
+        overlay.dispatchTouchEvent(
+            MotionEvent.obtain(downTime, downTime + 400, MotionEvent.ACTION_MOVE, mouseX - mouseStep, mouseY, 0),
+        )
+        overlay.dispatchTouchEvent(
+            MotionEvent.obtain(downTime, downTime + 420, MotionEvent.ACTION_UP, mouseX - mouseStep, mouseY, 0),
+        )
+        measure(overlay, context)
+        assertTrue("长按后拖动应移动鼠标条", overlay.mouseBarView.left < mouseStartLeft)
+        assertTrue(overlay.mouseBarView.left >= 0 && overlay.mouseBarView.right <= overlay.width)
+
+        val logoStartLeft = overlay.shortcutAction.left
+        val logoStartTop = overlay.shortcutAction.top
+        val logoX = (overlay.shortcutAction.left + overlay.shortcutAction.right) / 2f
+        val logoY = (overlay.shortcutAction.top + overlay.shortcutAction.bottom) / 2f
+        drag(overlay, logoX, logoY, logoX - Theme.dp(context, 120), logoY + Theme.dp(context, 80))
+        measure(overlay, context)
+        assertTrue("快捷图标应可拖动", overlay.shortcutAction.left + overlay.shortcutAction.translationX < logoStartLeft)
+        assertTrue(overlay.shortcutAction.top + overlay.shortcutAction.translationY > logoStartTop)
+        assertFalse("拖动后不应误触展开快捷面板", overlay.isShortcutPanelOpen)
+    }
+
+    @Test
+    fun `pip suppression hides overlay and restores on exit`() {
+        val overlay = layout(ControlUiState(ControlUiPhase.ACTIVE))
+        overlay.setPipSuppressed(true)
+        assertEquals(View.GONE, overlay.visibility)
+        overlay.setPipSuppressed(false)
+        measure(overlay, context)
+        assertEquals(View.VISIBLE, overlay.visibility)
+        assertEquals(View.VISIBLE, overlay.shortcutAction.visibility)
+    }
+
+    @Test
     fun `wheel click and drag animate rolling feedback`() {
         val overlay = layout(ControlUiState(ControlUiPhase.ACTIVE))
         val wheel = overlay.mouseBarView.wheelButtonView
@@ -417,6 +474,13 @@ class ControlOverlayUiTest {
             for (index in 0 until view.childCount) count += countDescription(view.getChildAt(index), keyword)
         }
         return count
+    }
+
+    private fun drag(overlay: ControlOverlayView, fromX: Float, fromY: Float, toX: Float, toY: Float) {
+        val downTime = SystemClock.uptimeMillis()
+        overlay.dispatchTouchEvent(MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, fromX, fromY, 0))
+        overlay.dispatchTouchEvent(MotionEvent.obtain(downTime, downTime + 30, MotionEvent.ACTION_MOVE, toX, toY, 0))
+        overlay.dispatchTouchEvent(MotionEvent.obtain(downTime, downTime + 60, MotionEvent.ACTION_UP, toX, toY, 0))
     }
 
     private fun measure(view: View, ctx: Context) {

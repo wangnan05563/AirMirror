@@ -84,9 +84,11 @@
 
         <activity
             android:name=".ui.ReceiverActivity"
-            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|density"
             android:exported="false"
-            android:screenOrientation="unspecified" />
+            android:resizeableActivity="true"
+            android:screenOrientation="unspecified"
+            android:supportsPictureInPicture="true" />
 
         <service
             android:name=".sender.CaptureService"

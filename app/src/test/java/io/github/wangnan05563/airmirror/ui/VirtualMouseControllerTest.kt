@@ -151,6 +151,45 @@ class VirtualMouseControllerTest {
     }
 
     @Test
+    fun `two fingers pinch switch from scroll to zoom`() {
+        val controller = enabled()
+        controller.onDown(100f, 100f, 20L)
+        val down = controller.onMove(
+            listOf(pointer(100f, 100f, 0), pointer(200f, 100f, 1)),
+            1000,
+            1000,
+            30L,
+        ).single()
+        assertEquals(ControlGestureRecognizer.Kind.SCROLL, down.kind)
+
+        val switch = controller.onMove(
+            listOf(pointer(40f, 100f, 0), pointer(260f, 100f, 1)),
+            1000,
+            1000,
+            40L,
+        )
+        assertEquals(2, switch.size)
+        assertEquals(ControlGestureRecognizer.Kind.SCROLL, switch[0].kind)
+        assertEquals(ControlGestureRecognizer.Action.CANCEL, switch[0].action)
+        assertEquals(ControlGestureRecognizer.Kind.ZOOM, switch[1].kind)
+        assertEquals(ControlGestureRecognizer.Action.DOWN, switch[1].action)
+
+        val zoom = controller.onMove(
+            listOf(pointer(0f, 100f, 0), pointer(300f, 100f, 1)),
+            1000,
+            1000,
+            50L,
+        ).single()
+        assertEquals(ControlGestureRecognizer.Kind.ZOOM, zoom.kind)
+        assertEquals(ControlGestureRecognizer.Action.MOVE, zoom.action)
+        assertTrue(zoom.dy!! < 0)
+
+        val up = controller.onPointerUp(60L).single()
+        assertEquals(ControlGestureRecognizer.Kind.ZOOM, up.kind)
+        assertEquals(ControlGestureRecognizer.Action.UP, up.action)
+    }
+
+    @Test
     fun `cancel during scroll releases scroll`() {
         val controller = enabled()
         controller.onDown(100f, 100f, 20L)

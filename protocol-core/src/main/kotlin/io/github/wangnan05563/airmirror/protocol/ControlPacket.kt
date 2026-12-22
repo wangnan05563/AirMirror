@@ -105,6 +105,8 @@ object ControlPacketCodec {
         DRAG("drag"),
         LONG("long"),
         SCROLL("scroll"),
+        /** A2P 双指捏合缩放：PC 端映射 Ctrl+滚轮，dy 正数缩小、负数放大（与滚轮方向一致）。 */
+        ZOOM("zoom"),
         BUTTON("button"),
         GLOBAL("global"),
         KEY("key");
@@ -242,7 +244,7 @@ object ControlPacketCodec {
             fillInputPayload(fields, eventKind)
             pid?.let { fields["pid"] = it.toString() }
             if (btn.isNotEmpty()) fields["btn"] = btn
-            if (eventKind != InputKind.SCROLL) dy?.let { fields["dy"] = it.toString() }
+            if (eventKind != InputKind.SCROLL && eventKind != InputKind.ZOOM) dy?.let { fields["dy"] = it.toString() }
             t?.let { fields["t"] = it.toString() }
         }
 
@@ -253,6 +255,10 @@ object ControlPacketCodec {
                 }
                 InputKind.SCROLL -> {
                     if (x != null || y != null) throw ControlPayloadException("bad_payload: scroll has coordinates")
+                    fields["dy"] = (dy ?: throw ControlPayloadException("bad_payload: dy missing")).toString()
+                }
+                InputKind.ZOOM -> {
+                    if (x != null || y != null) throw ControlPayloadException("bad_payload: zoom has coordinates")
                     fields["dy"] = (dy ?: throw ControlPayloadException("bad_payload: dy missing")).toString()
                 }
                 InputKind.KEY -> {
@@ -454,7 +460,7 @@ object ControlPacketCodec {
             }
         }
         val dy = fields["dy"]?.let { integer(it, "dy", -10, 10) }
-        if (kind == InputKind.SCROLL && dy == null) {
+        if ((kind == InputKind.SCROLL || kind == InputKind.ZOOM) && dy == null) {
             throw ControlPayloadException("bad_payload: dy missing")
         }
         val t = fields["t"]?.let { uint32(it, "t") }
@@ -490,6 +496,10 @@ object ControlPacketCodec {
                 if (action !in POINTER_ACTIONS) throw ControlPayloadException("bad_event: action=$action")
                 if ("x" in fields || "y" in fields) throw ControlPayloadException("bad_payload: scroll has coordinates")
             }
+            InputKind.ZOOM -> {
+                if (action !in POINTER_ACTIONS) throw ControlPayloadException("bad_event: action=$action")
+                if ("x" in fields || "y" in fields) throw ControlPayloadException("bad_payload: zoom has coordinates")
+            }
             InputKind.KEY -> {
                 if (direction != Direction.A2P) throw ControlPayloadException("bad_payload: key only a2p")
                 if (action != InputAction.DOWN) throw ControlPayloadException("bad_event: action=$action")
@@ -502,7 +512,9 @@ object ControlPacketCodec {
     }
 
     private fun requirePointerCoordinates(kind: InputKind, x: Double?, y: Double?) {
-        if (kind != InputKind.GLOBAL && kind != InputKind.SCROLL && kind != InputKind.KEY && (x == null || y == null)) {
+        if (kind != InputKind.GLOBAL && kind != InputKind.SCROLL && kind != InputKind.ZOOM &&
+            kind != InputKind.KEY && (x == null || y == null)
+        ) {
             throw ControlPayloadException("bad_payload: x/y missing")
         }
     }

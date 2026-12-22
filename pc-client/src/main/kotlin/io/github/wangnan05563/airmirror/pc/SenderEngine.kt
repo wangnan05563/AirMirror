@@ -1156,6 +1156,13 @@ class SenderEngine(
                     controlInjector.mouseWheel(direction, requestId, packet.dy ?: 0)
                 }
             }
+            ControlPacketCodec.InputKind.ZOOM -> {
+                if (packet.action == ControlPacketCodec.InputAction.MOVE ||
+                    packet.action == ControlPacketCodec.InputAction.DOWN
+                ) {
+                    controlInjector.mouseZoom(direction, requestId, packet.dy ?: 0)
+                }
+            }
             ControlPacketCodec.InputKind.KEY -> {
                 controlInjector.keyShortcut(direction, requestId, packet.btn)
             }

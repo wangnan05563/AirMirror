@@ -1,8 +1,15 @@
 package io.github.wangnan05563.airmirror.ui
 
 import android.app.Activity
+import android.app.PictureInPictureParams
 import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.util.Rational
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -260,6 +267,28 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private var orientationOverride: Int? = null
     /** TV 屏幕固定横屏，无法靠系统窗口旋转；用画面自身旋转 90° 实现真实横竖翻转。 */
     private var tvQuarterTurns = 0
+    /** 陀螺仪自动横竖：Z 轴角速度积分越过阈值才翻转，避免桌面轻微晃动误触发。 */
+    private val gyroTracker = GyroScreenRotationTracker()
+    private val sensorManager by lazy { getSystemService(Context.SENSOR_SERVICE) as? SensorManager }
+    private var gyroListenerRegistered = false
+    private var lastGyroTimestampNs = 0L
+    /** 画中画小窗置顶：切到其他应用时继续显示被控画面，退出小窗恢复控制浮层。 */
+    private var inPipMode = false
+    private val gyroListener = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent) {
+            if (event.sensor.type != Sensor.TYPE_GYROSCOPE || !shouldUseGyro()) return
+            val now = event.timestamp
+            if (lastGyroTimestampNs == 0L) {
+                lastGyroTimestampNs = now
+                return
+            }
+            val dtMs = (now - lastGyroTimestampNs) / 1_000_000L
+            lastGyroTimestampNs = now
+            if (gyroTracker.onGyro(event.values[2], dtMs)) applyGyroOrientation()
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+    }
     /** 实际送入画面的方向：关闭旋转跟随后冻结在最后一次跟随到的方向 */
     private var shownWidth = 0
     private var shownHeight = 0
@@ -1300,6 +1329,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         } else {
             ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         }
+        gyroTracker.resetAccumulator()
         Log.i(TAG, "orientation toggle -> ${if (toLandscape) "landscape" else "portrait"}")
         animateOrientationIcon()
         applyFollowRotation()
@@ -1328,6 +1358,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         // T09204：手动横竖切换优先于「旋转跟随」，两者都在本次会话内生效。
         orientationOverride?.let {
             requestedOrientation = it
+            updateGyroListener()
             return
         }
         requestedOrientation = if (followRotation) {
@@ -1335,6 +1366,121 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         } else {
             ActivityInfo.SCREEN_ORIENTATION_LOCKED
         }
+        updateGyroListener()
+    }
+
+    /** 陀螺仪横竖只在投屏中、开启旋转跟随且没有手动横竖覆盖时生效。 */
+    private fun shouldUseGyro(): Boolean =
+        isCasting && followRotation && orientationOverride == null && !isTv && !inPipMode && resumed
+
+    private fun updateGyroListener() {
+        val manager = sensorManager
+        val sensor = manager?.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
+        val want = shouldUseGyro() && sensor != null
+        if (want && !gyroListenerRegistered && manager != null && sensor != null) {
+            lastGyroTimestampNs = 0L
+            gyroListenerRegistered = runCatching {
+                manager.registerListener(gyroListener, sensor, SensorManager.SENSOR_DELAY_GAME)
+            }.getOrDefault(false)
+        } else if (!want && gyroListenerRegistered) {
+            runCatching { manager?.unregisterListener(gyroListener) }
+            gyroListenerRegistered = false
+            lastGyroTimestampNs = 0L
+        }
+    }
+
+    private fun applyGyroOrientation() {
+        if (!shouldUseGyro()) return
+        val target = if (gyroTracker.isLandscape) {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+        }
+        if (requestedOrientation == target) return
+        requestedOrientation = target
+        Log.i(TAG, "gyro auto rotation -> ${if (gyroTracker.isLandscape) "landscape" else "portrait"}")
+        animateOrientationIcon()
+        refreshOrientationToggle()
+        if (::root.isInitialized) root.post { refitVideo(); syncVirtualMouseCursor() }
+    }
+
+    private fun supportsPip(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+
+    private fun pipAspectRatio(): Rational {
+        val videoW = if (shownWidth > 0 && shownHeight > 0) shownWidth else resources.displayMetrics.widthPixels
+        val videoH = if (shownWidth > 0 && shownHeight > 0) shownHeight else resources.displayMetrics.heightPixels
+        if (videoW <= 0 || videoH <= 0) return Rational(16, 9)
+        val ratio = (videoW.toFloat() / videoH.toFloat()).coerceIn(0.42f, 2.39f)
+        return if (ratio >= 1f) {
+            Rational((ratio * 1000f).toInt().coerceAtLeast(1), 1000)
+        } else {
+            Rational(1000, (1000f / ratio).toInt().coerceAtLeast(1))
+        }
+    }
+
+    private fun buildPipParams(): PictureInPictureParams {
+        val builder = PictureInPictureParams.Builder().setAspectRatio(pipAspectRatio())
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // Android 12+ 切到其他应用时自动进入小窗置顶；更早版本由 onUserLeaveHint 兜底。
+            builder.setAutoEnterEnabled(isCasting && !isTv)
+        }
+        return builder.build()
+    }
+
+    private fun updatePipParams() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !supportsPip()) return
+        runCatching { setPictureInPictureParams(buildPipParams()) }
+            .onFailure { Log.w(TAG, "update PiP params failed: ${Redactor.throwable(it)}") }
+    }
+
+    /** 从当前应用离开时自动收成小窗并置顶，切换到其他应用时仍保留被控画面。 */
+    private fun enterPipIfPossible() {
+        if (!isCasting || isTv || inPipMode || !supportsPip()) return
+        runCatching { enterPictureInPictureMode(buildPipParams()) }
+            .onFailure { Log.w(TAG, "enter PiP failed: ${Redactor.throwable(it)}") }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        enterPipIfPossible()
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        if (inPipMode == isInPictureInPictureMode) return
+        inPipMode = isInPictureInPictureMode
+        Log.i(TAG, "pip mode=$inPipMode casting=$isCasting")
+        applyPipUi(inPipMode)
+    }
+
+    private fun applyPipUi(inPip: Boolean) {
+        if (inPip) {
+            controlOverlay.setPipSuppressed(true)
+            if (::settingsEntry.isInitialized) settingsEntry.visibility = View.GONE
+            if (::orientationToggle.isInitialized) orientationToggle.visibility = View.GONE
+            if (::settingsOverlay.isInitialized) settingsOverlay.visibility = View.GONE
+            if (::settingsSheet.isInitialized && settingsSheet.isShowing) settingsSheet.hide()
+            if (::endBar.isInitialized) endBar.visibility = View.GONE
+            if (::promptBar.isInitialized) promptBar.visibility = View.GONE
+            if (::longPressCatcher.isInitialized) longPressCatcher.visibility = View.GONE
+            if (::waiting.isInitialized) waiting.visibility = View.GONE
+            if (::recoveryBar.isInitialized) recoveryBar.visibility = View.GONE
+            if (::cornerHint.isInitialized) cornerHint.visibility = View.GONE
+            endConfirmUntil = 0L
+        } else {
+            controlOverlay.setPipSuppressed(false)
+            if (isCasting) {
+                if (::settingsEntry.isInitialized) {
+                    settingsEntry.visibility = if (systemBarsHidden && !A11y.talkBackEnabled(this)) View.GONE else View.VISIBLE
+                }
+                updateOrientationToggleVisibility()
+                if (::longPressCatcher.isInitialized) longPressCatcher.visibility = View.VISIBLE
+                if (systemBarsHidden) ImmersiveBars.hide(this)
+            }
+        }
+        updateGyroListener()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -1369,6 +1515,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             showCornerHint("比例与屏幕不同 · 长按可切换显示模式")
         }
         lastPortrait = shownPortrait
+        if (isCasting) updatePipParams()
     }
 
     private fun refitVideo() {
@@ -1493,6 +1640,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
                 followRotation = !followRotation
                 store.saveFollowRotation(followRotation)
                 orientationOverride = null
+                gyroTracker.reset(resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
                 applyFollowRotation()
                 refreshOrientationToggle()
                 if (followRotation && latestWidth > 0) {
@@ -3006,6 +3154,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
                 ControlGestureRecognizer.Kind.DRAG -> ControlPacketCodec.InputKind.DRAG
                 ControlGestureRecognizer.Kind.LONG -> ControlPacketCodec.InputKind.LONG
                 ControlGestureRecognizer.Kind.SCROLL -> ControlPacketCodec.InputKind.SCROLL
+                ControlGestureRecognizer.Kind.ZOOM -> ControlPacketCodec.InputKind.ZOOM
             }
             val action = when (event.action) {
                 ControlGestureRecognizer.Action.DOWN -> ControlPacketCodec.InputAction.DOWN
@@ -3023,11 +3172,17 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
                 seq = seq,
                 kind = kind,
                 action = action,
-                x = event.x?.toDouble(),
-                y = event.y?.toDouble(),
+                x = if (kind == ControlPacketCodec.InputKind.ZOOM) null else event.x?.toDouble(),
+                y = if (kind == ControlPacketCodec.InputKind.ZOOM) null else event.y?.toDouble(),
                 btn = event.button?.wire.orEmpty(),
-                // 滚动帧协议要求 dy 必填：起止帧补 0，只有位移帧带实际格数。
-                dy = if (kind == ControlPacketCodec.InputKind.SCROLL) (event.dy ?: 0) else null,
+                // 滚动/缩放帧协议要求 dy 必填：起止帧补 0，只有位移帧带实际格数。
+                dy = if (kind == ControlPacketCodec.InputKind.SCROLL ||
+                    kind == ControlPacketCodec.InputKind.ZOOM
+                ) {
+                    event.dy ?: 0
+                } else {
+                    null
+                },
                 t = event.timeMs and 0xFFFF_FFFFL,
             )
             runCatching { session.sendA2PControl(packet.encode()) }
@@ -3860,6 +4015,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         if (::settingsPanel.isInitialized) refreshSettings()
         // T08620：窗口重建/回到前台后，投屏中仍保持全面屏。
         if (isCasting && systemBarsHidden) ImmersiveBars.hide(this)
+        updateGyroListener()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -3871,6 +4027,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     override fun onPause() {
         super.onPause()
         resumed = false
+        updateGyroListener()
     }
 
     /** FS-09：投屏中第一次返回只提示，10 秒内不再按就自动取消，第二次才真的结束。 */
@@ -4631,10 +4788,12 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             // T09204：新会话从头按用户「旋转跟随」偏好走，不沿用上一场的手动横竖覆盖。
             orientationOverride = null
             tvQuarterTurns = 0
+            gyroTracker.reset(resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
             applyFollowRotation()
             refreshOrientationToggle()
             setSystemBarsHidden(true)
         }
+        updatePipParams()
         // 会话对象在 host.start 后才有；每次投屏中补挂 A2P 监听，重连复用同一 session 也不丢。
         host.session?.a2pListener = a2pListener
         wireTextClipboard(host.session)
@@ -4662,9 +4821,11 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         if (systemBarsHidden) setSystemBarsHidden(false)
         orientationOverride = null
         tvQuarterTurns = 0
+        gyroTracker.reset(resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
         applyFollowRotation()
         refreshOrientationToggle()
         updateOrientationToggleVisibility()
+        updatePipParams()
         if (::root.isInitialized) root.post { refitVideo(); syncVirtualMouseCursor() }
         waiting.visibility = View.VISIBLE
         promptBar.visibility = View.GONE

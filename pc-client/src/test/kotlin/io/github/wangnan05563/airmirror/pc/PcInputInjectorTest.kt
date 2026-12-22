@@ -35,6 +35,10 @@ class PcInputInjectorTest {
             calls += "wheel:$notches"
         }
 
+        override fun zoom(notches: Int) {
+            calls += "zoom:$notches"
+        }
+
         override fun typeText(text: String, allowClipboardFallback: Boolean): String {
             calls += "typeText:${text.length}"
             return if (failText) ControlErrorCode.INJECTION_FAILED.wire else ""
@@ -100,6 +104,18 @@ class PcInputInjectorTest {
             listOf("move:100,200", "press:LEFT", "release:LEFT", "press:RIGHT", "wheel:2"),
             backend.calls,
         )
+    }
+
+    @Test
+    fun zoomIsGatedAndBoundedLikeWheel() {
+        val (machine, request, backend) = granted()
+        assertTrue(machine.activate(request).ok)
+        val injector = PcInputInjector(machine, backend)
+
+        assertEquals(PcInputInjector.Result.OK, injector.mouseZoom(ControlPacketCodec.Direction.A2P, request, -3))
+        assertEquals(PcInputInjector.Result.BAD_EVENT, injector.mouseZoom(ControlPacketCodec.Direction.A2P, request, 11))
+        assertEquals(PcInputInjector.Result.NOT_AUTHORIZED, injector.mouseZoom(ControlPacketCodec.Direction.P2A, request, 1))
+        assertEquals(listOf("zoom:-3"), backend.calls)
     }
 
     @Test

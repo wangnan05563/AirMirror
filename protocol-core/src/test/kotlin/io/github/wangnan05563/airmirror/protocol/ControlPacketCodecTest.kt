@@ -159,6 +159,25 @@ class ControlPacketCodecTest {
     }
 
     @Test
+    fun zoomInputCarriesOnlyDyAndRoundTrips() {
+        val zoom = "op=input&direction=a2p&requestId=req-0123456789abcdef&seq=46" +
+            "&kind=zoom&action=move&dy=-4&t=123459"
+        val packet = ControlPacketCodec.decode(zoom.toByteArray()) ?: error("zoom should decode")
+        assertEquals(ControlPacketCodec.InputKind.ZOOM, packet.kind)
+        assertEquals(-4, packet.dy)
+        assertNull(packet.x)
+        assertNull(packet.y)
+
+        val roundTrip = ControlPacketCodec.decode(packet.encode()) ?: error("zoom should re-encode")
+        assertEquals(packet, roundTrip)
+
+        assertBadPayload(zoom + "&x=0.1&y=0.2")
+        assertBadPayload(zoom.replace("&dy=-4", ""))
+        assertBadPayload(zoom.replace("dy=-4", "dy=11"))
+        assertBadEvent(zoom.replace("action=move", "action=back"))
+    }
+
+    @Test
     fun keyShortcutInputOnlyAcceptsWhitelistAndRoundTrips() {
         val raw = "op=input&direction=a2p&requestId=req-0123456789abcdef&seq=44" +
             "&kind=key&action=down&btn=ctrl%2Bc&t=123458"

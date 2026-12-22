@@ -1,6 +1,9 @@
 package io.github.wangnan05563.airmirror.ui
 
+import kotlin.math.abs
+import kotlin.math.ln
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /**
  * 手机远控 PC 的可选虚拟鼠标（T08614）。
@@ -12,6 +15,7 @@ import kotlin.math.roundToInt
  * - 左键单击：TAP + DOWN/UP
  * - 右键：长按产生 LONG + DOWN，抬起产生 LONG + UP；期间移动即右键拖拽
  * - 双指上下滑：SCROLL 事件，保留原控制模式的滚动习惯
+ * - 双指捏合/张开：ZOOM 事件（PC 端映射 Ctrl+滚轮），张开放大、捏合缩小
  */
 class VirtualMouseController(
     private val normalSensitivity: Float = 1f,
@@ -42,6 +46,10 @@ class VirtualMouseController(
     private var moved = false
     private var longFired = false
     private var scrollMode = false
+    private var zoomMode = false
+    private var twoStartSpan = 0f
+    private var zoomLastSpan = 0f
+    private var zoomAccum = 0f
     private var scrollLastY = 0f
     private var scrollAccum = 0f
     private var lastTime = 0L
@@ -84,7 +92,7 @@ class VirtualMouseController(
      * 移动过的手指继续做指针移动，不误触右键。
      */
     fun onLongPress(timeMs: Long): List<ControlGestureRecognizer.GestureEvent> {
-        if (!enabled || !pointerActive || scrollMode || longFired || moved) return emptyList()
+        if (!enabled || !pointerActive || scrollMode || zoomMode || longFired || moved) return emptyList()
         longFired = true
         press = ControlGestureRecognizer.Button.RIGHT
         lastTime = timeMs
@@ -113,7 +121,7 @@ class VirtualMouseController(
         if (!enabled || widthPx <= 0 || heightPx <= 0) return emptyList()
         lastTime = timeMs
         if (pointers.size >= 2) return onScroll(pointers, timeMs)
-        if (scrollMode || !pointerActive) return emptyList()
+        if (scrollMode || zoomMode || !pointerActive) return emptyList()
 
         val pointer = pointers.firstOrNull() ?: return emptyList()
         val dx = pointer.x - lastX
@@ -153,6 +161,7 @@ class VirtualMouseController(
         if (!enabled) return emptyList()
         lastTime = timeMs
         val result = when {
+            zoomMode -> listOf(twoFingerEvent(ControlGestureRecognizer.Kind.ZOOM, ControlGestureRecognizer.Action.UP, timeMs = timeMs))
             scrollMode -> listOf(scrollEvent(ControlGestureRecognizer.Action.UP, timeMs = timeMs))
             longFired -> listOf(
                 ControlGestureRecognizer.GestureEvent(
@@ -190,9 +199,15 @@ class VirtualMouseController(
 
     /** 双指抬起只在滚动结束；单指 CANCEL 按当前按键补释放。 */
     fun onPointerUp(timeMs: Long): List<ControlGestureRecognizer.GestureEvent> {
-        if (!enabled || !scrollMode) return emptyList()
+        if (!enabled || (!scrollMode && !zoomMode)) return emptyList()
         lastTime = timeMs
-        val result = listOf(scrollEvent(ControlGestureRecognizer.Action.UP, timeMs = timeMs))
+        val result = listOf(
+            if (zoomMode) {
+                twoFingerEvent(ControlGestureRecognizer.Kind.ZOOM, ControlGestureRecognizer.Action.UP, timeMs = timeMs)
+            } else {
+                scrollEvent(ControlGestureRecognizer.Action.UP, timeMs = timeMs)
+            },
+        )
         resetGesture()
         return result
     }
@@ -285,13 +300,17 @@ class VirtualMouseController(
         pointers: List<ControlGestureRecognizer.Pointer>,
         timeMs: Long,
     ): List<ControlGestureRecognizer.GestureEvent> {
-        if (!scrollMode) {
+        if (!scrollMode && !zoomMode) {
             scrollMode = true
             pointerActive = false
             longFired = false
             moved = true
             scrollAccum = 0f
             scrollLastY = pointers.take(2).map { it.y }.average().toFloat()
+            val points = pointers.take(2)
+            twoStartSpan = span(points)
+            zoomLastSpan = twoStartSpan
+            zoomAccum = 0f
             val releases = if (press == ControlGestureRecognizer.Button.RIGHT) {
                 press = null
                 listOf(
@@ -309,6 +328,21 @@ class VirtualMouseController(
             }
             return releases + scrollEvent(ControlGestureRecognizer.Action.DOWN, timeMs = timeMs)
         }
+        // 双指间距变化超过阈值：从滚动切换为捏合缩放。
+        val currentSpan = span(pointers.take(2))
+        if (scrollMode && twoStartSpan > 0.01f && abs(currentSpan / twoStartSpan - 1f) > 0.12f &&
+            abs(currentSpan - twoStartSpan) > 16f
+        ) {
+            scrollMode = false
+            zoomMode = true
+            zoomLastSpan = currentSpan
+            zoomAccum = 0f
+            return listOf(
+                scrollEvent(ControlGestureRecognizer.Action.CANCEL, timeMs = timeMs),
+                twoFingerEvent(ControlGestureRecognizer.Kind.ZOOM, ControlGestureRecognizer.Action.DOWN, timeMs = timeMs),
+            ) + onZoom(pointers, timeMs)
+        }
+        if (zoomMode) return onZoom(pointers, timeMs)
         val averageY = pointers.take(2).map { it.y }.average().toFloat()
         // 手指上滑 = 内容下滚 = 滚轮正方向，和原触摸模式保持一致。
         scrollAccum += scrollLastY - averageY
@@ -326,7 +360,44 @@ class VirtualMouseController(
         )
     }
 
+    private fun onZoom(
+        pointers: List<ControlGestureRecognizer.Pointer>,
+        timeMs: Long,
+    ): List<ControlGestureRecognizer.GestureEvent> {
+        if (pointers.size < 2) return emptyList()
+        val current = span(pointers.take(2))
+        if (zoomLastSpan <= 0.01f) {
+            zoomLastSpan = current
+            return emptyList()
+        }
+        // 间距每变化约 12% 记一格；张开=放大（负 dy=Ctrl+滚轮向上），捏合=缩小。
+        zoomAccum += ln(current / zoomLastSpan) / ln(1.12f)
+        zoomLastSpan = current
+        val notches = zoomAccum.roundToInt().coerceIn(-10, 10)
+        if (notches == 0) return emptyList()
+        zoomAccum -= notches
+        return listOf(
+            twoFingerEvent(ControlGestureRecognizer.Kind.ZOOM, ControlGestureRecognizer.Action.MOVE, dy = -notches, timeMs = timeMs),
+        )
+    }
+
+    private fun span(points: List<ControlGestureRecognizer.Pointer>): Float {
+        if (points.size < 2) return 0f
+        val dx = points[0].x - points[1].x
+        val dy = points[0].y - points[1].y
+        return sqrt(dx * dx + dy * dy)
+    }
+
+    private fun twoFingerEvent(
+        kind: ControlGestureRecognizer.Kind,
+        action: ControlGestureRecognizer.Action,
+        dy: Int = 0,
+        timeMs: Long,
+    ): ControlGestureRecognizer.GestureEvent =
+        ControlGestureRecognizer.GestureEvent(kind = kind, action = action, dy = dy, timeMs = timeMs)
+
     private fun releaseEvents(timeMs: Long): List<ControlGestureRecognizer.GestureEvent> = when {
+        zoomMode -> listOf(twoFingerEvent(ControlGestureRecognizer.Kind.ZOOM, ControlGestureRecognizer.Action.CANCEL, timeMs = timeMs))
         scrollMode -> listOf(scrollEvent(ControlGestureRecognizer.Action.CANCEL, timeMs = timeMs))
         longFired -> listOf(
             ControlGestureRecognizer.GestureEvent(
@@ -373,7 +444,11 @@ class VirtualMouseController(
         moved = false
         longFired = false
         scrollMode = false
+        zoomMode = false
         scrollAccum = 0f
+        zoomAccum = 0f
+        twoStartSpan = 0f
+        zoomLastSpan = 0f
         press = null
     }
 }
