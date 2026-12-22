@@ -76,7 +76,9 @@ object PcTheme {
 
     /** 圆角与间距令牌（DEMO `--radius` / `--gap`）。 */
     const val RADIUS_DP: Int = 10
-    const val GAP_DP: Int = 14
+    const val GAP_DP: Int = 12
+    /** 表单区最大内容宽度：窗口拉宽后只增加两侧留白，不再把卡片和录入框重新拉成长条。 */
+    const val MAX_FORM_WIDTH_DP: Int = 840
 
     /**
      * 安装 FlatLaf 亮色主题并注入统一令牌。必须在创建任何 Swing 组件之前调用；
@@ -270,7 +272,7 @@ object PcUi {
             if (widthDp == null) {
                 add(component, "growx, shrinkx, wmin 0")
             } else {
-                add(component, "aligny center")
+                add(component, "growx, aligny center")
             }
         }
     }
@@ -282,6 +284,15 @@ object PcUi {
     /** 控件同行且等分宽度（三个音频档位下拉）。 */
     fun inlineEqual(vararg components: JComponent): JPanel =
         inlineWith(growFirstOnly = false, components = components)
+
+    /** 固定宽度控件同行（音频档位等短下拉），不再随卡片变宽被拉成长条。 */
+    fun inlineFixed(vararg items: Pair<JComponent, Int>): JPanel {
+        val columns = items.joinToString(" ") { "[${PcTheme.scale(it.second)}px!]" }
+        return JPanel(MigLayout("insets 0, gap ${PcTheme.scale(8)}", columns)).apply {
+            isOpaque = false
+            items.forEach { (component, _) -> add(component, "aligny center") }
+        }
+    }
 
     private fun inlineWith(growFirstOnly: Boolean, components: Array<out JComponent>): JPanel {
         val columns = buildString {
@@ -339,8 +350,8 @@ object PcUi {
      * JTextArea 开启 lineWrap 后会把自己的当前宽度回写成首选/最小宽度，
      * 窗口从宽拖窄后会把授权卡越撑越大，导致边框内表单被裁切。
      */
-    private fun noteLabel(text: String): JLabel = JLabel(
-        "<html><table cellpadding=0 cellspacing=0><tr><td width='${PcTheme.scale(400)}'>$text</td></tr></table></html>",
+    private fun noteLabel(text: String, widthDp: Int = 300): JLabel = JLabel(
+        "<html><table cellpadding=0 cellspacing=0><tr><td width='${PcTheme.scale(widthDp)}'>$text</td></tr></table></html>",
     ).apply {
         font = PcTheme.font(12f)
         foreground = PcTheme.textSecondary

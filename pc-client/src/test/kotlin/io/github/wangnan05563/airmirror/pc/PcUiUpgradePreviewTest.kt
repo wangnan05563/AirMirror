@@ -36,6 +36,7 @@ class PcUiUpgradePreviewTest {
         SwingUtilities.invokeAndWait { PcTheme.install() }
 
         renderMainWindow()
+        renderCompactMainWindow("pc-main-compact.png")
         // T08730：图标按钮的三态与 1440/1920 两档宽度。
         renderActionStates()
         renderAuthorizationCard()
@@ -45,6 +46,7 @@ class PcUiUpgradePreviewTest {
         listOf(
             "t08621-main-wide.png",
             "t08621-main-narrow.png",
+            "pc-main-compact.png",
             "t08730-main-1440.png",
             "t08730-main-1920.png",
             "t08730-actions-normal.png",
@@ -118,6 +120,33 @@ class PcUiUpgradePreviewTest {
         // 1440 / 1920 是任务里点名的两档桌面分辨率；两栏布局此宽度下不折列。
         renderMainAt(1440, "t08730-main-1440.png")
         renderMainAt(1920, "t08730-main-1920.png")
+    }
+
+    /** 与真实 JFrame 首屏一致：800×540dp 外框 + 14dp 四周边距。 */
+    private fun renderCompactMainWindow(name: String) {
+        val layout = PcMainLayout(previewSampleControls())
+        val frameWidth = PcTheme.scale(800)
+        val frameHeight = PcTheme.scale(540)
+        val holder = JPanel(BorderLayout()).apply {
+            background = PcTheme.surface
+            border = javax.swing.border.EmptyBorder(
+                PcTheme.scale(14),
+                PcTheme.scale(14),
+                PcTheme.scale(14),
+                PcTheme.scale(14),
+            )
+        }
+        SwingUtilities.invokeAndWait {
+            layout.applyResponsive(frameWidth)
+            holder.add(layout.panel, BorderLayout.CENTER)
+            holder.setSize(frameWidth, frameHeight)
+            holder.validate()
+            layout.panel.setSize(
+                frameWidth - PcTheme.scale(28),
+                frameHeight - PcTheme.scale(28),
+            )
+            write(holder, File(outDir, name))
+        }
     }
 
     private fun renderMainAt(width: Int, name: String) {

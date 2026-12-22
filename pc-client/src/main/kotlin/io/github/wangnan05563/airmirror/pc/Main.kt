@@ -286,14 +286,14 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         rebuildPairedChoices()
         pack()
         // 首屏尺寸只决定观感；布局随后续 resize 重排（两栏↔单列、日志区吃掉多余高度）。
-        // pack() 的首选尺寸可能超过屏幕可用区（小屏/长文案时尤甚）；显式封顶到 1100×620
-        // 与 maximumWindowBounds，避免窗口顶出屏幕、底部按钮不可见。
+        // pack() 的首选尺寸可能超过屏幕可用区（小屏/长文案时尤甚）；显式封顶到紧凑首屏 800×540
+        // 与 maximumWindowBounds，避免窗口过大、顶出屏幕或底部按钮不可见。
         val screen = GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
         val maxWidth = screen.width
         val maxHeight = screen.height
         setSize(
-            minOf(PcTheme.scale(1100), maxWidth),
-            minOf(PcTheme.scale(620), maxHeight),
+            minOf(PcTheme.scale(800), maxWidth),
+            minOf(PcTheme.scale(540), maxHeight),
         )
         minimumSize = Dimension(
             minOf(PcTheme.scale(720), maxWidth),

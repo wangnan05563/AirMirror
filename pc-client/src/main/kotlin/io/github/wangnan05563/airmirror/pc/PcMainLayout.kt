@@ -55,7 +55,7 @@ internal class PcMainControls(
 /**
  * T08621 主窗口骨架：两栏卡片 + 授权分组 + 动作行 + 可伸缩日志 + 状态栏。
  *
- * 窄屏（<980dp）把连接/画质与授权四卡折成单列；只改列约束，
+ * 窄屏（<780dp）把连接/画质与授权四卡折成单列；只改列约束，
  * 组件约束（growx/pushx）保留在 MigLayout 实例里，短字段不会被拉满。
  */
 internal class PcMainLayout(private val controls: PcMainControls) {
@@ -99,7 +99,7 @@ internal class PcMainLayout(private val controls: PcMainControls) {
         authGrid.add(PcUi.infoCard("文件访问", "由手机侧授权决定，未连接时入口置灰"), "growx, shrinkx, wmin 0")
 
         val authCard = PcCard(
-            MigLayout("insets 0, gapy ${PcTheme.scale(10)}, fillx, wrap 1", LAYOUT_GROW_FILL),
+            MigLayout("insets 0, gapy ${PcTheme.scale(8)}, fillx, wrap 1", LAYOUT_GROW_FILL),
         )
         authCard.add(PcUi.cardTitle("授权与安全", "各项互相独立，默认关闭"), "growx")
         authCard.add(authGrid, "growx")
@@ -150,7 +150,8 @@ internal class PcMainLayout(private val controls: PcMainControls) {
         val logScroll = JScrollPane(controls.logArea).apply {
             border = BorderFactory.createLineBorder(PcTheme.line, PcTheme.scale(1), true)
             viewport.background = PcTheme.logBackground
-            minimumSize = Dimension(0, PcTheme.scale(120))
+            // 收紧日志最小高度，给紧凑首屏留出更多表单可视区。
+            minimumSize = Dimension(0, PcTheme.scale(72))
         }
 
         // 表单区可纵向滚动：窄屏两张卡与授权四卡折成单列后总高度会超过窗口，
@@ -160,10 +161,13 @@ internal class PcMainLayout(private val controls: PcMainControls) {
         ), javax.swing.Scrollable {
             init {
                 isOpaque = false
+                val maxFormWidth = PcTheme.scale(PcTheme.MAX_FORM_WIDTH_DP)
+                cardsRow.maximumSize = Dimension(maxFormWidth, Int.MAX_VALUE)
+                authCard.maximumSize = Dimension(maxFormWidth, Int.MAX_VALUE)
                 // 更新条不可见时零高度，不占常态首屏
                 add(controls.updateBanner, "growx, shrinkx, hidemode 3")
-                add(cardsRow, LAYOUT_GROW_SHRINK_X)
-                add(authCard, LAYOUT_GROW_SHRINK_X)
+                add(cardsRow, "growx, shrinkx, alignx center")
+                add(authCard, "growx, shrinkx, alignx center")
             }
 
             override fun getPreferredScrollableViewportSize(): Dimension = preferredSize
@@ -203,13 +207,15 @@ internal class PcMainLayout(private val controls: PcMainControls) {
         }
     }
 
-    /** 连接卡：短字段（端口/投屏码）按内容定宽，IP/设备名吃掉剩余宽度。 */
+    /** 连接卡：短字段（端口/投屏码）按内容定宽，IP/设备名也只保留够用的宽度。 */
     private fun buildConnectCard(): JPanel {
-        val card = PcCard(MigLayout("insets 0, gapy ${PcTheme.scale(10)}, fillx, wrap 1", LAYOUT_GROW_FILL))
+        val card = PcCard(MigLayout("insets 0, gapy ${PcTheme.scale(8)}, fillx, wrap 1", LAYOUT_GROW_FILL))
         // 设备名可能很长；允许下拉框收缩，避免把整张卡的最小宽度顶到 900px。
         listOf(controls.deviceBox, controls.pairedBox).forEach {
             it.minimumSize = Dimension(PcTheme.scale(120), it.preferredSize.height)
         }
+        capWidth(controls.deviceBox, 210)
+        capWidth(controls.pairedBox, 210)
         card.add(PcUi.cardTitle("连接", "目标接收端"), "growx")
         // T08730：字段右侧的两个短动作同样去文字，图标 + 悬浮提示说明「这一列是什么」。
         (controls.refreshButton as? JButton)?.let {
@@ -218,44 +224,49 @@ internal class PcMainLayout(private val controls: PcMainControls) {
         (controls.forgetButton as? JButton)?.let {
             PcUi.iconAction(it, PcIcon.TRASH, "忘记设备", "忘记：从最近设备里移除当前选择")
         }
-        card.add(PcUi.field("局域网设备", PcUi.inline(controls.deviceBox, controls.refreshButton)), "growx")
-        card.add(PcUi.field("最近设备", PcUi.inline(controls.pairedBox, controls.forgetButton)), "growx")
+        card.add(compactField("局域网设备", PcUi.inline(controls.deviceBox, controls.refreshButton)), "growx")
+        card.add(compactField("最近设备", PcUi.inline(controls.pairedBox, controls.forgetButton)), "growx")
 
-        val ipRow = JPanel(MigLayout("insets 0, gap ${PcTheme.scale(12)}, fillx")).apply { isOpaque = false }
-        ipRow.add(PcUi.field("接收端 IP", controls.hostField), "growx, pushx")
-        ipRow.add(PcUi.field("端口", controls.portField, 96), "")
+        val ipRow = JPanel(MigLayout("insets 0, gap ${PcTheme.scale(10)}", "[] []")).apply { isOpaque = false }
+        ipRow.add(compactField("接收端 IP", controls.hostField, 150), "")
+        ipRow.add(compactField("端口", controls.portField, 76), "")
         card.add(ipRow, "growx")
 
         // 两个短字段按内容宽度靠左并排，不再随卡片变宽被均分成两块中间留大片空白。
-        val identityRow = JPanel(MigLayout("insets 0, gap ${PcTheme.scale(24)}")).apply { isOpaque = false }
-        identityRow.add(PcUi.field("投屏码", controls.codeField, 96), "")
-        identityRow.add(PcUi.field("设备名", controls.nameField, 180), "")
+        val identityRow = JPanel(MigLayout("insets 0, gap ${PcTheme.scale(12)}")).apply { isOpaque = false }
+        identityRow.add(compactField("投屏码", controls.codeField, 82), "")
+        identityRow.add(compactField("设备名", controls.nameField, 140), "")
         card.add(identityRow, "growx")
-        // 1100 宽双栏时内容区只有约 1058px，卡片内边距从 14 收到 10，给两栏留出余量。
+        // 卡片内边距从 14 收到 10，给紧凑双栏留出余量。
         card.style(paddingDp = 10)
         return card
     }
 
     /** 画质与声音卡：画质、投送开关 + 增益、三个音频档位。 */
     private fun buildQualityCard(): JPanel {
-        val card = PcCard(MigLayout("insets 0, gapy ${PcTheme.scale(10)}, fillx, wrap 1", LAYOUT_GROW_FILL))
+        val card = PcCard(MigLayout("insets 0, gapy ${PcTheme.scale(8)}, fillx, wrap 1", LAYOUT_GROW_FILL))
         card.add(PcUi.cardTitle("画质与声音"), "growx")
-        card.add(PcUi.field("画质", controls.presetBox), "growx")
+        card.add(compactField("画质", controls.presetBox, 210), "growx")
 
-        val soundRow = JPanel(MigLayout("insets 0, gap ${PcTheme.scale(12)}, fillx")).apply { isOpaque = false }
+        capWidth(controls.volumeSlider, 100)
+        val soundRow = JPanel(MigLayout("insets 0, gap ${PcTheme.scale(8)}", "[] []")).apply { isOpaque = false }
         soundRow.add(controls.audioBox, "")
         soundRow.add(
-            PcUi.field(
+            compactField(
                 "发送增益",
                 PcUi.inline(controls.volumeSlider, controls.volumeLabel),
             ),
-            "growx, pushx",
+            "",
         )
         card.add(soundRow, "growx")
         card.add(
-            PcUi.field(
+            compactField(
                 "音频档位",
-                PcUi.inlineEqual(controls.rateBox, controls.channelBox, controls.bitRateBox),
+                PcUi.inlineFixed(
+                    controls.rateBox to 92,
+                    controls.channelBox to 78,
+                    controls.bitRateBox to 94,
+                ),
             ),
             "growx",
         )
@@ -263,11 +274,27 @@ internal class PcMainLayout(private val controls: PcMainControls) {
         return card
     }
 
+    /** 定宽控件：不让下拉框/输入框随卡片或窗口变宽被拉成长条。 */
+    private fun capWidth(component: JComponent, widthDp: Int) {
+        val width = PcTheme.scale(widthDp)
+        val height = component.preferredSize.height
+        component.preferredSize = Dimension(width, height)
+        component.maximumSize = Dimension(width, height)
+        component.minimumSize = Dimension(minOf(width, component.minimumSize.width), height)
+    }
+
+    /** 字段行本身也锁在首选宽度，避免外层 grow 把行内空隙重新拉开。 */
+    private fun compactField(label: String, component: JComponent, widthDp: Int? = null): JPanel =
+        PcUi.field(label, component, widthDp).apply {
+            val pref = preferredSize
+            maximumSize = Dimension(pref.width, pref.height)
+        }
+
     fun applyResponsive(width: Int) {
         if (width <= 0) return
-        // 双栏实测最小内容宽约 1056dp（两张卡 + 间距），加窗口边距后 1100dp 才放得下；
-        // 阈值从 DEMO 的 980 调到 1100，避免 980~1099 区间仍排两栏而右侧被裁。
-        val narrow = width < PcTheme.scale(1100)
+        // 收紧字段后双栏最小内容宽约 750dp（两张紧凑卡 + 间距），加窗口边距后 780dp 可排双栏；
+        // 初始窗口 800dp 保持双栏，继续拖窄到 780dp 以下才折成单列。
+        val narrow = width < PcTheme.scale(780)
         if (narrow == narrowLayout) return
         narrowLayout = narrow
         (cardsRow.layout as? MigLayout)?.apply {

@@ -34,19 +34,40 @@ class PcMainResizeLayoutTest {
         layoutAt(layout, panel, 1100)
         assertTwoColumn(layout, expected = true)
 
-        // 模拟用户抓住边框从 1100 拖窄到 1020/720 附近，再拖回宽屏。
-        listOf(1020, 700, 1100).forEach { width ->
+        // 紧凑首屏 800dp 保持双栏；继续拖窄到 760/700 才折单列，再拖回宽屏恢复双栏。
+        listOf(800, 760, 700, 1020, 1100).forEach { width ->
             layoutAt(layout, panel, width)
             assertControlsWithinPanel(panel, controls)
             assertFieldLabelsDoNotEatCard(panel, controls)
+            assertCompactFieldWidths(panel, controls)
             assertAuthNotesFit(layout)
 
-            if (width == 1020 || width == 700) {
+            if (width < 780) {
                 assertTwoColumn(layout, expected = false)
             } else {
                 assertTwoColumn(layout, expected = true)
             }
         }
+    }
+
+    @Test
+    fun `compact initial window content width keeps cards and controls inside`() {
+        val controls = previewSampleControls()
+        val layout = PcMainLayout(controls)
+        val panel = layout.panel
+
+        // 800×540 窗口扣掉 14dp root border×2 后，内容区为 772×512。
+        SwingUtilities.invokeAndWait {
+            layout.applyResponsive(PcTheme.scale(800))
+            panel.setSize(PcTheme.scale(772), PcTheme.scale(512))
+            panel.validate()
+            layoutTree(panel)
+        }
+        assertTwoColumn(layout, expected = true)
+        assertControlsWithinPanel(panel, controls)
+        assertFieldLabelsDoNotEatCard(panel, controls)
+        assertCompactFieldWidths(panel, controls)
+        assertAuthNotesFit(layout)
     }
 
     @Test
@@ -148,6 +169,32 @@ class PcMainResizeLayoutTest {
             assertTrue(
                 "${control.javaClass.simpleName}(${control.name}) 被标签列推得过远：x=${bounds.x} limit=$limit",
                 bounds.x <= limit,
+            )
+        }
+    }
+
+    /** 录入框锁定在紧凑上限，窗口拉宽也不会重新变成留白很长的输入框。 */
+    private fun assertCompactFieldWidths(panel: JPanel, controls: PcMainControls) {
+        val limits = listOf(
+            controls.deviceBox to 210,
+            controls.pairedBox to 210,
+            controls.hostField to 150,
+            controls.portField to 76,
+            controls.codeField to 82,
+            controls.nameField to 140,
+            controls.presetBox to 210,
+            controls.volumeSlider to 100,
+            controls.rateBox to 92,
+            controls.channelBox to 78,
+            controls.bitRateBox to 94,
+        )
+        val tolerance = PcTheme.scale(4)
+        limits.forEach { (control, maxWidthDp) ->
+            val bounds = boundsIn(control, panel)
+            val limit = PcTheme.scale(maxWidthDp) + tolerance
+            assertTrue(
+                "${control.javaClass.simpleName}(${control.name}) 录入框过宽：w=${bounds.width} limit=$limit",
+                bounds.width <= limit,
             )
         }
     }
