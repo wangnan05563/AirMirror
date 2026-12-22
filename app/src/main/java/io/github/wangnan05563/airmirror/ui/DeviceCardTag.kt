@@ -19,13 +19,7 @@ object DeviceCardTag {
         text = tag.text
         textSize = Theme.PHONE_BODY_SP
         gravity = Gravity.CENTER
-        setTextColor(
-            when (tag.kind) {
-                DeviceCardPolicy.TagKind.PROTOCOL -> Theme.component.tagProtocolFg
-                DeviceCardPolicy.TagKind.OFFLINE -> Theme.component.tagOfflineFg
-                DeviceCardPolicy.TagKind.UNSUPPORTED -> Theme.component.tagUnsupportedFg
-            },
-        )
+        setTextColor(textColor(tag.kind))
         val padH = Theme.dp(context, Theme.SPACE_SM_DP)
         val padV = Theme.dp(context, 3)
         setPadding(padH, padV, padH, padV)
@@ -37,6 +31,13 @@ object DeviceCardTag {
             LinearLayout.LayoutParams.WRAP_CONTENT,
             LinearLayout.LayoutParams.WRAP_CONTENT,
         )
+    }
+
+    /** 标签文字色：与底色成对维护，首页在线态复用同一套语义色。 */
+    fun textColor(kind: DeviceCardPolicy.TagKind): Int = when (kind) {
+        DeviceCardPolicy.TagKind.PROTOCOL -> Theme.component.tagProtocolFg
+        DeviceCardPolicy.TagKind.OFFLINE -> Theme.component.tagOfflineFg
+        DeviceCardPolicy.TagKind.UNSUPPORTED -> Theme.component.tagUnsupportedFg
     }
 
     /** 标签底色：只取组件令牌，不在本文件写色值。 */

@@ -118,6 +118,8 @@ class CrossDeskStylePreviewTest {
         store.recordConnectionHistory("fp-box", "客厅极光盒子", "192.168.1.32", 47820, now - 26 * 60 * 60_000)
 
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        activity.onRecentDeviceFound("fp-n204")
+        activity.settleRecentStatuses()
         val decor = activity.window.decorView
         decor.measure(
             View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),

@@ -2,6 +2,7 @@ package io.github.wangnan05563.airmirror.ui
 
 import android.content.Context
 import android.view.View
+import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import io.github.wangnan05563.airmirror.pairing.DeviceStore
 import io.github.wangnan05563.airmirror.pairing.DeviceStoreVaultSeam
@@ -182,7 +183,8 @@ class CrossDeskInteractionTest {
         val loaded = DeviceStore(context).connectionHistory().all().sortedByDescending { it.lastConnectedAt }
         assertEquals(listOf("fp-office", "fp-living"), loaded.map { it.fingerprint })
 
-        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val activity = controller.get()
         val decor = activity.window.decorView
         decor.measure(
             View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
@@ -191,9 +193,25 @@ class CrossDeskInteractionTest {
         decor.layout(0, 0, 1080, 2400)
         val card = decor.findViewWithTag<View>("recent-connect-fp-office")
         assertNotNull("首页没有渲染最近连接卡片", card)
+        val officeBadge = decor.findViewWithTag<TextView>("recent-status-fp-office")
+        val livingBadge = decor.findViewWithTag<TextView>("recent-status-fp-living")
+        assertNotNull("最近连接卡片缺在线状态角标", officeBadge)
+        assertEquals("检测中…", officeBadge.text.toString())
+        assertEquals("检测中…", livingBadge.text.toString())
+
+        activity.onRecentDeviceFound("fp-office")
+        assertEquals("在线", officeBadge.text.toString())
+        assertTrue(card!!.contentDescription.toString().contains("在线"))
+        activity.settleRecentStatuses()
+        assertEquals("书房电脑迟到命中后要保持在线", "在线", officeBadge.text.toString())
+        assertEquals("未命中的历史设备应收口为离线", "离线", livingBadge.text.toString())
+        activity.onRecentDeviceLost("fp-office")
+        assertEquals("离线", officeBadge.text.toString())
+
         card.performClick()
         val started = Shadows.shadowOf(activity).nextStartedActivity
         assertEquals(SenderActivity::class.java.name, started.component?.className)
         assertEquals("fp-office", started.getStringExtra(SenderActivity.EXTRA_CONNECT_FINGERPRINT))
+        controller.pause().stop().destroy()
     }
 }

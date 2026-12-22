@@ -5,11 +5,18 @@ import android.content.Intent
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.text.TextUtils
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import io.github.wangnan05563.airmirror.net.ProbeResponder
+import io.github.wangnan05563.airmirror.net.ProbeScanner
 import io.github.wangnan05563.airmirror.net.RecentTargets
+import io.github.wangnan05563.airmirror.net.ServiceBrowser
+import io.github.wangnan05563.airmirror.net.UdpProbeTransport
 import io.github.wangnan05563.airmirror.pairing.DeviceStore
 import io.github.wangnan05563.airmirror.privacy.Diagnostics
 import java.text.SimpleDateFormat
@@ -21,6 +28,15 @@ import java.util.Locale
  * 手机当发送端，电视/盒子当接收端，两个入口平铺在一屏内。
  */
 class MainActivity : Activity() {
+
+    private val recentStatus = RecentConnectionTracker()
+    private val recentStatusBadges = mutableMapOf<String, TextView>()
+    private val recentCards = mutableMapOf<String, LinearLayout>()
+    private var recentTargets: List<RecentTargets.Target> = emptyList()
+    private var recentBrowser: ServiceBrowser? = null
+    private var recentScanner: ProbeScanner? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val recentSettle = Runnable { settleRecentStatuses() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -158,6 +174,10 @@ class MainActivity : Activity() {
         val history = DeviceStore(this).connectionHistory().all()
             .sortedByDescending { it.lastConnectedAt }
             .take(3)
+        recentTargets = history
+        recentStatus.reset(history.map { it.fingerprint })
+        recentStatusBadges.clear()
+        recentCards.clear()
         if (history.isEmpty()) return null
         val isTv = TvFocus.isTvMode(this)
         val section = LinearLayout(this).apply {
@@ -194,6 +214,7 @@ class MainActivity : Activity() {
 
     private fun recentConnectionCard(target: RecentTargets.Target): LinearLayout {
         val whenText = historyTimeText(target.lastConnectedAt)
+        val initialStatus = recentStatus.stateOf(target.fingerprint)
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -213,18 +234,34 @@ class MainActivity : Activity() {
                         .putExtra(SenderActivity.EXTRA_CONNECT_FINGERPRINT, target.fingerprint),
                 )
             }
-            A11y.describe(this, "一键连接 ${target.name}，上次连接 $whenText")
+            A11y.describe(
+                this,
+                "一键连接 ${target.name}，${RecentConnectionStatus.a11yLabel(initialStatus)}，上次连接 $whenText",
+            )
         }
         UiKit.surface(card, color = Theme.component.cardBackground, elevationDp = 1)
+        recentCards[target.fingerprint] = card
         card.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            addView(TextView(this@MainActivity).apply {
-                text = target.name
-                textSize = Theme.PHONE_BUTTON_DENSE_SP
-                setTextColor(Theme.TEXT_PRIMARY)
-                setTypeface(typeface, Typeface.BOLD)
-                maxLines = 1
+            addView(LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(TextView(this@MainActivity).apply {
+                    text = target.name
+                    textSize = Theme.PHONE_BUTTON_DENSE_SP
+                    setTextColor(Theme.TEXT_PRIMARY)
+                    setTypeface(typeface, Typeface.BOLD)
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                })
+                val badge = recentStatusBadge(target.fingerprint, initialStatus)
+                recentStatusBadges[target.fingerprint] = badge
+                addView(badge, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ).apply { marginStart = Theme.dp(this@MainActivity, Theme.SPACE_SM_DP) })
             })
             addView(TextView(this@MainActivity).apply {
                 text = "上次连接 · $whenText"
@@ -256,6 +293,137 @@ class MainActivity : Activity() {
         return card
     }
 
+    private fun recentStatusBadge(
+        fingerprint: String,
+        state: RecentConnectionStatus.State,
+    ): TextView = DeviceCardTag.chip(
+        this,
+        DeviceCardPolicy.Tag(RecentConnectionStatus.tagKind(state), RecentConnectionStatus.label(state)),
+    ).apply {
+        tag = "recent-status-$fingerprint"
+        A11y.decorative(this)
+    }
+
+    private fun applyRecentStatusBadge(badge: TextView, state: RecentConnectionStatus.State) {
+        val kind = RecentConnectionStatus.tagKind(state)
+        badge.text = RecentConnectionStatus.label(state)
+        badge.setTextColor(DeviceCardTag.textColor(kind))
+        (badge.background as? GradientDrawable)?.setColor(DeviceCardTag.backgroundColor(kind))
+    }
+
+    private fun renderRecentStatuses() {
+        for ((fingerprint, badge) in recentStatusBadges) {
+            val state = recentStatus.stateOf(fingerprint)
+            applyRecentStatusBadge(badge, state)
+            val target = recentTargets.firstOrNull { it.fingerprint == fingerprint } ?: continue
+            recentCards[fingerprint]?.let { card ->
+                A11y.describe(
+                    card,
+                    "一键连接 ${target.name}，${RecentConnectionStatus.a11yLabel(state)}，上次连接 ${historyTimeText(target.lastConnectedAt)}",
+                )
+            }
+        }
+    }
+
+    internal fun onRecentDeviceFound(fingerprint: String) {
+        if (recentStatus.onSeen(fingerprint)) renderRecentStatuses()
+    }
+
+    internal fun onRecentDeviceLost(fingerprint: String) {
+        if (recentStatus.onLost(fingerprint)) renderRecentStatuses()
+    }
+
+    internal fun settleRecentStatuses() {
+        if (recentStatus.settle()) renderRecentStatuses()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        startRecentOnlineCheck()
+    }
+
+    override fun onPause() {
+        stopRecentOnlineCheck()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        stopRecentOnlineCheck()
+        super.onDestroy()
+    }
+
+    /**
+     * 首页最近连接只看「现在是否在线」，不沿用历史记录里的旧结论：
+     * 与发送端共用 NSD 组播 + UDP 广播/定向探测，命中即在线，发现窗口结束仍未命中则显示离线。
+     */
+    private fun startRecentOnlineCheck() {
+        if (recentTargets.isEmpty()) return
+        stopRecentOnlineCheck()
+        recentStatus.reset(recentTargets.map { it.fingerprint })
+        renderRecentStatuses()
+        val probeCache = RecentTargets(ttlMillis = Long.MAX_VALUE)
+        val now = System.currentTimeMillis()
+        for (target in recentTargets) {
+            probeCache.record(target.fingerprint, target.name, target.host, target.port, now)
+        }
+        val browser = ServiceBrowser(
+            this,
+            onFound = { service ->
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) onRecentDeviceFound(service.fingerprint)
+                }
+            },
+            onLost = { fingerprint ->
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) onRecentDeviceLost(fingerprint)
+                }
+            },
+        )
+        val scanner = ProbeScanner(
+            transport = UdpProbeTransport(),
+            sink = object : ProbeScanner.Sink {
+                override fun onDevice(
+                    fingerprint: String,
+                    name: String,
+                    host: String,
+                    port: Int,
+                    protocols: List<String>,
+                ) {
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed) onRecentDeviceFound(fingerprint)
+                    }
+                }
+
+                override fun onLost(fingerprint: String) {
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed) onRecentDeviceLost(fingerprint)
+                    }
+                }
+
+                override fun onNotice(text: String) = Unit
+
+                override fun onChanged() = Unit
+            },
+            recent = probeCache,
+            interfaces = { ProbeResponder.localInterfaces() },
+            senderName = "AirMirror",
+            selfFingerprint = DeviceStore(this).deviceId(),
+        )
+        recentBrowser = browser
+        recentScanner = scanner
+        browser.start()
+        scanner.start()
+        mainHandler.postDelayed(recentSettle, RECENT_STATUS_SETTLE_MS)
+    }
+
+    private fun stopRecentOnlineCheck() {
+        mainHandler.removeCallbacks(recentSettle)
+        recentBrowser?.stop()
+        recentBrowser = null
+        recentScanner?.stop()
+        recentScanner = null
+    }
+
     private fun historyTimeText(at: Long): String {
         if (at <= 0L) return "最近"
         val now = System.currentTimeMillis()
@@ -266,6 +434,9 @@ class MainActivity : Activity() {
     }
 
     private companion object {
+        /** 与发现阶梯三轮窗口接近，足够局域网设备应答，又不让离线标拖太久。 */
+        const val RECENT_STATUS_SETTLE_MS = 3_000L
+
         const val PRIVACY_NOTE =
             "投屏内容只在本次会话内使用，不保存画面、文件名与地址。\n\n" +
                 "崩溃日志默认关闭；开启后仅在本机记录崩溃堆栈与设备型号，不含画面、文件名和地址，不上传，7 天后自动清除。\n\n" +
