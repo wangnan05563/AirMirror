@@ -20,6 +20,9 @@ object BrandIcon {
         }
     }
 
+    /** T09230：系统托盘图标复用同一张品牌图；加载失败返回 null（托盘降级为不可用）。 */
+    fun trayImage(): Image? = image
+
     fun install(window: Window) {
         val icon = image ?: return
         when (window) {

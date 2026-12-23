@@ -1,0 +1,10 @@
+# t09230-close-behavior-20261223 证据清单（T06830 规范：docs/validation/AirMirror-规范-验收证据落盘.md）
+# 归属：T09230　采集日期：2026-12-23　隔离 APPDATA 实测，文本类入库前已脱敏
+
+00-main-window.png  52069  sha256=e3cebf356a649508c095a7fac44aa4c2fb0cac61eee72bca63d29a08595a5f73  来源=docs/evidence/t09230/00-main-window.png  证明=主窗口 PrintWindow 截图，菜单栏含「设置(S)」「帮助(H)」
+01-close-dialog.png  12303  sha256=6c8681de4a6f8d1eed6297fa8001781d03759d7e9ae9270cf98cde6477e8ceec  来源=docs/evidence/t09230/01-close-dialog.png  证明=首次关闭弹出询问框：两按钮与记住复选框、默认按钮最小化到托盘
+02-dialog-remember-checked.png  12614  sha256=4446c56dc728e98583746af932eede61771a5ef30cea9f4cc358642478b812ea  来源=docs/evidence/t09230/02-dialog-remember-checked.png  证明=询问框勾选「记住此选择，下次不再提示」状态
+03-settings-dialog.png  10253  sha256=017efab48f4e25d14f1a62b0b7267360c2dac9ee99eca59c269dcca005c9878d  来源=docs/evidence/t09230/03-settings-dialog.png  证明=设置菜单关闭窗口行为对话框初始态（最小化选中、记住未选）
+04-settings-exit-selected.png  10447  sha256=057513711682741cb96b2a47b981b75023c0bfa92b83e75ce4bc1a467b838489  来源=docs/evidence/t09230/04-settings-exit-selected.png  证明=切换为「直接关闭应用」后单选与记住自动勾选状态
+settings-flow-transcript.txt  583  sha256=1687c47758bafc0e801eaa11c988734a99165efc8806a8c2ac21f1773a05c421  来源=C:\pyfix_tmp\am-t09230-probe\probe-log.txt  证明=真实主窗口进程内 Swing 驱动日志：菜单结构、设置即时持久化、关闭进程退出 SHUTDOWN_HOOK_FIRED
+pc-client-test-CloseBehaviorTest.xml  3053  sha256=b6ef69aa6699f50ac4e13f320e67875aca0edbfc3e5039e874e05f32ade41bee  来源=release/build/pc-client/test-results/test/TEST-io.github.wangnan05563.airmirror.pc.CloseBehaviorTest.xml  证明=CloseBehaviorTest 16 项单测 JUnit 报告（failures=0 errors=0 skipped=0）

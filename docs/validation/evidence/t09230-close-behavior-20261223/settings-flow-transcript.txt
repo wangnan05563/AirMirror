@@ -1,0 +1,10 @@
+ENV APPDATA=C:\pyfix_tmp\am-t09230-probe\appdata onboardingExists=true configExists=false
+MAIN_LAUNCHED
+MAIN_FRAME_OK 800x540
+MENUS=设置(S) | 帮助(H)
+SETTINGS_MENU_ITEM_FOUND name=settings-close-behavior text=关闭窗口行为…
+SETTINGS_DIALOG_OPEN title=设置 - 关闭窗口行为
+DIALOG_INITIAL minimize=true exit=false remember=false configExists=false
+AFTER_SELECT_EXIT exitSelected=true minimizeSelected=false rememberSelected=true configExists=true close_action=exit_app:true remember_choice=true:true
+SETTINGS_DIALOG_CLOSED visible=false
+SHUTDOWN_HOOK_FIRED

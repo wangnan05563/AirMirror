@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.wangnan05563.airmirror.pc.CloseBehaviorTest" tests="16" skipped="0" failures="0" errors="0" timestamp="2026-12-23T08:18:02" hostname="DESKTOP-G10O4NL" time="1.328">
+  <properties/>
+  <testcase name="setting remember off brings the dialog back while keeping the chosen action" classname="io.github.wangnan05563.airmirror.pc.CloseBehaviorTest" time="0.04"/>
+  <testcase name="store falls back to defaults when file is corrupt or has unknown values" classname="io.github.wangnan05563.airmirror.pc.CloseBehaviorTest" time="0.018"/>
+  <testcase name="first run defaults to ask with minimize to tray" classname="io.github.wangnan05563.airmirror.pc.CloseBehaviorTest" time="0.003"/>
+  <testcase name="scenario A then B - unremembered close asks and remembers then never asks again" classname="io.github.wangnan05563.airmirror.pc.CloseBehaviorTest" time="0.011"/>
+  <testcase name="settings dialog reflects current preferences and persists changes immediately" classname="io.github.wangnan05563.airmirror.pc.CloseBehaviorTest" time="0.768"/>
+  <testcase name="close dialog returns exit action without remember when checkbox is not checked" classname="io.github.wangnan05563.airmirror.pc.CloseBehaviorTest" time="0.107"/>
+  <testcase name="cancelled dialog performs no action and keeps asking next time" classname="io.github.wangnan05563.airmirror.pc.CloseBehaviorTest" time="0.003"/>
+  <testcase name="close dialog returns minimize action and remember flag" classname="io.github.wangnan05563.airmirror.pc.CloseBehaviorTest" time="0.095"/>
+  <testcase name="scenario C - switching to exit in settings exits directly on next close" classname="io.github.wangnan05563.airmirror.pc.CloseBehaviorTest" time="0.006"/>
+  <testcase name="settings menu exposes close behavior entry and sits before help" classname="io.github.wangnan05563.airmirror.pc.CloseBehaviorTest" time="0.027"/>
+  <testcase name="store round trips close_action and remember_choice with spec keys" classname="io.github.wangnan05563.airmirror.pc.CloseBehaviorTest" time="0.006"/>
+  <testcase name="after choice only updates preferences when remember is checked" classname="io.github.wangnan05563.airmirror.pc.CloseBehaviorTest" time="0.0"/>
+  <testcase name="concurrent updates keep memory and disk consistent without leftover temp file" classname="io.github.wangnan05563.airmirror.pc.CloseBehaviorTest" time="0.139"/>
+  <testcase name="closing the close dialog window via X cancels the close request" classname="io.github.wangnan05563.airmirror.pc.CloseBehaviorTest" time="0.022"/>
+  <testcase name="tray shows and hides icon and degrades when image is unavailable" classname="io.github.wangnan05563.airmirror.pc.CloseBehaviorTest" time="0.075"/>
+  <testcase name="unchecked choice executes once without modifying persisted preferences" classname="io.github.wangnan05563.airmirror.pc.CloseBehaviorTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -13,10 +13,13 @@ import io.github.wangnan05563.airmirror.pc.update.PcVersionFile
 import io.github.wangnan05563.airmirror.pc.update.UrlHttpText
 import java.awt.Dimension
 import java.awt.Font
+import java.awt.Frame
 import java.awt.GraphicsEnvironment
 import java.awt.Point
 import java.awt.event.ComponentAdapter
 import java.awt.event.ComponentEvent
+import java.awt.event.WindowAdapter
+import java.awt.event.WindowEvent
 import javax.swing.BorderFactory
 import javax.swing.JButton
 import javax.swing.JCheckBox
@@ -132,6 +135,22 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
     /** 发现新版本时冒出来的顶部更新条：一键下载安装，不点菜单也能看到。 */
     private val updateBanner = PcUpdateBanner()
     private val updateMenu = PcUpdateMenu(this, PcVersionFile.current(), updateBanner)
+    /** T09230：关闭行为（弹窗询问 / 最小化到托盘 / 直接关闭）与托盘图标。 */
+    private val closeBehavior = CloseBehaviorController()
+    private val tray = PcTray(
+        onShow = { SwingUtilities.invokeLater { restoreFromTray() } },
+        onExit = { SwingUtilities.invokeLater { exitApplication() } },
+    )
+    private val settingsMenu = PcSettingsMenu(this, closeBehavior)
+    /** T09230：关闭按钮流程；首次触发关闭时才创建询问框。 */
+    private val closeCoordinator by lazy {
+        CloseCoordinator(
+            controller = closeBehavior,
+            onMinimizeToTray = { minimizeToTray() },
+            onExit = { exitApplication() },
+            ask = { prefs -> CloseChoiceDialog(this, prefs).showPrompt() },
+        )
+    }
     private val logArea = JTextArea(8, 48).apply {
         isEditable = false
         font = Font(Font.MONOSPACED, Font.PLAIN, 12)
@@ -201,10 +220,11 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
     ) ?: AudioProfile.DEFAULT
 
     init {
-        defaultCloseOperation = WindowConstants.DISPOSE_ON_CLOSE
+        // T09230：关闭按钮不再直接销毁窗口，统一走「弹窗询问 / 记住后直接执行」流程。
+        defaultCloseOperation = WindowConstants.DO_NOTHING_ON_CLOSE
         // PRD 通用需求「菜单新增在线更新」：仓库地址内置，入口在「帮助」菜单里；
         // 启动后还会静默查一次，发现新版本时顶部更新条自己冒出来（见 init 末尾）
-        jMenuBar = updateMenu.build()
+        jMenuBar = updateMenu.build().apply { add(settingsMenu.build(), 0) }
         (rootPane as JComponent).border = BorderFactory.createEmptyBorder(
             PcTheme.scale(14),
             PcTheme.scale(14),
@@ -269,16 +289,9 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
             pendingPairId = device.deviceId
             statusLabel.text = "已选择最近设备 ${device.name}，请输入当前投屏码或扫码"
         }
-        addWindowListener(object : java.awt.event.WindowAdapter() {
-            override fun windowClosing(e: java.awt.event.WindowEvent) {
-                workspaceFrame?.let { frame ->
-                    runCatching { frame.shutdown() }
-                    runCatching { frame.dispose() }
-                }
-                workspaceFrame = null
-                controlIndicator.stop("app_close")
-                stop()
-                discovery.close()
+        addWindowListener(object : WindowAdapter() {
+            override fun windowClosing(e: WindowEvent) {
+                closeCoordinator.requestClose()
             }
         })
 
@@ -605,6 +618,40 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         fileButton.isEnabled = false
         fileButton.toolTipText = "文件：未连接"
         statusLabel.text = "已停止"
+    }
+
+    /** T09230：最小化到托盘——隐藏主窗口但保留投屏会话与进程；托盘不可用时退化为最小化到任务栏。 */
+    private fun minimizeToTray() {
+        if (tray.show()) {
+            isVisible = false
+            return
+        }
+        extendedState = extendedState or Frame.ICONIFIED
+        appendLog("系统托盘不可用，已最小化到任务栏")
+    }
+
+    /** T09230：从托盘恢复主窗口（双击托盘图标或右键「显示主窗口」）。 */
+    private fun restoreFromTray() {
+        tray.hide()
+        isVisible = true
+        extendedState = extendedState and Frame.ICONIFIED.inv()
+        toFront()
+        requestFocus()
+    }
+
+    /** T09230：真正退出——收尾多终端窗口、被控常驻条、投屏会话、发现线程与托盘图标后结束进程。 */
+    private fun exitApplication() {
+        workspaceFrame?.let { frame ->
+            runCatching { frame.shutdown() }
+            runCatching { frame.dispose() }
+        }
+        workspaceFrame = null
+        controlIndicator.stop("app_close")
+        stop()
+        discovery.close()
+        tray.hide()
+        dispose()
+        System.exit(0)
     }
 
     /** T09212：打开多终端控制窗口，复用主窗口的发现结果与配对码输入。 */
