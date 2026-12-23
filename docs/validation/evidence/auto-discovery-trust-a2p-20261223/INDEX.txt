@@ -1,0 +1,16 @@
+# auto-discovery-trust-a2p-20261223 证据清单（T06830 规范：docs/validation/AirMirror-规范-验收证据落盘.md）
+# 归属：AirMirror 自动发现 + 首次授权永久信任 + A2P　采集日期：2026-12-23　模拟器/隔离 APPDATA 实测，文本类入库前已脱敏
+
+01-gui-autoselected-paired.png  82223  sha256=b401234410f25b8a6facc2f1ec8eed7348e55088c0d2c3f74822d513b129fbb7
+02-gui-click-connected.png  92180  sha256=f78a7cd469d45535233a38f5252c9d0dea4da8dfdeb038b7acab196e6002b250
+03-phone-casting-pc-desktop.png  303894  sha256=798505ba08a806055327ae2b870448749f8291c1adcc55bff38d0000315671fa
+04-phone-a2p-controlling-pc.png  1076260  sha256=9572ae13f02881fc68339046a2e1ce7faaab7ddf96adcb9486427a8951ffbe42
+a2p-control-audit-excerpt.tsv  112  sha256=dc4cb5175862fd3a509a55e67dec3600fba0376872e428268866c7dee4ae19d9
+cli-first-auth-excerpt.txt  316  sha256=f5b3f6841316e51640aefd6aaf2b952fe0bc2cb67322b2c7aabfc77a1b4c478e
+cli-trusted-reconnect.txt  553  sha256=bab8ab46a2cb5c1dc5a9151e2133d8cc634e2dd96de586ef206b42110666c08f
+README.md  9785  sha256=41461d0e81c2c4b7182e57057b6c767c7b907c25b6c62087a05e9e90e5eee821
+TEST-io.github.wangnan05563.airmirror.pairing.AuthGateAccessModeTest.xml  1898  sha256=2f49f03e3c99dbe193d10030d13c5a4cff77d1981e14aac2c638226cdd3ed0af
+TEST-io.github.wangnan05563.airmirror.pairing.AuthGateTest.xml  3072  sha256=e01f0944da54f3598df5af80b9983317fb5a97624400ac9e78ab53b0cf7a3a64
+TEST-io.github.wangnan05563.airmirror.pc.PairingQrTest.xml  1172  sha256=29490feec55a7977e836dd156dedf943bd55d3dcea3f25cd9b8e20d8ae91f14a
+TEST-io.github.wangnan05563.airmirror.pc.SenderEngineTrustedTest.xml  649  sha256=4e079b005ecc414f786625598e58a485e6291a67c16b012dd954257992c871c8
+TEST-io.github.wangnan05563.airmirror.pc.TailscaleDiscoveryTest.xml  1122  sha256=3b30b472b83c5a77ebedbafaa84261cc1036fcc976fd708cb5626a8a0f0960f9

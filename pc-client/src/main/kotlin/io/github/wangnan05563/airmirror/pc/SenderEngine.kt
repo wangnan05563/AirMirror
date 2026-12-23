@@ -29,6 +29,8 @@ class SenderEngine(
     private val onStats: (Stats) -> Unit = {},
     private val onAuthorized: (Session) -> Unit = {},
     private val onFirstFrame: () -> Unit = {},
+    /** 发送循环因不可重试的鉴权拒绝自行退出时回调（GUI 用来恢复按钮），参数为原因文案。 */
+    private val onStopped: (String) -> Unit = {},
 ) {
     data class Session(val deviceName: String, val host: String, val port: Int)
     data class Config(
@@ -52,6 +54,11 @@ class SenderEngine(
         val windowTitle: String? = null,
         /** 运行中取码来源；返回空串表示暂停重连、等待新码。CLI 用它实现 --code-file 热更新。 */
         val codeProvider: (() -> String)? = null,
+        /**
+         * 允许用空凭据发起 AUTH：仅用于已配对/已信任设备的免码直连。
+         * 接收端仍按可信列表 + 设备公钥验签决定放行或要求确认，PC 端不保存任何长期密码。
+         */
+        val allowEmptyCredential: Boolean = false,
         /** 覆盖发送端身份；仅测试/多实例隔离用，生产留空走 PcIdentity。 */
         val deviceId: String? = null,
         /** 仅测试用：绑定本机源地址，构造不同 peer 以验证限流分键。 */
@@ -416,13 +423,16 @@ class SenderEngine(
         return if (downloads.isDirectory) downloads else home
     }
 
+    private class AuthRejectedException(val reason: String) : IOException("免码直连被拒：$reason")
+
     private fun runSender() {
         var abortedHandshakes = 0
         var waitingForCode = false
         while (running.get()) {
             // T06925：静默窗跨过码有效期时，允许发送端在同一进程里换码。
             // 码源为空（例如 --code-file 被清空）就暂停重连，等新码写入；不重启进程、不空码撞击。
-            if (currentCode().isBlank()) {
+            // 例外：已配对设备允许空凭据直连（allowEmptyCredential），此时 AUTH 由接收端可信列表验签决定。
+            if (currentCode().isBlank() && !config.allowEmptyCredential) {
                 if (!waitingForCode) {
                     onStatus("等待新的投屏码…")
                     waitingForCode = true
@@ -434,6 +444,13 @@ class SenderEngine(
             try {
                 connectAndRun()
                 abortedHandshakes = 0
+            } catch (e: AuthRejectedException) {
+                // 免码直连被拒（接收端未信任/已撤销/旧版本不认）：停止循环，让 GUI 提示用户改用投屏码。
+                val message = "免码直连被拒：${e.reason}，请重新输入投屏码或扫码"
+                onStatus(message)
+                running.set(false)
+                onStopped(message)
+                break
             } catch (e: Exception) {
                 if (!running.get()) break
                 abortedHandshakes = handleConnectFailure(e, abortedHandshakes)
@@ -478,12 +495,18 @@ class SenderEngine(
             peerName = ack.deviceName.ifBlank { "手机" }
             onStatus("握手成功 v${ack.chosenVersion}，对方=${ack.deviceName}，${if (conn.secure) "已加密" else "明文"}")
 
+            val credential = currentCode()
             val auth = conn.authorize(
                 config.deviceId ?: PcIdentity.deviceId(),
-                currentCode(),
+                credential,
                 identity = PcIdentity.deviceIdentity(),
             )
-            if (!auth.accepted) throw IOException("投屏码被拒：${auth.reason}")
+            if (!auth.accepted) {
+                if (credential.isBlank() && cfg.allowEmptyCredential) {
+                    throw AuthRejectedException(auth.reason.ifBlank { "denied" })
+                }
+                throw IOException("投屏码被拒：${auth.reason}")
+            }
             onStatus("已授权，开始采集 ${cfg.width}x${cfg.height}@${cfg.fps}")
 
             mediaEpochNanos = System.nanoTime()

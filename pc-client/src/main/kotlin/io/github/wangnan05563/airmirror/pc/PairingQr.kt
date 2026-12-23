@@ -105,8 +105,10 @@ object QrEncoder {
 }
 
 /**
- * PC 已配对设备记忆。只保存连接所需地址和展示名，不保存一次性令牌；
- * 下次连接仍要重新扫码或输入当前投屏码，避免把已作废的令牌当成长期密码。
+ * PC 已配对设备记忆。保存连接地址、展示名与「允许免码直连」标记，不保存投屏码。
+ * trusted=true 的设备在界面可点「直接连接」：PC 用持久设备公钥走空凭据，
+ * 由接收端可信列表验签放行（未信任/已撤销时会回退为需输入投屏码）。
+ * 旧版 v1 记录没有该列，升级时按已配对处理（默认 true）。
  */
 class PairedDeviceStore(private val file: Path = defaultPath()) {
     data class Device(
@@ -115,6 +117,7 @@ class PairedDeviceStore(private val file: Path = defaultPath()) {
         val host: String,
         val port: Int,
         val lastUsedAt: Long,
+        val trusted: Boolean = true,
     )
 
     private val lock = Any()
@@ -150,14 +153,16 @@ class PairedDeviceStore(private val file: Path = defaultPath()) {
     private fun parse(lines: List<String>): List<Device> = lines.asSequence()
         .filter { it.isNotBlank() && !it.startsWith("#") }
         .mapNotNull { line ->
-            val parts = line.split('|', limit = 5)
-            if (parts.size != 5) return@mapNotNull null
+            val parts = line.split('|', limit = 6)
+            if (parts.size < 5) return@mapNotNull null
             val id = decodeBase64(parts[0])
             val name = decodeBase64(parts[1])
             val host = parts[2].trim()
             val port = parts[3].toIntOrNull()?.takeIf { it in 1..65_535 } ?: return@mapNotNull null
             val used = parts[4].toLongOrNull() ?: return@mapNotNull null
-            if (host.isBlank()) null else Device(id, name, host, port, used)
+            // v1 五列（无 trusted 列）升级视为已配对；v2 第六列为 1/0
+            val trusted = if (parts.size >= 6) parts[5].trim() != "0" else true
+            if (host.isBlank()) null else Device(id, name, host, port, used, trusted)
         }
         .sortedByDescending { it.lastUsedAt }
         .take(MAX_DEVICES)
@@ -168,13 +173,14 @@ class PairedDeviceStore(private val file: Path = defaultPath()) {
         if (parent != null) Files.createDirectories(parent)
         val temp = file.resolveSibling(file.fileName.toString() + ".tmp")
         val text = buildString {
-            appendLine("# AirMirror paired devices v1")
+            appendLine("# AirMirror paired devices v2")
             for (device in devices) {
                 append(encodeBase64(device.deviceId)).append('|')
                 append(encodeBase64(device.name)).append('|')
                 append(device.host).append('|')
                 append(device.port).append('|')
-                append(device.lastUsedAt).appendLine()
+                append(device.lastUsedAt).append('|')
+                append(if (device.trusted) "1" else "0").appendLine()
             }
         }
         Files.writeString(temp, text, Charsets.UTF_8)

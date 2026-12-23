@@ -1,0 +1,5 @@
+[status] 请求档 640x360@5 采集档 AUTO（实际出帧率见 [stats] 的 fps=/req= 对照）
+[status] 连接 127.0.0.1:41523 …
+[status] 握手成功 v1，对方=sdk_gphone64_x86_64，已加密
+[status] 已授权，开始采集 640x360@5
+[status] 未找到 FFmpeg 或 WASAPI 不可用，本次只投画面

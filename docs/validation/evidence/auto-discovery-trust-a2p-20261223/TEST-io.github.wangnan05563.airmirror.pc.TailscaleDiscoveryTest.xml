@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.wangnan05563.airmirror.pc.TailscaleDiscoveryTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-23T10:28:55" hostname="DESKTOP-G10O4NL" time="0.022">
+  <properties/>
+  <testcase name="没有 tailscale 环境时扫描安全返回空列表" classname="io.github.wangnan05563.airmirror.pc.TailscaleDiscoveryTest" time="0.007"/>
+  <testcase name="端口不可达时不产出设备" classname="io.github.wangnan05563.airmirror.pc.TailscaleDiscoveryTest" time="0.008"/>
+  <testcase name="型号名匹配兼容 Tailscale 主机名与手机型号" classname="io.github.wangnan05563.airmirror.pc.TailscaleDiscoveryTest" time="0.003"/>
+  <testcase name="扫描仅返回端口可达的设备" classname="io.github.wangnan05563.airmirror.pc.TailscaleDiscoveryTest" time="0.003"/>
+  <testcase name="只解析在线 Android peer 并忽略离线与其他系统" classname="io.github.wangnan05563.airmirror.pc.TailscaleDiscoveryTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

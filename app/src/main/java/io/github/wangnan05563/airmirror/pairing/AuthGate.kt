@@ -3,8 +3,10 @@ package io.github.wangnan05563.airmirror.pairing
 /**
  * 私有通道上的授权门禁（PRD 14.4「未授权设备无法直接上屏」+ FR-03）。
  *
- * 发送端在 HELLO 之后必须交一个凭据：6 位投屏码、扫码拿到的一次性令牌，或者什么都不交
- * （此时按设备指纹查可信列表，查不到就走大屏确认）。判定本身不含任何 IO。
+ * T09230 起，6 位投屏码与扫码令牌首次校验通过后会连同发送端公钥写入可信列表（permanent=true），
+ * 同一设备后续空凭据 + 公钥验签即可免确认直连；PIN 仍是一次性临时授权。
+ * 发送端在 HELLO 之后必须交一个凭据：6 位投屏码、扫码令牌，或者什么都不交
+ * （此时按设备指纹/公钥查可信列表，查不到就走大屏确认）。判定本身不含任何 IO。
  *
  * T06827 起多一个 [deviceKey]：调用方（ReceiverSession）已经用本次握手的临时公钥验过发送端的
  * 持有证明，把**验签通过**的长期公钥（十六进制）递进来。传空即「这一端没证明自己是它」。
@@ -156,9 +158,10 @@ class AuthGate(
                 Verdict.Rejected(Refused.INVALID_CODE, 0)
             }
             CastCode.Outcome.Accepted -> {
-                // 扫码/投屏码属一次性授权：不入可信列表，除非用户随后选「记住这台设备」
-                trust.allow(id, deviceName, permanent = false, deviceKey)
-                admit(id, deviceName, permanent = false)
+                // 投屏码/扫码令牌首次授权后写入可信列表（并绑定本次验签通过的设备公钥），
+                // 后续同一台设备可免码直连；用户可在接收端「信任列表」中随时撤销。
+                trust.allow(id, deviceName, permanent = true, deviceKey)
+                admit(id, deviceName, permanent = true)
             }
         }
     }

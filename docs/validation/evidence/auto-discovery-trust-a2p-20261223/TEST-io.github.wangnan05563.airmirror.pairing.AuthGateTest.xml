@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.wangnan05563.airmirror.pairing.AuthGateTest" tests="18" skipped="0" failures="0" errors="0" timestamp="2026-12-23T10:33:03" hostname="DESKTOP-G10O4NL" time="0.015">
+  <properties/>
+  <testcase name="aDeviceWithoutAnIdIsStillTrackedSoThePromptCanAddressIt" classname="io.github.wangnan05563.airmirror.pairing.AuthGateTest" time="0.001"/>
+  <testcase name="aTrustedDeviceConnectsWithoutAnyPrompt" classname="io.github.wangnan05563.airmirror.pairing.AuthGateTest" time="0.0"/>
+  <testcase name="aDeclinedDeviceReconnectsThroughNormalCredentialFlow" classname="io.github.wangnan05563.airmirror.pairing.AuthGateTest" time="0.0"/>
+  <testcase name="aCorrectCastCodeGrantsPersistentTrustAndAllowsKeyedReconnect" classname="io.github.wangnan05563.airmirror.pairing.AuthGateTest" time="0.001"/>
+  <testcase name="wrongCodesBurnAttemptsAndTheFifthLocksTheCode" classname="io.github.wangnan05563.airmirror.pairing.AuthGateTest" time="0.003"/>
+  <testcase name="malformedInputNeverBurnsAnAttempt" classname="io.github.wangnan05563.airmirror.pairing.AuthGateTest" time="0.002"/>
+  <testcase name="onlyOneDeviceMayCastAtATimeAndTheSecondValidOneMayAskToTakeOver" classname="io.github.wangnan05563.airmirror.pairing.AuthGateTest" time="0.003"/>
+  <testcase name="autoAllowNeverFiresForAnAnonymousDeviceEvenWhenEnabled" classname="io.github.wangnan05563.airmirror.pairing.AuthGateTest" time="0.001"/>
+  <testcase name="anUnknownDeviceWithoutCredentialMustBeConfirmedExplicitlyAndNeverAutoAllowed" classname="io.github.wangnan05563.airmirror.pairing.AuthGateTest" time="0.0"/>
+  <testcase name="aTrustedDeviceCanRequestTakeoverToo" classname="io.github.wangnan05563.airmirror.pairing.AuthGateTest" time="0.0"/>
+  <testcase name="aWellFormedButWrongTokenDoesBurnAttempts" classname="io.github.wangnan05563.airmirror.pairing.AuthGateTest" time="0.001"/>
+  <testcase name="turningAutoAllowOffKeepsThePromptPendingUntilSomeoneAnswers" classname="io.github.wangnan05563.airmirror.pairing.AuthGateTest" time="0.0"/>
+  <testcase name="aDeclinedDeviceIsPromptedAgainImmediately" classname="io.github.wangnan05563.airmirror.pairing.AuthGateTest" time="0.0"/>
+  <testcase name="anotherSenderKeyUnderTheSameDeviceIdIsNotTheTrustedDevice" classname="io.github.wangnan05563.airmirror.pairing.AuthGateTest" time="0.001"/>
+  <testcase name="aStolenDeviceIdWithoutItsKeyFallsBackToTheBigScreenPrompt" classname="io.github.wangnan05563.airmirror.pairing.AuthGateTest" time="0.0"/>
+  <testcase name="anUnauthenticatedDeviceStillCannotAskToTakeOver" classname="io.github.wangnan05563.airmirror.pairing.AuthGateTest" time="0.001"/>
+  <testcase name="aScannedTokenIsAcceptedOnceAndJoinsTheTrustedList" classname="io.github.wangnan05563.airmirror.pairing.AuthGateTest" time="0.0"/>
+  <testcase name="confirmingWithoutAnIdentityStillRecordsNoAnchor" classname="io.github.wangnan05563.airmirror.pairing.AuthGateTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

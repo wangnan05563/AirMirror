@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.wangnan05563.airmirror.pc.PairingQrTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-23T10:28:19" hostname="DESKTOP-G10O4NL" time="0.597">
+  <properties/>
+  <testcase name="坏图与空图不抛异常" classname="io.github.wangnan05563.airmirror.pc.PairingQrTest" time="0.12"/>
+  <testcase name="二维码图片可还原完整配对链接" classname="io.github.wangnan05563.airmirror.pc.PairingQrTest" time="0.233"/>
+  <testcase name="旧版五列记录升级后默认可免码直连" classname="io.github.wangnan05563.airmirror.pc.PairingQrTest" time="0.044"/>
+  <testcase name="非 AirMirror 二维码不产生配对结果" classname="io.github.wangnan05563.airmirror.pc.PairingQrTest" time="0.078"/>
+  <testcase name="最近设备可保存去重并忘记" classname="io.github.wangnan05563.airmirror.pc.PairingQrTest" time="0.08"/>
+  <testcase name="已配对标记可持久化并区分免码直连" classname="io.github.wangnan05563.airmirror.pc.PairingQrTest" time="0.033"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.wangnan05563.airmirror.pairing.AuthGateAccessModeTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-23T10:33:03" hostname="DESKTOP-G10O4NL" time="0.1">
+  <properties/>
+  <testcase name="pinModeDoesNotTrustAStolenDeviceIdWithoutItsKey" classname="io.github.wangnan05563.airmirror.pairing.AuthGateAccessModeTest" time="0.075"/>
+  <testcase name="trustedOnlyModeRejectsAStolenDeviceIdWithoutItsKey" classname="io.github.wangnan05563.airmirror.pairing.AuthGateAccessModeTest" time="0.0"/>
+  <testcase name="fiveWrongPinsLockTheGateEvenForTheCorrectPin" classname="io.github.wangnan05563.airmirror.pairing.AuthGateAccessModeTest" time="0.01"/>
+  <testcase name="lockingIsLiftedOnlyByTheCountdownEnding" classname="io.github.wangnan05563.airmirror.pairing.AuthGateAccessModeTest" time="0.0"/>
+  <testcase name="pinModeRejectsTheTokenPathToo" classname="io.github.wangnan05563.airmirror.pairing.AuthGateAccessModeTest" time="0.006"/>
+  <testcase name="trustedOnlyModeRejectsUnknownDevicesEvenWithAValidCodeOrToken" classname="io.github.wangnan05563.airmirror.pairing.AuthGateAccessModeTest" time="0.003"/>
+  <testcase name="pinModeOnlyAcceptsFourDigitsAndNeverConsumesTheSixDigitCode" classname="io.github.wangnan05563.airmirror.pairing.AuthGateAccessModeTest" time="0.004"/>
+  <testcase name="trustedOnlyModeStillAllowsTheWhitelist" classname="io.github.wangnan05563.airmirror.pairing.AuthGateAccessModeTest" time="0.0"/>
+  <testcase name="confirmModeDoesNotAcceptARequestAsAPin" classname="io.github.wangnan05563.airmirror.pairing.AuthGateAccessModeTest" time="0.0"/>
+  <testcase name="trustedDeviceSkipsPinInPinMode" classname="io.github.wangnan05563.airmirror.pairing.AuthGateAccessModeTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

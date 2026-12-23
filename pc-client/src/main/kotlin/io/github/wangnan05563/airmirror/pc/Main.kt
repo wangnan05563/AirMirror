@@ -39,6 +39,17 @@ private const val AUDIO_PROFILE_TIP = "音频档位，下次投屏生效"
 /** 默认设备名：输入框初值、空名兜底与命令行缺省共用一处，避免三处文案漂移。 */
 private const val DEFAULT_DEVICE_NAME = "AirMirror PC"
 
+/** 型号名匹配：忽略大小写与非字母数字，允许 `galaxy-x9` 命中 `Galaxy X9` 这类前后缀。 */
+internal fun deviceNamesMatch(a: String, b: String): Boolean {
+    val na = a.lowercase().filter { it.isLetterOrDigit() }
+    val nb = b.lowercase().filter { it.isLetterOrDigit() }
+    if (na.isEmpty() || nb.isEmpty()) return false
+    if (na == nb) return true
+    val short = if (na.length <= nb.length) na else nb
+    val long = if (na.length <= nb.length) nb else na
+    return short.length >= 4 && long.endsWith(short)
+}
+
 private data class Preset(val label: String, val width: Int, val height: Int, val fps: Int) {
     override fun toString(): String = label
 }
@@ -209,6 +220,10 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         onLost = { fingerprint -> SwingUtilities.invokeLater { onDeviceLost(fingerprint) } },
         onError = { message -> appendLog("发现异常：$message") },
     )
+    private val tailscaleDiscovery = TailscaleDiscovery()
+    @Volatile private var tailscaleScanning = false
+    /** 后台驻留（含最小化到托盘）时周期性刷新 Tailscale 手机列表，晚开手机接收端也能自动出现。 */
+    private val tailscalePollTimer = javax.swing.Timer(15_000) { scanTailscale() }
 
     private fun profileChoices(values: IntArray, saved: Int): IntArray =
         if (values.contains(saved)) values else (values.toList() + saved).sortedDescending().toIntArray()
@@ -244,8 +259,9 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         wizardButton.addActionListener { openWizard() }
         forgetButton.addActionListener { forgetSelectedDevice() }
         refreshButton.addActionListener {
-            statusLabel.text = "正在搜索局域网接收端…"
+            statusLabel.text = "正在搜索局域网与 Tailscale 接收端…"
             discovery.queryNow()
+            scanTailscale()
         }
         audioBox.addActionListener { engine?.setAudioEnabled(audioBox.isSelected) }
         allowTextInputBox.addActionListener {
@@ -275,19 +291,12 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         deviceBox.addActionListener {
             if (updatingDevices) return@addActionListener
             val device = (deviceBox.selectedItem as? DeviceChoice)?.device ?: return@addActionListener
-            hostField.text = device.host
-            portField.text = device.port.toString()
-            statusLabel.text = "已选择 ${device.name}"
+            selectDiscoveredDevice(device)
         }
         pairedBox.addActionListener {
             if (updatingPaired) return@addActionListener
             val device = (pairedBox.selectedItem as? PairedChoice)?.device ?: return@addActionListener
-            hostField.text = device.host
-            portField.text = device.port.toString()
-            // 最近设备只记地址，不保存一次性令牌；连接前必须重新扫码或输入当前投屏码。
-            codeField.text = ""
-            pendingPairId = device.deviceId
-            statusLabel.text = "已选择最近设备 ${device.name}，请输入当前投屏码或扫码"
+            applyPairedSelection(device)
         }
         addWindowListener(object : WindowAdapter() {
             override fun windowClosing(e: WindowEvent) {
@@ -296,7 +305,8 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         })
 
         rebuildDeviceChoices()
-        rebuildPairedChoices()
+        rebuildPairedChoices(preferred = pairedDevices.firstOrNull())
+        pairedDevices.firstOrNull()?.let { applyPairedSelection(it, announce = true) }
         pack()
         // 首屏尺寸只决定观感；布局随后续 resize 重排（两栏↔单列、日志区吃掉多余高度）。
         // pack() 的首选尺寸可能超过屏幕可用区（小屏/长文案时尤甚）；显式封顶到紧凑首屏 800×540
@@ -323,6 +333,9 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         ui.applyResponsive(width)
         setLocationRelativeTo(null)
         discovery.start()
+        // 跨网自动发现：读取 Tailscale 在线 Android 节点并探测 41523；后台线程完成后再回到 EDT。
+        scanTailscale()
+        tailscalePollTimer.start()
         // 界面先站起来再查：检查走后台线程，但结果要落到已经存在的组件上。
         // 静默模式下只有「发现新版本」才会显示更新条，断网/已最新都不打扰。
         SwingUtilities.invokeLater { updateMenu.autoCheck() }
@@ -377,10 +390,15 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
     /** 停止/断线/锁屏/切后台/关闭窗口统一入口；同步 releaseAll，返回实际释放耗时。 */
     fun stopControlIndicator(reason: String = "user"): Long = controlIndicator.stop(reason)
 
+    private fun deviceLabel(device: MdnsDiscovery.Device): String =
+        (if (device.fingerprint.startsWith("tailscale:")) "Tailscale · " else "") +
+            "${device.name}  ${device.host}:${device.port}"
+
     private fun onDeviceFound(device: MdnsDiscovery.Device) {
         foundDevices[device.fingerprint] = device
         appendLog("发现接收端：${device.name}  ${device.host}:${device.port}")
         rebuildDeviceChoices()
+        maybeAutoSelectDiscovered(device)
     }
 
     private fun onDeviceLost(fingerprint: String) {
@@ -400,14 +418,114 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         }
         deviceBox.addItem(DeviceChoice(null, placeholder))
         foundDevices.values.forEach { device ->
-            val label = "${device.name}  ${device.host}:${device.port}"
-            deviceBox.addItem(DeviceChoice(device, label))
+            deviceBox.addItem(DeviceChoice(device, deviceLabel(device)))
         }
         selectedFingerprint?.let { foundDevices[it] }?.let { device ->
-            val label = "${device.name}  ${device.host}:${device.port}"
-            deviceBox.selectedItem = DeviceChoice(device, label)
+            deviceBox.selectedItem = DeviceChoice(device, deviceLabel(device))
         }
         updatingDevices = false
+    }
+
+    /** 后台扫描 Tailscale：只保留在线 Android 且 41523 可达的节点。 */
+    private fun scanTailscale() {
+        if (tailscaleScanning) return
+        tailscaleScanning = true
+        Thread({
+            val devices = runCatching { tailscaleDiscovery.scan() }.getOrElse { emptyList() }
+            SwingUtilities.invokeLater {
+                tailscaleScanning = false
+                val incoming = devices.associateBy { "tailscale:${it.hostname}" }
+                val stale = foundDevices.keys.filter { it.startsWith("tailscale:") && it !in incoming.keys }
+                var changed = stale.isNotEmpty()
+                stale.forEach { fp ->
+                    foundDevices.remove(fp)?.let { appendLog("接收端离线：${it.name}") }
+                }
+                val fresh = mutableListOf<MdnsDiscovery.Device>()
+                for ((fp, d) in incoming) {
+                    val mapped = MdnsDiscovery.Device(d.hostname, d.host, d.port, fp, d.lastSeenAt)
+                    val old = foundDevices[fp]
+                    if (old == null || old.host != mapped.host || old.port != mapped.port) {
+                        foundDevices[fp] = mapped
+                        changed = true
+                        fresh += mapped
+                        appendLog("发现接收端（Tailscale）：${d.hostname}  ${d.host}:${d.port}")
+                    }
+                }
+                if (changed) rebuildDeviceChoices()
+                fresh.forEach { maybeAutoSelectDiscovered(it) }
+                if (devices.isEmpty()) {
+                    appendLog("Tailscale：未发现在线手机（需手机端开启 Tailscale 且 AirMirror 接收服务运行）")
+                }
+            }
+        }, "airmirror-tailscale-discovery").apply {
+            isDaemon = true
+            start()
+        }
+    }
+
+    /** 已发现设备若命中已配对设备（按设备号/地址/型号名），自动更新地址并选中；未配对时仅首次自动选中。 */
+    private fun maybeAutoSelectDiscovered(device: MdnsDiscovery.Device) {
+        if (engine != null) return
+        val paired = findPairedForDiscovered(device)
+        if (paired != null && paired.trusted) {
+            val updated = paired.copy(host = device.host, port = device.port)
+            pairedDevices = pairedStore.remember(updated)
+            rebuildPairedChoices(preferred = updated)
+            updatingDevices = true
+            deviceBox.selectedItem = DeviceChoice(device, deviceLabel(device))
+            updatingDevices = false
+            applyPairedSelection(updated, announce = false)
+            val source = if (device.fingerprint.startsWith("tailscale:")) "Tailscale " else ""
+            statusLabel.text = "已发现 ${updated.name}（${source}${device.host}），点击开始投屏即可直连"
+            appendLog("自动选择已配对设备：${updated.name}  ${device.host}:${device.port}")
+            return
+        }
+        if (pairedDevices.isEmpty() && hostField.text.trim() == "127.0.0.1" && codeField.text.isBlank()) {
+            updatingDevices = true
+            deviceBox.selectedItem = DeviceChoice(device, deviceLabel(device))
+            updatingDevices = false
+            hostField.text = device.host
+            portField.text = device.port.toString()
+            pendingPairId = ""
+            statusLabel.text = "已发现 ${device.name}，请输入当前投屏码或扫码"
+        }
+    }
+
+    private fun findPairedForDiscovered(device: MdnsDiscovery.Device): PairedDeviceStore.Device? =
+        pairedDevices.firstOrNull { it.deviceId.isNotBlank() && it.deviceId == device.fingerprint }
+            ?: pairedDevices.firstOrNull { it.host == device.host && it.port == device.port }
+            ?: pairedDevices.firstOrNull { deviceNamesMatch(it.name, device.name) }
+
+    private fun selectDiscoveredDevice(device: MdnsDiscovery.Device) {
+        hostField.text = device.host
+        portField.text = device.port.toString()
+        val paired = findPairedForDiscovered(device)
+        if (paired != null) {
+            pendingPairId = paired.deviceId
+            if (paired.trusted) {
+                codeField.text = ""
+                statusLabel.text = "已选择 ${device.name}（已配对），点击开始投屏即可直连"
+                return
+            }
+        } else {
+            pendingPairId = ""
+        }
+        statusLabel.text = "已选择 ${device.name}"
+    }
+
+    private fun applyPairedSelection(device: PairedDeviceStore.Device, announce: Boolean = true) {
+        hostField.text = device.host
+        portField.text = device.port.toString()
+        // 最近设备不保存投屏码；已配对设备可直接空凭据直连，未配对/未信任则仍需输入当前码。
+        codeField.text = ""
+        pendingPairId = device.deviceId
+        if (announce) {
+            statusLabel.text = if (device.trusted) {
+                "已选择最近设备 ${device.name}，可直接点击开始投屏（免码直连）"
+            } else {
+                "已选择最近设备 ${device.name}，请输入当前投屏码或扫码"
+            }
+        }
     }
 
     private fun scanPairing() {
@@ -463,8 +581,11 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         appendLog("忘记最近设备：${device.name}  ${device.host}:${device.port}")
     }
 
-    private fun rebuildPairedChoices() {
-        val selected = (pairedBox.selectedItem as? PairedChoice)?.device
+    private fun pairedLabel(device: PairedDeviceStore.Device): String =
+        "${device.name}  ${device.host}:${device.port}${if (device.trusted) "  [免码直连]" else ""}"
+
+    private fun rebuildPairedChoices(preferred: PairedDeviceStore.Device? = null) {
+        val selected = preferred ?: (pairedBox.selectedItem as? PairedChoice)?.device
         updatingPaired = true
         pairedBox.removeAllItems()
         pairedBox.addItem(
@@ -474,7 +595,7 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
             ),
         )
         pairedDevices.forEach { device ->
-            pairedBox.addItem(PairedChoice(device, "${device.name}  ${device.host}:${device.port}"))
+            pairedBox.addItem(PairedChoice(device, pairedLabel(device)))
         }
         selected?.let { old ->
             pairedDevices.firstOrNull {
@@ -482,7 +603,7 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
                 else it.host == old.host && it.port == old.port
             }
         }?.let { device ->
-            pairedBox.selectedItem = PairedChoice(device, "${device.name}  ${device.host}:${device.port}")
+            pairedBox.selectedItem = PairedChoice(device, pairedLabel(device))
         }
         updatingPaired = false
     }
@@ -492,24 +613,38 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         val port = portField.text.trim().toIntOrNull()
         val code = codeField.text.trim()
         val preset = presetBox.selectedItem as Preset
-        if (host.isEmpty() || port == null || code.isEmpty()) {
-            statusLabel.text = "请填写接收端 IP、端口和投屏码"
+        if (host.isEmpty() || port == null) {
+            statusLabel.text = "请填写接收端 IP 和端口"
             return
         }
-        val pairId = pendingPairId
+        val paired = pairedDevices.firstOrNull {
+            it.host == host && it.port == port && it.trusted
+        }
+        val direct = code.isEmpty() && paired != null
+        if (code.isEmpty() && !direct) {
+            statusLabel.text = "请填写当前投屏码/扫码，或选择已配对设备直接连接"
+            return
+        }
+        val pairId = pendingPairId.ifBlank { paired?.deviceId.orEmpty() }
         startButton.isEnabled = false
         stopButton.isEnabled = true
         fileButton.isEnabled = false
         fileButton.toolTipText = "文件：未连接"
         statusLabel.text = "连接中…"
         statsLabel.text = " "
-        appendLog("开始：$host:$port  ${preset.label}  ${if (code.length == 6) "code=******" else "扫码令牌"}")
+        val modeLabel = when {
+            code.isEmpty() -> "免码直连"
+            code.length == 6 -> "code=******"
+            else -> "扫码令牌"
+        }
+        appendLog("开始：$host:$port  ${preset.label}  $modeLabel")
         var connectedName = "电视"
         val sender = SenderEngine(
             SenderEngine.Config(
                 host = host,
                 port = port,
                 code = code,
+                allowEmptyCredential = direct,
                 deviceName = nameField.text.trim().ifEmpty { DEFAULT_DEVICE_NAME },
                 width = preset.width,
                 height = preset.height,
@@ -539,20 +674,31 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
             onAuthorized = { session ->
                 connectedName = session.deviceName
                 SwingUtilities.invokeLater {
+                    val existing = pairedDevices.firstOrNull {
+                        (pairId.isNotBlank() && it.deviceId == pairId) ||
+                            (it.host == session.host && it.port == session.port) ||
+                            deviceNamesMatch(it.name, session.deviceName)
+                    }
                     val device = PairedDeviceStore.Device(
-                        deviceId = pairId,
+                        deviceId = pairId.ifBlank { existing?.deviceId.orEmpty() },
                         name = session.deviceName,
                         host = session.host,
                         port = session.port,
                         lastUsedAt = System.currentTimeMillis(),
+                        trusted = true,
                     )
                     pairedDevices = pairedStore.remember(device)
-                    rebuildPairedChoices()
+                    rebuildPairedChoices(preferred = device)
                     pendingPairId = ""
-                    // 一次性令牌已消费，清空输入避免下次重连拿旧令牌再撞一次拒绝。
+                    // 一次性令牌已消费，清空输入避免下次重连拿旧令牌再撞一次拒绝；
+                    // 已记住的设备下次可直接空凭据重连。
                     codeField.text = ""
-                    statusLabel.text = "配对成功：${session.deviceName}，已加入最近设备"
-                    appendLog("配对成功并记住：${session.deviceName}  ${session.host}:${session.port}")
+                    statusLabel.text = if (modeLabel == "免码直连") {
+                        "已连接：${session.deviceName}（免码直连）"
+                    } else {
+                        "配对成功：${session.deviceName}，下次可免码直连"
+                    }
+                    appendLog("配对成功并记住：${session.deviceName}  ${session.host}:${session.port}  trusted=true")
                     // 文件能力独立于控制：只看本轮握手有没有拿到手机端的能力位。
                     // 这里用 engine 字段而不是构造中的局部 sender，避免在初始化表达式里自引用。
                     val fileReason = engine?.fileTransferUnavailableReason() ?: "未连接"
@@ -565,6 +711,31 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
                 if (!onboardingStore.load().completed) {
                     onboardingStore.markCompleted(connectedName, host, port)
                     appendLog("首帧已送达，首次设置完成")
+                }
+            },
+            onStopped = { message ->
+                SwingUtilities.invokeLater {
+                    if (engine != null) {
+                        engine = null
+                        startButton.isEnabled = true
+                        stopButton.isEnabled = false
+                        fileButton.isEnabled = false
+                        fileButton.toolTipText = "文件：未连接"
+                        if (controlIndicator.isActive()) stopControlIndicator("error")
+                        // 免码直连被拒：把该设备降级回需输入投屏码，避免用户再点一次还是同样失败。
+                        val hostNow = hostField.text.trim()
+                        val portNow = portField.text.trim().toIntOrNull()
+                        val failed = pairedDevices.firstOrNull {
+                            it.host == hostNow && it.port == portNow && it.trusted
+                        }
+                        if (failed != null) {
+                            val demoted = failed.copy(trusted = false)
+                            pairedDevices = pairedStore.remember(demoted)
+                            rebuildPairedChoices(preferred = demoted)
+                        }
+                        statusLabel.text = message
+                        codeField.requestFocusInWindow()
+                    }
                 }
             },
         )
@@ -840,6 +1011,7 @@ object Main {
         val startedAt = System.nanoTime()
         val firstMs = java.util.concurrent.atomic.AtomicLong(-1)
         val seen = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+        val tailscaleSeen = java.util.concurrent.atomic.AtomicInteger(0)
         val discovery = MdnsDiscovery(
             onFound = { device ->
                 seen += device.fingerprint
@@ -853,12 +1025,26 @@ object Main {
             onLost = { println("[lost] $it") },
             onError = { println("[error] $it") },
         )
-        println("mDNS 搜索 ${MdnsDiscovery.DEFAULT_SERVICE_TYPE}，最长 ${seconds}s…")
+        println("mDNS 搜索 ${MdnsDiscovery.DEFAULT_SERVICE_TYPE} + Tailscale 节点，最长 ${seconds}s…")
         discovery.start()
+        val tailscaleWorker = Thread({
+            val tsDevices = runCatching { TailscaleDiscovery().scan() }.getOrElse { emptyList() }
+            for (d in tsDevices) {
+                tailscaleSeen.incrementAndGet()
+                seen += "tailscale:${d.hostname}"
+                val elapsed = (System.nanoTime() - startedAt) / 1_000_000
+                if (firstMs.compareAndSet(-1, elapsed)) {
+                    println("[found] ${d.hostname} ${d.host}:${d.port} fp=tailscale:${d.hostname} source=tailscale first=${elapsed}ms")
+                } else {
+                    println("[found] ${d.hostname} ${d.host}:${d.port} fp=tailscale:${d.hostname} source=tailscale")
+                }
+            }
+        }, "airmirror-discovery-tailscale").apply { isDaemon = true; start() }
         Thread.sleep(seconds * 1_000)
+        tailscaleWorker.join(1_500)
         discovery.stop()
         val first = firstMs.get()
-        println("发现 ${seen.size} 台接收端；首台耗时 ${if (first < 0) "未发现" else "${first}ms"}。")
+        println("发现 ${seen.size} 台接收端（Tailscale ${tailscaleSeen.get()} 台）；首台耗时 ${if (first < 0) "未发现" else "${first}ms"}。")
     }
 
     private fun parseWindowHwnd(raw: String?): Long? = when {
@@ -892,7 +1078,8 @@ object Main {
         val port = options["port"]?.toIntOrNull() ?: 41523
         val code = options["code"] ?: ""
         val codeFile = options["code-file"]?.let { java.io.File(it) }
-        if (code.isBlank() && codeFile == null) error("--code 或 --code-file required")
+        val trusted = options["trusted"] == "1" || options["trusted"] == "true"
+        if (code.isBlank() && codeFile == null && !trusted) error("--code 或 --code-file required（已配对设备可加 --trusted 1 免码直连）")
         // T06925：接收端静默窗跨过投屏码有效期时，发送端必须能在同一进程里换码再试。
         // 每次重连都重新读文件，测试/自动化只需要改文件，不必重启进程。
         val codeProvider: (() -> String)? = codeFile?.let { file ->
@@ -949,6 +1136,7 @@ object Main {
                 windowHwnd = windowHwnd ?: 0L,
                 windowTitle = windowTitle,
                 codeProvider = codeProvider,
+                allowEmptyCredential = trusted,
                 deviceId = deviceIdOverride,
                 bindAddress = bindAddress,
                 allowControl = allowControl,

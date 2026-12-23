@@ -47,9 +47,9 @@ class AuthGateTest {
         val subject = gate(autoAllowMillis = 5_000L, codes = intArrayOf(123_456))
         val verdict = subject.authorize("anon", "陌生设备", "") as AuthGate.Verdict.PendingPrompt
         assertEquals(Long.MAX_VALUE, verdict.autoAllowAt)
-        // 对照：递了正确投屏码仍是即时一次性授权，且不在可信列表
+        // 对照：递了正确投屏码即时授权，并写入可信列表供后续免码重连
         assertTrue(subject.authorize("pad", "p", "123456") is AuthGate.Verdict.Authorized)
-        assertTrue(trust.trusted().isEmpty())
+        assertTrue(trust.trusted().any { it.fingerprint == "pad" })
     }
 
     @Test
@@ -98,24 +98,33 @@ class AuthGateTest {
     }
 
     @Test
-    fun aCorrectCastCodeGrantsOneTimeAccessWithoutJoiningTheTrustedList() {
+    fun aCorrectCastCodeGrantsPersistentTrustAndAllowsKeyedReconnect() {
         val subject = gate(codes = intArrayOf(123_456))
+        val key = "c3".repeat(33)
         assertEquals(
-            AuthGate.Verdict.Authorized("小明的手机", permanent = false),
-            subject.authorize("phone-b", "小明的手机", "123456"),
+            AuthGate.Verdict.Authorized("小明的手机", permanent = true),
+            subject.authorize("phone-b", "小明的手机", "123456", deviceKey = key),
         )
-        assertTrue(trust.trusted().isEmpty())
+        val record = trust.trusted().single()
+        assertEquals("phone-b", record.fingerprint)
+        assertTrue(record.anchored)
         assertEquals("phone-b", trust.active())
+        // 同一台设备（deviceKey 一致）后续空凭据可免确认直接授权
+        assertEquals(
+            AuthGate.Verdict.Authorized("小明的手机", permanent = true),
+            subject.authorize("phone-b", "小明的手机", "", deviceKey = key),
+        )
     }
 
     @Test
-    fun aScannedTokenIsAcceptedOnceAndThenReadsAsAlreadyUsed() {
+    fun aScannedTokenIsAcceptedOnceAndJoinsTheTrustedList() {
         val subject = gate(codes = intArrayOf(123_456))
         val token = code.token()
         assertEquals(
-            AuthGate.Verdict.Authorized("平板", permanent = false),
+            AuthGate.Verdict.Authorized("平板", permanent = true),
             subject.authorize("pad", "平板", token),
         )
+        assertTrue(trust.trusted().any { it.fingerprint == "pad" })
         assertEquals(
             AuthGate.Verdict.Rejected(AuthGate.Refused.ALREADY_USED, 0),
             subject.authorize("pad", "平板", token),
@@ -177,14 +186,14 @@ class AuthGateTest {
         val verdict = subject.authorize("phone-b", "b", "654321") as AuthGate.Verdict.TakeoverRequired
         assertEquals("phone-b", verdict.deviceId)
         assertEquals("b", verdict.deviceName)
-        assertEquals(false, verdict.permanent)
+        assertEquals(true, verdict.permanent)
         // 原会话未释放前不允许强插
         assertEquals("phone-a", trust.active())
-        assertEquals(null, subject.promote("phone-b", "b", permanent = false))
+        assertEquals(null, subject.promote("phone-b", "b", permanent = true))
         trust.releaseSession("phone-a")
         assertEquals(
-            AuthGate.Verdict.Authorized("b", permanent = false),
-            subject.promote("phone-b", "b", permanent = false),
+            AuthGate.Verdict.Authorized("b", permanent = true),
+            subject.promote("phone-b", "b", permanent = true),
         )
         assertEquals("phone-b", trust.active())
     }

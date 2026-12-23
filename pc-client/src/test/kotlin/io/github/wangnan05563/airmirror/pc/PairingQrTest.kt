@@ -57,6 +57,42 @@ class PairingQrTest {
         assertFalse(Files.readString(file).contains("0123456789abcdef"))
     }
 
+    @Test
+    fun `已配对标记可持久化并区分免码直连`() {
+        val dir = Files.createTempDirectory("airmirror-pairing-trusted")
+        val file = dir.resolve("paired-devices.tsv")
+        val store = PairedDeviceStore(file)
+        store.remember(
+            PairedDeviceStore.Device("phone-1", "Galaxy X9", "100.110.216.110", 41523, 300L, trusted = true),
+        )
+        store.remember(
+            PairedDeviceStore.Device("phone-2", "旧手机", "192.168.1.20", 41523, 200L, trusted = false),
+        )
+        val loaded = PairedDeviceStore(file).load()
+        assertEquals(listOf(true, false), loaded.map { it.trusted })
+        val text = Files.readString(file)
+        assert(text.startsWith("# AirMirror paired devices v2"))
+        assert(text.contains("|1"))
+        assert(text.contains("|0"))
+    }
+
+    @Test
+    fun `旧版五列记录升级后默认可免码直连`() {
+        val dir = Files.createTempDirectory("airmirror-pairing-v1")
+        val file = dir.resolve("paired-devices.tsv")
+        fun b64(s: String) = java.util.Base64.getUrlEncoder().withoutPadding()
+            .encodeToString(s.toByteArray(Charsets.UTF_8))
+        Files.writeString(
+            file,
+            "# AirMirror paired devices v1\n" +
+                "${b64("")}|${b64("Galaxy X9")}|192.168.1.239|41523|1796662284682\n",
+        )
+        val device = PairedDeviceStore(file).load().single()
+        assertEquals("Galaxy X9", device.name)
+        assertEquals("192.168.1.239", device.host)
+        assertEquals(true, device.trusted)
+    }
+
     private fun qrImage(text: String): BufferedImage {
         val matrix = QRCodeWriter().encode(
             text,
