@@ -50,6 +50,9 @@ internal class PcMainControls(
     val logArea: JTextArea,
     /** T09212：主窗口「多终端控制」入口（测试预览可不提供）。 */
     val workspaceButton: JComponent? = null,
+    /** T09278：主界面「USB 投屏」状态指示（图标 + 状态文案）与开始/重试/停止按钮（预览可不提供）。 */
+    val usbStatusLabel: JComponent? = null,
+    val usbButton: JComponent? = null,
 )
 
 /**
@@ -237,6 +240,18 @@ internal class PcMainLayout(private val controls: PcMainControls) {
         identityRow.add(compactField("投屏码", controls.codeField, 82), "")
         identityRow.add(compactField("设备名", controls.nameField, 140), "")
         card.add(identityRow, "growx")
+        // T09278：USB 直连投屏状态指示 + 开始/重试/停止按钮（仅主窗口提供，预览样本自动省略）。
+        if (controls.usbStatusLabel != null) {
+            val usbRow = JPanel(
+                MigLayout(
+                    "insets 0, gap ${PcTheme.scale(8)}, fillx, hidemode 3",
+                    "[grow,shrink,fill][]",
+                ),
+            ).apply { isOpaque = false }
+            usbRow.add(controls.usbStatusLabel, "growx")
+            controls.usbButton?.let { usbRow.add(it, "") }
+            card.add(usbRow, "growx")
+        }
         // 卡片内边距从 14 收到 10，给紧凑双栏留出余量。
         card.style(paddingDp = 10)
         return card

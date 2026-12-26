@@ -1,5 +1,7 @@
 package io.github.wangnan05563.airmirror.pc
 
+import io.github.wangnan05563.airmirror.pc.usb.UsbConnectBehavior
+import io.github.wangnan05563.airmirror.pc.usb.UsbConnectionSettingsController
 import java.awt.Dimension
 import java.awt.FlowLayout
 import java.awt.event.ActionListener
@@ -20,12 +22,14 @@ import javax.swing.border.EmptyBorder
 import net.miginfocom.swing.MigLayout
 
 /**
- * T09230：菜单栏「设置(S)」入口。
- * 目前只有「关闭窗口行为…」一项，点开是 [CloseSettingsDialog]。
+ * T09230/T09278：菜单栏「设置(S)」入口。
+ * 现有两项：「关闭窗口行为…」与「USB 连接行为…」。
  */
 class PcSettingsMenu(
     private val frame: JFrame,
     private val controller: CloseBehaviorController,
+    private val usbSettings: UsbConnectionSettingsController? = null,
+    private val onUsbBehaviorChanged: (UsbConnectBehavior) -> Unit = {},
 ) {
     fun build(): JMenu = JMenu("设置(S)").apply {
         mnemonic = KeyEvent.VK_S
@@ -33,12 +37,147 @@ class PcSettingsMenu(
             name = "settings-close-behavior"
             addActionListener { openCloseBehaviorDialog() }
         })
+        if (usbSettings != null) {
+            add(JMenuItem("USB 连接行为…").apply {
+                name = "settings-usb-behavior"
+                addActionListener { openUsbBehaviorDialog() }
+            })
+        }
     }
 
     internal fun openCloseBehaviorDialog(): CloseSettingsDialog {
         val dialog = CloseSettingsDialog(frame, controller)
         dialog.isVisible = true
         return dialog
+    }
+
+    internal fun openUsbBehaviorDialog(): UsbConnectSettingsDialog? {
+        val settings = usbSettings ?: return null
+        val dialog = UsbConnectSettingsDialog(frame, settings, onUsbBehaviorChanged)
+        dialog.isVisible = true
+        return dialog
+    }
+}
+
+/**
+ * T09278：「设置 → USB 连接行为」设置界面（自动投屏 / 手动确认 / 仅文件传输）。
+ * 与关闭行为一致，单选切换即时生效并持久化。
+ */
+class UsbConnectSettingsDialog(
+    owner: JFrame,
+    private val settings: UsbConnectionSettingsController,
+    private val onChanged: (UsbConnectBehavior) -> Unit = {},
+) : JDialog(owner, "设置 - USB 连接行为", true) {
+
+    internal val autoRadio = JRadioButton("自动投屏").apply {
+        name = "usb-behavior-auto"
+        isOpaque = false
+    }
+    internal val manualRadio = JRadioButton("手动确认").apply {
+        name = "usb-behavior-manual"
+        isOpaque = false
+    }
+    internal val fileOnlyRadio = JRadioButton("仅文件传输").apply {
+        name = "usb-behavior-file"
+        isOpaque = false
+    }
+    internal val detailLabel = JLabel().apply {
+        name = "usb-behavior-detail"
+        font = PcTheme.font(12f)
+        foreground = PcTheme.textSecondary
+    }
+    internal val doneButton = JButton("完成").apply {
+        name = "usb-settings-done"
+        addActionListener { dispose() }
+    }
+
+    private var syncing = false
+
+    init {
+        defaultCloseOperation = DISPOSE_ON_CLOSE
+        isResizable = false
+        BrandIcon.install(this)
+        ButtonGroup().apply {
+            add(autoRadio)
+            add(manualRadio)
+            add(fileOnlyRadio)
+        }
+        val applyAction = ActionListener {
+            if (!syncing) {
+                val behavior = selectedBehavior()
+                settings.setBehavior(behavior)
+                onChanged(behavior)
+                refreshDetail(behavior)
+            }
+        }
+        autoRadio.addActionListener(applyAction)
+        manualRadio.addActionListener(applyAction)
+        fileOnlyRadio.addActionListener(applyAction)
+
+        contentPane = JPanel(
+            MigLayout("insets ${PcTheme.scale(18)}, gapy ${PcTheme.scale(8)}, fillx, wrap 1", "[grow,fill]"),
+        ).apply {
+            background = PcTheme.surface
+            add(
+                JLabel("检测到 USB 连接的 Android 设备时").apply {
+                    font = PcTheme.font(14f, bold = true)
+                    foreground = PcTheme.textPrimary
+                },
+                "growx",
+            )
+            add(autoRadio, "growx")
+            add(manualRadio, "growx")
+            add(fileOnlyRadio, "growx")
+            add(detailLabel, "growx, gaptop ${PcTheme.scale(2)}")
+            add(
+                JLabel(
+                    "<html><table cellpadding=0 cellspacing=0><tr><td width='${PcTheme.scale(340)}'>" +
+                        "USB 投屏需要手机开启 USB 调试并在弹窗中允许本机调试；" +
+                        "选中「自动投屏」时，插线后自动建立 USB 通道并打开手机端投屏页，" +
+                        "手机确认录屏后画面经数据线投到电脑，无需连接 Wi-Fi。</td></tr></table></html>",
+                ).apply {
+                    font = PcTheme.font(12f)
+                    foreground = PcTheme.textSecondary
+                },
+                "growx, gaptop ${PcTheme.scale(2)}",
+            )
+            add(
+                JPanel(FlowLayout(FlowLayout.RIGHT, 0, 0)).apply {
+                    isOpaque = false
+                    add(doneButton)
+                },
+                "growx, gaptop ${PcTheme.scale(6)}",
+            )
+        }
+        (rootPane as JComponent).border = EmptyBorder(0, 0, 0, 0)
+        rootPane.defaultButton = doneButton
+        syncFrom(settings.behavior())
+        pack()
+        minimumSize = Dimension(PcTheme.scale(400), height)
+        setLocationRelativeTo(owner)
+    }
+
+    internal fun selectedBehavior(): UsbConnectBehavior = when {
+        autoRadio.isSelected -> UsbConnectBehavior.AUTO_CAST
+        fileOnlyRadio.isSelected -> UsbConnectBehavior.FILE_ONLY
+        else -> UsbConnectBehavior.MANUAL_CONFIRM
+    }
+
+    internal fun syncFrom(behavior: UsbConnectBehavior) {
+        syncing = true
+        try {
+            autoRadio.isSelected = behavior == UsbConnectBehavior.AUTO_CAST
+            manualRadio.isSelected = behavior == UsbConnectBehavior.MANUAL_CONFIRM
+            fileOnlyRadio.isSelected = behavior == UsbConnectBehavior.FILE_ONLY
+            refreshDetail(behavior)
+        } finally {
+            syncing = false
+        }
+    }
+
+    private fun refreshDetail(behavior: UsbConnectBehavior) {
+        detailLabel.text = "<html><table cellpadding=0 cellspacing=0><tr><td width='${PcTheme.scale(340)}'>" +
+            behavior.detail + "</td></tr></table></html>"
     }
 }
 

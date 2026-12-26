@@ -1,0 +1,11 @@
+T09278 USB 直连投屏 —— 单测汇总（2026-12-26，gradlew :pc-client:test :protocol-core:test --offline）
+
+pc-client: suites=86 tests=472 failures=0 skipped=0
+  io.github.wangnan05563.airmirror.pc.usb.AdbDeviceParserTest: tests=11 failures=0 skipped=0
+  io.github.wangnan05563.airmirror.pc.usb.UsbCastCoordinatorTest: tests=20 failures=0 skipped=0
+  io.github.wangnan05563.airmirror.pc.usb.UsbConnectBehaviorTest: tests=4 failures=0 skipped=0
+  io.github.wangnan05563.airmirror.pc.UsbSettingsUiTest: tests=4 failures=0 skipped=0
+protocol-core: suites=24 tests=218 failures=0 skipped=0
+
+新增 USB 单测合计: 39 条（AdbDeviceParserTest 11 / UsbConnectBehaviorTest 4 / UsbCastCoordinatorTest 20 / UsbSettingsUiTest 4），失败 0、跳过 0。
+注：UsbSettingsUiTest 在非 headless 桌面会话真实创建 JDialog/JFrame 并点击单选/校验持久化；headless 环境会 skip。

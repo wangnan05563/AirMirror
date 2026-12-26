@@ -1,0 +1,49 @@
+[listen] port=41523 name=<HOSTNAME> cap=778213
+[code] 778213 ttl=58s
+[qr] airmirror://pair?id=<HOST-ID>&t=778213&n=<HOSTNAME>&h=<PC-LAN-IP>&p=41523
+提示：手机「投屏到电脑」填本机 IPv4 与上面的码；首次连接需在防火墙弹窗点「允许访问」。
+[stats] idle code=778213 locked=false
+[usb] adb=F:\Program Files\Android\sdk\platform-tools\adb.exe 行为=自动投屏
+[stats] idle code=778213 locked=false
+[stats] idle code=778213 locked=false
+[stats] idle code=778213 locked=false
+[usb] phase=CONNECTING text=USB 投屏连接中：Google sdk_gphone64_x86_64 · 等待手机确认录屏…
+[usb] USB 通道已建立 serial=emulator-5554 port=41523，已拉起手机投屏页
+[stats] idle code=778213 locked=false
+[stats] idle code=778213 locked=false
+[stats] idle code=778213 locked=false
+[stats] idle code=778213 locked=false
+[stats] idle code=778213 locked=false
+[stats] idle code=778213 locked=false
+[stats] idle code=778213 locked=false
+[stats] idle code=778213 locked=false
+[stats] idle code=778213 locked=false
+[stats] idle code=778213 locked=false
+[stats] recv=0 decoded=0 rendered=0 fps=0.0 winFps=0.0 gapMax=0ms gapWin=0ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=- open=true
+[auth] peer=sdk_gphone64_x86_64 device=<DEVICE-ID> ver=1 caps=0x03 secure=true
+[usb] phase=CASTING text=USB 投屏中：Google sdk_gphone64_x86_64 · 通道就绪 28858ms
+[usb] USB 投屏已建立 peer=sdk_gphone64_x86_64 用时=28858ms
+[decode] backend=JCodecH264Decoder
+[stats] recv=0 decoded=0 rendered=0 fps=0.0 winFps=0.0 gapMax=0ms gapWin=0ms audio=0(0B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=- open=true
+[stats] recv=4 decoded=0 rendered=0 fps=0.0 winFps=0.0 gapMax=0ms gapWin=0ms audio=22(7199B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=- open=true
+[stats] recv=6 decoded=4 rendered=0 fps=0.7 winFps=2.0 gapMax=0ms gapWin=1318ms audio=54(18121B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=864x1920 open=true
+[stats] recv=9 decoded=8 rendered=0 fps=1.0 winFps=1.9 gapMax=0ms gapWin=785ms audio=82(27679B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=864x1920 open=true
+[stats] recv=10 decoded=9 rendered=0 fps=0.9 winFps=0.5 gapMax=0ms gapWin=985ms audio=97(32799B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=864x1920 open=true
+[session] closed peer=sdk_gphone64_x86_64 decoded=9 rendered=0
+[usb] phase=STOPPED text=USB 投屏已停止：手机已停止投屏
+[usb] USB 投屏会话结束 peer=sdk_gphone64_x86_64
+[usb] phase=STOPPED text=USB 投屏已停止：USB 数据线已断开，投屏已停止
+[usb] USB 数据线已断开：serial=emulator-5554，已停止投屏
+[stats] recv=10 decoded=9 rendered=0 fps=0.8 winFps=0.0 gapMax=0ms gapWin=0ms audio=97(32799B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=864x1920 open=false
+[stats] recv=10 decoded=9 rendered=0 fps=0.6 winFps=0.0 gapMax=0ms gapWin=0ms audio=97(32799B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=864x1920 open=false
+[stats] recv=10 decoded=9 rendered=0 fps=0.6 winFps=0.0 gapMax=0ms gapWin=0ms audio=97(32799B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=864x1920 open=false
+[stats] recv=10 decoded=9 rendered=0 fps=0.5 winFps=0.0 gapMax=0ms gapWin=0ms audio=97(32799B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=864x1920 open=false
+[stats] recv=10 decoded=9 rendered=0 fps=0.5 winFps=0.0 gapMax=0ms gapWin=0ms audio=97(32799B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=864x1920 open=false
+[stats] recv=10 decoded=9 rendered=0 fps=0.4 winFps=0.0 gapMax=0ms gapWin=0ms audio=97(32799B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=864x1920 open=false
+[stats] recv=10 decoded=9 rendered=0 fps=0.4 winFps=0.0 gapMax=0ms gapWin=0ms audio=97(32799B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=864x1920 open=false
+[stats] recv=10 decoded=9 rendered=0 fps=0.3 winFps=0.0 gapMax=0ms gapWin=0ms audio=97(32799B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=864x1920 open=false
+[stats] recv=10 decoded=9 rendered=0 fps=0.3 winFps=0.0 gapMax=0ms gapWin=0ms audio=97(32799B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=864x1920 open=false
+[stats] recv=10 decoded=9 rendered=0 fps=0.3 winFps=0.0 gapMax=0ms gapWin=0ms audio=97(32799B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=864x1920 open=false
+[usb] phase=IDLE text=USB 未连接
+[summary] peer=sdk_gphone64_x86_64 secure=true recv=10 config=1 decoded=9 rendered=0 decodeFail=0 warmup=0 size=864x1920 hevcSkip=0 audio=97 firstFrameMs=2558 configToFrameMs=16 gapMaxMs=0 startupGapMaxMs=1318 gapWinMs=0
+[summary] peer=sdk_gphone64_x86_64 secure=true recv=10 config=1 decoded=9 rendered=0 decodeFail=0 warmup=0 size=864x1920 hevcSkip=0 audio=97 firstFrameMs=2558 configToFrameMs=16 gapMaxMs=0 startupGapMaxMs=1318 gapWinMs=0

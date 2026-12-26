@@ -1,0 +1,15 @@
+[listen] port=41523 name=<HOSTNAME> cap=876701
+[code] 876701 ttl=59s
+[qr] airmirror://pair?id=<HOST-ID>&t=876701&n=<HOSTNAME>&h=<PC-LAN-IP>&p=41523
+提示：手机「投屏到电脑」填本机 IPv4 与上面的码；首次连接需在防火墙弹窗点「允许访问」。
+[stats] idle code=876701 locked=false
+[usb] adb=F:\Program Files\Android\sdk\platform-tools\adb.exe 行为=手动确认
+[usb] phase=READY text=检测到 USB 设备 Google sdk_gphone64_x86_64 · 点击「开始 USB 投屏」
+[stats] idle code=876701 locked=false
+[stats] idle code=876701 locked=false
+[stats] idle code=876701 locked=false
+[stats] idle code=876701 locked=false
+[stats] idle code=876701 locked=false
+[usb] phase=IDLE text=USB 未连接
+[summary] none
+[summary] none

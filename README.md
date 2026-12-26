@@ -49,6 +49,16 @@ python scripts\signal-server.py --host 0.0.0.0 --port 8787
 
 电视端「显示设置」与手机端「跨网信令」填 `http://<运行服务的主机>:8787` 后生效；留空即完全关闭，App 不会向任何外部服务发请求。生产部署请放在 TLS 反向代理之后并做限流。
 
+## USB 连接直接投屏（免 Wi-Fi，T09278）
+
+PC 客户端作为主机，Android 手机用 USB 数据线连电脑后直接投屏（不需要同一 Wi-Fi）：
+
+- 主界面连接卡底部新增**「USB 投屏」状态行**（USB 图标 + 状态文案）与「开始 / 重试 / 停止 USB 投屏」按钮；菜单 **设置(S) → USB 连接行为…** 可选 **自动投屏 / 手动确认（默认）/ 仅文件传输**，即时生效并写入 `%APPDATA%\AirMirror\usb-connect.properties`。
+- 链路：轮询 `adb devices -l` 识别 USB 设备 → `getprop` 读厂商/型号/系统并判断是否可投屏 → `adb reverse tcp:41523 tcp:41523` 建反向隧道 → `am start` 带 host/port/投屏码拉起手机端 `SenderActivity` → 手机确认录屏后经 USB 隧道连回 PC 接收端（复用既有投屏码鉴权 + 加密）。
+- 拔出数据线自动停流并提示「USB 数据线已断开，投屏已停止」；等待手机确认超时 30s 自动重试一次；未授权/离线/未装 App/TV 设备都给明确提示。
+- 前置：电脑安装 Android Platform Tools（`adb` 在 `PATH` 或 `ANDROID_HOME`/`AIRMIRROR_ADB` 指向），手机打开 USB 调试并允许本机调试。Android 系统要求每次录屏由手机本人点「立即开始」确认。
+- 命令行：`--usb list` 列 USB 设备；`--receive ... --usb auto|manual|file` 无界面模式。操作指引见[帮助指南 §9](docs/product/AirMirror-帮助指南-v2.0-20261126.md)，实测证据见 [T09278 测试报告](docs/validation/AirMirror-报告-USB直连投屏-20261226.md)。
+
 ## 构建与安装
 
 依赖：JDK 17+、Android SDK（`platforms` 与 `platform-tools`）、仓库自带 Gradle wrapper。Windows 上一条命令完成依赖检测、单测与打包：

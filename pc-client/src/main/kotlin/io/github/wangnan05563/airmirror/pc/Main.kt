@@ -11,7 +11,18 @@ import io.github.wangnan05563.airmirror.pc.update.PcUpdateMenu
 import io.github.wangnan05563.airmirror.pc.update.PcUpdateResult
 import io.github.wangnan05563.airmirror.pc.update.PcVersionFile
 import io.github.wangnan05563.airmirror.pc.update.UrlHttpText
+import io.github.wangnan05563.airmirror.pc.usb.AdbClient
+import io.github.wangnan05563.airmirror.pc.usb.AdbDeviceParser
+import io.github.wangnan05563.airmirror.pc.usb.AdbDeviceState
+import io.github.wangnan05563.airmirror.pc.usb.AdbLocator
+import io.github.wangnan05563.airmirror.pc.usb.AdbUsbTransport
+import io.github.wangnan05563.airmirror.pc.usb.UsbCastPhase
+import io.github.wangnan05563.airmirror.pc.usb.UsbCastStatus
+import io.github.wangnan05563.airmirror.pc.usb.UsbConnectBehavior
+import io.github.wangnan05563.airmirror.pc.usb.UsbConnectionSettingsController
+import io.github.wangnan05563.airmirror.pc.usb.UsbHostController
 import java.awt.Dimension
+import javax.swing.SwingConstants
 import java.awt.Font
 import java.awt.Frame
 import java.awt.GraphicsEnvironment
@@ -148,11 +159,33 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
     private val updateMenu = PcUpdateMenu(this, PcVersionFile.current(), updateBanner)
     /** T09230：关闭行为（弹窗询问 / 最小化到托盘 / 直接关闭）与托盘图标。 */
     private val closeBehavior = CloseBehaviorController()
+    /** T09278：USB 连接行为设置（自动投屏 / 手动确认 / 仅文件传输）与 USB 直连投屏宿主控制器。 */
+    private val usbSettings = UsbConnectionSettingsController()
+    private var usbController: UsbHostController? = null
+    private var usbReceiver: UsbGuiReceiver? = null
+    private val usbStatusLabel = JLabel("USB 未连接", PcIcons.of(PcIcon.USB, 15, PcTheme.textSecondary), SwingConstants.LEFT).apply {
+        name = "usb-cast-status"
+        font = PcTheme.font(12f)
+        foreground = PcTheme.textSecondary
+    }
+    private val usbButton = JButton("开始 USB 投屏").apply {
+        name = "usb-cast-button"
+        isVisible = false
+        addActionListener {
+            val controller = usbController ?: return@addActionListener
+            if (controller.status().isBusy) controller.stopManual() else controller.startManual()
+        }
+    }
     private val tray = PcTray(
         onShow = { SwingUtilities.invokeLater { restoreFromTray() } },
         onExit = { SwingUtilities.invokeLater { exitApplication() } },
     )
-    private val settingsMenu = PcSettingsMenu(this, closeBehavior)
+    private val settingsMenu = PcSettingsMenu(
+        this,
+        closeBehavior,
+        usbSettings,
+        onUsbBehaviorChanged = { behavior -> usbController?.setBehavior(behavior) },
+    )
     /** T09230：关闭按钮流程；首次触发关闭时才创建询问框。 */
     private val closeCoordinator by lazy {
         CloseCoordinator(
@@ -203,6 +236,8 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
             statsLabel = statsLabel,
             logArea = logArea,
             workspaceButton = workspaceButton,
+            usbStatusLabel = usbStatusLabel,
+            usbButton = usbButton,
         ),
     )
     private var engine: SenderEngine? = null
@@ -339,6 +374,89 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         // 界面先站起来再查：检查走后台线程，但结果要落到已经存在的组件上。
         // 静默模式下只有「发现新版本」才会显示更新条，断网/已最新都不打扰。
         SwingUtilities.invokeLater { updateMenu.autoCheck() }
+        // T09278：启动 USB 直连投屏监视（插线自动/手动拉起手机投屏，无需 Wi-Fi）。
+        startUsbHost()
+    }
+
+    /** T09278：USB 直连投屏的 GUI 宿主：轮询 adb 找 USB 设备，按「USB 连接行为」设置拉起会话。 */
+    private fun startUsbHost() {
+        val receiver = UsbGuiReceiver()
+        val controller = UsbHostController(
+            receiverProvider = receiver,
+            onStatus = { status -> SwingUtilities.invokeLater { applyUsbStatus(status) } },
+            onLog = { line -> appendLog(line) },
+            settings = usbSettings,
+        )
+        usbReceiver = receiver
+        usbController = controller
+        controller.start()
+        applyUsbStatus(controller.status())
+    }
+
+    /** 主界面「USB 投屏」状态指示与按钮形态的唯一刷新入口（EDT）。 */
+    private fun applyUsbStatus(status: UsbCastStatus) {
+        val color = when (status.phase) {
+            UsbCastPhase.CASTING -> PcTheme.ok
+            UsbCastPhase.CONNECTING, UsbCastPhase.READY -> PcTheme.accent
+            UsbCastPhase.FAILED, UsbCastPhase.UNSUPPORTED, UsbCastPhase.UNAVAILABLE, UsbCastPhase.DEVICE_NOT_READY -> PcTheme.warn
+            else -> PcTheme.textSecondary
+        }
+        usbStatusLabel.text = status.displayText()
+        usbStatusLabel.foreground = color
+        usbStatusLabel.icon = PcIcons.of(PcIcon.USB, 15, color)
+        usbStatusLabel.toolTipText = status.displayText()
+        when {
+            status.canStop -> {
+                usbButton.isVisible = true
+                usbButton.isEnabled = true
+                usbButton.text = "停止 USB 投屏"
+            }
+            status.canStart -> {
+                usbButton.isVisible = true
+                usbButton.isEnabled = true
+                usbButton.text = if (status.phase == UsbCastPhase.READY) "开始 USB 投屏" else "重试 USB 投屏"
+            }
+            else -> {
+                usbButton.isVisible = false
+                usbButton.isEnabled = false
+            }
+        }
+        ui.panel.revalidate()
+        ui.panel.repaint()
+    }
+
+    /** GUI 主机侧接收端：第一次需要 USB 投屏时按需启动 PC 接收引擎（不弹扫码页、不开 mDNS 通告）。 */
+    private inner class UsbGuiReceiver : UsbHostController.ReceiverProvider {
+        private var engine: PcReceiveEngine? = null
+
+        override fun ensureReceiver(): Boolean {
+            engine?.let { return true }
+            val created = PcReceiveEngine(headless = false, advertise = false, onLine = { appendLog(it) })
+            created.showPairingPage = false
+            created.onSessionOpened = { peer -> usbController?.onHostSessionOpened(peer) }
+            created.onSessionClosed = { peer -> usbController?.onHostSessionClosed(peer) }
+            return try {
+                created.start()
+                engine = created
+                true
+            } catch (t: Throwable) {
+                appendLog("[usb] 接收端启动失败：${t.javaClass.simpleName}: ${t.message}")
+                false
+            }
+        }
+
+        override fun receiverPort(): Int = engine?.listeningPort ?: PcReceiveEngine.DEFAULT_PORT
+
+        override fun currentCode(): String = engine?.currentPairingCode().orEmpty()
+
+        override fun stopActiveSession(reason: String) {
+            engine?.stopActiveSession(reason)
+        }
+
+        fun close() {
+            runCatching { engine?.close() }
+            engine = null
+        }
     }
 
     private fun appendLog(line: String) {
@@ -818,6 +936,10 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         }
         workspaceFrame = null
         controlIndicator.stop("app_close")
+        runCatching { usbController?.close() }
+        usbController = null
+        runCatching { usbReceiver?.close() }
+        usbReceiver = null
         stop()
         discovery.close()
         tray.hide()
@@ -886,6 +1008,11 @@ object Main {
         }
         if (args.firstOrNull() == "--list-windows") {
             WindowCatalog.list().forEach { println(it.displayLine()) }
+            return
+        }
+        // T09278：`--usb list` 列出经 adb 识别的 USB 设备（供自检与取证脚本 grep）。
+        if (args.firstOrNull() == "--usb") {
+            runUsbCommand(args.drop(1))
             return
         }
         // T05762：PC 作为接收端（Android → PC）。headless 1 只收流统计，供 soak/脚本取证。
@@ -988,6 +1115,13 @@ object Main {
             p2aSoakHz = options["p2a-soak"]?.toIntOrNull() ?: 0,
             metricsFile = options["metrics-file"]?.takeIf { it.isNotBlank() },
         )
+        // T09278：--usb auto|manual|file 打开 USB 直连投屏宿主（插线即自动/手动识别、adb reverse、拉起手机投屏）。
+        val usbRequested = options.containsKey("usb")
+        val usbBehavior = UsbConnectBehavior.fromCli(options["usb"])
+        if (usbRequested && usbBehavior == null) {
+            println("[error] --usb 只支持 auto / manual / file")
+            kotlin.system.exitProcess(2)
+        }
         Runtime.getRuntime().addShutdownHook(Thread { println(engine.summary()); runCatching { engine.close() } })
         try {
             engine.start()
@@ -997,12 +1131,85 @@ object Main {
             kotlin.system.exitProcess(1)
         }
         println("提示：手机「投屏到电脑」填本机 IPv4 与上面的码；首次连接需在防火墙弹窗点「允许访问」。")
+        var usbController: UsbHostController? = null
+        if (usbBehavior != null) {
+            if (options["headless"] == "1" || options["headless"] == "true") engine.showPairingPage = false
+            val adbPath = options["adb"] ?: AdbLocator.locate()
+            val provider = object : UsbHostController.ReceiverProvider {
+                override fun ensureReceiver(): Boolean = true
+                override fun receiverPort(): Int = engine.listeningPort
+                override fun currentCode(): String = engine.currentPairingCode()
+                override fun stopActiveSession(reason: String) {
+                    engine.stopActiveSession(reason)
+                }
+            }
+            val controller = UsbHostController(
+                receiverProvider = provider,
+                onStatus = { status -> println("[usb] phase=${status.phase} text=${status.displayText()}") },
+                onLog = { line -> println(line) },
+                initialBehavior = usbBehavior,
+                adbPath = adbPath,
+            )
+            usbController = controller
+            engine.onSessionOpened = { peer -> controller.onHostSessionOpened(peer) }
+            engine.onSessionClosed = { peer -> controller.onHostSessionClosed(peer) }
+            controller.start()
+            Runtime.getRuntime().addShutdownHook(Thread { runCatching { controller.close() } })
+        }
         val deadline = if (seconds <= 0L) Long.MAX_VALUE else System.currentTimeMillis() + seconds * 1000L
         while (System.currentTimeMillis() < deadline) {
             Thread.sleep(500L)
         }
+        runCatching { usbController?.close() }
         println(engine.summary())
         engine.close()
+    }
+
+    /**
+     * T09278：`--usb list [--adb <path>]` —— 列出当前经 adb 识别的 USB 设备（状态、厂商、型号、系统、
+     * 是否具备 USB 投屏条件）。输出为可 grep 的 `[usb]` 行，不弹窗口、不改任何状态。
+     */
+    private fun runUsbCommand(args: List<String>) {
+        val options = args.toList().chunked(2)
+            .filter { it.size == 2 && it[0].startsWith("--") }
+            .associate { it[0].removePrefix("--") to it[1] }
+        val adbPath = options["adb"] ?: AdbLocator.locate()
+        println("[usb] adb=${adbPath ?: "not-found"}")
+        if (adbPath == null) {
+            println("[usb] summary devices=0 eligible=0 reason=adb-not-found")
+            kotlin.system.exitProcess(2)
+        }
+        val client = AdbClient(adbPath)
+        val listed = client.listDevices()
+        if (!listed.ok) {
+            val why = listed.stderr.ifBlank { "exit=${listed.exitCode}" }
+            println("[usb] error=${why.lineSequence().firstOrNull().orEmpty()}")
+            println("[usb] summary devices=0 eligible=0 reason=adb-devices-failed")
+            kotlin.system.exitProcess(2)
+        }
+        val devices = AdbDeviceParser.parseDevices(listed.stdout).filter { !it.isNetwork }
+        val transport = AdbUsbTransport(client)
+        var eligible = 0
+        for (device in devices) {
+            if (device.state == AdbDeviceState.DEVICE) {
+                val desc = transport.probe(device)
+                if (desc != null) {
+                    if (desc.castingCapable) eligible++
+                    val reason = if (desc.unsupportedReason.isNotBlank()) " reason=\"${desc.unsupportedReason}\"" else ""
+                    println(
+                        "[usb] device serial=${device.serial} state=${device.state.raw} " +
+                            "vendor=\"${desc.vendor}\" model=\"${desc.model}\" system=\"${desc.system}\" " +
+                            "casting=${desc.castingCapable}$reason",
+                    )
+                    continue
+                }
+            }
+            println(
+                "[usb] device serial=${device.serial} state=${device.state.raw} " +
+                    "model=\"${device.displayModel}\" casting=false",
+            )
+        }
+        println("[usb] summary devices=${devices.size} eligible=$eligible")
     }
 
     private fun runDiscovery(args: List<String>) {

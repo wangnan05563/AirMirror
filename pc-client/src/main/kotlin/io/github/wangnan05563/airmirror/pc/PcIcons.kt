@@ -18,7 +18,7 @@ import javax.swing.Timer
  * 不引第三方图标依赖、不带二进制资源；描边色取控件前景色，因此主按钮白图标、
  * 禁用按钮自动降透明度，无需为每个位置单独配色。
  */
-enum class PcIcon { REFRESH, TRASH, QR, WIZARD, FOLDER, PLAY, STOP }
+enum class PcIcon { REFRESH, TRASH, QR, WIZARD, FOLDER, PLAY, STOP, USB }
 
 object PcIcons {
 
@@ -121,12 +121,28 @@ object PcIcons {
         PcIcon.STOP -> listOf(
             RoundRectangle2D.Double(6.0, 6.0, 12.0, 12.0, 2.4, 2.4),
         )
+
+        // T09278：USB 三叉标志（主干 + 箭头 + 左圆点 + 右方块），用于主界面「USB 投屏」状态指示。
+        PcIcon.USB -> listOf(
+            path { moveTo(12.0, 22.0); lineTo(12.0, 6.5) },
+            path { moveTo(12.0, 2.0); lineTo(9.0, 6.5); lineTo(15.0, 6.5); closePath() },
+            path { moveTo(12.0, 16.5); lineTo(6.5, 12.5); lineTo(6.5, 10.0) },
+            path { moveTo(12.0, 13.5); lineTo(17.5, 10.2); lineTo(17.5, 8.8) },
+            ellipse(6.5, 7.9, 1.9, 1.9),
+            rect(15.7, 5.2, 3.4, 3.4),
+        )
     }
 
     internal fun filled(kind: PcIcon): Boolean = kind == PcIcon.PLAY || kind == PcIcon.STOP
 
     private fun squares(vararg rects: RoundRectangle2D.Double): java.awt.Shape =
         Path2D.Double().also { p -> rects.forEach { p.append(it, false) } }
+
+    private fun ellipse(cx: Double, cy: Double, rx: Double, ry: Double): java.awt.Shape =
+        java.awt.geom.Ellipse2D.Double(cx - rx, cy - ry, rx * 2, ry * 2)
+
+    private fun rect(x: Double, y: Double, w: Double, h: Double): java.awt.Shape =
+        RoundRectangle2D.Double(x, y, w, h, 0.8, 0.8)
 
     private inline fun path(block: Path2D.Double.() -> Unit): java.awt.Shape =
         Path2D.Double().apply(block)

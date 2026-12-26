@@ -1,0 +1,85 @@
+T09278 USB 直连投屏 —— 模拟器设备腿运行记录摘录（2026-12-26）
+设备：emulator-5554（AVD am_t07194，Android 14 / API 34，Google APIs x86_64）
+PC：Windows 11，release/build/pc-client/install/pc-client（installDist，HEAD 构建）
+
+================================================================
+[A] 自动投屏全链路（--receive port 41523 seconds 75 headless 1 usb auto advertise 0）
+脚本输出：
+pc launcher pid=16736
+connecting=True after_loops=12
+tapped Start now at 854,1582 (ui_loop=0)
+tapped=True
+
+PC 日志摘录（pc-auto.txt）：
+[listen] port=41523 name=<HOSTNAME> cap=657574
+[code] 657574 ttl=59s
+[usb] adb=F:\Program Files\Android\sdk\platform-tools\adb.exe 行为=自动投屏
+[usb] phase=CONNECTING text=USB 投屏连接中：Google sdk_gphone64_x86_64 · 等待手机确认录屏…
+[usb] USB 通道已建立 serial=emulator-5554 port=41523，已拉起手机投屏页
+[auth] peer=sdk_gphone64_x86_64 device=<DEVICE-ID> ver=1 caps=0x03 secure=true
+[usb] phase=CASTING text=USB 投屏中：Google sdk_gphone64_x86_64 · 通道就绪 18119ms
+[usb] USB 投屏已建立 peer=sdk_gphone64_x86_64 用时=18119ms
+[stats] recv=9 decoded=2 rendered=0 fps=0.3 winFps=1.0 gapMax=0ms gapWin=2591ms audio=91(30751B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=864x1920 open=true
+[stats] recv=27 decoded=2 rendered=0 fps=0.2 winFps=0.0 gapMax=0ms gapWin=0ms audio=262(89119B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=864x1920 open=true
+[stats] recv=34 decoded=5 rendered=0 fps=0.3 winFps=1.4 gapMax=0ms gapWin=9749ms audio=336(114377B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=864x1920 open=true
+[stats] recv=37 decoded=7 rendered=0 fps=0.4 winFps=1.0 gapMax=0ms gapWin=697ms audio=380(129396B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=864x1920 open=true
+
+说明：手机端 SenderActivity 连接目标是 127.0.0.1:41523，只有 adb reverse 隧道存在时才能到达 PC 接收端；
+收到 [auth] 与 decoded>0 帧即证明 USB 反向隧道 + 投屏码鉴权 + 媒体链路全部接通。
+"通道就绪 18119ms" 含脚本等待点击系统「Start now」的时间，不是通道建立耗时（见 [D]）。
+
+================================================================
+[B] 投屏中拔出（adb emu kill 模拟拔线）
+脚本输出：
+launcher_pid=42776
+connecting=True
+tapped=854,1582
+tapped=True
+casting=True
+--- simulate unplug: adb emu kill ---
+stopped_with_usb_notice=True detect_ms=8400
+
+PC 日志摘录（pc-unplug.txt）：
+[usb] phase=CASTING text=USB 投屏中：Google sdk_gphone64_x86_64 · 通道就绪 28858ms
+[stats] recv=9 decoded=8 rendered=0 fps=1.0 winFps=1.9 gapMax=0ms gapWin=785ms audio=82(27679B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=864x1920 open=true
+[session] closed peer=sdk_gphone64_x86_64 decoded=9 rendered=0
+[usb] phase=STOPPED text=USB 投屏已停止：手机已停止投屏
+[usb] USB 投屏会话结束 peer=sdk_gphone64_x86_64
+[usb] phase=STOPPED text=USB 投屏已停止：USB 数据线已断开，投屏已停止
+[usb] USB 数据线已断开：serial=emulator-5554，已停止投屏
+[stats] recv=10 decoded=9 rendered=0 fps=0.8 winFps=0.0 gapMax=0ms gapWin=0ms audio=97(32799B) ctrl=0 hevcSkip=0 decodeFail=0 warmup=0 size=864x1920 open=false
+
+说明：真机拔线时序为「手机进程先死 → 接收端先收到会话关闭 → adb 快照里设备随后消失」，
+实现里第二步会把提示升级为「USB 数据线已断开，投屏已停止」（本次实测 8.4s 内完成，含模拟器 adb 掉线判定耗时）。
+
+================================================================
+[C] 手动确认 / 仅文件传输
+manual（--receive … usb manual）：
+[usb] adb=F:\Program Files\Android\sdk\platform-tools\adb.exe 行为=手动确认
+[usb] phase=READY text=检测到 USB 设备 Google sdk_gphone64_x86_64 · 点击「开始 USB 投屏」
+reverse_list=[]
+（未点击按钮：未建 adb reverse，也未拉起手机投屏页）
+
+file-only（--receive … usb file）：
+[usb] adb=F:\Program Files\Android\sdk\platform-tools\adb.exe 行为=仅文件传输
+[usb] phase=FILE_ONLY text=USB 设备 Google sdk_gphone64_x86_64 · 仅文件传输
+reverse_list=[]
+
+================================================================
+[D] 通道建立命令耗时（模拟器，冷/热各一次）
+冷启动（模拟器刚开机、App 冷启）：
+reverse_ms=841 am_start_ms=1890 total_ms=2730
+reverse_list=host-19 tcp:41523 tcp:41523;
+热启动：
+warm2 reverse_ms=704 am_start_ms=1081 total_ms=1785
+
+说明：adb reverse 后 `adb reverse --list` 输出 `host-19 tcp:41523 tcp:41523`，证明隧道映射建立；
+两次均 <3s（模拟器 swiftshader 软件渲染偏慢，真机预期更快）。
+
+================================================================
+[E] --usb list 设备识别（usb-list.txt）
+[usb] adb=F:\Program Files\Android\sdk\platform-tools\adb.exe
+[usb] device serial=emulator-5554 state=device vendor="Google" model="sdk_gphone64_x86_64" system="Android 14 (API 34)" casting=true
+[usb] summary devices=1 eligible=1
+
+（adb 无设备时：`[usb] summary devices=0 eligible=0`；adb 缺失时：`[usb] summary devices=0 eligible=0 reason=adb-not-found`，退出码 2。）

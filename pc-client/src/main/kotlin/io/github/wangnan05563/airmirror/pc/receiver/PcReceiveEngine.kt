@@ -100,6 +100,11 @@ class PcReceiveEngine(
     }
 
     private val running = AtomicBoolean(false)
+    /** T09278：USB 直连模式下不弹「扫码/投屏码」待连接页，投屏码经 adb 直接带给手机。 */
+    @Volatile var showPairingPage: Boolean = true
+    /** T09278：会话握手授权成功/结束回调（USB 宿主控制器用来跟踪「已建立 / 已断开」）。 */
+    @Volatile var onSessionOpened: ((String) -> Unit)? = null
+    @Volatile var onSessionClosed: ((String) -> Unit)? = null
     private val sessions = java.util.concurrent.CopyOnWriteArrayList<SessionStats>()
     private val metrics = P2AMetrics()
     @Volatile private var server: ServerSocket? = null
@@ -196,7 +201,7 @@ class PcReceiveEngine(
     }
 
     private fun refreshQrPage(link: PairingLink.Link) {
-        if (headless) return
+        if (headless || !showPairingPage) return
         val image = QrPairing.encode(link)
         if (image == null) onLine("[warn] 二维码生成失败，仍可用投屏码连接")
         val page: PairingQrPage? = qrPage ?: runCatching {
@@ -213,6 +218,7 @@ class PcReceiveEngine(
         var videoQueue: VideoFrameQueue? = null
         var videoWorker: Thread? = null
         var sessionController: P2AController? = null
+        var authorizedPeer: String? = null
         try {
             val session = conn.acceptSession(
                 deviceName = deviceName,
@@ -241,11 +247,13 @@ class PcReceiveEngine(
             stats.deviceId = session.deviceId
             stats.protocolVersion = session.protocolVersion
             stats.secure = session.anchored
+            authorizedPeer = session.peerName
             onLine(
                 "[auth] peer=${session.peerName} device=${session.deviceId} " +
                     "ver=${session.protocolVersion} caps=" + "0x%02X".format(session.capabilities) +
                     " secure=${session.anchored}",
             )
+            runCatching { onSessionOpened?.invoke(session.peerName) }
             // 上限必须在发端 1.5 秒等待窗内到达，否则它按本机分级直推（可能是 4K）
             conn.send(Protocol.Frame(Protocol.Type.CONTROL, payload = encode(ceiling)))
             openWindow(session.peerName)
@@ -312,6 +320,34 @@ class PcReceiveEngine(
             runCatching { videoWorker?.join(1_500L) }
             runCatching { decoder?.close() }
             onLine("[session] closed peer=${stats.peerName} decoded=${stats.decoded.get()} rendered=${stats.rendered.get()}")
+            authorizedPeer?.let { peer -> runCatching { onSessionClosed?.invoke(peer) } }
+        }
+    }
+
+    /** 当前投屏码（USB 直连投屏拉起手机端时随 Intent 带给手机）。 */
+    fun currentPairingCode(): String = codes.code()
+
+    /**
+     * T09278：结束当前投屏会话（USB 拔出、用户停止或切换为仅文件传输时调用）。
+     * 发 BYE 并关闭套接字，让手机端采集服务一起收尾；窗口同步切到停止文案。
+     */
+    fun stopActiveSession(reason: String) {
+        val conn = activeConn ?: return
+        onLine("[session] stop reason=$reason")
+        val terminal = when (reason) {
+            "usb_removed" -> "USB 数据线已断开，投屏已停止"
+            "usb_file_only" -> "已切换为仅文件传输，投屏已停止"
+            "usb_user_stop" -> "已停止 USB 投屏"
+            else -> "投屏已停止"
+        }
+        if (!headless) SwingUtilities.invokeLater { window?.markStopped(terminal) }
+        Thread({
+            runCatching { controller?.stop(reason) }
+            runCatching { conn.send(Protocol.Frame(Protocol.Type.BYE)) }
+            runCatching { conn.close() }
+        }, "airmirror-pc-stop-session").apply {
+            isDaemon = true
+            start()
         }
     }
 

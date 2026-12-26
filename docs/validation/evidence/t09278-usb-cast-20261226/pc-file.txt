@@ -1,0 +1,15 @@
+[listen] port=41523 name=<HOSTNAME> cap=532751
+[code] 532751 ttl=59s
+[qr] airmirror://pair?id=<HOST-ID>&t=532751&n=<HOSTNAME>&h=<PC-LAN-IP>&p=41523
+提示：手机「投屏到电脑」填本机 IPv4 与上面的码；首次连接需在防火墙弹窗点「允许访问」。
+[stats] idle code=532751 locked=false
+[usb] adb=F:\Program Files\Android\sdk\platform-tools\adb.exe 行为=仅文件传输
+[stats] idle code=532751 locked=false
+[usb] phase=FILE_ONLY text=USB 设备 Google sdk_gphone64_x86_64 · 仅文件传输
+[stats] idle code=532751 locked=false
+[stats] idle code=532751 locked=false
+[stats] idle code=532751 locked=false
+[stats] idle code=532751 locked=false
+[usb] phase=IDLE text=USB 未连接
+[summary] none
+[summary] none

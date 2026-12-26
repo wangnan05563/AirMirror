@@ -1,0 +1,3 @@
+[usb] adb=F:\Program Files\Android\sdk\platform-tools\adb.exe
+[usb] device serial=emulator-5554 state=device vendor="Google" model="sdk_gphone64_x86_64" system="Android 14 (API 34)" casting=true
+[usb] summary devices=1 eligible=1

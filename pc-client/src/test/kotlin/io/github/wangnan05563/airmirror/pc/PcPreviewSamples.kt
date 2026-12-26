@@ -5,6 +5,7 @@ import java.awt.Font
 import javax.swing.JButton
 import javax.swing.JCheckBox
 import javax.swing.JComboBox
+import javax.swing.JComponent
 import javax.swing.JLabel
 import javax.swing.JSlider
 import javax.swing.JTextArea
@@ -16,7 +17,10 @@ import javax.swing.border.EmptyBorder
  *
  * 只造控件、不连业务：布局与样式完全走 [PcMainLayout] / [PcTheme]，保证截图与真机一致。
  */
-internal fun previewSampleControls(): PcMainControls {
+internal fun previewSampleControls(
+    usbStatusLabel: JComponent? = null,
+    usbButton: JComponent? = null,
+): PcMainControls {
     val deviceBox = JComboBox(arrayOf("客厅电视 · 192.168.1.20", "卧室电视 · 192.168.1.21"))
     val pairedBox = JComboBox(arrayOf("客厅电视 · 192.168.1.20"))
     val hostField = JTextField("192.168.1.20")
@@ -82,5 +86,7 @@ internal fun previewSampleControls(): PcMainControls {
         statusLabel = statusLabel,
         statsLabel = statsLabel,
         logArea = logArea,
+        usbStatusLabel = usbStatusLabel,
+        usbButton = usbButton,
     )
 }
