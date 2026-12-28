@@ -54,4 +54,19 @@ class RecentConnectionStatusTest {
         assertEquals(RecentConnectionStatus.State.CHECKING, tracker.stateOf("fp-a"))
         assertEquals("不在历史列表里的指纹按离线处理", RecentConnectionStatus.State.OFFLINE, tracker.stateOf("fp-missing"))
     }
+
+    @Test
+    fun `多个发现源中单个源 lost 不立即离线，全部撤回后才离线`() {
+        val tracker = RecentConnectionTracker()
+        tracker.reset(listOf("fp-a"))
+        assertTrue(tracker.onSeen("fp-a", "nsd"))
+        assertFalse("同一设备另一个源命中不应重复重绘", tracker.onSeen("fp-a", "udp"))
+        assertFalse("nsd 丢失但 udp 仍在线时不能判离线", tracker.onLost("fp-a", "nsd"))
+        assertEquals(RecentConnectionStatus.State.ONLINE, tracker.stateOf("fp-a"))
+        assertFalse("未命中的来源发 lost 不应影响当前在线状态", tracker.onLost("fp-a", "unknown"))
+        assertEquals(RecentConnectionStatus.State.ONLINE, tracker.stateOf("fp-a"))
+        assertTrue(tracker.onLost("fp-a", "udp"))
+        assertEquals(RecentConnectionStatus.State.OFFLINE, tracker.stateOf("fp-a"))
+        assertFalse(tracker.onLost("fp-a", "udp"))
+    }
 }

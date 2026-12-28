@@ -1168,7 +1168,14 @@ class ReceiverSession(
         val controlPacket = runCatching { ControlPacketCodec.decode(frame.payload) }.getOrNull()
         if (controlPacket != null && controlPacket.direction == ControlPacketCodec.Direction.P2A) {
             val error = P2AControlInbox.receive(frame.payload, secure)
-            if (error.isNotEmpty()) Log.w(TAG, "p2a control rejected: $error")
+            if (error.isNotEmpty()) {
+                Log.w(TAG, "p2a control rejected: $error")
+                // 门禁拒绝的 control_request 也要回 control_result(allow=false)，与 CaptureService 同口径，
+                // 否则请求方要干等 35s 超时才知道被拒。
+                P2AControlInbox.rejectResultPayload(controlPacket, error)?.let { payload ->
+                    sendControl(payload, "p2a control reject")
+                }
+            }
             return
         }
         // A2P 方向此时本机是控制端：只接结果与远端停止，输入帧不应从被控端上行。

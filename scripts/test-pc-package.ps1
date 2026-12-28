@@ -27,6 +27,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'sha256-util.ps1')
 $root = Split-Path -Parent $PSScriptRoot
 $outDir = Join-Path $root 'release\release'
 
@@ -179,7 +180,7 @@ if ($TestInstaller) {
     $installerResult = [ordered]@{
         path        = $installerItem.FullName
         bytes       = $installerItem.Length
-        sha256      = (Get-FileHash -LiteralPath $installerItem.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+        sha256      = (Get-Sha256Hex $installerItem.FullName)
         install     = 'ok'
         installMs   = $exeWatch.ElapsedMilliseconds
         uninstall   = 'ok'
@@ -191,7 +192,7 @@ if ($TestInstaller) {
 $result = [ordered]@{
     zip          = $Zip
     zipBytes     = (Get-Item -LiteralPath $Zip).Length
-    zipSha256    = (Get-FileHash -LiteralPath $Zip -Algorithm SHA256).Hash.ToLowerInvariant()
+    zipSha256    = (Get-Sha256Hex $Zip)
     layout       = 'ok'
     install      = 'ok'
     installMs    = $installWatch.ElapsedMilliseconds

@@ -34,10 +34,13 @@ object RecentConnectionStatus {
 class RecentConnectionTracker {
 
     private val states = LinkedHashMap<String, RecentConnectionStatus.State>()
+    /** 每个历史设备本轮由哪些发现源命中（如 NSD/UDP）；单个源 onLost 不能直接判离线。 */
+    private val seenSources = HashMap<String, MutableSet<String>>()
 
     /** 页面回到前台或重新扫描：先把所有历史设备置为「检测中」，等发现回调或超时收口。 */
     fun reset(fingerprints: Collection<String>) {
         states.clear()
+        seenSources.clear()
         for (fingerprint in fingerprints) {
             if (fingerprint.isNotBlank()) states[fingerprint] = RecentConnectionStatus.State.CHECKING
         }
@@ -46,15 +49,20 @@ class RecentConnectionTracker {
     fun stateOf(fingerprint: String): RecentConnectionStatus.State =
         states[fingerprint] ?: RecentConnectionStatus.State.OFFLINE
 
-    fun onSeen(fingerprint: String): Boolean {
+    fun onSeen(fingerprint: String, source: String = DEFAULT_SOURCE): Boolean {
         if (fingerprint !in states) return false
+        seenSources.getOrPut(fingerprint) { LinkedHashSet() }.add(source)
         if (states[fingerprint] == RecentConnectionStatus.State.ONLINE) return false
         states[fingerprint] = RecentConnectionStatus.State.ONLINE
         return true
     }
 
-    fun onLost(fingerprint: String): Boolean {
+    /** 只撤销该来源的命中；仍有其他来源在线时保持 ONLINE，全部来源都撤销后才离线。 */
+    fun onLost(fingerprint: String, source: String = DEFAULT_SOURCE): Boolean {
         if (fingerprint !in states) return false
+        val sources = seenSources[fingerprint] ?: return false
+        if (!sources.remove(source)) return false
+        if (sources.isNotEmpty()) return false
         if (states[fingerprint] == RecentConnectionStatus.State.OFFLINE) return false
         states[fingerprint] = RecentConnectionStatus.State.OFFLINE
         return true
@@ -70,5 +78,9 @@ class RecentConnectionTracker {
             }
         }
         return changed
+    }
+
+    private companion object {
+        const val DEFAULT_SOURCE = "default"
     }
 }

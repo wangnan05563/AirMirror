@@ -1,7 +1,6 @@
 package io.github.wangnan05563.airmirror.ui
 
 import kotlin.math.abs
-import kotlin.math.ln
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
@@ -45,11 +44,13 @@ class VirtualMouseController(
     private var lastY = 0f
     private var moved = false
     private var longFired = false
+    /** 鼠标条左右键按住状态；与触摸手势的 [press] 共用 wire 语义但单独标记来源。 */
+    private var barPress: ControlGestureRecognizer.Button? = null
     private var scrollMode = false
     private var zoomMode = false
     private var twoStartSpan = 0f
-    private var zoomLastSpan = 0f
-    private var zoomAccum = 0f
+    /** 间距按像素计，低于 1px 视为两指重合。 */
+    private val zoomAccumulator = PinchZoomAccumulator(minSpan = 1f)
     private var scrollLastY = 0f
     private var scrollAccum = 0f
     private var lastTime = 0L
@@ -77,6 +78,8 @@ class VirtualMouseController(
 
     fun onDown(rawX: Float, rawY: Float, timeMs: Long) {
         if (!enabled) return
+        // 鼠标条按键按住期间忽略屏幕触摸：既不会清掉正在按住的键，也不会误起第二个触摸手势。
+        if (barPress != null) return
         resetGesture()
         pointerActive = true
         downX = rawX
@@ -120,6 +123,7 @@ class VirtualMouseController(
     ): List<ControlGestureRecognizer.GestureEvent> {
         if (!enabled || widthPx <= 0 || heightPx <= 0) return emptyList()
         lastTime = timeMs
+        if (barPress != null) return emptyList()
         if (pointers.size >= 2) return onScroll(pointers, timeMs)
         if (scrollMode || zoomMode || !pointerActive) return emptyList()
 
@@ -158,7 +162,7 @@ class VirtualMouseController(
 
     /** 抬起：移动过只结束悬停；未移动则是一次左键单击；长按后抬起是右键释放。 */
     fun onUp(timeMs: Long): List<ControlGestureRecognizer.GestureEvent> {
-        if (!enabled) return emptyList()
+        if (!enabled || barPress != null) return emptyList()
         lastTime = timeMs
         val result = when {
             zoomMode -> listOf(twoFingerEvent(ControlGestureRecognizer.Kind.ZOOM, ControlGestureRecognizer.Action.UP, timeMs = timeMs))
@@ -213,7 +217,7 @@ class VirtualMouseController(
     }
 
     fun onCancel(timeMs: Long): List<ControlGestureRecognizer.GestureEvent> {
-        if (!enabled) return emptyList()
+        if (!enabled || barPress != null) return emptyList()
         lastTime = timeMs
         val result = releaseEvents(timeMs)
         resetGesture()
@@ -222,6 +226,7 @@ class VirtualMouseController(
 
     fun clearPress() {
         press = null
+        barPress = null
     }
 
     /**
@@ -230,10 +235,13 @@ class VirtualMouseController(
      */
     fun beginButton(button: ControlGestureRecognizer.Button, timeMs: Long): List<ControlGestureRecognizer.GestureEvent> {
         if (!enabled) return emptyList()
+        // 先对已有的触摸按键/手势补 CANCEL，避免从长按右键或触摸拖动切到鼠标条时 PC 端卡键。
+        val release = releaseEvents(timeMs)
         resetGesture()
+        barPress = button
         press = button
         lastTime = timeMs
-        return listOf(buttonEvent(button, ControlGestureRecognizer.Action.DOWN, timeMs))
+        return release + buttonEvent(button, ControlGestureRecognizer.Action.DOWN, timeMs)
     }
 
     fun moveButton(
@@ -244,7 +252,7 @@ class VirtualMouseController(
         heightPx: Int,
         timeMs: Long,
     ): List<ControlGestureRecognizer.GestureEvent> {
-        if (!enabled || widthPx <= 0 || heightPx <= 0) return emptyList()
+        if (!enabled || barPress != button || widthPx <= 0 || heightPx <= 0) return emptyList()
         val factor = if (fine) fineSensitivity else normalSensitivity
         x = (x + dxPx / widthPx * factor).coerceIn(0f, 1f)
         y = (y + dyPx / heightPx * factor).coerceIn(0f, 1f)
@@ -258,7 +266,8 @@ class VirtualMouseController(
         timeMs: Long,
         cancelled: Boolean,
     ): List<ControlGestureRecognizer.GestureEvent> {
-        if (!enabled) return emptyList()
+        if (!enabled || barPress != button) return emptyList()
+        barPress = null
         press = null
         lastTime = timeMs
         val action = if (cancelled) ControlGestureRecognizer.Action.CANCEL else ControlGestureRecognizer.Action.UP
@@ -301,31 +310,19 @@ class VirtualMouseController(
         timeMs: Long,
     ): List<ControlGestureRecognizer.GestureEvent> {
         if (!scrollMode && !zoomMode) {
+            // 进入双指手势前释放所有仍按住的键（右键长按、鼠标条左/右键），避免后台残留按下状态。
+            val releases = releaseEvents(timeMs)
             scrollMode = true
             pointerActive = false
             longFired = false
             moved = true
+            press = null
+            barPress = null
             scrollAccum = 0f
             scrollLastY = pointers.take(2).map { it.y }.average().toFloat()
             val points = pointers.take(2)
             twoStartSpan = span(points)
-            zoomLastSpan = twoStartSpan
-            zoomAccum = 0f
-            val releases = if (press == ControlGestureRecognizer.Button.RIGHT) {
-                press = null
-                listOf(
-                    ControlGestureRecognizer.GestureEvent(
-                        kind = ControlGestureRecognizer.Kind.LONG,
-                        action = ControlGestureRecognizer.Action.CANCEL,
-                        x = x,
-                        y = y,
-                        button = ControlGestureRecognizer.Button.RIGHT,
-                        timeMs = timeMs,
-                    ),
-                )
-            } else {
-                emptyList()
-            }
+            zoomAccumulator.seed(twoStartSpan)
             return releases + scrollEvent(ControlGestureRecognizer.Action.DOWN, timeMs = timeMs)
         }
         // 双指间距变化超过阈值：从滚动切换为捏合缩放。
@@ -335,8 +332,7 @@ class VirtualMouseController(
         ) {
             scrollMode = false
             zoomMode = true
-            zoomLastSpan = currentSpan
-            zoomAccum = 0f
+            zoomAccumulator.seed(currentSpan)
             return listOf(
                 scrollEvent(ControlGestureRecognizer.Action.CANCEL, timeMs = timeMs),
                 twoFingerEvent(ControlGestureRecognizer.Kind.ZOOM, ControlGestureRecognizer.Action.DOWN, timeMs = timeMs),
@@ -365,17 +361,10 @@ class VirtualMouseController(
         timeMs: Long,
     ): List<ControlGestureRecognizer.GestureEvent> {
         if (pointers.size < 2) return emptyList()
-        val current = span(pointers.take(2))
-        if (zoomLastSpan <= 0.01f) {
-            zoomLastSpan = current
-            return emptyList()
-        }
         // 间距每变化约 12% 记一格；张开=放大（负 dy=Ctrl+滚轮向上），捏合=缩小。
-        zoomAccum += ln(current / zoomLastSpan) / ln(1.12f)
-        zoomLastSpan = current
-        val notches = zoomAccum.roundToInt().coerceIn(-10, 10)
+        // 零间距/异常比例的复位由累加器统一处理，避免 ln(0) 持续输出极值格数。
+        val notches = zoomAccumulator.consumeNotches(span(pointers.take(2)))
         if (notches == 0) return emptyList()
-        zoomAccum -= notches
         return listOf(
             twoFingerEvent(ControlGestureRecognizer.Kind.ZOOM, ControlGestureRecognizer.Action.MOVE, dy = -notches, timeMs = timeMs),
         )
@@ -446,9 +435,9 @@ class VirtualMouseController(
         scrollMode = false
         zoomMode = false
         scrollAccum = 0f
-        zoomAccum = 0f
         twoStartSpan = 0f
-        zoomLastSpan = 0f
+        zoomAccumulator.reset()
         press = null
+        barPress = null
     }
 }

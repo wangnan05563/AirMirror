@@ -62,6 +62,31 @@ class TailscaleDiscoveryTest {
     fun `没有 tailscale 环境时扫描安全返回空列表`() {
         val discovery = TailscaleDiscovery(executable = null, statusTextProvider = null)
         assertTrue(discovery.scan().isEmpty())
+        assertTrue(discovery.scanResult() is TailscaleDiscovery.ScanResult.Failure)
+    }
+
+    @Test
+    fun `tailscale command failure is reported as failure rather than empty device list`() {
+        val discovery = TailscaleDiscovery(executable = "/definitely/missing/tailscale", statusTextProvider = null)
+        val result = discovery.scanResult()
+        assertTrue("执行失败必须返回 Failure，不能当空列表", result is TailscaleDiscovery.ScanResult.Failure)
+    }
+
+    @Test
+    fun `valid status without reachable android peers is a successful empty scan`() {
+        val noPeers = TailscaleDiscovery(
+            executable = null,
+            statusTextProvider = { "100.89.158.109 desktop windows -\n" },
+        )
+        val success = noPeers.scanResult() as TailscaleDiscovery.ScanResult.Success
+        assertTrue(success.devices.isEmpty())
+
+        val unreachable = TailscaleDiscovery(
+            executable = null,
+            statusTextProvider = { sampleStatus },
+            probe = { _, _, _ -> false },
+        )
+        assertTrue((unreachable.scanResult() as TailscaleDiscovery.ScanResult.Success).devices.isEmpty())
     }
 
     @Test
@@ -69,7 +94,7 @@ class TailscaleDiscoveryTest {
         assertTrue(deviceNamesMatch("Galaxy X9", "galaxy-x9"))
         assertTrue(deviceNamesMatch("galaxy-x9", "Galaxy X9"))
         assertTrue(deviceNamesMatch("Pixel 8", "pixel-8"))
-        assertFalse(deviceNamesMatch("Galaxy X9", "SM-G9910"))
+        assertFalse(deviceNamesMatch("Galaxy X9", "OtherPhone"))
         assertFalse(deviceNamesMatch("", "Galaxy X9"))
     }
 }

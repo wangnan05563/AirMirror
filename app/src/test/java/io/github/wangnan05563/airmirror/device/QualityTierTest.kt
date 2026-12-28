@@ -210,4 +210,32 @@ class QualityTierTest {
         assertEquals(listOf(QualityTier.SD480), QualityTiers.reachable(QualityTier.SD480))
         assertEquals(emptyList<QualityTier>(), QualityTiers.reachable(QualityTier.OFF))
     }
+
+    @Test
+    fun `fit ceiling shrinks landscape profile to peer ceiling and clamps bitrate`() {
+        val base = QualityTiers.profile(QualityTier.SD480, 1920, 1080)
+        val fitted = QualityTiers.fitCeiling(base, 640, 360, 1000)
+        assertEquals(640, fitted.width)
+        assertTrue("height=${fitted.height}", fitted.height <= 360 && fitted.height % 16 == 0)
+        assertEquals(1000, fitted.bitRateKbps)
+        assertEquals(QualityTier.SD480, fitted.tier)
+    }
+
+    @Test
+    fun `fit ceiling keeps profile when it already fits and honors portrait orientation`() {
+        val portrait = QualityTiers.profile(QualityTier.SD480, 1080, 2400)
+        assertEquals(portrait, QualityTiers.fitCeiling(portrait, 854, 480, 0))
+        val shrunk = QualityTiers.fitCeiling(portrait, 640, 360, 1000)
+        assertTrue("long edge=${maxOf(shrunk.width, shrunk.height)}", maxOf(shrunk.width, shrunk.height) <= 640)
+        assertTrue("portrait orientation must be kept", shrunk.height > shrunk.width)
+        assertEquals(1000, shrunk.bitRateKbps)
+    }
+
+    @Test
+    fun `fit ceiling ignores empty ceiling and unsupported tier`() {
+        val base = QualityTiers.profile(QualityTier.FHD60, 1080, 1920)
+        assertEquals(base, QualityTiers.fitCeiling(base, 0, 0, 0))
+        val off = QualityTiers.profile(QualityTier.OFF, 1080, 1920)
+        assertEquals(off, QualityTiers.fitCeiling(off, 640, 360, 1000))
+    }
 }

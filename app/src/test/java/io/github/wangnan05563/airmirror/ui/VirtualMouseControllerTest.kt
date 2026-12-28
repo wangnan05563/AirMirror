@@ -190,6 +190,46 @@ class VirtualMouseControllerTest {
     }
 
     @Test
+    fun `mouse bar press ignores screen touches and keeps button held until endButton`() {
+        val controller = enabled()
+        val down = controller.beginButton(ControlGestureRecognizer.Button.LEFT, 100L).single()
+        assertEquals(ControlGestureRecognizer.Action.DOWN, down.action)
+        controller.onDown(100f, 100f, 110L)
+        assertTrue("鼠标条按住时屏幕单指不得改写状态", controller.onMove(listOf(pointer(150f, 150f)), 1000, 1000, 120L).isEmpty())
+        assertTrue("鼠标条按住时双指不得误入滚动", controller.onMove(listOf(pointer(100f, 100f, 0), pointer(200f, 100f, 1)), 1000, 1000, 130L).isEmpty())
+        assertTrue(controller.onUp(140L).isEmpty())
+        assertTrue(controller.onCancel(145L).isEmpty())
+        assertEquals(ControlGestureRecognizer.Button.LEFT, controller.press)
+
+        val up = controller.endButton(ControlGestureRecognizer.Button.LEFT, 150L, cancelled = false).single()
+        assertEquals(ControlGestureRecognizer.Action.UP, up.action)
+        assertNull(controller.press)
+    }
+
+    @Test
+    fun `beginButton releases active long press before bar press`() {
+        val controller = enabled()
+        controller.onDown(100f, 100f, 20L)
+        controller.onLongPress(520L)
+        val events = controller.beginButton(ControlGestureRecognizer.Button.LEFT, 530L)
+        assertEquals(2, events.size)
+        assertEquals(ControlGestureRecognizer.Kind.LONG, events[0].kind)
+        assertEquals(ControlGestureRecognizer.Action.CANCEL, events[0].action)
+        assertEquals(ControlGestureRecognizer.Kind.TAP, events[1].kind)
+        assertEquals(ControlGestureRecognizer.Action.DOWN, events[1].action)
+        assertEquals(ControlGestureRecognizer.Button.LEFT, events[1].button)
+    }
+
+    @Test
+    fun `endButton without matching press is ignored`() {
+        val controller = enabled()
+        assertTrue(controller.endButton(ControlGestureRecognizer.Button.LEFT, 100L, cancelled = false).isEmpty())
+        controller.beginButton(ControlGestureRecognizer.Button.LEFT, 110L)
+        assertTrue(controller.endButton(ControlGestureRecognizer.Button.RIGHT, 120L, cancelled = false).isEmpty())
+        assertEquals(ControlGestureRecognizer.Button.LEFT, controller.press)
+    }
+
+    @Test
     fun `cancel during scroll releases scroll`() {
         val controller = enabled()
         controller.onDown(100f, 100f, 20L)

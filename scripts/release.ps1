@@ -105,6 +105,27 @@ function Get-PatchFromTag([string]$value) {
     if ($value -match '\.(\d{8}-\d{3})$') { return $Matches[1] }
     return ''
 }
+# patch 版本单一来源：优先 .build-state/patch-sequence.json（与 build.ps1 同步维护），
+# 旧版本只有 patch.txt 时回退读取，避免两处状态文件不一致。
+function Get-CurrentPatch {
+    $stateDir = Join-Path $root '.build-state'
+    $seqFile = Join-Path $stateDir 'patch-sequence.json'
+    if (Test-Path -LiteralPath $seqFile) {
+        try {
+            $state = Get-Content -LiteralPath $seqFile -Raw -Encoding UTF8 | ConvertFrom-Json
+            $date = "$($state.date)"
+            $seq = "$($state.seq)"
+            if ($date -match '^\d{8}$' -and $seq -match '^\d+$') {
+                return ('{0}-{1:D3}' -f $date, [int]$seq)
+            }
+        } catch {
+            Warn ".build-state\patch-sequence.json 解析失败，回退 patch.txt：$($_.Exception.Message)"
+        }
+    }
+    $patchFile = Join-Path $stateDir 'patch.txt'
+    if (-not (Test-Path -LiteralPath $patchFile)) { return '' }
+    return (Get-Content -LiteralPath $patchFile -Raw).Trim()
+}
 
 $git = Get-Command git -ErrorAction SilentlyContinue
 $gh = Get-Command gh -ErrorAction SilentlyContinue
@@ -240,13 +261,12 @@ if ($SkipBuild) {
 }
 
 Step '确定版本与产物'
-$patchFile = Join-Path $root '.build-state\patch.txt'
 if ([string]::IsNullOrWhiteSpace($Tag)) {
-    if (-not (Test-Path $patchFile)) {
-        Fail "缺少 .build-state\patch.txt：请先执行 scripts\build.ps1 -Release -Patch，或用 -Tag 指定 tag。"
+    $tagPatch = Get-CurrentPatch
+    if ([string]::IsNullOrWhiteSpace($tagPatch)) {
+        Fail "缺少 .build-state\patch-sequence.json / patch.txt：请先执行 scripts\build.ps1 -Release -Patch，或用 -Tag 指定 tag。"
     }
-    $tagPatch = (Get-Content $patchFile -Raw).Trim()
-    if ([string]::IsNullOrWhiteSpace($tagPatch)) { Fail '.build-state\patch.txt 为空。' }
+    if ($tagPatch -notmatch '^\d{8}-\d{3}$') { Fail ".build-state 里的 patch 版本格式非法：$tagPatch" }
     $Tag = "v0.1.0-m0.$tagPatch"
     Ok "tag = $Tag（versionPatch=$tagPatch）"
 }
@@ -452,7 +472,18 @@ if ($useRest) {
     $ghArgs = @('release', 'create', $Tag) + @($artifactPaths) +
         @('--title', "AirMirror $Tag", '--notes', $Notes)
     & gh @ghArgs
-    if ($LASTEXITCODE -ne 0) { Fail "gh release create 失败（exit=$LASTEXITCODE）。tag 已推送，可修正后重试 gh。" }
+    if ($LASTEXITCODE -ne 0) {
+        $ghExit = $LASTEXITCODE
+        # 与 REST 通道对称：gh 建 Release 失败时回滚刚推上去的 tag，避免留下“有 tag 无 Release”的半成品。
+        & git -C $root push origin ":refs/tags/$Tag" 2>$null | Out-Null
+        $remoteRolledBack = ($LASTEXITCODE -eq 0)
+        & git -C $root tag -d $Tag | Out-Null
+        if ($remoteRolledBack) {
+            Fail "gh release create 失败（exit=$ghExit），已回滚本地与远端 tag，可修正后重试。"
+        } else {
+            Fail "gh release create 失败（exit=$ghExit），已回滚本地 tag；远端 tag 回滚失败，请手动删除 origin/$Tag 后重试。"
+        }
+    }
 }
 
 Step '完成'

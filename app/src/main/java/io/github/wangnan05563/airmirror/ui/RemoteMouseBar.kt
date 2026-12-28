@@ -12,11 +12,13 @@ import android.os.SystemClock
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.animation.OvershootInterpolator
 import android.widget.Button
 import android.widget.LinearLayout
 import androidx.appcompat.widget.TooltipCompat
 import androidx.core.graphics.ColorUtils
+import kotlin.math.hypot
 
 /**
  * CrossDesk 风格悬浮鼠标条：左键 / 滚轮 / 右键三枚常驻按键。
@@ -54,6 +56,10 @@ class RemoteMouseBar(
     private var buttonDownSent = false
     private var lastTouchRawX = 0f
     private var lastTouchRawY = 0f
+    private var downRawX = 0f
+    private var downRawY = 0f
+    /** 点按/拖拽分界：slop 内的微小移动不取消长按拖拽计时器，也不发送按键或滚动事件。 */
+    private val touchSlop: Float by lazy { ViewConfiguration.get(context).scaledTouchSlop.toFloat() }
 
     init {
         orientation = HORIZONTAL
@@ -147,6 +153,8 @@ class RemoteMouseBar(
                 feedback.onPress(view)
                 lastX = event.rawX
                 lastY = event.rawY
+                downRawX = event.rawX
+                downRawY = event.rawY
                 moved = false
                 pendingButton = button
                 pendingButtonView = view
@@ -155,19 +163,19 @@ class RemoteMouseBar(
                 armBarDrag(event)
             }
             MotionEvent.ACTION_MOVE -> {
+                // 位移超过 touchSlop 前保持长按判定：抖动不取消拖拽计时器，也不提前发按键。
+                if (!moved && hypot(event.rawX - downRawX, event.rawY - downRawY) <= touchSlop) return true
+                cancelBarDragTimer()
                 val dx = event.rawX - lastX
                 val dy = event.rawY - lastY
-                if (kotlin.math.abs(dx) > 0.5f || kotlin.math.abs(dy) > 0.5f) {
-                    cancelBarDragTimer()
-                    if (!buttonDownSent && pendingButton != null) {
-                        buttonDownSent = true
-                        onButtonDown?.invoke(button)
-                    }
-                    moved = true
-                    lastX = event.rawX
-                    lastY = event.rawY
-                    onButtonMove?.invoke(button, dx, dy)
+                if (!buttonDownSent && pendingButton != null) {
+                    buttonDownSent = true
+                    onButtonDown?.invoke(button)
                 }
+                moved = true
+                lastX = event.rawX
+                lastY = event.rawY
+                if (dx != 0f || dy != 0f) onButtonMove?.invoke(button, dx, dy)
             }
             MotionEvent.ACTION_UP -> {
                 cancelBarDragTimer()
@@ -220,6 +228,8 @@ class RemoteMouseBar(
                 view.animate().scaleX(0.94f).scaleY(0.94f).setDuration(60L).start()
                 feedback.onPress(view)
                 lastY = event.rawY
+                downRawX = event.rawX
+                downRawY = event.rawY
                 wheelAccum = 0f
                 moved = false
                 pendingWheel = view
@@ -228,10 +238,12 @@ class RemoteMouseBar(
                 armBarDrag(event)
             }
             MotionEvent.ACTION_MOVE -> {
+                // 位移超过 touchSlop 前保持长按判定：微抖不取消拖拽计时器，也不当成滚动。
+                if (!moved && hypot(event.rawX - downRawX, event.rawY - downRawY) <= touchSlop) return true
                 cancelBarDragTimer()
+                moved = true
                 val dy = lastY - event.rawY
                 lastY = event.rawY
-                if (kotlin.math.abs(dy) > 0.5f) moved = true
                 // 第一条反馈：滚轮线条跟手连续滚动，上滑内容下滚（线条上移）。
                 if (kotlin.math.abs(dy) > 0f) view.dragBy(-dy * 0.55f)
                 // 手指上滑 = 内容下滚 = 协议正方向；累计到一格再发协议。

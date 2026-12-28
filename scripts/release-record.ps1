@@ -24,6 +24,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'sha256-util.ps1')
 $rootPath = [System.IO.Path]::GetFullPath($Root)
 $git = 'git'
 
@@ -72,7 +73,7 @@ foreach ($artifact in $Artifacts) {
         name   = $item.Name
         path   = $full
         bytes  = [int64]$item.Length
-        sha256 = (Get-FileHash -LiteralPath $full -Algorithm SHA256).Hash.ToLowerInvariant()
+        sha256 = (Get-Sha256Hex $full)
     }
 }
 

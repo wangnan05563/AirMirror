@@ -10,7 +10,7 @@
   - Android 模拟器端到端通过：首次投屏码授权写入 `trusted_v2` → `--trusted 1` 空凭据免码直连成功；隔离 `APPDATA` 下 GUI 启动自动选中已配对设备、投屏码为空，点击「开始投屏」直接出帧，手机端显示 PC 桌面画面。
   - A2P 模拟器验证通过：手机端请求控制电脑，PC 审计写入 `a2p request 1` / `a2p grant 1 ok`；手机滑动/点击后 PC 光标从 `(640,360)` 移到 `(854,371)`、再点击移到 `(640,343)`。
   - 已构建 release 成品 `release/build/app/outputs/apk/release/AirMirror-0.1.0-m0-universal-release.apk`（3.26MB，`apksigner verify` 通过，签名证书 `CN=AirMirror` SHA-256 `74cf589db41c9f3fabd788cda2caa3e6ecf401bdc42e72c4a230ac502d8dd230`，可直接覆盖安装到手机）。
-  - 真实手机（`samsung-sm-g9980` / `100.110.216.110`）当前只完成 Tailscale 发现与连通性复核（CLI `--discover` 实测发现 `source=tailscale`，`tailscale ping` 62ms）；其 41523 端口后续间歇关闭，且手机仍为旧 APK（无永久信任改动、无 ADB），真机免码直连需先手动安装新 APK 并保持接收端运行后复测。
+  - 真实手机（`samsung-galaxy` / `100.110.216.110`，型号已脱敏）当前只完成 Tailscale 发现与连通性复核（CLI `--discover` 实测发现 `source=tailscale`，`tailscale ping` 62ms）；其 41523 端口后续间歇关闭，且手机仍为旧 APK（无永久信任改动、无 ADB），真机免码直连需先手动安装新 APK 并保持接收端运行后复测。
 
 ## 实现要点
 
@@ -35,9 +35,9 @@
 
 ## Tailscale 真实手机发现记录
 
-- 手机 Tailscale：hostname `samsung-sm-g9980`，IP `100.110.216.110`；PC `100.89.158.109` / `desktop-g10o4nl`；`tailscale ping` 直连约 62ms。
+- 手机 Tailscale：hostname `samsung-galaxy`（型号已脱敏），IP `100.110.216.110`；PC `100.89.158.109` / `desktop-g10o4nl`；`tailscale ping` 直连约 62ms。
 - 手机接收页运行期间，CLI `pc-client.bat --discover seconds 6` 实测输出：
-  `[found] samsung-sm-g9980 100.110.216.110:41523 fp=tailscale:samsung-sm-g9980 source=tailscale`（首台约 4545ms）。
+  `[found] samsung-galaxy 100.110.216.110:41523 fp=tailscale:samsung-galaxy source=tailscale`（首台约 4545ms）。
 - 后续多次探测手机 41523 端口关闭/超时（`tailscale ping` 仍正常），推测接收端进程被系统休眠或界面退出；GUI 周期扫描在测试时日志显示「Tailscale: 未发现在线手机（需手机端开启 Tailscale 且 AirMirror 接收服务运行）」。因此真实手机免码直连尚未完成，需安装新 APK 并保持接收端存活后复测。
 
 ## 证据文件

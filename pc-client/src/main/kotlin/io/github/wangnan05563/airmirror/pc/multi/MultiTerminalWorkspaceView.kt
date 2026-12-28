@@ -10,6 +10,9 @@ import java.awt.GridLayout
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import java.awt.event.MouseMotionAdapter
+import java.awt.image.BufferedImage
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.swing.BorderFactory
 import javax.swing.ButtonGroup
 import javax.swing.JButton
@@ -118,11 +121,21 @@ class MultiTerminalWorkspaceView(
         private set
 
     /** T09130：最近一次实际生效的逐台画质档位（布局/聚焦/画质偏好变化都会重算）。 */
+    @Volatile
     var lastQualityPlan: Map<String, StreamQuality> = emptyMap()
         private set
 
     /** T09212：每台终端最近一帧解码结果；刷新瓦片/切布局后自动回填，避免闪黑。 */
-    private val latestFrames: MutableMap<String, java.awt.image.BufferedImage> = HashMap()
+    private val latestFrames: MutableMap<String, BufferedImage> = HashMap()
+
+    /** 非 EDT 线程投递的最新一帧（每设备仅保留最后一个，FRAME_CLEARED 表示清屏）。 */
+    private val pendingFrames = ConcurrentHashMap<String, Any>()
+    private val drainScheduled = AtomicBoolean(false)
+    private val frameCleared = Any()
+
+    /** 上一次已通知的画质计划/偏好：仅在变化时回调，避免每次 refresh 都重发 ceiling。 */
+    private var lastNotifiedQualityPlan: Map<String, StreamQuality> = emptyMap()
+    private var lastNotifiedQualityPriority: QualityPriority? = null
 
     /** FR-25：最近一次暂停/恢复结果与用户可见提示（拒绝原因）。 */
     var lastPauseResult: SyncPauseResult? = null
@@ -489,6 +502,10 @@ class MultiTerminalWorkspaceView(
         pagerLabel.text = controller.pagerLabel
         pagerPrevButton.isEnabled = controller.canGoPrev
         pagerNextButton.isEnabled = controller.canGoNext
+        // 已移除设备的最后一帧与待渲染帧一并清理，避免长期滞留大图。
+        val liveIds = pool.entries().mapTo(HashSet()) { it.deviceId }
+        latestFrames.keys.retainAll(liveIds)
+        pendingFrames.keys.retainAll(liveIds)
         for ((id, tile) in tileViews) {
             latestFrames[id]?.let { tile.videoSurface.showFrame(it) }
         }
@@ -496,17 +513,37 @@ class MultiTerminalWorkspaceView(
         val plan = controller.qualityPlan(focusedId = controller.focusedDeviceId())
         lastQualityPlan = plan
         qualityPriorityButtons[pool.qualityPriority]?.isSelected = true
-        onQualityPlanChanged(plan, pool.qualityPriority)
+        val priority = pool.qualityPriority
+        if (plan != lastNotifiedQualityPlan || priority != lastNotifiedQualityPriority) {
+            lastNotifiedQualityPlan = plan
+            lastNotifiedQualityPriority = priority
+            onQualityPlanChanged(plan, priority)
+        }
         contentPanel.revalidate()
         contentPanel.repaint()
     }
 
     /** T09212：渲染一台终端的真实视频帧；切布局/刷新后从缓存回填。 */
-    fun showVideoFrame(deviceId: String, image: java.awt.image.BufferedImage?) {
-        if (!SwingUtilities.isEventDispatchThread()) {
-            SwingUtilities.invokeLater { showVideoFrame(deviceId, image) }
+    fun showVideoFrame(deviceId: String, image: BufferedImage?) {
+        if (SwingUtilities.isEventDispatchThread()) {
+            applyVideoFrame(deviceId, image)
             return
         }
+        // 非 EDT 帧：每设备只保留最新一帧并合并为至多一个待执行 drain，
+        // 避免 EDT 被模态弹窗/关闭阻塞时 invokeLater 闭包堆积完整 BufferedImage 造成内存峰值。
+        pendingFrames[deviceId] = image ?: frameCleared
+        if (drainScheduled.compareAndSet(false, true)) {
+            SwingUtilities.invokeLater {
+                drainScheduled.set(false)
+                for (id in pendingFrames.keys.toList()) {
+                    val value = pendingFrames.remove(id) ?: continue
+                    applyVideoFrame(id, value as? BufferedImage)
+                }
+            }
+        }
+    }
+
+    private fun applyVideoFrame(deviceId: String, image: BufferedImage?) {
         if (image == null) latestFrames.remove(deviceId) else latestFrames[deviceId] = image
         tileViews[deviceId]?.videoSurface?.showFrame(image)
     }

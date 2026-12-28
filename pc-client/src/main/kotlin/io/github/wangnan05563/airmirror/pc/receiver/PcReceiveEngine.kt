@@ -99,12 +99,23 @@ class PcReceiveEngine(
         }
     }
 
+    /** 握手授权后的会话身份，供宿主按 peer/公钥/来源做二次准入与会话生命周期跟踪。 */
+    data class SessionIdentity(
+        val peerName: String,
+        val deviceId: String,
+        val remoteAddress: String = "",
+    )
+
     private val running = AtomicBoolean(false)
     /** T09278：USB 直连模式下不弹「扫码/投屏码」待连接页，投屏码经 adb 直接带给手机。 */
     @Volatile var showPairingPage: Boolean = true
     /** T09278：会话握手授权成功/结束回调（USB 宿主控制器用来跟踪「已建立 / 已断开」）。 */
-    @Volatile var onSessionOpened: ((String) -> Unit)? = null
-    @Volatile var onSessionClosed: ((String) -> Unit)? = null
+    @Volatile var onSessionOpened: ((SessionIdentity) -> Unit)? = null
+    @Volatile var onSessionClosed: ((SessionIdentity) -> Unit)? = null
+    /** 可选的二次准入过滤（USB 投屏只接受当前连接的手机型号）；返回 false 时握手后立即关闭连接。 */
+    @Volatile var acceptSession: ((SessionIdentity) -> Boolean)? = null
+    /** 停止代际：stopActiveSession 与握手收口竞态时，旧握手不得在 stop 之后重新占住 activeConn。 */
+    private val stopGeneration = AtomicLong(0)
     private val sessions = java.util.concurrent.CopyOnWriteArrayList<SessionStats>()
     private val metrics = P2AMetrics()
     @Volatile private var server: ServerSocket? = null
@@ -214,11 +225,13 @@ class PcReceiveEngine(
 
     private fun handle(socket: Socket, stats: SessionStats) {
         val conn = PcReceiverConnection(socket)
+        // 必须在握手开始前捕获代际：握手期间用户停止/切模式递增后，本次握手不得再占住 activeConn。
+        val genAtStart = stopGeneration.get()
         var decoder: P2AVideoDecoder? = null
         var videoQueue: VideoFrameQueue? = null
         var videoWorker: Thread? = null
         var sessionController: P2AController? = null
-        var authorizedPeer: String? = null
+        var authorizedPeer: SessionIdentity? = null
         try {
             val session = conn.acceptSession(
                 deviceName = deviceName,
@@ -226,8 +239,21 @@ class PcReceiveEngine(
                 supportedCapabilities = Handshake.Capability.VIDEO_H264 or Handshake.Capability.AUDIO_AAC or
                     if (p2a) Handshake.Capability.CONTROL_P2A else 0,
             )
+            val identity = SessionIdentity(
+                peerName = session.peerName,
+                deviceId = session.deviceId,
+                remoteAddress = runCatching { socket.inetAddress?.hostAddress.orEmpty() }.getOrDefault(""),
+            )
+            if (acceptSession?.invoke(identity) == false) {
+                onLine("[warn] 会话被宿主准入过滤拒绝 peer=${session.peerName} device=${session.deviceId}")
+                runCatching { conn.close() }
+                stats.open = false
+                return
+            }
             val claimed = synchronized(sessionLock) {
-                if (activeConn != null && activeConn !== conn) {
+                if (stopGeneration.get() != genAtStart) {
+                    false
+                } else if (activeConn != null && activeConn !== conn) {
                     false
                 } else {
                     activeConn = conn
@@ -237,7 +263,7 @@ class PcReceiveEngine(
                 }
             }
             if (!claimed) {
-                onLine("[warn] 已有投屏/控制会话，拒绝并发连接 peer=${session.peerName}")
+                onLine("[warn] 会话被拒绝/已停止或已有并发连接 peer=${session.peerName}")
                 runCatching { conn.close() }
                 stats.open = false
                 return
@@ -247,13 +273,13 @@ class PcReceiveEngine(
             stats.deviceId = session.deviceId
             stats.protocolVersion = session.protocolVersion
             stats.secure = session.anchored
-            authorizedPeer = session.peerName
+            authorizedPeer = identity
             onLine(
                 "[auth] peer=${session.peerName} device=${session.deviceId} " +
                     "ver=${session.protocolVersion} caps=" + "0x%02X".format(session.capabilities) +
                     " secure=${session.anchored}",
             )
-            runCatching { onSessionOpened?.invoke(session.peerName) }
+            runCatching { onSessionOpened?.invoke(identity) }
             // 上限必须在发端 1.5 秒等待窗内到达，否则它按本机分级直推（可能是 4K）
             conn.send(Protocol.Frame(Protocol.Type.CONTROL, payload = encode(ceiling)))
             openWindow(session.peerName)
@@ -307,7 +333,7 @@ class PcReceiveEngine(
         } catch (e: Exception) {
             onLine("[error] ${e.javaClass.simpleName}: ${e.message}")
         } finally {
-            if (activeConn === conn) activeConn = null
+            synchronized(sessionLock) { if (activeConn === conn) activeConn = null }
             // 进程被杀/系统回收时对端来不及发 control_stop：本端按断链立即收口，窗口不能停在“已授权”。
             if (sessionController != null && controller === sessionController) {
                 runCatching { sessionController.onPeerDisconnected("disconnected") }
@@ -320,7 +346,7 @@ class PcReceiveEngine(
             runCatching { videoWorker?.join(1_500L) }
             runCatching { decoder?.close() }
             onLine("[session] closed peer=${stats.peerName} decoded=${stats.decoded.get()} rendered=${stats.rendered.get()}")
-            authorizedPeer?.let { peer -> runCatching { onSessionClosed?.invoke(peer) } }
+            authorizedPeer?.let { closed -> runCatching { onSessionClosed?.invoke(closed) } }
         }
     }
 
@@ -332,7 +358,12 @@ class PcReceiveEngine(
      * 发 BYE 并关闭套接字，让手机端采集服务一起收尾；窗口同步切到停止文案。
      */
     fun stopActiveSession(reason: String) {
-        val conn = activeConn ?: return
+        // 即使当前还没占住 activeConn，也要递增代际，让正在握手中的旧连接在 claim 时失败关闭。
+        // 递增与读取 activeConn 必须和 claim 在同一把锁内，否则会漏掉「刚通过代际校验、尚未写入 activeConn」的连接。
+        val conn = synchronized(sessionLock) {
+            stopGeneration.incrementAndGet()
+            activeConn
+        } ?: return
         onLine("[session] stop reason=$reason")
         val terminal = when (reason) {
             "usb_removed" -> "USB 数据线已断开，投屏已停止"
@@ -617,6 +648,10 @@ class PcReceiveEngine(
 
     override fun close() {
         running.set(false)
+        val conn = synchronized(sessionLock) {
+            stopGeneration.incrementAndGet()
+            activeConn.also { activeConn = null }
+        }
         runCatching { controller?.stop("close") }
         controller = null
         p2aStatus = null
@@ -624,8 +659,6 @@ class PcReceiveEngine(
         runCatching { server?.close() }
         runCatching { advertiser?.close() }
         advertiser = null
-        val conn = activeConn
-        activeConn = null
         runCatching { conn?.close() }
         runCatching { window?.dispose() }
         window = null

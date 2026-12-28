@@ -3,8 +3,10 @@ package io.github.wangnan05563.airmirror.pairing
 /**
  * 私有通道上的授权门禁（PRD 14.4「未授权设备无法直接上屏」+ FR-03）。
  *
- * T09230 起，6 位投屏码与扫码令牌首次校验通过后会连同发送端公钥写入可信列表（permanent=true），
- * 同一设备后续空凭据 + 公钥验签即可免确认直连；PIN 仍是一次性临时授权。
+ * T09230 起，6 位投屏码与扫码令牌首次校验通过后，只有本次连接同时完成设备公钥验签
+ * （[deviceKey] 非空）才会连同公钥写入可信列表（permanent=true），同一设备后续空凭据 + 公钥验签
+ * 即可免确认直连；未携带公钥的凭据授权只对本次会话有效，不写可信列表。PIN 仍是一次性临时授权。
+ * 若同一 deviceId 已绑定过另一把不同的公钥，凭据通过后也不自动覆盖，必须由大屏显式确认。
  * 发送端在 HELLO 之后必须交一个凭据：6 位投屏码、扫码令牌，或者什么都不交
  * （此时按设备指纹/公钥查可信列表，查不到就走大屏确认）。判定本身不含任何 IO。
  *
@@ -136,7 +138,13 @@ class AuthGate(
         }
     }
 
-    /** 一次性凭据：6 位码或 16 位令牌，命中即放行但只记本次会话，不写可信列表。 */
+    /**
+     * 一次性凭据：6 位码或 16 位令牌。
+     *
+     * - 本次连接携带已验签的设备公钥，且该 deviceId 未绑定其他公钥：写可信列表并免码直连；
+     * - 已绑定其他公钥：不覆盖旧锚点，返回 [Verdict.PendingPrompt] 交大屏显式确认；
+     * - 未携带设备公钥：仅本次会话有效（permanent=false），不写可信列表，避免无身份主体的记录被复用。
+     */
     private fun authorizeByCode(
         id: String,
         deviceName: String,
@@ -158,8 +166,13 @@ class AuthGate(
                 Verdict.Rejected(Refused.INVALID_CODE, 0)
             }
             CastCode.Outcome.Accepted -> {
-                // 投屏码/扫码令牌首次授权后写入可信列表（并绑定本次验签通过的设备公钥），
-                // 后续同一台设备可免码直连；用户可在接收端「信任列表」中随时撤销。
+                if (deviceKey.isBlank()) {
+                    return admit(id, deviceName, permanent = false)
+                }
+                val anchored = trust.anchoredKey(id)
+                if (anchored != null && anchored != deviceKey) {
+                    return Verdict.PendingPrompt(id, deviceName, Long.MAX_VALUE, deviceKey)
+                }
                 trust.allow(id, deviceName, permanent = true, deviceKey)
                 admit(id, deviceName, permanent = true)
             }

@@ -5,6 +5,12 @@ enum class TerminalSource(val label: String) {
     MDNS("mDNS 发现"),
     PAIRED("已信任设备"),
     MANUAL("手动添加"),
+
+    /**
+     * 由手机端主动连入多终端 Hub 的终端（P2A 入站）。
+     * 入池时的 host/port 是手机侧临时源端口，PC 不能反向回拨，重连只能等手机端再次连入。
+     */
+    INBOUND("手机端连入"),
 }
 
 /**
@@ -143,6 +149,9 @@ data class TerminalEntry(
     val inSyncGroup: Boolean get() = syncRole != SyncRole.NOT_IN_GROUP
     val controllable: Boolean get() = sessionState == TerminalSessionState.ACTIVE && !security.restricted
     val canJoinSync: Boolean get() = controllable
+
+    /** 入站终端：PC 只持有被动接受的连接，没有可回拨的监听端点，禁止出站 connect。 */
+    val inboundOnly: Boolean get() = source == TerminalSource.INBOUND
 }
 
 sealed class AddTerminalResult {

@@ -53,6 +53,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'sha256-util.ps1')
 $root = Split-Path -Parent $PSScriptRoot
 
 function Fail([string]$message) {
@@ -74,8 +75,18 @@ if ($VersionPatch -and $VersionPatch -notmatch '^\d{8}-\d{3}$') {
 if (-not $VersionPatch) {
     $today = Get-Date -Format 'yyyyMMdd'
     $seq = 0
+    # 唯一状态源是 .build-state/patch-sequence.json（build.ps1 写入）；patch.txt 仅作旧版本兼容回退。
+    $seqFile = Join-Path $root '.build-state\patch-sequence.json'
     $patchFile = Join-Path $root '.build-state\patch.txt'
-    if (Test-Path -LiteralPath $patchFile) {
+    if (Test-Path -LiteralPath $seqFile) {
+        try {
+            $state = Get-Content -LiteralPath $seqFile -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ("$($state.date)" -eq $today -and "$($state.seq)" -match '^\d+$') { $seq = [int]$state.seq }
+        } catch {
+            Warn "patch-sequence.json 解析失败，回退读取 patch.txt：$($_.Exception.Message)"
+        }
+    }
+    if ($seq -eq 0 -and (Test-Path -LiteralPath $patchFile)) {
         $last = (Get-Content -LiteralPath $patchFile -Raw).Trim()
         if ($last -match "^$today-(\d{3})$") { $seq = [int]$Matches[1] }
     }
@@ -136,7 +147,7 @@ foreach ($apk in $apks) {
         kind = 'APK'
         path = $apk.FullName
         bytes = $apk.Length
-        sha256 = (Get-FileHash -LiteralPath $apk.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+        sha256 = (Get-Sha256Hex $apk.FullName)
     }
 }
 if ($pcZip) {
@@ -146,7 +157,7 @@ if ($pcZip) {
         kind = 'PC-ZIP'
         path = $zipItem.FullName
         bytes = $zipItem.Length
-        sha256 = (Get-FileHash -LiteralPath $zipItem.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+        sha256 = (Get-Sha256Hex $zipItem.FullName)
     }
 }
 if ($pcExe) {
@@ -156,7 +167,7 @@ if ($pcExe) {
         kind = 'PC-EXE'
         path = $exeItem.FullName
         bytes = $exeItem.Length
-        sha256 = (Get-FileHash -LiteralPath $exeItem.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+        sha256 = (Get-Sha256Hex $exeItem.FullName)
     }
 }
 

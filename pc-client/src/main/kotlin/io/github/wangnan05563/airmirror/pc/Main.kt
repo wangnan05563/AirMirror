@@ -162,6 +162,7 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
     /** T09278：USB 连接行为设置（自动投屏 / 手动确认 / 仅文件传输）与 USB 直连投屏宿主控制器。 */
     private val usbSettings = UsbConnectionSettingsController()
     private var usbController: UsbHostController? = null
+    private var exiting = false
     private var usbReceiver: UsbGuiReceiver? = null
     private val usbStatusLabel = JLabel("USB 未连接", PcIcons.of(PcIcon.USB, 15, PcTheme.textSecondary), SwingConstants.LEFT).apply {
         name = "usb-cast-status"
@@ -241,6 +242,8 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         ),
     )
     private var engine: SenderEngine? = null
+    /** 每次 start()/stop() 递增的连接代际；旧引擎的异步回调不得改动新一轮 UI 或持久化状态。 */
+    @Volatile private var connectSeq = 0
     private val foundDevices = LinkedHashMap<String, MdnsDiscovery.Device>()
     private var updatingDevices = false
     private val pairedStore = PairedDeviceStore()
@@ -257,6 +260,8 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
     )
     private val tailscaleDiscovery = TailscaleDiscovery()
     @Volatile private var tailscaleScanning = false
+    /** 仅在 Tailscale 状态/错误文案变化时写日志，避免定时轮询刷屏。 */
+    private var lastTailscaleNotice: String? = null
     /** 后台驻留（含最小化到托盘）时周期性刷新 Tailscale 手机列表，晚开手机接收端也能自动出现。 */
     private val tailscalePollTimer = javax.swing.Timer(15_000) { scanTailscale() }
 
@@ -433,8 +438,9 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
             engine?.let { return true }
             val created = PcReceiveEngine(headless = false, advertise = false, onLine = { appendLog(it) })
             created.showPairingPage = false
-            created.onSessionOpened = { peer -> usbController?.onHostSessionOpened(peer) }
-            created.onSessionClosed = { peer -> usbController?.onHostSessionClosed(peer) }
+            created.acceptSession = { session -> usbController?.acceptsPeer(session.peerName) ?: false }
+            created.onSessionOpened = { session -> usbController?.onHostSessionOpened(session.peerName) }
+            created.onSessionClosed = { session -> usbController?.onHostSessionClosed(session.peerName) }
             return try {
                 created.start()
                 engine = created
@@ -549,9 +555,22 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         if (tailscaleScanning) return
         tailscaleScanning = true
         Thread({
-            val devices = runCatching { tailscaleDiscovery.scan() }.getOrElse { emptyList() }
+            val result = runCatching { tailscaleDiscovery.scanResult() }
+                .getOrElse { TailscaleDiscovery.ScanResult.Failure(it.javaClass.simpleName) }
             SwingUtilities.invokeLater {
                 tailscaleScanning = false
+                val devices = when (result) {
+                    is TailscaleDiscovery.ScanResult.Failure -> {
+                        // 命令缺失/超时/异常时保留已有设备列表，不能把检测失败当成“设备都离线”。
+                        val notice = "Tailscale 检测失败：${result.reason}（保留现有设备列表）"
+                        if (notice != lastTailscaleNotice) {
+                            lastTailscaleNotice = notice
+                            appendLog(notice)
+                        }
+                        return@invokeLater
+                    }
+                    is TailscaleDiscovery.ScanResult.Success -> result.devices
+                }
                 val incoming = devices.associateBy { "tailscale:${it.hostname}" }
                 val stale = foundDevices.keys.filter { it.startsWith("tailscale:") && it !in incoming.keys }
                 var changed = stale.isNotEmpty()
@@ -571,8 +590,14 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
                 }
                 if (changed) rebuildDeviceChoices()
                 fresh.forEach { maybeAutoSelectDiscovered(it) }
-                if (devices.isEmpty()) {
-                    appendLog("Tailscale：未发现在线手机（需手机端开启 Tailscale 且 AirMirror 接收服务运行）")
+                val notice = if (devices.isEmpty()) {
+                    "Tailscale：未发现在线手机（需手机端开启 Tailscale 且 AirMirror 接收服务运行）"
+                } else {
+                    null
+                }
+                if (notice != lastTailscaleNotice) {
+                    lastTailscaleNotice = notice
+                    if (notice != null) appendLog(notice)
                 }
             }
         }, "airmirror-tailscale-discovery").apply {
@@ -735,15 +760,22 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
             statusLabel.text = "请填写接收端 IP 和端口"
             return
         }
-        val paired = pairedDevices.firstOrNull {
-            it.host == host && it.port == port && it.trusted
+        val pairHint = pendingPairId
+        // 已按设备号绑定时只认该设备：即使同一 host/port 被其它设备复用，也不能回退成免码直连。
+        val paired = if (pairHint.isNotBlank()) {
+            pairedDevices.firstOrNull { it.deviceId == pairHint && it.trusted }
+        } else {
+            pairedDevices.firstOrNull { it.host == host && it.port == port && it.trusted }
         }
         val direct = code.isEmpty() && paired != null
         if (code.isEmpty() && !direct) {
             statusLabel.text = "请填写当前投屏码/扫码，或选择已配对设备直接连接"
             return
         }
-        val pairId = pendingPairId.ifBlank { paired?.deviceId.orEmpty() }
+        val pairIdSnapshot = pairHint.ifBlank { paired?.deviceId.orEmpty() }
+        val directStart = direct
+        val pairedAtStart = paired
+        val seq = ++connectSeq
         startButton.isEnabled = false
         stopButton.isEnabled = true
         fileButton.isEnabled = false
@@ -757,6 +789,7 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
         }
         appendLog("开始：$host:$port  ${preset.label}  $modeLabel")
         var connectedName = "电视"
+        var senderRef: SenderEngine? = null
         val sender = SenderEngine(
             SenderEngine.Config(
                 host = host,
@@ -779,11 +812,16 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
                 auditDir = java.io.File(System.getProperty("user.home"), ".airmirror"),
             ),
             onStatus = { message ->
-                SwingUtilities.invokeLater { statusLabel.text = message }
-                appendLog(message)
+                if (seq == connectSeq) {
+                    SwingUtilities.invokeLater {
+                        if (seq == connectSeq && engine === senderRef) statusLabel.text = message
+                    }
+                    appendLog(message)
+                }
             },
             onStats = { stats ->
                 SwingUtilities.invokeLater {
+                    if (seq != connectSeq || engine !== senderRef) return@invokeLater
                     statsLabel.text = "帧=${stats.frames}  ${"%.1f".format(stats.fps)}fps  " +
                         "${stats.label()}  " +
                         "${"%.1f".format(stats.bytes / 1024.0 / 1024.0)}MB"
@@ -792,13 +830,15 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
             onAuthorized = { session ->
                 connectedName = session.deviceName
                 SwingUtilities.invokeLater {
-                    val existing = pairedDevices.firstOrNull {
-                        (pairId.isNotBlank() && it.deviceId == pairId) ||
-                            (it.host == session.host && it.port == session.port) ||
-                            deviceNamesMatch(it.name, session.deviceName)
+                    if (seq != connectSeq || engine !== senderRef) return@invokeLater
+                    val existing = if (pairIdSnapshot.isNotBlank()) {
+                        pairedDevices.firstOrNull { it.deviceId == pairIdSnapshot }
+                    } else {
+                        pairedDevices.firstOrNull { it.host == session.host && it.port == session.port }
+                            ?: pairedDevices.firstOrNull { deviceNamesMatch(it.name, session.deviceName) }
                     }
                     val device = PairedDeviceStore.Device(
-                        deviceId = pairId.ifBlank { existing?.deviceId.orEmpty() },
+                        deviceId = pairIdSnapshot.ifBlank { existing?.deviceId.orEmpty() },
                         name = session.deviceName,
                         host = session.host,
                         port = session.port,
@@ -826,37 +866,40 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
                 }
             },
             onFirstFrame = {
-                if (!onboardingStore.load().completed) {
+                if (seq == connectSeq && engine === senderRef && !onboardingStore.load().completed) {
                     onboardingStore.markCompleted(connectedName, host, port)
                     appendLog("首帧已送达，首次设置完成")
                 }
             },
+            onAuthRejected = {
+                SwingUtilities.invokeLater {
+                    if (seq != connectSeq || engine !== senderRef) return@invokeLater
+                    // 仅免码直连收到鉴权拒绝时降级该绑定设备；普通断线/超时不改信任状态。
+                    if (!directStart) return@invokeLater
+                    val targetId = pairedAtStart?.deviceId.orEmpty()
+                    val failed = pairedDevices.firstOrNull {
+                        it.trusted && (if (targetId.isNotBlank()) it.deviceId == targetId else it.host == host && it.port == port)
+                    } ?: return@invokeLater
+                    val demoted = failed.copy(trusted = false)
+                    pairedDevices = pairedStore.remember(demoted)
+                    rebuildPairedChoices(preferred = demoted)
+                }
+            },
             onStopped = { message ->
                 SwingUtilities.invokeLater {
-                    if (engine != null) {
-                        engine = null
-                        startButton.isEnabled = true
-                        stopButton.isEnabled = false
-                        fileButton.isEnabled = false
-                        fileButton.toolTipText = "文件：未连接"
-                        if (controlIndicator.isActive()) stopControlIndicator("error")
-                        // 免码直连被拒：把该设备降级回需输入投屏码，避免用户再点一次还是同样失败。
-                        val hostNow = hostField.text.trim()
-                        val portNow = portField.text.trim().toIntOrNull()
-                        val failed = pairedDevices.firstOrNull {
-                            it.host == hostNow && it.port == portNow && it.trusted
-                        }
-                        if (failed != null) {
-                            val demoted = failed.copy(trusted = false)
-                            pairedDevices = pairedStore.remember(demoted)
-                            rebuildPairedChoices(preferred = demoted)
-                        }
-                        statusLabel.text = message
-                        codeField.requestFocusInWindow()
-                    }
+                    if (seq != connectSeq || engine !== senderRef) return@invokeLater
+                    engine = null
+                    startButton.isEnabled = true
+                    stopButton.isEnabled = false
+                    fileButton.isEnabled = false
+                    fileButton.toolTipText = "文件：未连接"
+                    if (controlIndicator.isActive()) stopControlIndicator("error")
+                    statusLabel.text = message
+                    codeField.requestFocusInWindow()
                 }
             },
         )
+        senderRef = sender
         engine = sender
         // 其他设备申请接管当前投屏：必须由本机用户表态并回执，不能沉默到接收端 60 秒超时。
         sender.takeoverDecider = { from ->
@@ -900,6 +943,7 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
     }
 
     private fun stop() {
+        connectSeq++
         engine?.stop()
         engine = null
         startButton.isEnabled = true
@@ -930,21 +974,32 @@ class PcSenderFrame : JFrame("AirMirror PC 发送端") {
 
     /** T09230：真正退出——收尾多终端窗口、被控常驻条、投屏会话、发现线程与托盘图标后结束进程。 */
     private fun exitApplication() {
+        if (exiting) return
+        exiting = true
         workspaceFrame?.let { frame ->
             runCatching { frame.shutdown() }
             runCatching { frame.dispose() }
         }
         workspaceFrame = null
         controlIndicator.stop("app_close")
-        runCatching { usbController?.close() }
-        usbController = null
-        runCatching { usbReceiver?.close() }
-        usbReceiver = null
         stop()
-        discovery.close()
+        val usb = usbController
+        usbController = null
+        val receiver = usbReceiver
+        usbReceiver = null
+        val discoveryRef = discovery
         tray.hide()
         dispose()
-        System.exit(0)
+        // USB 收尾可能等待 adb 子进程结束，必须离开 EDT 执行；全部关闭后再退出进程。
+        Thread({
+            runCatching { usb?.close() }
+            runCatching { receiver?.close() }
+            runCatching { discoveryRef.close() }
+            System.exit(0)
+        }, "airmirror-exit").apply {
+            isDaemon = false
+            start()
+        }
     }
 
     /** T09212：打开多终端控制窗口，复用主窗口的发现结果与配对码输入。 */
@@ -1151,8 +1206,9 @@ object Main {
                 adbPath = adbPath,
             )
             usbController = controller
-            engine.onSessionOpened = { peer -> controller.onHostSessionOpened(peer) }
-            engine.onSessionClosed = { peer -> controller.onHostSessionClosed(peer) }
+            engine.acceptSession = { session -> controller.acceptsPeer(session.peerName) }
+            engine.onSessionOpened = { session -> controller.onHostSessionOpened(session.peerName) }
+            engine.onSessionClosed = { session -> controller.onHostSessionClosed(session.peerName) }
             controller.start()
             Runtime.getRuntime().addShutdownHook(Thread { runCatching { controller.close() } })
         }

@@ -191,6 +191,37 @@ object QualityTiers {
     }
 
     /**
+     * 把已生成的 [EncodeProfile] 约束到对端画质上限（宽/高/码率）内：
+     * - 分辨率按长边等比缩放并向下对齐到 16 的倍数（只缩不放，竖屏保持方向），
+     *   让 PC 下发的 640x360 档不再被 `tierWithin` 抬回 854x480；
+     * - [ceilingBitRateKbps] > 0 时夹住档位插值码率，让对端 `br=` 上限真正生效；
+     * - 上限为 0（老接收端未上报）时原样返回。
+     */
+    fun fitCeiling(
+        profile: EncodeProfile,
+        ceilingWidth: Int,
+        ceilingHeight: Int,
+        ceilingBitRateKbps: Int,
+    ): EncodeProfile {
+        if (!profile.tier.isUsable || profile.width <= 0 || profile.height <= 0) return profile
+        var result = profile
+        val ceilingLong = maxOf(ceilingWidth, ceilingHeight)
+        val profileLong = maxOf(profile.width, profile.height)
+        if (ceilingLong > 0 && profileLong > ceilingLong) {
+            val scale = ceilingLong.toDouble() / profileLong
+            val width = alignedOf(profile.width * scale)
+            val height = alignedOf(profile.height * scale)
+            if (width >= ENCODER_ALIGNMENT && height >= ENCODER_ALIGNMENT) {
+                result = result.copy(width = width, height = height)
+            }
+        }
+        if (ceilingBitRateKbps > 0 && ceilingBitRateKbps < result.bitRateKbps) {
+            result = result.copy(bitRateKbps = ceilingBitRateKbps)
+        }
+        return result
+    }
+
+    /**
      * 说明协商结果是被哪一方压下来的。三者取最低，命中谁就报谁；
      * 都没被压到 4K 以下时只报档位，不编造理由。
      */

@@ -431,6 +431,7 @@ class BatchCheckinResultTest {
             assertTrue(f.manager.reconnect("dev-2") is SessionConnectResult.Connected)
             f.authorize("dev-2")
             val dev1InputsBeforeRetry = f.inputPackets("dev-1").size
+            assertEquals("首轮 dev-1 两步签到应恰好收到 4 条输入包（2 次点击）", 4, dev1InputsBeforeRetry)
             // 点击重试：只重跑失败终端 dev-2，保留已完成 dev-1，不重发其步骤
             SwingUtilities.invokeAndWait { firstResult.get().retryButton.doClick() }
             assertEquals(listOf("dev-2"), view.lastBatchRetryTargets)

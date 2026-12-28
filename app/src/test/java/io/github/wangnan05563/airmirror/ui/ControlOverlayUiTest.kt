@@ -313,6 +313,72 @@ class ControlOverlayUiTest {
     }
 
     @Test
+    fun `tiny jitter inside touch slop keeps mouse bar long press drag alive`() {
+        val overlay = layout(ControlUiState(ControlUiPhase.ACTIVE))
+        val downs = mutableListOf<ControlGestureRecognizer.Button>()
+        val ups = mutableListOf<ControlGestureRecognizer.Button>()
+        val wheels = mutableListOf<Int>()
+        overlay.onMouseButtonDown = { downs += it }
+        overlay.onMouseButtonUp = { button, _ -> ups += button }
+        overlay.onMouseWheel = { wheels += it }
+
+        val mouseBar = overlay.mouseBarView
+        val startLeft = mouseBar.left
+        val button = mouseBar.leftButton
+        val touchX = mouseBar.left + (button.left + button.right) / 2f
+        val touchY = mouseBar.top + (button.top + button.bottom) / 2f
+        val downTime = SystemClock.uptimeMillis()
+
+        overlay.dispatchTouchEvent(MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, touchX, touchY, 0))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(60))
+        // 长按计时期间手指轻微抖动 1px（真实触屏常见），不能取消拖拽计时器，也不能提前发按键。
+        overlay.dispatchTouchEvent(MotionEvent.obtain(downTime, downTime + 60, MotionEvent.ACTION_MOVE, touchX + 1f, touchY, 0))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(320))
+
+        overlay.dispatchTouchEvent(
+            MotionEvent.obtain(downTime, downTime + 400, MotionEvent.ACTION_MOVE, touchX - Theme.dp(context, 24), touchY, 0),
+        )
+        overlay.dispatchTouchEvent(
+            MotionEvent.obtain(downTime, downTime + 420, MotionEvent.ACTION_UP, touchX - Theme.dp(context, 24), touchY, 0),
+        )
+        measure(overlay, context)
+
+        assertTrue("slop 内抖动后长按仍应进入拖拽并移动鼠标条", mouseBar.left < startLeft)
+        assertTrue("长按拖拽期间不得误发鼠标按键事件", downs.isEmpty())
+        assertTrue("长按拖拽期间不得误发鼠标抬起事件", ups.isEmpty())
+        assertTrue("长按拖拽期间不得误发滚轮事件", wheels.isEmpty())
+    }
+
+    @Test
+    fun `tiny jitter inside touch slop keeps wheel long press drag alive`() {
+        val overlay = layout(ControlUiState(ControlUiPhase.ACTIVE))
+        val wheels = mutableListOf<Int>()
+        overlay.onMouseWheel = { wheels += it }
+
+        val mouseBar = overlay.mouseBarView
+        val startLeft = mouseBar.left
+        val wheel = mouseBar.wheelButtonView
+        val touchX = mouseBar.left + (wheel.left + wheel.right) / 2f
+        val touchY = mouseBar.top + (wheel.top + wheel.bottom) / 2f
+        val downTime = SystemClock.uptimeMillis()
+
+        overlay.dispatchTouchEvent(MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, touchX, touchY, 0))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(60))
+        overlay.dispatchTouchEvent(MotionEvent.obtain(downTime, downTime + 60, MotionEvent.ACTION_MOVE, touchX, touchY + 1f, 0))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(320))
+        overlay.dispatchTouchEvent(
+            MotionEvent.obtain(downTime, downTime + 400, MotionEvent.ACTION_MOVE, touchX - Theme.dp(context, 24), touchY, 0),
+        )
+        overlay.dispatchTouchEvent(
+            MotionEvent.obtain(downTime, downTime + 420, MotionEvent.ACTION_UP, touchX - Theme.dp(context, 24), touchY, 0),
+        )
+        measure(overlay, context)
+
+        assertTrue("滚轮长按后抖动仍应可拖动鼠标条", mouseBar.left < startLeft)
+        assertTrue("长按拖拽期间不得误发滚轮事件", wheels.isEmpty())
+    }
+
+    @Test
     fun `pip suppression hides overlay and restores on exit`() {
         val overlay = layout(ControlUiState(ControlUiPhase.ACTIVE))
         overlay.setPipSuppressed(true)
@@ -321,6 +387,28 @@ class ControlOverlayUiTest {
         measure(overlay, context)
         assertEquals(View.VISIBLE, overlay.visibility)
         assertEquals(View.VISIBLE, overlay.shortcutAction.visibility)
+    }
+
+    @Test
+    fun `pip suppression preserves dragged logo offsets and does not replay gesture hint`() {
+        val overlay = layout(ControlUiState(ControlUiPhase.ACTIVE))
+        val logo = overlay.shortcutAction
+        val logoX = (logo.left + logo.right) / 2f
+        val logoY = (logo.top + logo.bottom) / 2f
+        drag(overlay, logoX, logoY, logoX - Theme.dp(context, 80), logoY + Theme.dp(context, 40))
+        measure(overlay, context)
+        val draggedX = logo.translationX
+        val draggedY = logo.translationY
+        assertTrue("应先产生非零拖拽偏移", draggedX != 0f || draggedY != 0f)
+
+        overlay.setPipSuppressed(true)
+        overlay.render(ControlUiState(ControlUiPhase.ACTIVE, "小窗中"))
+        overlay.setPipSuppressed(false)
+        measure(overlay, context)
+
+        assertEquals("画中画期间不得重置 Logo 拖拽偏移", draggedX, logo.translationX, 0.5f)
+        assertEquals("画中画期间不得重置 Logo 拖拽偏移", draggedY, logo.translationY, 0.5f)
+        assertEquals("退出画中画不应重复弹手势提示", View.GONE, overlay.hintCardView.visibility)
     }
 
     @Test

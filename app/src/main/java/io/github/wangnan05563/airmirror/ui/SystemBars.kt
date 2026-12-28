@@ -28,18 +28,25 @@ object SystemBars {
      * 键盘弹起时根布局内容区收缩到键盘上方，底部输入框不再被遮挡（Android 15 强制
      * edge-to-edge 后系统不会自动压缩窗口，需要页面自己消费 IME inset）。
      */
-    fun inset(view: View, ime: Boolean = false, avoidBars: () -> Boolean = { true }) {
+    fun inset(
+        view: View,
+        ime: Boolean = false,
+        onImeVisibilityChanged: ((Boolean) -> Unit)? = null,
+        avoidBars: () -> Boolean = { true },
+    ) {
         val base = SystemBarInsetsPolicy.Padding(
             left = view.paddingLeft,
             top = view.paddingTop,
             right = view.paddingRight,
             bottom = view.paddingBottom,
         )
+        var lastImeVisible: Boolean? = null
         ViewCompat.setOnApplyWindowInsetsListener(view) { v, insets ->
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
             )
             val imeBottom = if (ime) insets.getInsets(WindowInsetsCompat.Type.ime()).bottom else 0
+            val imeVisible = ime && insets.isVisible(WindowInsetsCompat.Type.ime())
             val bottom = maxOf(bars.bottom, imeBottom)
             val target = SystemBarInsetsPolicy.resolve(
                 base = base,
@@ -50,6 +57,10 @@ object SystemBars {
                 v.paddingRight != target.right || v.paddingBottom != target.bottom
             ) {
                 v.setPadding(target.left, target.top, target.right, target.bottom)
+            }
+            if (lastImeVisible != imeVisible) {
+                lastImeVisible = imeVisible
+                onImeVisibilityChanged?.invoke(imeVisible)
             }
             // 不消费 insets：子视图（如全屏设置面板）仍可各自决定是否继续让位。
             insets

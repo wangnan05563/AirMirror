@@ -321,6 +321,30 @@ class TerminalPoolModel(
         return ok
     }
 
+    /**
+     * 握手完成后同步该终端的安全属性（例如明文会话 -> [TerminalSecurity.restricted]）。
+     * 若新属性受限而终端仍处于 ACTIVE，立刻回落 READ_ONLY 并移出同步组（AC-13 / AC-26）。
+     * 属性未变化时返回 false 且不发布事件。
+     */
+    fun updateSecurity(deviceId: String, security: TerminalSecurity): Boolean {
+        val events = ArrayList<TerminalPoolEvent>()
+        val changed = synchronized(lock) {
+            val current = entries[deviceId] ?: return@synchronized false
+            if (current.security == security) return@synchronized false
+            entries[deviceId] = current.copy(security = security)
+            events += TerminalPoolEvent.Updated(entries.getValue(deviceId), "security")
+            true
+        }
+        if (changed) {
+            publish(events)
+            val entry = get(deviceId)
+            if (security.restricted && entry?.sessionState == TerminalSessionState.ACTIVE) {
+                transition(deviceId, TerminalSessionState.READ_ONLY, security.denialReason() ?: "会话安全属性变更")
+            }
+        }
+        return changed
+    }
+
     fun setBatchState(deviceId: String, state: BatchTaskState): Boolean {
         val events = ArrayList<TerminalPoolEvent>()
         val ok = synchronized(lock) {

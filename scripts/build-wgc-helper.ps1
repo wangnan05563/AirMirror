@@ -26,6 +26,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'sha256-util.ps1')
 
 function Stop-WithError([string]$message, [string]$hint = '') {
     Write-Host "[FAIL] $message" -ForegroundColor Red
@@ -144,7 +145,7 @@ if (-not (Test-Path $exe)) {
     Stop-WithError "构建结束但未找到产物：$exe"
 }
 
-$hash = (Get-FileHash $exe -Algorithm SHA256).Hash
+$hash = (Get-Sha256Hex $exe).ToUpperInvariant()
 $sizeMb = [math]::Round((Get-Item $exe).Length / 1MB, 2)
 Write-Host "[ OK ] $exe" -ForegroundColor Green
 Write-Host "       $sizeMb MB  SHA256 $hash"

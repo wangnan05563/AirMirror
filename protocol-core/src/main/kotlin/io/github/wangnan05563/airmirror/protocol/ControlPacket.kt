@@ -244,7 +244,8 @@ object ControlPacketCodec {
             fillInputPayload(fields, eventKind)
             pid?.let { fields["pid"] = it.toString() }
             if (btn.isNotEmpty()) fields["btn"] = btn
-            if (eventKind != InputKind.SCROLL && eventKind != InputKind.ZOOM) dy?.let { fields["dy"] = it.toString() }
+            // SCROLL/ZOOM 的 dy 已由 fillInputPayload 校验并写入；其余类型允许携带同键，这里重复写同值无副作用。
+            dy?.let { fields["dy"] = it.toString() }
             t?.let { fields["t"] = it.toString() }
         }
 

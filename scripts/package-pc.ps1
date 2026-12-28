@@ -21,6 +21,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'sha256-util.ps1')
 # 打包用 .NET 的 ZipFile.CreateFromDirectory，不用 Compress-Archive：后者在 PS 5.1 下
 # 无视 $ProgressPreference，单次刷 5 万字符进度条把汇总信息冲掉，且明显更慢。
 $root = Split-Path -Parent $PSScriptRoot
@@ -275,11 +276,11 @@ if ($SkipInstaller) {
         Fail "NSIS 编译失败（exit=$LASTEXITCODE）：$exePath"
     }
     $installerItem = Get-Item -LiteralPath $exePath
-    $installerHash = (Get-FileHash -LiteralPath $exePath -Algorithm SHA256).Hash.ToLowerInvariant()
+    $installerHash = Get-Sha256Hex $exePath
 }
 
 $item = Get-Item -LiteralPath $zipPath
-$hash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+$hash = Get-Sha256Hex $zipPath
 Write-Host ''
 Write-Host "PC package: $($item.FullName)" -ForegroundColor Green
 Write-Host ("  {0:N0} B  SHA-256 {1}" -f $item.Length, $hash) -ForegroundColor Cyan

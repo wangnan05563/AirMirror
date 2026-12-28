@@ -160,8 +160,8 @@ class PairedDeviceStore(private val file: Path = defaultPath()) {
             val host = parts[2].trim()
             val port = parts[3].toIntOrNull()?.takeIf { it in 1..65_535 } ?: return@mapNotNull null
             val used = parts[4].toLongOrNull() ?: return@mapNotNull null
-            // v1 五列（无 trusted 列）升级视为已配对；v2 第六列为 1/0
-            val trusted = if (parts.size >= 6) parts[5].trim() != "0" else true
+            // v1 五列（无 trusted 列）升级视为已配对；v2 第六列仅显式 1 才是可信，损坏值按不可信处理
+            val trusted = if (parts.size >= 6) parts[5].trim() == "1" else true
             if (host.isBlank()) null else Device(id, name, host, port, used, trusted)
         }
         .sortedByDescending { it.lastUsedAt }

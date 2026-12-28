@@ -31,6 +31,8 @@ class SenderEngine(
     private val onFirstFrame: () -> Unit = {},
     /** 发送循环因不可重试的鉴权拒绝自行退出时回调（GUI 用来恢复按钮），参数为原因文案。 */
     private val onStopped: (String) -> Unit = {},
+    /** 仅鉴权被拒时先于 [onStopped] 回调，GUI 仅据此降级免码直连记录，普通断线不降级。 */
+    private val onAuthRejected: (String) -> Unit = {},
 ) {
     data class Session(val deviceName: String, val host: String, val port: Int)
     data class Config(
@@ -448,6 +450,7 @@ class SenderEngine(
                 // 免码直连被拒（接收端未信任/已撤销/旧版本不认）：停止循环，让 GUI 提示用户改用投屏码。
                 val message = "免码直连被拒：${e.reason}，请重新输入投屏码或扫码"
                 onStatus(message)
+                onAuthRejected(message)
                 running.set(false)
                 onStopped(message)
                 break
@@ -1176,14 +1179,16 @@ class SenderEngine(
                 if (packet.action == ControlPacketCodec.InputAction.MOVE ||
                     packet.action == ControlPacketCodec.InputAction.DOWN
                 ) {
-                    controlInjector.mouseWheel(direction, requestId, packet.dy ?: 0)
+                    val dy = packet.dy ?: 0
+                    if (dy != 0) controlInjector.mouseWheel(direction, requestId, dy)
                 }
             }
             ControlPacketCodec.InputKind.ZOOM -> {
                 if (packet.action == ControlPacketCodec.InputAction.MOVE ||
                     packet.action == ControlPacketCodec.InputAction.DOWN
                 ) {
-                    controlInjector.mouseZoom(direction, requestId, packet.dy ?: 0)
+                    val dy = packet.dy ?: 0
+                    if (dy != 0) controlInjector.mouseZoom(direction, requestId, dy)
                 }
             }
             ControlPacketCodec.InputKind.KEY -> {

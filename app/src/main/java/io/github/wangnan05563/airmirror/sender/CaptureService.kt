@@ -1151,7 +1151,7 @@ class CaptureService : Service() {
             val frame = conn.receive() ?: break
             Log.i(TAG, "peer frame ${frame.type}")
             when (frame.type) {
-                Protocol.Type.CONTROL -> handlePeerControl(frame)
+                Protocol.Type.CONTROL -> handlePeerControl(conn, frame)
                 Protocol.Type.BYE -> {
                     handlePeerBye()
                     break
@@ -1162,30 +1162,21 @@ class CaptureService : Service() {
     }
 
     /** 对端 CONTROL：接管请求、要求补关键帧、画质上限（没有 op 的 CONTROL 仍是本机上限，PRD 8.4）。 */
-    private fun handlePeerControl(frame: Protocol.Frame) {
+    private fun handlePeerControl(conn: StreamConnection, frame: Protocol.Frame) {
         if (p2a) {
             val control = runCatching { ControlPacketCodec.decode(frame.payload) }
                 .onFailure { Log.w(TAG, "p2a decode failed: ${it.javaClass.simpleName} ${Redactor.throwable(it)}") }
                 .getOrNull()
             if (control != null && control.direction == ControlPacketCodec.Direction.P2A) {
-                val secure = connection?.secure == true
+                // T06603：明文门禁与拒绝回执都以「收到该帧的那条连接」为准。
+                // 不能用可变的 connection 字段：resumeAfterGone 会把它换成新连接，而旧 peerReader
+                // 可能仍在处理旧连接缓冲里的残留帧，否则旧明文帧会借新连接的 secure 放行/回执发错连接。
+                val secure = conn.secure
                 val error = P2AControlInbox.receive(frame.payload, secure)
                 Log.i(TAG, "p2a control op=${control.op} secure=$secure error=${error.ifEmpty { "none" }}")
-                if (error.isNotEmpty() && control.op == ControlPacketCodec.OP_REQUEST) {
-                    // 无障碍未连接/被撤销时必须立刻回拒绝，不能让 PC 等 35 秒超时
-                    val payload = runCatching {
-                        ControlPacketCodec.Packet(
-                            op = ControlPacketCodec.OP_RESULT,
-                            direction = ControlPacketCodec.Direction.P2A,
-                            requestId = control.requestId,
-                            nonce = control.nonce,
-                            allow = false,
-                            reason = error,
-                        ).encode()
-                    }.getOrNull()
-                    if (payload != null) {
-                        runCatching { connection?.send(Protocol.Frame(Protocol.Type.CONTROL, payload = payload)) }
-                    }
+                // 无障碍未连接/被撤销/明文会话时必须立刻回拒绝，不能让 PC 等 35 秒超时
+                P2AControlInbox.rejectResultPayload(control, error)?.let { payload ->
+                    sendOrGone(conn, Protocol.Frame(Protocol.Type.CONTROL, payload = payload))
                 }
                 return
             }
@@ -1309,9 +1300,13 @@ class CaptureService : Service() {
 
     private fun currentProfile(): EncodeProfile {
         val tier = currentTier()
+        val ceiling = peerCeiling
         val profile = QualityTiers.profile(tier, sourceWidth, sourceHeight)
-        val fps = QualityTiers.effectiveFps(tier, peerCeiling.fps)
-        val capped = if (fps == profile.fps) profile else profile.copy(fps = fps)
+        val fps = QualityTiers.effectiveFps(tier, ceiling.fps)
+        // 对端 ceiling 的宽高/码率上限也要落到编码参数上：低档（640x360@10）不再被 tierWithin 抬回 854x480，
+        // 对端 br= 上限也会夹住档位插值码率。
+        val fitted = QualityTiers.fitCeiling(profile, ceiling.width, ceiling.height, ceiling.bitRateKbps)
+        val capped = if (fps == fitted.fps) fitted else fitted.copy(fps = fps)
         Log.i(TAG, "encode ${capped.width}x${capped.height}@${capped.fps} tier=${capped.tier.label} br=${capped.bitRateKbps}kbps codec=${videoCodec.wire}")
         return capped
     }

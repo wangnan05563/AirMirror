@@ -61,10 +61,32 @@ object P2AControlInbox {
     /**
      * 所有 P2A CONTROL 的生产入口都先经过明文门禁（FR-08 / AC-26）：
      * 非安全会话在进入 controller/router 前直接拒绝，确保无法创建授权或调用注入层。
+     *
+     * [secure] 无默认值：门禁必须 fail-closed，由每个调用点按所处理连接/会话的真实安全属性显式传入
+     * （避免新增调用点漏传时静默放行明文请求）。
      */
-    fun receive(payload: ByteArray, secure: Boolean = true): String =
+    fun receive(payload: ByteArray, secure: Boolean): String =
         if (!secure) ControlErrorCode.INSECURE_SESSION.wire
         else controller?.invoke(payload) ?: ControlErrorCode.ACCESSIBILITY_REVOKED.wire
+
+    /**
+     * 统一构造门禁拒绝时的 `control_result(allow=false, reason=error)` 回包载荷：
+     * 仅当 [error] 非空且 [control] 是 `control_request` 时返回非空（其余 op 没有等待回执的一方）。
+     * CaptureService 与 ReceiverSession 两条生产路径共用，避免明文请求方白等 35s 超时。
+     */
+    fun rejectResultPayload(control: ControlPacketCodec.Packet, error: String): ByteArray? {
+        if (error.isEmpty() || control.op != ControlPacketCodec.OP_REQUEST) return null
+        return runCatching {
+            ControlPacketCodec.Packet(
+                op = ControlPacketCodec.OP_RESULT,
+                direction = ControlPacketCodec.Direction.P2A,
+                requestId = control.requestId,
+                nonce = control.nonce,
+                allow = false,
+                reason = error,
+            ).encode()
+        }.getOrNull()
+    }
 
     fun send(payload: ByteArray) {
         sender?.invoke(payload)

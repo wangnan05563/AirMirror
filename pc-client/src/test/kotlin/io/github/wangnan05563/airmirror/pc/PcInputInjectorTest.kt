@@ -39,6 +39,8 @@ class PcInputInjectorTest {
             calls += "zoom:$notches"
         }
 
+        override fun supportsZoom(): Boolean = true
+
         override fun typeText(text: String, allowClipboardFallback: Boolean): String {
             calls += "typeText:${text.length}"
             return if (failText) ControlErrorCode.INJECTION_FAILED.wire else ""
@@ -116,6 +118,40 @@ class PcInputInjectorTest {
         assertEquals(PcInputInjector.Result.BAD_EVENT, injector.mouseZoom(ControlPacketCodec.Direction.A2P, request, 11))
         assertEquals(PcInputInjector.Result.NOT_AUTHORIZED, injector.mouseZoom(ControlPacketCodec.Direction.P2A, request, 1))
         assertEquals(listOf("zoom:-3"), backend.calls)
+    }
+
+    @Test
+    fun zoomZeroNotchesFromDownFrameDoesNotInjectCtrlOrWheel() {
+        val (machine, request, backend) = granted()
+        assertTrue(machine.activate(request).ok)
+        val injector = PcInputInjector(machine, backend)
+
+        // 协议的 DOWN/UP 帧补 dy=0，不能因此注入 Ctrl 按下/抬起。
+        assertEquals(PcInputInjector.Result.OK, injector.mouseZoom(ControlPacketCodec.Direction.A2P, request, 0))
+        assertTrue(backend.calls.isEmpty())
+    }
+
+    @Test
+    fun zoomOnBackendWithoutZoomSupportFailsExplicitlyInsteadOfScrolling() {
+        val (machine, request, _) = granted()
+        assertTrue(machine.activate(request).ok)
+        val wheelCalls = mutableListOf<Int>()
+        val backend = object : PcInputInjector.Backend {
+            override fun move(x: Int, y: Int) = Unit
+            override fun press(button: PcInputInjector.Button) = Unit
+            override fun release(button: PcInputInjector.Button) = Unit
+            override fun wheel(notches: Int) {
+                wheelCalls += notches
+            }
+            override fun typeText(text: String, allowClipboardFallback: Boolean): String = ""
+            override fun setClipboard(text: String): String = ""
+        }
+        val injector = PcInputInjector(machine, backend)
+        assertEquals(
+            PcInputInjector.Result.INJECTION_FAILED,
+            injector.mouseZoom(ControlPacketCodec.Direction.A2P, request, 2),
+        )
+        assertTrue("不支持缩放的后端不能退化成滚动", wheelCalls.isEmpty())
     }
 
     @Test

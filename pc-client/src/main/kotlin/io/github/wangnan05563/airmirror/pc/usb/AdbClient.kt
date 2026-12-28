@@ -204,15 +204,18 @@ class AdbUsbMonitor(
 
     fun start() {
         if (!running.compareAndSet(false, true)) return
-        thread = Thread({
-            while (running.get()) {
+        val worker = Thread({
+            // 用当前线程身份识别旧轮询线程：close 后立刻 start 时，旧线程即使还在一次 adb 调用里返回也必须退出。
+            while (running.get() && thread === Thread.currentThread()) {
                 pollOnce()
                 runCatching { Thread.sleep(intervalMs) }
             }
         }, "airmirror-usb-adb-monitor").apply {
             isDaemon = true
-            start()
         }
+        thread = worker
+        if (!running.get()) return
+        worker.start()
     }
 
     fun pollOnce(now: Long = System.currentTimeMillis()) {
@@ -223,7 +226,8 @@ class AdbUsbMonitor(
 
     override fun close() {
         running.set(false)
-        thread?.interrupt()
+        val worker = thread
         thread = null
+        worker?.interrupt()
     }
 }

@@ -35,6 +35,8 @@ class MainActivity : Activity() {
     private var recentTargets: List<RecentTargets.Target> = emptyList()
     private var recentBrowser: ServiceBrowser? = null
     private var recentScanner: ProbeScanner? = null
+    /** 每次在线探测的代号；旧探测延迟到达的回调必须丢弃，避免把新一轮状态改错。 */
+    private var recentCheckGeneration = 0
     private val mainHandler = Handler(Looper.getMainLooper())
     private val recentSettle = Runnable { settleRecentStatuses() }
 
@@ -325,12 +327,12 @@ class MainActivity : Activity() {
         }
     }
 
-    internal fun onRecentDeviceFound(fingerprint: String) {
-        if (recentStatus.onSeen(fingerprint)) renderRecentStatuses()
+    internal fun onRecentDeviceFound(fingerprint: String, source: String = "default") {
+        if (recentStatus.onSeen(fingerprint, source)) renderRecentStatuses()
     }
 
-    internal fun onRecentDeviceLost(fingerprint: String) {
-        if (recentStatus.onLost(fingerprint)) renderRecentStatuses()
+    internal fun onRecentDeviceLost(fingerprint: String, source: String = "default") {
+        if (recentStatus.onLost(fingerprint, source)) renderRecentStatuses()
     }
 
     internal fun settleRecentStatuses() {
@@ -359,6 +361,8 @@ class MainActivity : Activity() {
     private fun startRecentOnlineCheck() {
         if (recentTargets.isEmpty()) return
         stopRecentOnlineCheck()
+        val generation = ++recentCheckGeneration
+        val current = { !isFinishing && !isDestroyed && generation == recentCheckGeneration }
         recentStatus.reset(recentTargets.map { it.fingerprint })
         renderRecentStatuses()
         val probeCache = RecentTargets(ttlMillis = Long.MAX_VALUE)
@@ -370,12 +374,12 @@ class MainActivity : Activity() {
             this,
             onFound = { service ->
                 runOnUiThread {
-                    if (!isFinishing && !isDestroyed) onRecentDeviceFound(service.fingerprint)
+                    if (current()) onRecentDeviceFound(service.fingerprint, "nsd")
                 }
             },
             onLost = { fingerprint ->
                 runOnUiThread {
-                    if (!isFinishing && !isDestroyed) onRecentDeviceLost(fingerprint)
+                    if (current()) onRecentDeviceLost(fingerprint, "nsd")
                 }
             },
         )
@@ -390,13 +394,13 @@ class MainActivity : Activity() {
                     protocols: List<String>,
                 ) {
                     runOnUiThread {
-                        if (!isFinishing && !isDestroyed) onRecentDeviceFound(fingerprint)
+                        if (current()) onRecentDeviceFound(fingerprint, "udp")
                     }
                 }
 
                 override fun onLost(fingerprint: String) {
                     runOnUiThread {
-                        if (!isFinishing && !isDestroyed) onRecentDeviceLost(fingerprint)
+                        if (current()) onRecentDeviceLost(fingerprint, "udp")
                     }
                 }
 
@@ -417,6 +421,7 @@ class MainActivity : Activity() {
     }
 
     private fun stopRecentOnlineCheck() {
+        recentCheckGeneration++
         mainHandler.removeCallbacks(recentSettle)
         recentBrowser?.stop()
         recentBrowser = null
@@ -424,13 +429,17 @@ class MainActivity : Activity() {
         recentScanner = null
     }
 
+    private val dayFormat = SimpleDateFormat("yyyyMMdd", Locale.getDefault())
+    private val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
+    private val dateTimeFormat = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
+
     private fun historyTimeText(at: Long): String {
         if (at <= 0L) return "最近"
         val now = System.currentTimeMillis()
-        val day = SimpleDateFormat("yyyyMMdd", Locale.getDefault())
-        val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(at))
-        return if (day.format(Date(now)) == day.format(Date(at))) "今天 $time"
-        else SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(at))
+        // 时钟回拨或异常未来时间按“现在”显示，避免出现“明天/跨年”之类的伪文案。
+        val safeAt = at.coerceAtMost(now)
+        return if (dayFormat.format(Date(now)) == dayFormat.format(Date(safeAt))) "今天 ${timeFormat.format(Date(safeAt))}"
+        else dateTimeFormat.format(Date(safeAt))
     }
 
     private companion object {

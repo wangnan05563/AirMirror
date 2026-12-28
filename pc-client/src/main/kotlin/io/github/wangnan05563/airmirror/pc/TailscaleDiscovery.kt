@@ -4,6 +4,7 @@ import java.io.File
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Tailscale 跨网发现：读取 `tailscale status` 中在线 Android 节点的 Tailscale IP，
@@ -29,35 +30,72 @@ class TailscaleDiscovery(
         val lastSeenAt: Long,
     )
 
-    /** 扫描一次；同步阻塞（每个候选最多 [PROBE_TIMEOUT_MS]）。 */
-    fun scan(): List<Device> {
-        val text = statusTextProvider?.invoke() ?: runStatus() ?: return emptyList()
-        val candidates = parseAndroidPeers(text)
-        if (candidates.isEmpty()) return emptyList()
-        val seen = now()
-        return candidates.mapNotNull { peer ->
-            if (probe(peer.ip, port, PROBE_TIMEOUT_MS)) {
-                Device(hostname = peer.hostname, host = peer.ip, port = port, lastSeenAt = seen)
-            } else {
-                null
-            }
-        }
+    /** 扫描结果区分「真正没有在线设备」与「tailscale 命令不可用/执行失败」，后者不得清理已有设备。 */
+    sealed interface ScanResult {
+        data class Success(val devices: List<Device>) : ScanResult
+        data class Failure(val reason: String) : ScanResult
     }
 
-    private fun runStatus(): String? {
-        val exe = executable ?: return null
+    /** 扫描一次；同步阻塞（每个候选最多 [PROBE_TIMEOUT_MS]）。兼容只需要设备列表的调用方。 */
+    fun scan(): List<Device> = (scanResult() as? ScanResult.Success)?.devices ?: emptyList()
+
+    /** 带失败语义的扫描：命令缺失、超时、退出码非 0 或输出不可读时返回 [ScanResult.Failure]。 */
+    fun scanResult(): ScanResult {
+        val text = statusTextProvider?.let { provider ->
+            provider() ?: return ScanResult.Failure("no_status")
+        } ?: when (val status = runStatus()) {
+            is StatusOutput.Failure -> return ScanResult.Failure(status.reason)
+            is StatusOutput.Success -> status.text
+        }
+        val candidates = parseAndroidPeers(text)
+        if (candidates.isEmpty()) return ScanResult.Success(emptyList())
+        val seen = now()
+        return ScanResult.Success(
+            candidates.mapNotNull { peer ->
+                if (probe(peer.ip, port, PROBE_TIMEOUT_MS)) {
+                    Device(hostname = peer.hostname, host = peer.ip, port = port, lastSeenAt = seen)
+                } else {
+                    null
+                }
+            },
+        )
+    }
+
+    private sealed interface StatusOutput {
+        data class Success(val text: String) : StatusOutput
+        data class Failure(val reason: String) : StatusOutput
+    }
+
+    private fun runStatus(): StatusOutput {
+        val exe = executable ?: return StatusOutput.Failure("tailscale_not_found")
         return runCatching {
             val process = ProcessBuilder(exe, "status")
                 .redirectErrorStream(true)
                 .start()
+            // 先并发抽干输出管道再等待退出，避免子进程输出较多时写满管道互相等待。
+            val output = AtomicReference("")
+            val reader = Thread({
+                runCatching {
+                    process.inputStream.use { input ->
+                        output.set(String(input.readBytes(), Charsets.UTF_8))
+                    }
+                }
+            }, "airmirror-tailscale-status-read").apply {
+                isDaemon = true
+                start()
+            }
             if (!process.waitFor(STATUS_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
                 process.destroyForcibly()
-                return null
+                reader.join(300)
+                return StatusOutput.Failure("timeout")
             }
-            process.inputStream.use { input ->
-                String(input.readBytes(), Charsets.UTF_8)
-            }
-        }.getOrNull()
+            reader.join(STATUS_TIMEOUT_MS)
+            val exit = process.exitValue()
+            if (exit != 0) return StatusOutput.Failure("exit_$exit")
+            val text = output.get()
+            if (text.isBlank()) return StatusOutput.Failure("empty_status")
+            StatusOutput.Success(text)
+        }.getOrElse { StatusOutput.Failure(it.javaClass.simpleName) }
     }
 
     companion object {

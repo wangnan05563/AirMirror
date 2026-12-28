@@ -82,19 +82,39 @@ class AmrcTerminalTransportTest {
             try {
                 assertTrue(clientControlLatch.await(3, TimeUnit.SECONDS))
                 assertEquals("server-control", String(clientControlSeen.first()))
+                assertTrue("encrypted loopback session must report secure", transport.secure)
+                assertTrue(
+                    "peerCapabilities should reflect peer declaration",
+                    transport.peerCapabilities and Handshake.Capability.CONTROL_P2A != 0 &&
+                        transport.peerCapabilities and Handshake.Capability.VIDEO_H264 != 0,
+                )
 
                 assertTrue(transport.send("client-control".toByteArray()))
+                transport.applyQuality(StreamQuality(854, 480, 15))
+                // 同一档位重复应用必须幂等：不再重复广播 ceiling
                 transport.applyQuality(StreamQuality(854, 480, 15))
 
                 val deadline = System.currentTimeMillis() + 3_000
                 while (serverControlSeen.size < 2 && System.currentTimeMillis() < deadline) {
                     Thread.sleep(20)
                 }
+                Thread.sleep(150)
                 val payloads = serverControlSeen.map { String(it) }
                 assertTrue("server should receive client control, got=$payloads", payloads.contains("client-control"))
-                val ceiling = payloads.firstOrNull { it.startsWith("w=") }
-                assertNotNull("server should receive quality ceiling, got=$payloads", ceiling)
-                assertTrue(ceiling!!, ceiling.contains("w=854") && ceiling.contains("fps=15") && ceiling.contains("br=1800"))
+                val ceilings = payloads.filter { it.startsWith("w=") }
+                assertEquals("duplicate applyQuality must not re-send ceiling, got=$ceilings", 1, ceilings.size)
+                val ceiling = ceilings.first()
+                assertTrue(ceiling, ceiling.contains("w=854") && ceiling.contains("fps=15") && ceiling.contains("br=1800"))
+
+                // 暂停解码（隐藏终端）时仍下发最低档上限，让发送端降分辨率/帧率而不是继续满速推流
+                transport.applyQuality(StreamQuality(0, 0, 0, decodeEnabled = false))
+                val hiddenDeadline = System.currentTimeMillis() + 3_000
+                while (serverControlSeen.count { String(it).startsWith("w=") } < 2 && System.currentTimeMillis() < hiddenDeadline) {
+                    Thread.sleep(20)
+                }
+                val hidden = serverControlSeen.map { String(it) }.firstOrNull { it.contains("fps=5") }
+                assertNotNull("hidden terminal should send lowest ceiling, got=${serverControlSeen.map { String(it) }}", hidden)
+                assertTrue(hidden!!, hidden.contains("w=640") && hidden.contains("h=360") && hidden.contains("br=1000"))
             } finally {
                 transport.close()
                 server.join(2_000)

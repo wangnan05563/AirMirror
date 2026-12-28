@@ -35,9 +35,12 @@ class PcReceiverConnection(private val socket: Socket) : Closeable {
     class Session(
         val peerName: String,
         val deviceId: String,
+        /** 双方协商交集（supportedCapabilities and hello.capabilities）。 */
         val capabilities: Int,
         val protocolVersion: Int,
         val anchored: Boolean,
+        /** 对端（客户端）在 HELLO 中声明的原始能力位，用于判断对端真实能力而不是交集。 */
+        val peerCapabilities: Int = 0,
     )
 
     /**
@@ -88,6 +91,8 @@ class PcReceiverConnection(private val socket: Socket) : Closeable {
             } else {
                 null
             },
+            // 与 Android StreamConnection.acceptAsServer 同口径：携带服务端完整能力位（不与 HELLO 求交）。
+            supportedCapabilities,
         )
         send(Protocol.Frame(Protocol.Type.HELLO_ACK, payload = ack.encode()))
         if (peerKeyShare != null && ack.keyShare != null) {
@@ -120,7 +125,7 @@ class PcReceiverConnection(private val socket: Socket) : Closeable {
         }
         send(Protocol.Frame(Protocol.Type.AUTH_RESULT, payload = Auth.result(true, "")))
         socket.soTimeout = 0
-        return Session(hello.deviceName, auth.deviceId, ack.capabilities, ack.chosenVersion, secure)
+        return Session(hello.deviceName, auth.deviceId, ack.capabilities, ack.chosenVersion, secure, hello.capabilities)
     }
 
     /** AUTH 之前可能先来 PING（Android 端 keepalive 已启动），忽略它继续等；其余帧按协议错误处理。 */

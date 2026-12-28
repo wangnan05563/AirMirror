@@ -87,6 +87,11 @@ class SenderActivity : Activity() {
 
     private lateinit var store: DeviceStore
     private lateinit var rootView: View
+    private var phoneTitleView: View? = null
+    private var phoneSubtitleView: View? = null
+    private var phoneTaglineView: View? = null
+    private var phoneAddressRowView: View? = null
+    private var imeVisible = false
     /** T09197：页面参与遥控器焦点链的容器；TV 双栏时左栏/右栏/控制条分别串链。 */
     private var focusContainers: List<View> = emptyList()
     private var pendingFocusTag: String? = null
@@ -113,6 +118,8 @@ class SenderActivity : Activity() {
     private var autoAttempted = false
     /** CrossDesk 风格首页「最近连接」一键直连：目标指纹由 Intent 带入，发现后直接连一次。 */
     private var oneTapFingerprint = ""
+    /** 一键直连等待窗口截止时间：超时或用户已手动操作后作废，避免设备稍后上线时劫持当前操作。 */
+    private var oneTapDeadlineAt = 0L
     private var autoReadyAt = 0L
     private val decisions = TwoStepCastPolicy.Budget()
     /** 当前正在投屏/待投屏的设备；首帧到达时才把它写成“上次成功设备”。 */
@@ -302,6 +309,9 @@ class SenderActivity : Activity() {
         SecureWindow.protect(this)
         store = DeviceStore(this)
         oneTapFingerprint = intent?.getStringExtra(EXTRA_CONNECT_FINGERPRINT).orEmpty()
+        if (oneTapFingerprint.isNotEmpty()) {
+            oneTapDeadlineAt = SystemClock.uptimeMillis() + ONE_TAP_TIMEOUT_MS
+        }
         cameraAvailable = QrDecoder.hasCamera(this)
         entryMode = TwoStepCastPolicy.defaultMode(cameraAvailable)
         if (!cameraAvailable) entryReason = "这台设备没有可用相机，已切换到投屏码"
@@ -531,9 +541,15 @@ class SenderActivity : Activity() {
             root.addView(controlBar, matchWidth())
             focusContainers = listOf(root)
         }
+        if (!isTv) {
+            phoneTitleView = titleView
+            phoneSubtitleView = subtitleView
+            phoneTaglineView = tagline
+            phoneAddressRowView = addressRow
+        }
         // T06839：顶部标题与底部控制条整体让位系统栏，不再靠固定 dp 猜高度；
         // 2026-12-22 用户反馈：软键盘会遮挡底部 IP 输入框，这里同时避让 IME inset。
-        SystemBars.inset(root, ime = true)
+        SystemBars.inset(root, ime = true, onImeVisibilityChanged = { visible -> applyImeAvoidance(visible) })
         setContentView(root)
         rootView = root
 
@@ -744,6 +760,40 @@ class SenderActivity : Activity() {
     }
 
     private fun visibleIf(visible: Boolean): Int = if (visible) View.VISIBLE else View.GONE
+
+    /**
+     * M7：小屏/横屏弹出 IME 时，纵向堆叠的标题/宣传语/次要入口会挤掉底部输入区。
+     * 键盘可见期间隐藏非必要行，并只保留当前聚焦的输入区（二维码入口或 IP 直连行），关闭后恢复。
+     */
+    private fun applyImeAvoidance(visible: Boolean) {
+        if (isTv) return
+        imeVisible = visible
+        val hide = if (visible) View.GONE else View.VISIBLE
+        phoneTitleView?.visibility = hide
+        phoneSubtitleView?.visibility = hide
+        status.visibility = hide
+        phoneTaglineView?.visibility = hide
+        updateRow.visibility = hide
+        crossNetRow.visibility = hide
+        if (visible) {
+            val focus = currentFocus
+            if (isDescendantOf(addressInput, focus)) entryPanel.visibility = View.GONE
+            if (isDescendantOf(entryPanel, focus)) phoneAddressRowView?.visibility = View.GONE
+        } else {
+            phoneAddressRowView?.visibility = View.VISIBLE
+            refreshEntryVisibility()
+        }
+        if (::rootView.isInitialized) refreshFocusChain()
+    }
+
+    private fun isDescendantOf(parent: View, child: View?): Boolean {
+        var current: View? = child
+        while (current != null) {
+            if (current === parent) return true
+            current = current.parent as? View
+        }
+        return false
+    }
 
     /** 入口提示优先解释「为什么只剩投屏码」，其次才是常规输入说明。 */
     private fun entryHint(codeMode: Boolean): String = when {
@@ -1027,12 +1077,19 @@ class SenderActivity : Activity() {
 
     /** T06105：唯一在线且上次成功投屏的设备才自动选中；没有稳定/不是唯一/用户已动手都不抢。 */
     private fun maybeAutoConnect(rows: List<DeviceRegistry.Row>) {
-        // 首页最近连接的一键直连优先于“上次设备”自动选：只认用户点的那台。
+        // 首页最近连接的一键直连优先于“上次设备”自动选：只认用户点的那台；
+// 但用户手动改过入口或等待超时后必须作废，不能等设备稍后上线再劫持连接。
+        if (oneTapFingerprint.isNotEmpty() &&
+            (userChoseEntry || SystemClock.uptimeMillis() > oneTapDeadlineAt)
+        ) {
+            oneTapFingerprint = ""
+        }
         if (oneTapFingerprint.isNotEmpty()) {
             val wanted = rows.firstOrNull { it.fingerprint == oneTapFingerprint } ?: return
             if (!wanted.online || !ProtocolBoundary.mirrorSupported(wanted.protocols)) return
             val real = targetOf(wanted.fingerprint, wanted.name) ?: return
             oneTapFingerprint = ""
+            oneTapDeadlineAt = 0L
             connectTo(real, credential = "", statusLine = "正在一键连接 ${real.name}…")
             return
         }
@@ -1067,20 +1124,23 @@ class SenderActivity : Activity() {
     private fun rememberCastSuccess() {
         val target = castingTarget ?: return
         if (target.fingerprint.isBlank() || target.fingerprint == "direct" || target.fingerprint == "crossnet") return
-        store.saveLastCastTarget(
-            LastCastTarget.Record(
-                fingerprint = target.fingerprint,
-                name = target.name,
-                usedAt = System.currentTimeMillis(),
-            ),
-        )
-        store.recordConnectionHistory(
-            fingerprint = target.fingerprint,
-            name = target.name,
-            host = target.host,
-            port = target.port,
-            now = System.currentTimeMillis(),
-        )
+        val now = System.currentTimeMillis()
+        val record = LastCastTarget.Record(fingerprint = target.fingerprint, name = target.name, usedAt = now)
+        val host = target.host
+        val port = target.port
+        val store = store
+        // 两次落盘都要走 AndroidKeyStore 加解密：顺序放到同一后台线程，避免主线程首帧回调卡顿；
+        // 任务只捕获 Application 级 store 与不可变值，不持有 Activity。
+        persistExecutor.execute {
+            store.saveLastCastTarget(record)
+            store.recordConnectionHistory(
+                fingerprint = record.fingerprint,
+                name = record.name,
+                host = host,
+                port = port,
+                now = now,
+            )
+        }
         devices.markConnected(target.fingerprint)
         renderList()
     }
@@ -2222,6 +2282,13 @@ class SenderActivity : Activity() {
     companion object {
         /** 首页「最近连接」卡片点按后带入目标设备指纹，列表发现该设备即自动直连。 */
         const val EXTRA_CONNECT_FINGERPRINT = "connect_fingerprint"
+        /** 一键直连最多等待目标上线的时长；超时后回落到常规“上次设备”自动选逻辑。 */
+        private const val ONE_TAP_TIMEOUT_MS = 30_000L
+        /** 投屏成功记录的加密落盘线程：单线程保证“上次设备”与历史顺序一致，进程级守护线程。 */
+        private val persistExecutor: java.util.concurrent.ExecutorService =
+            java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+                Thread(r, "airmirror-cast-persist").apply { isDaemon = true }
+            }
         private const val TAG = "AirMirrorSender"
         private const val REQUEST_CAPTURE = 1
         private const val REQUEST_PERMISSION = 2

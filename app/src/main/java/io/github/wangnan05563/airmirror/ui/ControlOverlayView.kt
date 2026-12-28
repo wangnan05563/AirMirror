@@ -89,6 +89,8 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
     private var topInset = 0
     private var toolbarHidden = false
     private var pipSuppressed = false
+    /** 刚从画中画恢复时保留原提示已展示状态，避免退出小窗后重复弹手势提示。 */
+    private var restoredFromPip = false
     // 浮层自由拖拽位置：相对默认位置的偏移（px）；bottomRow 布局时夹紧到屏幕内。
     private var barOffsetX = 0f
     private var barOffsetY = 0f
@@ -243,9 +245,9 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
             onButtonUp = { button, cancelled -> onMouseButtonUp?.invoke(button, cancelled) }
             onWheel = { onMouseWheel?.invoke(it) }
             onBarDragStart = {
+                // 反馈与缩放由 RemoteMouseBar 统一触发；这里不再重复震动/音效，避免拖动开始双触发。
                 animate().cancel()
                 animate().scaleX(0.97f).scaleY(0.97f).setDuration(60L).start()
-                buttonFeedback.onPress(this)
             }
             onBarDragMove = { dx, dy ->
                 mouseOffsetX += dx
@@ -382,6 +384,7 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
                             shortcutOffsetX += dx
                             shortcutOffsetY += dy
                             applyShortcutPosition()
+                            positionShortcutPanel()
                         }
                         shortcutLastRawX = event.rawX
                         shortcutLastRawY = event.rawY
@@ -447,10 +450,12 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
         if (pipSuppressed == suppressed) return
         pipSuppressed = suppressed
         if (suppressed) {
+            restoredFromPip = ControlUiCopy.visible(state)
             handler.removeCallbacks(hideHint)
             hintCard.visibility = View.GONE
             closeShortcutPanel()
             visibility = View.GONE
+            shortcutPanel.visibility = View.GONE
         } else {
             render(state)
         }
@@ -459,17 +464,24 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
     fun render(next: ControlUiState) {
         val previousPhase = state.phase
         state = next
+        // 画中画期间仍会收到 render（状态/设备名可能变化）：标记必须留到退出小窗后的首次 render，
+        // 否则会被小窗内的中间 render 提前消费，退出时又把 3 秒手势提示重放一遍。
+        val fromPip = restoredFromPip && !pipSuppressed
+        if (fromPip) restoredFromPip = false
         val wasVisible = visibility == View.VISIBLE
         val nextVisible = ControlUiCopy.visible(next) && !pipSuppressed
         visibility = if (nextVisible) View.VISIBLE else View.GONE
         if (!nextVisible) {
-            toolbarHidden = false
             closeShortcutPanel()
             restoreChip.visibility = View.GONE
             bottomRow.visibility = View.GONE
             mouseBar.visibility = View.GONE
             shortcutButton.visibility = View.GONE
-            resetDragOffsets()
+            shortcutPanel.visibility = View.GONE
+            if (!ControlUiCopy.visible(next)) {
+                toolbarHidden = false
+                resetDragOffsets()
+            }
             return
         }
 
@@ -511,8 +523,8 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
             ControlUiPhase.IDLE -> Unit
         }
 
-        if (nextVisible && !wasVisible) {
-            // 新一轮可见会话不沿用上一轮的 3 秒手势提示已展示标记。
+        if (nextVisible && !wasVisible && !fromPip) {
+            // 新一轮可见会话不沿用上一轮的 3 秒手势提示已展示标记；PIP 恢复不算新一轮会话。
             hintShown = false
         }
         if (next.phase == ControlUiPhase.ACTIVE && !hintShown) {
@@ -717,6 +729,8 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
         shortcutOffsetY = targetTop - topWithout
         shortcutButton.translationX = shortcutOffsetX
         shortcutButton.translationY = shortcutOffsetY
+        // 拖动 Logo 时面板同步跟随（仅改 translation 不会触发重排，必须手动重定位）。
+        positionShortcutPanel()
     }
 
     /** 快捷面板跟随 Logo 位置展开：默认在其下方 6dp、右缘对齐，拖到屏幕边缘时自动夹紧。 */

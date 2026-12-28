@@ -52,6 +52,8 @@ class MdnsAdvertiser(
             return
         }
         socket = bound
+        // 多网卡机器（含 Tailscale/虚拟网卡）：显式绑定到选中地址所属网卡，避免组播从默认路由口发丢。
+        outboundInterface(address)?.let { face -> runCatching { bound.networkInterface = face } }
         joinGroups(bound)
         running = true
         worker = Thread({ loop(bound) }, "airmirror-mdns-announce").apply { isDaemon = true; start() }
@@ -132,6 +134,13 @@ class MdnsAdvertiser(
     private val instanceName: String get() = "$serviceName.$serviceType"
 
     private fun group(): InetAddress = InetAddress.getByName(MDNS_GROUP)
+
+    private fun outboundInterface(address: ByteArray): NetworkInterface? {
+        val faces = runCatching { NetworkInterface.getNetworkInterfaces()?.toList() }.getOrNull().orEmpty()
+        return faces.firstOrNull { face ->
+            face.isUp && face.inetAddresses.toList().filterIsInstance<Inet4Address>().any { it.address.contentEquals(address) }
+        }
+    }
 
     private fun joinGroups(bound: MulticastSocket) {
         val interfaces = runCatching { NetworkInterface.getNetworkInterfaces()?.toList() }.getOrNull().orEmpty()

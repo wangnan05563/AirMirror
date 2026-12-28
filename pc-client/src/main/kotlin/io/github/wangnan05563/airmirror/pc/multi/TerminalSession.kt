@@ -11,9 +11,24 @@ interface TerminalTransport {
     fun send(bytes: ByteArray): Boolean
     fun close()
 
-    /** 握手协商后对端声明的能力位；默认 0 表示旧端/测试假通道，不发送可选 sync_state。 */
+    /**
+     * 对端在 HELLO 中声明的能力位（不是双方协商交集）；默认 0 表示旧端/测试假通道，
+     * 不发送可选 sync_state。
+     */
     val peerCapabilities: Int get() = 0
+
+    /** AMRC 会话是否已加密锚定；明文会话不允许远程控制（AC-13 / AC-26）。默认 true 供测试假通道使用。 */
+    val secure: Boolean get() = true
 }
+
+/**
+ * 出站连接被对端以授权原因拒绝（投屏码错误/已锁定等）；重试无意义，应落 AUTH_INVALID 提示重新配对，
+ * 而不是当作网络失败落 OFFLINE。
+ */
+class AuthRejectedException(
+    val reason: String,
+    message: String = "授权被拒：$reason",
+) : java.io.IOException(message)
 
 sealed class SessionConnectResult {
     data object Connected : SessionConnectResult()
@@ -384,10 +399,21 @@ class TerminalSessionManager(
     private val nowNs: () -> Long = System::nanoTime,
     private val nowMs: () -> Long = System::currentTimeMillis,
     val eventLog: EventLogModel = EventLogModel(nowMs = nowMs),
+
+    /**
+     * 连接前的快速拒绝守卫：返回非空原因时不再调用 [transportFactory]（如入站终端无法回拨）。
+     * 默认放行，保持既有行为。
+     */
+    private val connectGuard: (TerminalEntry) -> String? = { null },
 ) {
     private val lock = Any()
+
+    /** 每台设备独立的连接互斥锁：避免 UI/连接全部/入站线程同时为同一设备建立双会话。 */
+    private val deviceLocks = java.util.concurrent.ConcurrentHashMap<String, Any>()
     private val sessions = LinkedHashMap<String, TerminalSession>()
     private var pendingSyncDisabledReason: String? = null
+
+    private fun deviceLock(deviceId: String): Any = deviceLocks.computeIfAbsent(deviceId) { Any() }
 
     init {
         pool.addListener { event -> recordPoolAuditEvent(event) }
@@ -470,13 +496,18 @@ class TerminalSessionManager(
         return results
     }
 
-    fun connect(deviceId: String): SessionConnectResult {
+    fun connect(deviceId: String): SessionConnectResult = synchronized(deviceLock(deviceId)) { connectLocked(deviceId) }
+
+    private fun connectLocked(deviceId: String): SessionConnectResult {
         val entry = pool.get(deviceId) ?: return SessionConnectResult.Rejected(listOf("终端不存在：$deviceId"))
         val existing = synchronized(lock) { sessions[deviceId] }
         if (existing != null && existing.state in LIVE_STATES) return SessionConnectResult.Connected
         if (existing != null) {
             runCatching { existing.close() }
             synchronized(lock) { sessions.remove(deviceId) }
+        }
+        connectGuard(entry)?.let { reason ->
+            return SessionConnectResult.Rejected(listOf(reason))
         }
         val currentState = pool.get(deviceId)?.sessionState
         if (currentState != null && currentState !in CONNECTABLE_STATES) {
@@ -486,6 +517,10 @@ class TerminalSessionManager(
 
         val transport = try {
             transportFactory(entry)
+        } catch (t: AuthRejectedException) {
+            val reason = t.message ?: "授权被拒：${t.reason}"
+            pool.transition(deviceId, TerminalSessionState.AUTH_INVALID, reason)
+            return SessionConnectResult.Rejected(listOf(reason))
         } catch (t: Throwable) {
             val reason = "创建会话失败：${t.message ?: t.javaClass.simpleName}"
             pool.transition(deviceId, TerminalSessionState.OFFLINE, reason)
@@ -591,14 +626,14 @@ class TerminalSessionManager(
     }
 
     /** 重连（FR-15/FR-27）：重新建立媒体会话并回到 READ_ONLY，不恢复旧授权、不自动回同步组。 */
-    fun reconnect(deviceId: String): SessionConnectResult {
+    fun reconnect(deviceId: String): SessionConnectResult = synchronized(deviceLock(deviceId)) {
         val existing = synchronized(lock) { sessions[deviceId] }
         if (existing != null) {
             runCatching { existing.close() }
             synchronized(lock) { sessions.remove(deviceId) }
         }
         val result = try {
-            connect(deviceId)
+            connectLocked(deviceId)
         } catch (t: Throwable) {
             val reason = "重连异常：${t.message ?: t.javaClass.simpleName}"
             pool.transition(deviceId, TerminalSessionState.OFFLINE, reason)
@@ -609,7 +644,7 @@ class TerminalSessionManager(
             if (result is SessionConnectResult.Connected) "connected_read_only" else "failed",
             1,
         )
-        return result
+        result
     }
 
     /**

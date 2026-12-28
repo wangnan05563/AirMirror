@@ -260,6 +260,38 @@ class ControlGestureRecognizerTest {
     }
 
     @Test
+    fun rotationChangeDuringActiveDragEmitsDragCancelBeforeReset() {
+        recognizer.onFrame(frame(ControlGestureRecognizer.Action.DOWN, listOf(point(0, 0.2f, 0.2f)), 1_000, 0))
+        recognizer.onFrame(frame(ControlGestureRecognizer.Action.MOVE, listOf(point(0, 0.4f, 0.4f)), 1_050, 0))
+        val changed = recognizer.onFrame(
+            frame(ControlGestureRecognizer.Action.MOVE, listOf(point(0, 0.5f, 0.5f)), 1_100, 1),
+        )
+        assertEquals(ControlGestureRecognizer.Error.ORIENTATION_CHANGED, changed.error)
+        val cancel = changed.events.single()
+        assertEquals(ControlGestureRecognizer.Kind.DRAG, cancel.kind)
+        assertEquals(ControlGestureRecognizer.Action.CANCEL, cancel.action)
+        assertEquals(ControlGestureRecognizer.Button.LEFT, cancel.button)
+        assertTrue("reset 后不再残留活动拖动", recognizer.onTick(2_000).events.isEmpty())
+    }
+
+    @Test
+    fun thirdPointerDuringActiveDragEmitsCancelInsteadOfSilentDrop() {
+        recognizer.onFrame(frame(ControlGestureRecognizer.Action.DOWN, listOf(point(0, 0.2f, 0.2f)), 1_000))
+        recognizer.onFrame(frame(ControlGestureRecognizer.Action.MOVE, listOf(point(0, 0.4f, 0.4f)), 1_050))
+        val tooMany = recognizer.onFrame(
+            frame(
+                ControlGestureRecognizer.Action.POINTER_DOWN,
+                listOf(point(0, 0.4f, 0.4f), point(1, 0.6f, 0.4f), point(2, 0.7f, 0.4f)),
+                1_100,
+            ),
+        )
+        assertEquals(ControlGestureRecognizer.Error.TOO_MANY_POINTERS, tooMany.error)
+        val cancel = tooMany.events.single()
+        assertEquals(ControlGestureRecognizer.Kind.DRAG, cancel.kind)
+        assertEquals(ControlGestureRecognizer.Action.CANCEL, cancel.action)
+    }
+
+    @Test
     fun moreThanTwoPointersIsRejectedWithoutEvents() {
         val down = recognizer.onFrame(
             frame(

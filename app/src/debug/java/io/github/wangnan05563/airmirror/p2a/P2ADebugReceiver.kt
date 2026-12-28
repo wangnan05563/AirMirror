@@ -25,7 +25,8 @@ class P2ADebugReceiver : BroadcastReceiver() {
                 android.util.Base64.decode(it, android.util.Base64.NO_WRAP).decodeToString()
             }
             ?: return
-        val error = P2AControlInbox.receive(payload.toByteArray(Charsets.UTF_8))
+        // 仅 debug 源集：adb 本地注入入口，模拟一条已授权的安全会话（不经过网络明文门禁）。
+        val error = P2AControlInbox.receive(payload.toByteArray(Charsets.UTF_8), secure = true)
         Log.i(TAG, "debug p2a payload len=${payload.length} routed error=${error.ifEmpty { "none" }}")
     }
 

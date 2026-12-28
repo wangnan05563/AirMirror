@@ -48,9 +48,15 @@ class PcInputInjector(
         fun release(button: Button)
         fun wheel(notches: Int)
 
-        /** A2P 双指缩放：默认退化为滚轮，AWT 后端覆写为 Ctrl+滚轮。 */
+        /**
+         * 后端是否原生支持 A2P 双指缩放（Ctrl+滚轮）。不支持时 [mouseZoom] 返回
+         * [Result.INJECTION_FAILED]，绝不静默退化成普通滚轮去滚动页面。
+         */
+        fun supportsZoom(): Boolean = false
+
+        /** A2P 双指缩放：由支持缩放的后端覆写（AWT 后端为 Ctrl+滚轮）。 */
         fun zoom(notches: Int) {
-            wheel(notches)
+            throw UnsupportedOperationException("zoom_unsupported")
         }
 
         /**
@@ -126,6 +132,9 @@ class PcInputInjector(
     fun mouseZoom(direction: ControlPacketCodec.Direction, requestId: String, notches: Int): Result {
         if (!allowed(direction, requestId)) return gateResult()
         if (notches !in -10..10) return Result.BAD_EVENT
+        // 协议的 DOWN/UP 帧按约定补 dy=0：不能为 0 格去按一次 Ctrl，避免注入无意义的修饰键事件。
+        if (notches == 0) return Result.OK
+        if (!backend.supportsZoom()) return Result.INJECTION_FAILED
         return runInjection { backend.zoom(notches) }
     }
 
@@ -237,6 +246,8 @@ class PcInputInjector(
         override fun release(button: Button) = robot.mouseRelease(mask(button))
 
         override fun wheel(notches: Int) = robot.mouseWheel(notches)
+
+        override fun supportsZoom(): Boolean = true
 
         override fun zoom(notches: Int) {
             robot.keyPress(KeyEvent.VK_CONTROL)

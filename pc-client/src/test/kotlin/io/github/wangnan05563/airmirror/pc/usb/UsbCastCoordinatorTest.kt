@@ -109,7 +109,7 @@ class UsbCastCoordinatorTest {
         assertEquals(UsbCastPhase.CONNECTING, status.phase)
         assertEquals(1, transport.reverses.size)
         assertEquals(1, transport.launches.size)
-        assertEquals(UsbCastPhase.CASTING, coordinator.onHostSessionOpened("Pixel", 6_200L).phase)
+        assertEquals(UsbCastPhase.CASTING, coordinator.onHostSessionOpened("Pixel 8", 6_200L).phase)
     }
 
     @Test
@@ -139,8 +139,9 @@ class UsbCastCoordinatorTest {
         // 手动重试成功
         assertTrue(coordinator.startManual(50_000L))
         assertEquals(3, transport.launches.size)
-        assertEquals("自动重试 + 手动重试各 force-stop 一次", 2, transport.forced.size)
-        val casting = coordinator.onHostSessionOpened("Pixel", 51_000L)
+        assertEquals("自动重试 + 超时收尾 + 手动重试各 force-stop 一次", 3, transport.forced.size)
+        assertTrue("超时失败时已移除 reverse", transport.removed.contains(serial to 41523))
+        val casting = coordinator.onHostSessionOpened("Pixel 8", 51_000L)
         assertEquals(UsbCastPhase.CASTING, casting.phase)
     }
 
@@ -150,14 +151,14 @@ class UsbCastCoordinatorTest {
         coordinator.onDevices(listOf(attachedPhone), atMs = 0L)
         coordinator.tick(20_000L)
         assertEquals(2, transport.launches.size)
-        assertEquals(UsbCastPhase.CASTING, coordinator.onHostSessionOpened("Pixel", 22_000L).phase)
+        assertEquals(UsbCastPhase.CASTING, coordinator.onHostSessionOpened("Pixel 8", 22_000L).phase)
     }
 
     @Test
     fun `unplugging while casting stops the session shows friendly notice and removes reverse`() {
         val (coordinator, host, transport) = fixture(UsbConnectBehavior.AUTO_CAST)
         coordinator.onDevices(listOf(attachedPhone), atMs = 1_000L)
-        coordinator.onHostSessionOpened("Pixel", 2_000L)
+        coordinator.onHostSessionOpened("Pixel 8", 2_000L)
 
         val unplugged = coordinator.onDevices(emptyList(), atMs = 10_000L)
         assertEquals(UsbCastPhase.STOPPED, unplugged.phase)
@@ -222,17 +223,20 @@ class UsbCastCoordinatorTest {
         val auto = coordinator.setBehavior(UsbConnectBehavior.AUTO_CAST, 3_000L)
         assertEquals(UsbCastPhase.CONNECTING, auto.phase)
         assertEquals(1, transport.launches.size)
-        coordinator.onHostSessionOpened("Pixel", 4_000L)
+        coordinator.onHostSessionOpened("Pixel 8", 4_000L)
 
         // 投屏中切到仅文件传输：立即停会话并切状态
         val fileOnly = coordinator.setBehavior(UsbConnectBehavior.FILE_ONLY, 5_000L)
         assertEquals(UsbCastPhase.FILE_ONLY, fileOnly.phase)
         assertEquals(listOf("usb_file_only"), host.stopped)
+        assertEquals(listOf(serial), transport.forced)
+        assertTrue(transport.removed.contains(serial to 41523))
+        assertFalse("切到仅文件传输后不再接受旧投屏 peer", coordinator.acceptsPeer("Pixel 8"))
         assertTrue(fileOnly.displayText().contains("仅文件传输"))
 
         // 手动/自动切换在投屏中不打断当前会话
         coordinator.setBehavior(UsbConnectBehavior.AUTO_CAST, 6_000L)
-        coordinator.onHostSessionOpened("Pixel", 7_000L)
+        coordinator.onHostSessionOpened("Pixel 8", 7_000L)
         assertEquals(UsbCastPhase.CASTING, coordinator.status().phase)
         coordinator.setBehavior(UsbConnectBehavior.MANUAL_CONFIRM, 8_000L)
         assertEquals(UsbCastPhase.CASTING, coordinator.status().phase)
@@ -319,6 +323,8 @@ class UsbCastCoordinatorTest {
         assertEquals(UsbCastPhase.FAILED, launchFailed.phase)
         assertTrue(launchFailed.displayText().contains("无法在手机上打开"))
         assertTrue(launchFailed.canStart)
+        assertTrue("拉起失败要回滚 reverse", transport.removed.contains(serial to 41523))
+        assertFalse("失败后清空 peer 绑定", coordinator.acceptsPeer("Pixel 8"))
     }
 
     @Test
@@ -348,8 +354,8 @@ class UsbCastCoordinatorTest {
         assertEquals(UsbCastPhase.READY, coordinator.onHostSessionClosed("Other Phone", 3_000L).phase)
 
         coordinator.startManual(4_000L)
-        coordinator.onHostSessionOpened("Pixel", 5_000L)
-        val ended = coordinator.onHostSessionClosed("Pixel", 9_000L)
+        coordinator.onHostSessionOpened("Pixel 8", 5_000L)
+        val ended = coordinator.onHostSessionClosed("Pixel 8", 9_000L)
         assertEquals(UsbCastPhase.STOPPED, ended.phase)
         assertTrue(ended.message.contains("手机已停止投屏"))
         assertTrue("会话结束后可重新开始", ended.canStart)
@@ -359,12 +365,15 @@ class UsbCastCoordinatorTest {
     fun `stop button ends session and allows restart`() {
         val (coordinator, host, transport) = fixture(UsbConnectBehavior.AUTO_CAST)
         coordinator.onDevices(listOf(attachedPhone), 1_000L)
-        coordinator.onHostSessionOpened("Pixel", 2_000L)
+        coordinator.onHostSessionOpened("Pixel 8", 2_000L)
         val stopped = coordinator.stopManual()
         assertEquals(UsbCastPhase.STOPPED, stopped.phase)
         assertTrue(stopped.message.contains("已停止"))
         assertTrue(stopped.canStart)
         assertEquals(listOf("usb_user_stop"), host.stopped)
+        assertEquals(listOf(serial), transport.forced)
+        assertTrue(transport.removed.contains(serial to 41523))
+        assertFalse(coordinator.acceptsPeer("Pixel 8"))
 
         assertTrue(coordinator.startManual(10_000L))
         assertEquals(2, transport.launches.size)
@@ -372,13 +381,53 @@ class UsbCastCoordinatorTest {
     }
 
     @Test
+    fun `stop during connecting cleans sender reverse and peer binding`() {
+        val (coordinator, host, transport) = fixture(UsbConnectBehavior.AUTO_CAST)
+        coordinator.onDevices(listOf(attachedPhone), 1_000L)
+        assertEquals(UsbCastPhase.CONNECTING, coordinator.status().phase)
+        assertEquals(UsbCastPhase.STOPPED, coordinator.stopManual().phase)
+        assertEquals(listOf("usb_user_stop"), host.stopped)
+        assertEquals(listOf(serial), transport.forced)
+        assertTrue(transport.removed.contains(serial to 41523))
+        assertFalse(coordinator.acceptsPeer("Pixel 8"))
+    }
+
+    @Test
+    fun `usb session only accepts expected peer model and ignores mismatched open or close`() {
+        val (coordinator, _, _) = fixture(UsbConnectBehavior.AUTO_CAST)
+        coordinator.onDevices(listOf(attachedPhone), 1_000L)
+        assertTrue(coordinator.acceptsPeer("pixel 8"))
+        assertFalse(coordinator.acceptsPeer("Other Phone"))
+        assertFalse(coordinator.acceptsPeer(""))
+        assertEquals("不匹配的 peer 不得进入 CASTING", UsbCastPhase.CONNECTING, coordinator.onHostSessionOpened("Other Phone", 2_000L).phase)
+        assertEquals(UsbCastPhase.CASTING, coordinator.onHostSessionOpened("Pixel 8", 3_000L).phase)
+        assertEquals("其它 peer 的关闭回调不得结束当前会话", UsbCastPhase.CASTING, coordinator.onHostSessionClosed("Other Phone", 4_000L).phase)
+        assertEquals(UsbCastPhase.STOPPED, coordinator.onHostSessionClosed("pixel 8", 5_000L).phase)
+    }
+
+    @Test
+    fun `device becoming offline during connecting aborts busy session and clears peer`() {
+        val (coordinator, host, _) = fixture(UsbConnectBehavior.AUTO_CAST)
+        coordinator.onDevices(listOf(attachedPhone), 1_000L)
+        assertEquals(UsbCastPhase.CONNECTING, coordinator.status().phase)
+        val offline = coordinator.onDevices(listOf(AdbDevice(serial, AdbDeviceState.OFFLINE, "Pixel 8")), 2_000L)
+        assertEquals(UsbCastPhase.DEVICE_NOT_READY, offline.phase)
+        assertTrue(offline.displayText().contains("离线"))
+        assertEquals(listOf("usb_not_ready"), host.stopped)
+        assertFalse(coordinator.acceptsPeer("Pixel 8"))
+        // 设备恢复后自动重新尝试，而不是停留在旧的 DEVICE_NOT_READY 文案
+        assertEquals(UsbCastPhase.CONNECTING, coordinator.onDevices(listOf(attachedPhone), 3_000L).phase)
+        assertEquals(UsbCastPhase.CASTING, coordinator.onHostSessionOpened("Pixel 8", 4_000L).phase)
+    }
+
+    @Test
     fun `phone process dying before adb drops off still ends with usb disconnected notice`() {
         val (coordinator, host, _) = fixture(UsbConnectBehavior.AUTO_CAST)
         coordinator.onDevices(listOf(attachedPhone), 1_000L)
-        coordinator.onHostSessionOpened("Pixel", 2_000L)
+        coordinator.onHostSessionOpened("Pixel 8", 2_000L)
 
         // 真机拔线时序：接收端先看到 socket 关闭，随后 adb 快照里设备才消失
-        val phoneClosed = coordinator.onHostSessionClosed("Pixel", 5_000L)
+        val phoneClosed = coordinator.onHostSessionClosed("Pixel 8", 5_000L)
         assertEquals(UsbCastPhase.STOPPED, phoneClosed.phase)
         assertEquals(UsbCastCoordinator.MSG_PHONE_STOPPED, phoneClosed.message)
 
@@ -393,10 +442,11 @@ class UsbCastCoordinatorTest {
     fun `shutdown stops active session and removes reverse mapping`() {
         val (coordinator, host, transport) = fixture(UsbConnectBehavior.AUTO_CAST)
         coordinator.onDevices(listOf(attachedPhone), 1_000L)
-        coordinator.onHostSessionOpened("Pixel", 2_000L)
+        coordinator.onHostSessionOpened("Pixel 8", 2_000L)
         val status = coordinator.shutdown()
         assertEquals(UsbCastPhase.IDLE, status.phase)
         assertEquals(listOf("usb_host_close"), host.stopped)
+        assertEquals(listOf(serial), transport.forced)
         assertEquals(listOf(serial to 41523), transport.removed)
     }
 

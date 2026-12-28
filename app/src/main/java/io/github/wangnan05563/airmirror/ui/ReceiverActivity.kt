@@ -274,6 +274,9 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private var lastGyroTimestampNs = 0L
     /** 画中画小窗置顶：切到其他应用时继续显示被控画面，退出小窗恢复控制浮层。 */
     private var inPipMode = false
+    /** 画中画期间被压成 GONE 的临时提示状态：退出小窗时按状态回放，不能单纯藏了就不管。 */
+    private var recoveryActive = false
+    private var promptVisible = false
     private val gyroListener = object : SensorEventListener {
         override fun onSensorChanged(event: SensorEvent) {
             if (event.sensor.type != Sensor.TYPE_GYROSCOPE || !shouldUseGyro()) return
@@ -959,7 +962,8 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
 
     private fun showRecovery(active: Boolean) {
         Log.i(TAG, "recovery banner=$active")
-        recoveryBar.visibility = if (active) View.VISIBLE else View.GONE
+        recoveryActive = active
+        recoveryBar.visibility = if (active && !inPipMode) View.VISIBLE else View.GONE
     }
 
     /** 角落提示：比例不同可切换模式等临时文案只出现 3 秒，位置让出右下角横竖切换图标。 */
@@ -1400,7 +1404,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         requestedOrientation = target
         Log.i(TAG, "gyro auto rotation -> ${if (gyroTracker.isLandscape) "landscape" else "portrait"}")
         animateOrientationIcon()
-        refreshOrientationToggle()
+        // 方向提示/无障碍描述等窗口真正旋转后由 onConfigurationChanged 刷新，避免读到旋转前的宽高。
         if (::root.isInitialized) root.post { refitVideo(); syncVirtualMouseCursor() }
     }
 
@@ -1444,6 +1448,8 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
+        // Android 12+ 已由 setAutoEnterEnabled 在离开时自动进入小窗，再手动调用会抛 IllegalStateException。
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S || inPipMode) return
         enterPipIfPossible()
     }
 
@@ -1471,6 +1477,15 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             endConfirmUntil = 0L
         } else {
             controlOverlay.setPipSuppressed(false)
+            // 退出小窗时窗口方向可能已变化：重置陀螺仪基准，避免恢复后第一次翻转方向判反。
+            if (isCasting) gyroTracker.reset(resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
+            // 进入小窗时被隐藏的提示条按状态回放：恢复条由 onRecovery 事件驱动，不重放会永久消失。
+            if (::recoveryBar.isInitialized) {
+                recoveryBar.visibility = if (recoveryActive) View.VISIBLE else View.GONE
+            }
+            if (::promptBar.isInitialized) {
+                promptBar.visibility = if (promptVisible) View.VISIBLE else View.GONE
+            }
             if (isCasting) {
                 if (::settingsEntry.isInitialized) {
                     settingsEntry.visibility = if (systemBarsHidden && !A11y.talkBackEnabled(this)) View.GONE else View.VISIBLE
@@ -1486,6 +1501,8 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         Log.i(TAG, "configuration orientation=${newConfig.orientation} requested=$requestedOrientation")
+        // 系统旋转（FULL_SENSOR）或手动切换都可能先于陀螺仪改变真实方向，同步基准避免下次翻转方向判反。
+        gyroTracker.reset(newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE)
         // 切方向时窗口可能重置系统栏状态，投屏全面屏要立即重新压回隐藏；控制按钮显隐不随方向重置。
         if (isCasting && systemBarsHidden) ImmersiveBars.hide(this)
         refreshOrientationToggle()
@@ -3224,8 +3241,13 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
 
     private fun refreshSettingsCards() {
         if (settingsCards.isEmpty()) return
+        val orientationText = when (orientationOverride) {
+            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE -> "手动横屏"
+            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT -> "手动竖屏"
+            else -> if (followRotation) "跟随旋转" else "固定方向"
+        }
         settingsCards["screen"]?.text =
-            "画面\n${displayMode.label} · ${if (followRotation) "跟随旋转" else "固定方向"} · ${localCeiling?.label ?: "画质探测中"}"
+            "画面\n${displayMode.label} · $orientationText · ${localCeiling?.label ?: "画质探测中"}"
         settingsCards["access"]?.text =
             "连接与授权\n${store.accessMode().label} · ${if (store.pinState().isNotEmpty()) "PIN 已设置" else "PIN 未设置"}"
         settingsCards["remote"]?.text =
@@ -4015,6 +4037,8 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         if (::settingsPanel.isInitialized) refreshSettings()
         // T08620：窗口重建/回到前台后，投屏中仍保持全面屏。
         if (isCasting && systemBarsHidden) ImmersiveBars.hide(this)
+        // 回到前台时以当前窗口方向重建陀螺仪基准，避免后台期间旋转导致朝向判断过期。
+        if (isCasting) gyroTracker.reset(resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
         updateGyroListener()
     }
 
@@ -4361,6 +4385,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         override fun onStatus(text: String) = runOnUiThread { statusText.text = text }
         override fun onPrompt(prompt: ReceiverSession.Prompt) = runOnUiThread { showPrompt(prompt) }
         override fun onPromptDismissed() = runOnUiThread {
+            promptVisible = false
             promptBar.visibility = View.GONE
             focusWaitingEntry()
         }
@@ -4615,6 +4640,9 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         promptText.text = "允许「${prompt.deviceName}」投屏？"
         A11y.describe(promptDeny, A11yCopy.promptDeny(prompt.deviceName))
         A11y.describe(promptAllow, A11yCopy.promptAllow(prompt.deviceName))
+        promptVisible = true
+        // 小窗里不展示确认条（会被缩成看不清的小字）；记住待确认状态，退出小窗再显示。
+        if (inPipMode) return
         promptBar.visibility = View.VISIBLE
         // T06103：配对确认默认落在「拒绝」上，D-pad 左右在拒绝/允许之间移动；
         // 不把焦点留在底层显示设置，否则遥控器用户看不到也操作不了这个确认条。
@@ -4632,6 +4660,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             PerfTrace.Event.CLICK,
             mapOf("action" to if (allowed) "allow" else "deny"),
         )
+        promptVisible = false
         promptBar.visibility = View.GONE
         focusWaitingEntry()
         host.resolve(allowed)
@@ -4889,6 +4918,12 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
 
     override fun onDestroy() {
         main.removeCallbacks(ticker)
+        // 显式注销传感器监听：正常路径 onPause 已注销，这里兜底异常销毁路径，避免持有 Activity 引用。
+        if (gyroListenerRegistered) {
+            runCatching { sensorManager?.unregisterListener(gyroListener) }
+            gyroListenerRegistered = false
+            lastGyroTimestampNs = 0L
+        }
         main.removeCallbacks(hideOverlay)
         main.removeCallbacks(hideNotice)
         main.removeCallbacks(hideCornerHint)

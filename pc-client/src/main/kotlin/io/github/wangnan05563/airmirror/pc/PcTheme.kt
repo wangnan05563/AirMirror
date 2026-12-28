@@ -351,11 +351,26 @@ object PcUi {
      * 窗口从宽拖窄后会把授权卡越撑越大，导致边框内表单被裁切。
      */
     private fun noteLabel(text: String, widthDp: Int = 300): JLabel = JLabel(
-        "<html><table cellpadding=0 cellspacing=0><tr><td width='${PcTheme.scale(widthDp)}'>$text</td></tr></table></html>",
+        // 走 HTML 渲染：调用方文本里的 <、>、& 必须转义，换行转 <br>，避免被当作标签吞掉或注入。
+        "<html><table cellpadding=0 cellspacing=0><tr><td width='${PcTheme.scale(widthDp)}'>${escapeNoteHtml(text)}</td></tr></table></html>",
     ).apply {
         font = PcTheme.font(12f)
         foreground = PcTheme.textSecondary
         verticalAlignment = javax.swing.SwingConstants.TOP
+    }
+
+    /** 说明文案进 Swing HTML 前的纯文本转义：只保留换行语义，不解释任何标签。 */
+    private fun escapeNoteHtml(text: String): String = buildString(text.length) {
+        for (ch in text) {
+            when (ch) {
+                '<' -> append("&lt;")
+                '>' -> append("&gt;")
+                '&' -> append("&amp;")
+                '"' -> append("&quot;")
+                '\n' -> append("<br>")
+                else -> append(ch)
+            }
+        }
     }
 
     /** 动作按钮行（左对齐，主按钮走主色）。 */

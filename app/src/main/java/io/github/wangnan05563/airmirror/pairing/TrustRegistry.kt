@@ -67,9 +67,21 @@ class TrustRegistry(
         return Decision(Verdict.ASK, if (autoAllowMillis > 0L) t + autoAllowMillis else Long.MAX_VALUE)
     }
 
+    /** 返回该设备当前已锚定的身份公钥；过期或尚未锚定返回 null。 */
+    @Synchronized
+    fun anchoredKey(fingerprint: String): String? {
+        val record = records[fingerprint] ?: return null
+        if (expired(record.lastUsedAt, now())) {
+            expire(fingerprint)
+            return null
+        }
+        return record.deviceKey.ifEmpty { null }
+    }
+
     /**
      * 用户点「允许」，或 5 秒无操作后界面按默认策略代为允许；[deviceKey] 是这次连接实际递来的公钥。
-     * 留空表示该记录尚未锚定（老快照迁移、对端不带身份），下次连接仍要重新确认。
+     * 留空表示该记录尚未锚定（老快照迁移、对端不带身份），下次连接仍要重新确认；
+     * 若已有非空锚点，空公钥不会覆盖掉旧锚点，避免一次无身份确认把已绑定设备洗成未锚定。
      */
     @Synchronized
     fun allow(
@@ -80,7 +92,9 @@ class TrustRegistry(
     ) {
         val t = now()
         if (permanent) {
-            records.put(fingerprint, Record(fingerprint, name, t, deviceKey))
+            val previousKey = records[fingerprint]?.deviceKey.orEmpty()
+            val nextKey = deviceKey.ifEmpty { previousKey }
+            records.put(fingerprint, Record(fingerprint, name, t, nextKey))
             trim()
         }
     }

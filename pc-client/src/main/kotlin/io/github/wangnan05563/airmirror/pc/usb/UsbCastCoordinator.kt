@@ -90,6 +90,12 @@ class UsbCastCoordinator(
     private var behavior: UsbConnectBehavior = initialBehavior
     @Volatile
     private var status: UsbCastStatus = UsbCastStatus.idle()
+    /** 本次 USB 投屏期望连回来的手机型号（规范化小写）；未处于 USB 投屏流程时为 null。 */
+    @Volatile
+    private var expectedPeer: String? = null
+    /** 已通过 peer 校验的当前会话型号；用于关闭回调归属判断。 */
+    @Volatile
+    private var activePeer: String? = null
     private var attached: List<AdbDevice> = emptyList()
     private val probes = HashMap<String, UsbDeviceDescriptor>()
     private val probeFailed = HashSet<String>()
@@ -98,6 +104,7 @@ class UsbCastCoordinator(
     private var castStartedMs: Long = 0L
     private var retriesLeft: Int = 0
     private var autoAttemptedSerial: String? = null
+    private var peerMismatchLogged: Boolean = false
 
     fun behavior(): UsbConnectBehavior = synchronized(lock) { behavior }
 
@@ -123,6 +130,17 @@ class UsbCastCoordinator(
                 onLog("[usb] 等待手机确认录屏超时，自动重试一次 serial=${desc.serial}")
                 startCastLocked(desc, atMs, isRetry = true, resetRetries = false)
             } else {
+                val serial = desc?.serial ?: status.serial
+                runCatching { host.stopActiveSession("usb_connect_timeout") }
+                if (serial.isNotBlank()) {
+                    runCatching { transport.forceStopSender(serial) }
+                    val port = runCatching { host.receiverPort() }.getOrDefault(-1)
+                    if (port > 0) runCatching { transport.removeReverse(serial, port) }
+                }
+                clearPeerBindingsLocked()
+                connectDeadlineMs = 0L
+                castStartedMs = 0L
+                retriesLeft = 0
                 publishLocked(
                     UsbCastStatus(
                         phase = UsbCastPhase.FAILED,
@@ -138,20 +156,37 @@ class UsbCastCoordinator(
         status
     }
 
+    /** 无锁线程安全：PcReceiveEngine 的会话线程在握手后调用，只接受与当前 USB 期望型号一致的 peer。 */
+    fun acceptsPeer(peer: String): Boolean {
+        val normalized = normalizePeer(peer)
+        if (normalized.isEmpty()) return false
+        val expected = expectedPeer ?: return false
+        return normalized == expected || normalized == activePeer
+    }
+
     /** 设置界面切换行为后立即生效：必要时开始投屏、给出等待按钮或停止当前会话。 */
     fun setBehavior(next: UsbConnectBehavior, atMs: Long = now()): UsbCastStatus = synchronized(lock) {
         if (behavior == next) return status
         behavior = next
         onLog("[usb] USB 连接行为切换为「${next.label}」")
-        if (next == UsbConnectBehavior.FILE_ONLY && status.isBusy) {
-            runCatching { host.stopActiveSession("usb_file_only") }
+        if (next == UsbConnectBehavior.FILE_ONLY) {
+            val wasBusy = status.isBusy
+            val serial = status.serial.ifBlank { trackedSerial.orEmpty() }
+            val port = runCatching { host.receiverPort() }.getOrDefault(-1)
+            if (wasBusy) runCatching { host.stopActiveSession("usb_file_only") }
+            if (wasBusy && serial.isNotBlank()) runCatching { transport.forceStopSender(serial) }
+            if (serial.isNotBlank() && port > 0) runCatching { transport.removeReverse(serial, port) }
+            clearPeerBindingsLocked()
+            connectDeadlineMs = 0L
+            castStartedMs = 0L
+            retriesLeft = 0
             val desc = probes[status.serial]
             publishLocked(
                 UsbCastStatus(
                     phase = UsbCastPhase.FILE_ONLY,
                     serial = status.serial,
                     deviceName = desc?.displayName ?: status.deviceName,
-                    message = "仅文件传输（已停止 USB 投屏）",
+                    message = if (wasBusy) "仅文件传输（已停止 USB 投屏）" else "仅文件传输",
                 ),
             )
         } else {
@@ -179,7 +214,16 @@ class UsbCastCoordinator(
     /** 主界面「停止 USB 投屏」按钮：结束会话并回到可重新开始的状态。 */
     fun stopManual(): UsbCastStatus = synchronized(lock) {
         if (!status.isBusy) return status
+        val serial = status.serial.ifBlank { trackedSerial.orEmpty() }
+        val port = runCatching { host.receiverPort() }.getOrDefault(-1)
         runCatching { host.stopActiveSession("usb_user_stop") }
+        // 手动停止必须同时收掉手机端采集服务与 reverse 隧道，否则页面上会残留“半连接”状态。
+        if (serial.isNotBlank()) runCatching { transport.forceStopSender(serial) }
+        if (serial.isNotBlank() && port > 0) runCatching { transport.removeReverse(serial, port) }
+        clearPeerBindingsLocked()
+        connectDeadlineMs = 0L
+        castStartedMs = 0L
+        retriesLeft = 0
         val desc = probes[status.serial]
         publishLocked(
             UsbCastStatus(
@@ -194,9 +238,23 @@ class UsbCastCoordinator(
         status
     }
 
-    /** PC 接收端回调：一笔投屏会话握手授权成功。只认「正在等待 USB 投屏」时的会话，不劫持 Wi-Fi 会话。 */
+    /**
+     * PC 接收端回调：一笔投屏会话握手授权成功。
+     * 只接受「正在等待 USB 投屏且 peer 型号与当前 USB 设备一致」的会话，不劫持 Wi-Fi 会话或其它手机。
+     */
     fun onHostSessionOpened(peer: String, atMs: Long = now()): UsbCastStatus = synchronized(lock) {
         if (status.phase != UsbCastPhase.CONNECTING) return status
+        val expected = expectedPeer
+        val normalized = normalizePeer(peer)
+        if (expected == null || normalized != expected) {
+            if (!peerMismatchLogged) {
+                peerMismatchLogged = true
+                onLog("[usb] 忽略不匹配的投屏会话 peer=$peer，期望=${expected ?: "无"}")
+            }
+            return status
+        }
+        activePeer = normalized
+        peerMismatchLogged = false
         val elapsed = if (castStartedMs > 0L) (atMs - castStartedMs).coerceAtLeast(0L) else -1L
         val desc = probes[status.serial]
         publishLocked(
@@ -212,9 +270,12 @@ class UsbCastCoordinator(
         status
     }
 
-    /** PC 接收端回调：会话结束（手机主动停止 / 对端关闭）。 */
+    /** PC 接收端回调：会话结束（手机主动停止 / 对端关闭）。只认当前已建立的 peer。 */
     fun onHostSessionClosed(peer: String, atMs: Long = now()): UsbCastStatus = synchronized(lock) {
         if (status.phase != UsbCastPhase.CASTING) return status
+        val active = activePeer
+        if (active == null || normalizePeer(peer) != active) return status
+        activePeer = null
         val desc = probes[status.serial]
         publishLocked(
             UsbCastStatus(
@@ -231,20 +292,28 @@ class UsbCastCoordinator(
 
     /** 无 adb 或初始化失败时的明确提示（由控制器在启动阶段调用）。 */
     fun markUnavailable(reason: String): UsbCastStatus = synchronized(lock) {
+        clearPeerBindingsLocked()
         publishLocked(UsbCastStatus(UsbCastPhase.UNAVAILABLE, message = reason))
         status
     }
 
     /** 宿主退出时的收尾：停掉进行中的会话并撤掉本端口反向映射，不在手机上留半连接。 */
     fun shutdown(): UsbCastStatus = synchronized(lock) {
-        val serial = trackedSerial
+        val serial = trackedSerial ?: status.serial.ifBlank { null }
+        val wasBusy = status.isBusy
+        val port = runCatching { host.receiverPort() }.getOrDefault(-1)
         if (serial != null) {
-            val port = runCatching { host.receiverPort() }.getOrDefault(-1)
-            if (status.isBusy) runCatching { host.stopActiveSession("usb_host_close") }
+            if (wasBusy) {
+                runCatching { host.stopActiveSession("usb_host_close") }
+                runCatching { transport.forceStopSender(serial) }
+            }
             if (port > 0) runCatching { transport.removeReverse(serial, port) }
         }
+        clearPeerBindingsLocked()
         trackedSerial = null
         connectDeadlineMs = 0L
+        castStartedMs = 0L
+        retriesLeft = 0
         autoAttemptedSerial = null
         publishLocked(UsbCastStatus.idle())
         status
@@ -269,6 +338,7 @@ class UsbCastCoordinator(
         when (pick.state) {
             AdbDeviceState.DEVICE -> Unit
             AdbDeviceState.UNAUTHORIZED -> {
+                abortBusyForNotReadyLocked()
                 publishLocked(
                     UsbCastStatus(
                         phase = UsbCastPhase.DEVICE_NOT_READY,
@@ -280,6 +350,7 @@ class UsbCastCoordinator(
                 return
             }
             AdbDeviceState.OFFLINE -> {
+                abortBusyForNotReadyLocked()
                 publishLocked(
                     UsbCastStatus(
                         phase = UsbCastPhase.DEVICE_NOT_READY,
@@ -291,6 +362,7 @@ class UsbCastCoordinator(
                 return
             }
             AdbDeviceState.NO_PERMISSIONS -> {
+                abortBusyForNotReadyLocked()
                 publishLocked(
                     UsbCastStatus(
                         phase = UsbCastPhase.DEVICE_NOT_READY,
@@ -302,6 +374,7 @@ class UsbCastCoordinator(
                 return
             }
             else -> {
+                abortBusyForNotReadyLocked()
                 publishLocked(
                     UsbCastStatus(
                         phase = UsbCastPhase.DEVICE_NOT_READY,
@@ -376,7 +449,11 @@ class UsbCastCoordinator(
 
     private fun startCastLocked(desc: UsbDeviceDescriptor, atMs: Long, isRetry: Boolean, resetRetries: Boolean) {
         if (resetRetries) retriesLeft = 1
+        expectedPeer = normalizePeer(desc.model)
+        activePeer = null
+        peerMismatchLogged = false
         if (!runCatching { host.ensureReceiver() }.getOrDefault(false)) {
+            clearPeerBindingsLocked()
             publishLocked(
                 UsbCastStatus(
                     phase = UsbCastPhase.FAILED,
@@ -392,6 +469,7 @@ class UsbCastCoordinator(
         val port = host.receiverPort()
         if (isRetry) runCatching { transport.forceStopSender(desc.serial) }
         if (!runCatching { transport.setupReverse(desc.serial, port) }.getOrDefault(false)) {
+            clearPeerBindingsLocked()
             publishLocked(
                 UsbCastStatus(
                     phase = UsbCastPhase.FAILED,
@@ -406,6 +484,9 @@ class UsbCastCoordinator(
         }
         val code = runCatching { host.currentCode() }.getOrDefault("")
         if (!runCatching { transport.launchSender(desc.serial, USB_LOOPBACK_HOST, port, code) }.getOrDefault(false)) {
+            // 拉起失败时回滚刚建立的 reverse 映射，避免手机端口残留指向无人监听的本地端口。
+            runCatching { transport.removeReverse(desc.serial, port) }
+            clearPeerBindingsLocked()
             publishLocked(
                 UsbCastStatus(
                     phase = UsbCastPhase.FAILED,
@@ -459,6 +540,7 @@ class UsbCastCoordinator(
             }
         }
         if (port > 0) runCatching { transport.removeReverse(serial, port) }
+        clearPeerBindingsLocked()
         trackedSerial = null
         connectDeadlineMs = 0L
         castStartedMs = 0L
@@ -467,6 +549,25 @@ class UsbCastCoordinator(
         probeFailed.remove(serial)
         if (autoAttemptedSerial == serial) autoAttemptedSerial = null
     }
+
+    /** 设备进入非 DEVICE 状态或拔出前，若仍有连接/投屏中的会话，先让接收端收口并清掉 peer 绑定。 */
+    private fun abortBusyForNotReadyLocked() {
+        if (!status.isBusy) return
+        runCatching { host.stopActiveSession("usb_not_ready") }
+        clearPeerBindingsLocked()
+        if (autoAttemptedSerial == status.serial) autoAttemptedSerial = null
+        connectDeadlineMs = 0L
+        castStartedMs = 0L
+        retriesLeft = 0
+    }
+
+    private fun clearPeerBindingsLocked() {
+        expectedPeer = null
+        activePeer = null
+        peerMismatchLogged = false
+    }
+
+    private fun normalizePeer(peer: String): String = peer.trim().lowercase(java.util.Locale.ROOT)
 
     private fun canRestartLocked(): Boolean {
         if (behavior == UsbConnectBehavior.FILE_ONLY) return false
