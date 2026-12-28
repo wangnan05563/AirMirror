@@ -170,7 +170,7 @@ class SenderEmptyNetworkUiTest {
     }
 
     private fun save(activity: android.app.Activity, name: String) {
-        val outDir = File(projectRoot(), "docs/assets/m1-regression-20261124").apply { mkdirs() }
+        val outDir = ScreenshotOutput.dir(projectRoot(), "m1-regression-20261124")
         val file = File(outDir, "$name-20261124.png")
         val bitmap = Bitmap.createBitmap(720, 1280, Bitmap.Config.ARGB_8888)
         activity.window.decorView.draw(Canvas(bitmap))

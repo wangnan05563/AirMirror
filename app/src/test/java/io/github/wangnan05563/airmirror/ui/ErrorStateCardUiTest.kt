@@ -76,7 +76,7 @@ class ErrorStateCardUiTest {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val context = ContextThemeWrapper(app, R.style.Theme_AirMirror)
         val safe = TvLayoutSpec.safeInsets(width, height)
-        val outDir = File(projectRoot(), "docs/assets/error-states-20261123").apply { mkdirs() }
+        val outDir = ScreenshotOutput.dir(projectRoot(), "error-states-20261123")
 
         for (case in cases) {
             val root = FrameLayout(context).apply {

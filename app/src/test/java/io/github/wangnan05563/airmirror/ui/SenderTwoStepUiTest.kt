@@ -41,7 +41,7 @@ class SenderTwoStepUiTest {
     private fun uiDir() = File(projectRoot(), "app/src/main/java/io/github/wangnan05563/airmirror/ui")
 
     private fun save(bitmap: Bitmap, name: String) {
-        val outDir = File(projectRoot(), "docs/assets/two-step-cast-20261123").apply { mkdirs() }
+        val outDir = ScreenshotOutput.dir(projectRoot(), "two-step-cast-20261123")
         val file = File(outDir, "$name-20261123.png")
         FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         assertTrue("截图必须落盘：${file.name}", file.length() > 1_000L)
